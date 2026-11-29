@@ -1,0 +1,120 @@
+// One error format for every response, with generic messages only (SPEC-platform §5.3, SEC-3).
+// Details such as stack traces and library messages go to the log, never to the client.
+import type { FastifyError, FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
+import { logSecurityEvent } from '../security/events.ts';
+import { ZodError, fieldErrors } from './validation.ts';
+
+const codeByStatus: Readonly<Record<number, string>> = {
+  400: 'BAD_REQUEST',
+  401: 'UNAUTHENTICATED',
+  403: 'FORBIDDEN',
+  404: 'NOT_FOUND',
+  409: 'CONFLICT',
+  413: 'PAYLOAD_TOO_LARGE',
+  422: 'VALIDATION_FAILED',
+  429: 'RATE_LIMITED',
+  500: 'INTERNAL',
+  503: 'SERVICE_UNAVAILABLE',
+};
+
+const messageByCode: Readonly<Record<string, string>> = {
+  BAD_REQUEST: 'Bad request',
+  UNAUTHENTICATED: 'Not signed in',
+  FORBIDDEN: 'Not allowed',
+  CSRF_INVALID: 'Please reload and try again',
+  NOT_FOUND: 'Not found',
+  CONFLICT: 'Conflict',
+  PAYLOAD_TOO_LARGE: 'Request too large',
+  VALIDATION_FAILED: 'Some fields are invalid',
+  RATE_LIMITED: 'Too many requests',
+  INTERNAL: 'Something went wrong',
+  SERVICE_UNAVAILABLE: 'Temporarily unavailable',
+};
+
+/** Statuses passed through as they are. Every other 5xx becomes a plain 500. */
+const passThrough5xx: ReadonlySet<number> = new Set([503]);
+
+const csrfErrorCodes: ReadonlySet<string> = new Set([
+  'FST_CSRF_MISSING_SECRET',
+  'FST_CSRF_INVALID_TOKEN',
+]);
+
+export interface ErrorBody {
+  error: { code: string; message: string; requestId: string; fields?: Record<string, string> };
+}
+
+/** Sends the standard error body. Unknown 4xx statuses use `BAD_REQUEST`, anything else `INTERNAL`. */
+export function sendError(
+  request: FastifyRequest,
+  reply: FastifyReply,
+  status: number,
+  extra: { fields?: Record<string, string>; code?: string } = {},
+): FastifyReply {
+  const safeStatus = status >= 400 && status < 600 ? status : 500;
+  const code =
+    extra.code ?? codeByStatus[safeStatus] ?? (safeStatus < 500 ? 'BAD_REQUEST' : 'INTERNAL');
+  const fields = extra.fields;
+  const body: ErrorBody = {
+    error: {
+      code,
+      message: messageByCode[code] ?? 'Error',
+      requestId: request.id,
+      ...(fields ? { fields } : {}),
+    },
+  };
+  return reply.code(safeStatus).type('application/json; charset=utf-8').send(body);
+}
+
+/** True for paths the React app handles: not `/api` or `/assets`, and no segment containing a dot. */
+export function isAppRoute(rawPath: string): boolean {
+  let path: string;
+  try {
+    path = decodeURIComponent(rawPath);
+  } catch {
+    return false;
+  }
+  for (const reserved of ['/api', '/assets']) {
+    if (path === reserved || path.startsWith(`${reserved}/`)) return false;
+  }
+  return path.split('/').every((segment) => !segment.includes('.'));
+}
+
+export function registerErrorHandling(app: FastifyInstance, clientDir: string | undefined): void {
+  app.setErrorHandler((error: FastifyError, request, reply) => {
+    // Schema validation failed (INP-1): 422 with field codes, never the submitted values.
+    if (error instanceof ZodError) {
+      const context = (error as FastifyError).validationContext;
+      request.log.info({ status: 422 }, 'request rejected: validation failed');
+      return sendError(request, reply, 422, { fields: fieldErrors(error, context) });
+    }
+
+    // CSRF token missing or wrong (SES-3): the client fetches a new token and retries once.
+    if (csrfErrorCodes.has(error.code)) {
+      logSecurityEvent(request, 'csrf_rejected', 'blocked', { reason: error.code });
+      return sendError(request, reply, 403, { code: 'CSRF_INVALID' });
+    }
+
+    const status =
+      error.statusCode !== undefined && error.statusCode >= 400 ? error.statusCode : 500;
+    if (status >= 500) {
+      request.log.error({ err: error }, 'request failed');
+      if (error.name === 'RateLimitStoreUnavailable') {
+        // Fail closed (§7): no counting, no request.
+        logSecurityEvent(request, 'rate_limit_store_unavailable', 'failed');
+      }
+    } else {
+      request.log.info({ errCode: error.code, status }, 'request rejected');
+    }
+    return sendError(request, reply, status < 500 || passThrough5xx.has(status) ? status : 500);
+  });
+
+  // `/api/*` gets a JSON 404. Page routes without a dot get the React app, so client-side routing works.
+  app.setNotFoundHandler((request, reply) => {
+    const path = request.url.split('?')[0] ?? '/';
+    const acceptsHtml = (request.headers.accept ?? '').includes('text/html');
+    if (clientDir !== undefined && request.method === 'GET' && acceptsHtml && isAppRoute(path)) {
+      return reply.header('cache-control', 'no-cache').sendFile('index.html');
+    }
+    return sendError(request, reply, 404);
+  });
+}

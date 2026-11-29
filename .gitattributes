@@ -1,0 +1,11 @@
+# Store text files with LF endings so shell hooks and scripts work on every OS.
+* text=auto eol=lf
+
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.webp binary
+*.ico binary
+*.pdf binary
+*.woff binary
+*.woff2 binary

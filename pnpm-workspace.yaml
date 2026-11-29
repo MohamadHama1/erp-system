@@ -1,0 +1,22 @@
+# pnpm settings. pnpm 12 reads them from this file, not from package.json.
+# Supply-chain rules: security_Rules.md DEP-3.
+
+# Dependency build scripts (postinstall etc.) are blocked unless a package is listed here as `true`.
+# strictDepBuilds makes the install fail when a dependency has a build script nobody reviewed.
+# `false` means: reviewed, and the script is not needed.
+allowBuilds:
+  # Reviewed 2026-11-28 (T07). Pulled in by drizzle-kit (dev only). Its install.js only checks the
+  # platform binary and, if that's missing, fetches it from registry.npmjs.org. The binary comes
+  # from the @esbuild/<platform> optional dependency anyway, so the script isn't needed.
+  esbuild: false
+strictDepBuilds: true
+
+# Save exact versions, so every upgrade is a deliberate change in a reviewed diff.
+saveExact: true
+
+# Refuse to install on the wrong Node.js version (engines.node in package.json).
+engineStrict: true
+
+# Don't install package versions published less than 24 hours ago,
+# which gives the registry time to pull compromised releases.
+minimumReleaseAge: 1440

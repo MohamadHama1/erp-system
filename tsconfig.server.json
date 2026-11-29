@@ -1,0 +1,16 @@
+{
+  // Server build: compiles src/server and src/shared to dist/ for Node.js 24.
+  // NodeNext resolution catches imports that would work in Vite but not in Node.
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "lib": ["ES2023"],
+    "types": ["node"],
+    "module": "NodeNext",
+    "moduleResolution": "NodeNext",
+    "noEmit": false,
+    "rootDir": "src",
+    "outDir": "dist"
+  },
+  "include": ["src/server", "src/shared"],
+  "exclude": ["src/**/*.test.ts"]
+}

@@ -1,0 +1,565 @@
+# ERP System: task list
+
+- **Plan:** [plan.md](plan.md)
+- **Spec:** [app.md](../app.md)
+- **Rules:** [security_Rules.md](../security_Rules.md)
+
+**Before each task:** read CLAUDE.md, the parts of app.md and security_Rules.md the task touches, the latest chat.md entries, and the module spec.
+
+**Every task is done only when:**
+- its acceptance criteria and Done when checks are met
+- its tests are written and passing
+- `pnpm typecheck && pnpm lint && pnpm test && pnpm build` passes
+- the app still works
+
+Phases 0–2 are written out in full. Later tasks get filled in when their module spec is approved.
+
+---
+
+## Phase 0: Setup
+
+### T01 · Install dev tools ✅ done 2026-11-28
+**What:** install the free tools the project needs on this PC, without touching the existing Node 26.
+
+**Acceptance:**
+- [x] Node 24 LTS is available through fnm (`fnm use 24`), and Node 26 still works.
+- [x] pnpm (12.23.0 is the current release, so it replaces 10), MariaDB 11.8 LTS (local service), gitleaks and Mailpit are installed.
+- [x] Every tool is free and open source, and its source and version are noted in chat.md.
+
+**Verify:** `node -v` (with 24 active), `pnpm -v`, `mariadb --version`, `gitleaks version` and `mailpit version` all print versions, and the MariaDB service is running.
+
+**Rules:** DEP-3 (trusted sources only)
+**Depends on:** the owner's OK
+**Files:** none in the repo
+**Size:** S
+
+### T02 · Repository and quality tooling ✅ done 2026-11-28
+**What:** turn `Business/` into a Git repo with the quality gates that stop bad commits from the very first one.
+
+**Acceptance:**
+- [x] **Git setup:**
+  - `git init`
+  - `.gitignore` covers `.env*` (except `.env.example`), `node_modules`, `dist`, logs, uploads and backups
+  - `.env.example` holds placeholders only
+- [x] **Project config:**
+  - `package.json` pins `packageManager: pnpm@12.23.0` and `engines.node: 24.x`, with a `.node-version` file set to `24`
+  - dependency install scripts are blocked by default: in pnpm 12 that's `allowBuilds` plus `strictDepBuilds: true` in `pnpm-workspace.yaml`, which replace `onlyBuiltDependencies`
+- [x] **Code checks:** TypeScript strict, ESLint with typescript-eslint, Prettier and Vitest are set up, with an `.editorconfig`.
+- [x] **Secret check:** a gitleaks pre-commit hook blocks a commit that contains a fake secret.
+
+**Verify:**
+- `pnpm typecheck && pnpm lint && pnpm test` passes
+- committing a file with `AKIA…`-style test text is blocked
+- `gitleaks git` reports nothing
+
+**Rules:** SEC-1, GIT-1, DEP-3
+**Depends on:** T01
+**Files:** `.gitignore`, `.env.example`, `package.json`, `tsconfig.json`, `eslint.config.js`, plus a hook script. This is project setup, so it touches more than 5 files once.
+**Size:** M
+
+---
+
+## Phase 1: platform
+
+### T03 · Spec: platform
+**What:** write `spec/SPEC-platform.md`.
+
+It covers:
+- the folder layout
+- how Fastify serves the client
+- the security middleware order
+- how the logger redacts sensitive data
+- the i18n approach and RTL rules
+- the theme
+- the CI steps
+- the deploy steps
+- the threat model (GEN-1)
+
+**Acceptance:**
+- [x] The spec covers each module criterion in app.md §5 for `platform` and lists the rules it implements. Written 2026-11-28: [spec/SPEC-platform.md](../spec/SPEC-platform.md).
+- [x] The owner approves it. Approved 2026-11-28.
+
+**Verify:** owner approval is recorded in chat.md. ✅ done
+**Depends on:** T02
+**Files:** `spec/SPEC-platform.md`
+**Size:** S
+
+### T04 · Hello-world vertical slice ✅ done 2026-11-28
+**What:** the smallest real app: a React page served by Fastify, which calls `/api/health` and shows the result.
+
+**Acceptance:**
+- [x] `pnpm dev` runs Vite and the server with live reload. `pnpm build` writes `dist/client` and `dist/server`.
+- [x] `pnpm start` serves the built page and `/api/health` → `{ "status": "ok" }` from one process.
+- [x] Unknown `/api/*` routes return a JSON 404. Unknown page routes return the app, so client routing works.
+
+**Verify:**
+- an API test using `app.inject` checks `/api/health` and the 404
+- a Playwright smoke test loads the page and sees "ok"
+
+**Rules:** SEC-3 (no stack traces in the 404 body)
+**Depends on:** T03
+**Files:**
+- `src/server/index.ts`
+- `src/server/app.ts`
+- `src/client/main.tsx`
+- `src/client/App.tsx`
+- `vite.config.ts`
+- the test files
+
+**Size:** M
+
+### T05 · Hosting spike on Hostinger ✅ done 2026-11-28
+**What:** deploy the hello-world app to the Hostinger target by archive upload, to answer the open hosting questions before any feature exists.
+
+This overwrites Hostinger's placeholder site, so **the owner approves the deploy first.** Approved 2026-11-28.
+
+**Acceptance:**
+- [x] The Node.js app runs on the target domain over HTTPS, and `/api/health` answers.
+- [x] **Persistence:** a file written to a candidate storage folder outside the deploy path survives a second deploy. The chosen path is recorded in `spec/SPEC-platform.md`. It's `$HOME/erp-storage`, which survived 4 deploys.
+- [x] **Exposure:** the source files, `package.json` and `.env` aren't reachable over HTTP (SEC-4 probe). The memory limit and Node version found are recorded. `probe-live.sh` passed 35/35, Node is 24.22.3, and the memory limit isn't visible (83 MB RSS at boot).
+
+**Verify:** a probe script (curl) checks status codes, plus one redeploy, then the results go in chat.md.
+
+**Rules:** SEC-4, HDR-1
+**Depends on:** T04, and the owner's OK to deploy
+**Files:**
+- `scripts/probe-live.sh`
+- `spec/SPEC-platform.md` (findings)
+
+**Size:** S
+
+### T06 · Security baseline middleware ✅ done 2026-11-28
+**What:** the protections every response needs, before any feature is built.
+
+**Acceptance:**
+- [x] Helmet sends every HDR-2 header with the CSP from security_Rules.md, HSTS is on (HDR-1), and `X-Powered-By` is gone. *Pulled forward into T05 so the spike deploy met the Critical header rules. Tested in `src/server/security/headers.test.ts` and live with `probe-live.sh`.*
+- [x] **Client IP:** `trustProxy` is set from `TRUST_PROXY_HOPS` (1 on Hostinger, per the T05 facts). A test shows a forged `X-Forwarded-For` can't change `request.ip`. *`http/pipeline.test.ts` replays the exact header Hostinger delivered for a forged request.*
+- [x] **CORS:** there's no CORS at all by default (HDR-3). *A simple request and a preflight from another origin both get no `access-control-*` headers.*
+- [x] **Body limit:** request bodies over 1 MB get a 413.
+- [x] **Errors:** responses are generic JSON with a request ID (SEC-3). Details go to the log only. *Validation errors are 422 with field codes, and neither submitted values nor unknown field names are echoed.*
+- [x] **Startup:** the app refuses to start when an environment variable is missing or invalid, without printing values (SEC-2). *`config/env.test.ts`, plus `index.test.ts`, which starts the real entry file.*
+- [x] **Logging:** structured JSON logs redact passwords, tokens, cookies and authorization headers (LOG-2). *Also: one line per request with the path but no query string, and `maskEmail()`.*
+- [x] **Also built** (SPEC-platform §5.2, §5 step 10, §5.7):
+  - every route must declare `config.access` or the app won't start, and non-public routes answer 401 until identity exists
+  - Zod validation with 422 field codes
+  - 30 s request timeout
+  - static files served through our own route, so it carries an access declaration too
+
+**Verify:** API tests for:
+- the header values
+- no CORS header for a foreign `Origin`
+- 413 on a 2 MB body
+- a thrown error giving a generic body
+- startup failing on a missing variable
+- the log containing no test secret
+
+**Rules:** HDR-1, HDR-2, HDR-3, INP-1, SEC-2, SEC-3, LOG-2
+**Depends on:** T04
+**Files:**
+- `src/server/security/headers.ts`
+- `src/server/security/errors.ts`
+- `src/server/config/env.ts`
+- `src/server/logger.ts`
+- the test files
+
+**Size:** M
+
+### T07 · Database layer ✅ done 2026-11-28
+**What:** a MariaDB connection, Drizzle schema setup, migrations, and a separate test database for API tests.
+
+**Acceptance:**
+- [x] **Commands:** `pnpm db:generate`, `pnpm db:migrate` and `pnpm db:seed` work, and migrations are files under `migrations/`. *Also `pnpm setup:local`, which creates the local databases and users.*
+- [x] **Users:** the app connects as a user with only SELECT, INSERT, UPDATE and DELETE rights. Migrations run as a separate user (DB-1). *Done locally and tested. On Hostinger a database has only one user, so this is an open decision for the first production database (COMPLIANCE.md §3).*
+- [x] **Tests:** API tests run against a fresh test database, reset between test files. Every business table includes `company_id`, and the few system tables without it (rate-limit counters, migration history) are listed in `COMPLIANCE.md`.
+
+**Verify:**
+- a test proves the app's database user can't run `DROP TABLE`
+- migrating up on an empty database works
+- the test run leaves no data behind
+
+**Rules:** DB-1, DB-2, INP-3
+**Depends on:** T06
+**Files:**
+- `src/server/db/client.ts`
+- `src/server/db/schema.ts`
+- `drizzle.config.ts`
+- `scripts/db-users.sql`
+- the test setup
+
+**Size:** M
+
+**Note for T08:** the `rate_limit_counters` table already exists, as T07's first migration. COMPLIANCE.md promises that client IPs in `bucket` are stored only as a keyed hash.
+
+### T08 · Rate limiting and CSRF ✅ done 2026-11-29
+**What:** abuse protection that every later route gets automatically.
+
+**Acceptance:**
+- [x] **Limits:** the general limit is 100 requests per minute per IP, with counters in the database. Going over returns 429 with `Retry-After` and logs the event. A helper lets routes set stricter limits (RATE-1).
+  - The count survives a restart (tested against MariaDB).
+  - If the store can't be reached, requests fail closed with 503.
+  - Buckets hold a keyed hash of the IP, never the IP itself, with IPv6 counted per /64.
+- [x] **CSRF:** `POST`, `PUT`, `PATCH` and `DELETE` need a valid CSRF token and a matching `Origin`. Otherwise the request gets 403 and the event is logged (SES-3).
+  - The token is taken from the `x-csrf-token` header only, never the body.
+  - The cookie is signed, HttpOnly and SameSite=Strict, and `__Host-` + Secure in production.
+- [x] **Changes only by write requests:** a `GET` never changes data. A lint check or code review enforces this. *By code review: GET, HEAD and OPTIONS skip the CSRF check, so a GET that writes would be a review finding.*
+
+**Verify:** API tests for:
+- the 101st request getting 429
+- the counter surviving an app restart
+- a missing CSRF token, a wrong token and a foreign `Origin` each getting 403
+
+**Rules:** RATE-1, SES-3, LOG-1
+**Depends on:** T07
+**Files:**
+- `src/server/security/rate-limit.ts`
+- `src/server/security/csrf.ts`
+- a schema addition
+- the test files
+
+**Size:** M
+
+### T09 · Design direction
+**What:** set the visual direction with Impeccable before building screens: type, colours for light and dark themes, spacing, and component style. Emil Kowalski's skills guide motion.
+
+**Acceptance:**
+- [ ] `DESIGN.md` describes the design system: tokens for both themes, type scale, and the RTL rules.
+- [ ] Colour contrast meets WCAG 2.2 AA in both themes.
+- [ ] The owner approves the direction.
+
+**Verify:**
+- a contrast check of the token pairs
+- the owner's approval recorded in chat.md
+
+**Depends on:** T04
+**Files:**
+- `DESIGN.md`
+- `src/client/styles/tokens.css`
+
+**Size:** S
+
+### T10 · App shell
+**What:** the frame every module plugs into.
+
+**Acceptance:**
+- [ ] **Layout and navigation:** a sidebar on desktop and a drawer on phones, usable from 360 px wide. React Router handles one route group per module.
+- [ ] **Theme:** light, dark or system. **Language:** EN, SV, DE or AR, where AR sets `dir="rtl"` and the layout mirrors through logical CSS properties. Both are saved per browser for now, and per user once identity exists.
+- [ ] **Translations:** no text is written directly into components. A test fails if any locale is missing a key.
+
+**Verify:**
+- Playwright in EN and AR at 375 px and 1440 px, with screenshots of both themes
+- the i18n key-parity test
+
+**Depends on:** T09
+**Files:**
+- `src/client/App.tsx`
+- `src/client/components/layout/*`
+- `src/client/i18n/*`
+- `e2e/shell.spec.ts`
+
+**Size:** M
+
+### T11 · CI and Git deploy
+**What:** GitHub Actions checks every push, and Hostinger deploys from the main branch.
+
+**Acceptance:**
+- [ ] **CI:** installs from the frozen lockfile with scripts blocked, then runs typecheck, lint, tests (with a MariaDB service), `pnpm audit --prod`, `gitleaks git`, knip and build.
+- [ ] **Blocking:** any failing step blocks merging to `main`. GitHub secret scanning and push protection are turned on.
+- [ ] **Deploy:** Hostinger is connected to the repo. A push to `main` deploys only after the owner has approved the first deploy.
+
+**Verify:**
+- a pull request with a failing test is blocked
+- a clean pull request passes
+
+**Rules:** DEP-1, DEP-2, DEP-3, GIT-1, REV-2
+**Depends on:** T08, plus the owner creating the GitHub repo (see plan.md Open Questions)
+
+**Before the next deploy:** the app refuses to start in production without these settings:
+- `COOKIE_SECRET` (since T08): **a secret**, so the owner types it into hPanel. Use 32+ random characters, different from development.
+- the database login (since T07), once the production database exists
+- the settings below (since T06), which aren't secrets, so Claude can set them through the connector with the owner's OK:
+- `APP_ORIGIN=https://upright-darksalmon-hummingbird-32.hostingersite.com`
+- `TRUST_PROXY_HOPS=1`
+- `STORAGE_DIR=<domain folder>/erp-storage`
+
+Then check with `probe-live.sh`.
+**Files:**
+- `.github/workflows/ci.yml`
+- `knip.json`
+
+**Size:** S
+
+### Checkpoint A: platform
+- [ ] All checks pass, and the hello-world app is live on Hostinger with the security headers
+- [ ] The hosting spike findings are recorded
+- [ ] The owner reviews before Phase 3
+
+---
+
+## Phase 2: jurisdiction
+
+Phase 2 can run alongside Phase 1, and it only touches `src/shared/jurisdiction/`.
+
+### T12 · Spec: jurisdiction
+**What:** write `spec/SPEC-jurisdiction.md`. It covers:
+- the shared interface every country pack implements
+- each value with its official source (Skatteverket, Bolagsverket, German federal law)
+- how new countries get added
+
+**Acceptance:**
+- [ ] Every value in app.md §2's country table has a cited source.
+- [ ] The owner approves the spec.
+
+**Depends on:** T02
+**Files:** `spec/SPEC-jurisdiction.md`
+**Size:** S
+
+### T13 · Country interface, money and VAT
+**What:** the `Jurisdiction` interface, plus SE and DE packs for currency, VAT rates and totals.
+
+**Acceptance:**
+- [ ] `getJurisdiction('SE' | 'DE')` returns a typed pack, and an unknown country is a type error.
+- [ ] Invoice totals are calculated per VAT rate on the net sum, rounded half-up, in integer minor units. The small-business exemption gives zero VAT.
+- [ ] 100% branch coverage.
+
+**Verify:** `pnpm vitest run src/shared/jurisdiction --coverage`, using worked examples from official guidance as test cases.
+
+**Rules:** INP-4
+**Depends on:** T12
+**Files:**
+- `src/shared/jurisdiction/index.ts`
+- `types.ts`
+- `se.ts`
+- `de.ts`
+- `money.ts`
+- the tests
+
+**Size:** M
+
+### T14 · ID and bank validators
+**What:** validation for the company and customer IDs used in both countries.
+
+**Acceptance:**
+- [ ] **Swedish IDs:** organisationsnummer (Luhn) and the Swedish VAT number (`SE` + 10 digits + `01`).
+- [ ] **German and bank IDs:** USt-IdNr. format, IBAN (mod-97) and Bankgiro (check digit).
+- [ ] 100% branch coverage, with valid and invalid examples for each.
+
+**Verify:** `pnpm vitest run src/shared/jurisdiction --coverage`
+**Depends on:** T13
+**Files:**
+- `src/shared/jurisdiction/validators.ts`
+- the tests
+
+**Size:** S
+
+### T15 · Public holidays
+**What:** public holidays for any year: Swedish national days (plus the de-facto days off, which can be switched off) and German days per federal state.
+
+**Acceptance:**
+- [ ] Easter-based dates are calculated, not hardcoded, and tested against published calendars for at least 2025–2030.
+- [ ] All 16 German states are correct, including the state-only days (e.g. Fronleichnam, Reformationstag).
+- [ ] 100% branch coverage.
+
+**Verify:** `pnpm vitest run src/shared/jurisdiction --coverage`
+**Depends on:** T13
+**Files:**
+- `src/shared/jurisdiction/holidays.ts`
+- the tests
+
+**Size:** M
+
+### T16 · Invoice rules and other country values
+**What:** the remaining country values the later modules need.
+
+**Acceptance:**
+- [ ] **Invoices:** required invoice fields per country, each with its source. Exemption-note wording copied from official sources.
+- [ ] **Other values:** minimum leave days, retention years per record type, and which legal pages are required.
+- [ ] 100% branch coverage.
+
+**Verify:** `pnpm vitest run src/shared/jurisdiction --coverage`
+**Depends on:** T13
+**Files:**
+- `src/shared/jurisdiction/invoice-rules.ts`
+- `se.ts`
+- `de.ts`
+- the tests
+
+**Size:** S
+
+### Checkpoint B: jurisdiction
+- [ ] 100% branch coverage on `src/shared/jurisdiction/`
+- [ ] Every value is linked to a source in the spec
+- [ ] The owner reviews
+
+---
+
+## Phase 3: identity
+*These tasks get filled in when `spec/SPEC-identity.md` is approved. The headline criteria come from app.md §5.*
+
+- [ ] **T17 · Spec: identity.**
+  - Check Better Auth against AUTH-1…7, SES-1…2 and ADM-1…3 using its official docs. Record any gaps.
+  - Threat model.
+  - Owner approval.
+- [ ] **T18 · Setup wizard.**
+  - Runs once, creates the Owner and the company (name and country SE/DE), then switches itself off for good.
+  - Argon2id hashing (AUTH-2) and the password policy (AUTH-3).
+- [ ] **T19 · Login, logout and sessions.**
+  - Cookie flags (SES-1) and timeouts (SES-2).
+  - Generic errors (AUTH-5).
+  - Login rate limits (RATE-1).
+  - Login UI in all four languages.
+- [ ] **T20 · TOTP 2FA.**
+  - Setup is required at first login, for every role.
+  - Hashed backup codes.
+  - Admin pages need MFA (AUTH-4).
+- [ ] **T21 · Email and invitations.**
+  - Nodemailer, with Mailpit in development.
+  - Invites expire after 7 days and work once.
+  - Accepting an invite sets a password and 2FA.
+- [ ] **T22 · Password reset.**
+  - 30-minute single-use tokens.
+  - Other sessions are signed out.
+  - A notification email is sent (AUTH-6).
+- [ ] **T23 · Permissions guard.**
+  - The permission matrix as code, with `requireAuth` and `requirePermission`.
+  - A test sweeps every route for 401/403 (ADM-1…3).
+  - Re-authentication for destructive actions.
+- [ ] **T24 · Security log.**
+  - Every LOG-1 event, with redaction (LOG-2).
+  - A view for the Owner.
+  - Alerts by email (LOG-3).
+  - Protection against edits (LOG-4).
+
+### Checkpoint C and security pass 1
+- [ ] Every AUTH, SES, ADM, RATE and LOG rule passes its Done when test, and the result goes in the security_Rules.md Report
+- [ ] **Security pass 2** runs here if this is the first deploy of real features: HTTPS, headers, exposed files, debug mode
+- [ ] The owner reviews
+
+## Phase 4: privacy, notifications, company
+- [ ] **T25 · Specs:** `SPEC-notifications`, `SPEC-company` and `SPEC-privacy`, approved by the owner.
+- [ ] **T26 · Notifications.**
+  - A service other modules call.
+  - A bell with the unread count, polling every 60 s.
+  - Mark as read, one or all.
+- [ ] **T27 · Company profile.**
+  - Fields per country, validated by `jurisdiction`.
+  - Logo upload (INP-5) to the storage path chosen in T05.
+  - The country locks once the first invoice exists.
+- [ ] **T28 · Export and deletion framework.**
+  - Each module registers its own export and delete handlers.
+  - ZIP export for one person or the whole company.
+  - Deletion with anonymisation and re-authentication (DB-5).
+- [ ] **T29 · Legal pages per country:**
+  - SE: integritetspolicy
+  - DE: Datenschutzerklärung and Impressum
+  - each in its own language and English
+- [ ] **T30 · Backups and retention.**
+  - Nightly database dump and uploads copy, kept for 30 days.
+  - Retention cleanup job.
+  - A documented restore test (DB-4, LOG-4).
+
+### Checkpoint D
+
+## Phase 5: customers, staff
+- [ ] **T31 · Specs:** `SPEC-customers` and `SPEC-staff`, approved by the owner.
+- [ ] **T32 · Customers.**
+  - List with search, tags, sorting and archive.
+  - Person or company, with contact details and VAT ID.
+  - Matches the permission matrix.
+- [ ] **T33 · Customer notes,** recording their author and time.
+- [ ] **T34 · Employee profiles.**
+  - Linked to user accounts, with a manager.
+  - Leave days default to the country minimum.
+  - Minimal fields only (DB-5).
+- [ ] **T35 · Leave requests.**
+  - Create, cancel, approve and reject.
+  - Notifications to both sides.
+  - The sick-leave reason is encrypted and shown as "absent" to others (DB-3).
+- [ ] **T36 · Leave balance.**
+  - Counts working days only, excluding weekends and holidays from `jurisdiction`.
+  - Half days allowed.
+
+### Checkpoint E
+
+## Phase 6: tasks, sales
+- [ ] **T37 · Specs:** `SPEC-tasks` and `SPEC-sales`, approved by the owner. The sales spec picks the PDF library and confirms it can produce PDF/A-3 for later e-invoicing.
+- [ ] **T38 · Projects:** members, optional customer, status.
+- [ ] **T39 · Task list.**
+  - Create, edit and filter.
+  - Matches the permission matrix.
+  - A notification when a task is assigned.
+- [ ] **T40 · Kanban.**
+  - dnd-kit, with a keyboard alternative.
+  - Moving a card updates the task's status.
+- [ ] **T41 · Comments,** with notifications.
+- [ ] **T42 · Quotes.**
+  - Line items, with totals calculated on the server by `jurisdiction` (INP-4).
+  - Statuses.
+- [ ] **T43 · Invoices.**
+  - Convert a quote into an invoice.
+  - Gapless numbering, assigned at issue inside a transaction.
+  - The required-field check blocks issuing.
+  - Issued invoices are locked.
+- [ ] **T44 · Invoice and quote PDFs.**
+  - In EN, SV or DE.
+  - Logo, exemption notes and F-skatt.
+  - Generated in under 3 s on Hostinger.
+- [ ] **T45 · Payments and cancellation invoices.**
+  - Mark as paid.
+  - A daily overdue job, with notifications.
+  - Cancellation invoices with their own number, referencing the original.
+
+### Checkpoint F
+
+## Phase 7: calendar, finance
+- [ ] **T46 · Specs:** `SPEC-calendar` (free libraries only) and `SPEC-finance`, approved by the owner.
+- [ ] **T47 · Appointments.**
+  - Create and edit.
+  - Warnings for double-booking and leave.
+  - Stored in UTC, shown in the company's time zone.
+- [ ] **T48 · Day and week views,** responsive and correct in RTL.
+- [ ] **T49 · Staff view.**
+  - One column per employee.
+  - Approved leave shown.
+- [ ] **T50 · Expenses.**
+  - Receipt upload with the full INP-5 checks: file content, size limits, image metadata stripped, private storage.
+  - Employees submit their own expenses.
+- [ ] **T51 · Monthly overview.**
+  - Income from paid invoices against expenses, with profit per month.
+  - Chart and table.
+
+### Checkpoint G and security pass 3
+- [ ] Every INP rule passes (money, PDFs and uploads), and the result goes in the Report
+
+## Phase 8: insights
+- [ ] **T52 · Spec:** `SPEC-insights`, approved by the owner.
+- [ ] **T53 · Dashboard:** role-based widgets (app.md §5).
+- [ ] **T54 · Reports:**
+  - revenue over 12 months
+  - top 10 customers
+  - open receivables by age
+- [ ] **T55 · Customer history:** one timeline of quotes, invoices, appointments and notes.
+
+### Checkpoint H
+
+## Phase 9: launch
+- [ ] **T56 · Performance and accessibility.**
+  - Seed 10,000 customers and 10,000 invoices.
+  - API p95 under 300 ms, dashboard main content under 2.5 s on 4G, PDF under 3 s.
+  - A WCAG 2.2 AA audit using the accessibility-engineering skill.
+- [ ] **T57 · Security pass 4.**
+  - Full review against REV-1, using code-review-and-quality and security-and-hardening.
+  - OWASP ZAP baseline scan.
+  - `gitleaks git` over the full history.
+  - `pnpm audit` and knip.
+  - The Report gets filled in.
+- [ ] **T58 · Demo polish.**
+  - Demo seed data for an SE and a DE company.
+  - A README with screenshots, the architecture and the security approach, written up for the CV with the humanizer skill.
+- [ ] **T59 · Production launch,** with the owner's approval.
+  - Run the shipping-and-launch checklist.
+  - Pick the domain, set the environment variables and cron jobs in hPanel.
+  - Test a backup restore.
+  - Write the rollback plan.
+
+### Checkpoint: V1 done
+- [ ] app.md §12 success criteria are all met

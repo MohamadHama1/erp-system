@@ -1,0 +1,55 @@
+# Compliance: data and controls
+
+This file is the evidence side of [security_Rules.md](security_Rules.md). It lists every stored field (DB-6), the tables without `company_id`, and how the database is locked down (DB-1).
+
+Update it in the same change as any schema change. A schema change isn't done until every new column is listed here.
+
+**Last updated:** 2026-11-28 (T07)
+
+---
+
+## 1. Data classification (DB-6)
+
+| Class | Meaning |
+|---|---|
+| **Non-personal** | Says nothing about a person |
+| **Personal** | Identifies or relates to a person: name, email, IP address, user ID (GDPR Art. 4) |
+| **Sensitive** | Health, financial account, ID numbers (GDPR Art. 9, plus anything that would be costly if leaked). Encrypted in the app (DB-3). |
+
+| Table | Column | Class | Purpose | Retention |
+|---|---|---|---|---|
+| `rate_limit_counters` | `bucket` | **Personal (pseudonymised)**: a keyed HMAC hash of the client IP (IPv6 reduced to its /64), prefixed with the scope, e.g. `all:3f9a…`. The IP itself is never stored, and the hash can't be reversed without `COOKIE_SECRET` (T08, tested). | Counting requests per client to stop abuse (RATE-1). Legal basis: legitimate interest in keeping the service secure. | Until `expires_at`, at most minutes. Expired rows are deleted. |
+| `rate_limit_counters` | `window_start` | Non-personal | Start of the counting window | Same row |
+| `rate_limit_counters` | `hits` | Non-personal | Requests counted in the window | Same row |
+| `rate_limit_counters` | `expires_at` | Non-personal | When the row may be deleted | Same row |
+| `__drizzle_migrations` | `id`, `hash`, `created_at` | Non-personal | Which migrations have run (managed by Drizzle) | Kept for the life of the database |
+
+---
+
+## 2. Tables without `company_id`
+
+Every business table has `company_id`. These are the only exceptions:
+
+| Table | Why |
+|---|---|
+| `rate_limit_counters` | Limits apply before anyone has logged in or is known to belong to a company |
+| `__drizzle_migrations` | The migration history belongs to the database, not to a company |
+
+---
+
+## 3. Database lockdown (DB-1, DB-2)
+
+| Control | Local development | Hostinger (production) |
+|---|---|---|
+| No remote connections | MariaDB listens on `127.0.0.1` only (T01) | The remote connection list is **empty** (checked 2026-11-28). No database exists yet. |
+| The app can only read and write data | `erp_app`: SELECT, INSERT, UPDATE, DELETE only. Tested: DROP, TRUNCATE, CREATE, ALTER, CREATE INDEX, GRANT, CREATE USER and other databases are all refused. | **Open.** Hostinger creates one user per database, and the API has no way to restrict its rights. Proposed as an exception, with the owner's approval, when the production database is created. |
+| Schema changes only through migrations | `erp_migrate` has schema rights and is used only by `pnpm db:migrate` and the test setup. The app never gets its credentials. | Depends on the decision above. |
+| Strong credentials | 40-character random passwords from `pnpm setup:local`, only in the gitignored `.env`. The app refuses passwords under 32 characters. | Set by the owner in hPanel (SEC-1). |
+| One statement per query | `multipleStatements: false`, tested | Same code |
+| Parameterized queries (INP-3) | ESLint blocks `sql.raw()` and SQL built with `${}` or `+`. A test proves the rule fires, and another stores injection payloads as plain text. | Same code |
+
+---
+
+## 4. Where the other controls are
+
+The mapping of every rule to ISO 27001, SOC 2 and GDPR is in [security_Rules.md](security_Rules.md#compliance-mapping), and test results are in its Report. This file grows as modules add personal data: users (identity), customers, employees and so on.

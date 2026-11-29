@@ -1,0 +1,116 @@
+// Builds the Fastify app without starting it, so tests can call it with `app.inject()`.
+// The order of the steps follows SPEC-platform §5.
+import { randomUUID } from 'node:crypto';
+import { existsSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import type { FastifyRateLimitStoreCtor } from '@fastify/rate-limit';
+import Fastify, { type FastifyInstance, type FastifyServerOptions } from 'fastify';
+import type { AppConfig } from './config/env.ts';
+import type { DatabaseHandle } from './db/client.ts';
+import { registerAccessGuard, requireAccessDeclarations } from './http/access.ts';
+import { registerErrorHandling } from './http/errors.ts';
+import { registerClient } from './http/static.ts';
+import { registerValidation } from './http/validation.ts';
+import { registerRequestLogging } from './logger.ts';
+import { registerCsrf } from './security/csrf.ts';
+import { registerSecurityHeaders } from './security/headers.ts';
+import { deriveKey } from './security/keys.ts';
+import { registerRateLimit } from './security/rate-limit.ts';
+
+/** dist/client, the same path from src/server (development) and dist/server (production). */
+export const defaultClientDir = fileURLToPath(new URL('../../dist/client', import.meta.url));
+
+export const limits = {
+  /** INP-1: request bodies are capped at 1 MB. Upload routes raise it for themselves only. */
+  bodyLimit: 1_048_576,
+  /** Well under Hostinger's 120 s limit (§5.7). */
+  requestTimeout: 30_000,
+  keepAliveTimeout: 5_000,
+} as const;
+
+export interface AppOptions {
+  /** Folder with the built React app. When it doesn't exist (e.g. in API tests), no pages are served. */
+  clientDir?: string;
+  logger?: FastifyServerOptions['logger'];
+  /** The database, for /api/health. Always set in development and production. */
+  database?: Pick<DatabaseHandle, 'ping'>;
+  /**
+   * The shared rate-limit store (RATE-1): `databaseStore(db)` from security/rate-limit.ts.
+   * Only tests may leave it out and count in memory. Anywhere else buildApp refuses to start.
+   */
+  rateLimitStore?: FastifyRateLimitStoreCtor;
+}
+
+/** How long /api/health waits for the database before answering 503. */
+export const healthCheckTimeoutMs = 3_000;
+
+function withTimeout(promise: Promise<void>, ms: number): Promise<void> {
+  let timer: NodeJS.Timeout | undefined;
+  const timeout = new Promise<never>((_resolve, reject) => {
+    timer = setTimeout(() => reject(new Error(`timed out after ${ms} ms`)), ms);
+  });
+  return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
+}
+
+export async function buildApp(
+  config: AppConfig,
+  options: AppOptions = {},
+): Promise<FastifyInstance> {
+  if (options.rateLimitStore === undefined && config.nodeEnv !== 'test') {
+    throw new Error('A shared rate-limit store is required outside tests (RATE-1)');
+  }
+
+  const app = Fastify({
+    logger: options.logger ?? false,
+    // Fastify's own request logs are off. registerRequestLogging writes one line per request
+    // instead, without query strings (LOG-2).
+    logController: new Fastify.LogController({ disableRequestLogging: true }),
+    genReqId: () => randomUUID(),
+    requestIdHeader: false, // never trust a request ID sent by the client
+    // Trust exactly the configured number of proxy hops, never "all" (§5 step 2, RATE-1).
+    // Hop 0 is the socket peer, so with 1 hop the client is the rightmost X-Forwarded-For entry.
+    trustProxy: (_address: string, hop: number) => hop < config.trustProxyHops,
+    ...limits,
+  });
+
+  // Must come before any route is added, so no route can skip it.
+  requireAccessDeclarations(app);
+  registerValidation(app);
+
+  // onRequest hooks run in this order (§5). The ID and headers come first, so every answer
+  // carries them, including 429, 503, 403 and 401.
+  app.addHook('onRequest', (request, reply, done) => {
+    void reply.header('x-request-id', request.id);
+    done();
+  });
+  await registerSecurityHeaders(app);
+  await registerRateLimit(app, {
+    hashKey: deriveKey(config.cookieSecret, 'rate-limit-bucket'),
+    ...(options.rateLimitStore ? { store: options.rateLimitStore } : {}),
+  });
+  await registerCsrf(app, config); // Origin check + CSRF token on write requests
+  registerAccessGuard(app);
+  registerRequestLogging(app);
+
+  const requestedDir = options.clientDir ?? defaultClientDir;
+  const clientDir = existsSync(requestedDir) ? requestedDir : undefined;
+
+  registerErrorHandling(app, clientDir);
+  if (clientDir !== undefined) {
+    await registerClient(app, clientDir);
+  }
+
+  // ok, or 503 when the database doesn't answer. No version and no details either way (§5.7).
+  app.get('/api/health', { config: { access: 'public' } }, async (request, reply) => {
+    if (options.database === undefined) return { status: 'ok' };
+    try {
+      await withTimeout(options.database.ping(), healthCheckTimeoutMs);
+      return { status: 'ok' };
+    } catch (error) {
+      request.log.error({ err: error }, 'health check: database unavailable');
+      return reply.code(503).send({ status: 'unavailable' });
+    }
+  });
+
+  return app;
+}

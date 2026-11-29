@@ -1,0 +1,170 @@
+// SEC-2: the app refuses to start with a missing or invalid variable, and never prints values.
+import { describe, expect, it } from 'vitest';
+import { ConfigError, loadConfig } from './env.ts';
+
+// A placeholder of the right length, built at runtime: never a real-looking secret in the repo.
+const placeholderPassword = 'x'.repeat(32);
+
+const database = {
+  DB_NAME: 'erp',
+  DB_USER: 'erp_app',
+  DB_PASSWORD: placeholderPassword,
+  COOKIE_SECRET: 'y'.repeat(32),
+};
+
+const production = {
+  NODE_ENV: 'production',
+  APP_ORIGIN: 'https://erp.example.com',
+  TRUST_PROXY_HOPS: '1',
+  STORAGE_DIR: '/home/app/erp-storage',
+  ...database,
+};
+
+function problemsOf(env: Record<string, string | undefined>): readonly string[] {
+  try {
+    loadConfig(env);
+  } catch (error) {
+    if (error instanceof ConfigError) return error.problems;
+    throw error;
+  }
+  throw new Error('expected loadConfig to throw');
+}
+
+describe('loadConfig', () => {
+  it('accepts a complete production config', () => {
+    expect(loadConfig(production)).toMatchObject({
+      nodeEnv: 'production',
+      appOrigin: 'https://erp.example.com',
+      trustProxyHops: 1,
+      storageDir: '/home/app/erp-storage',
+      logLevel: 'info',
+      port: 3000,
+    });
+  });
+
+  it('uses safe defaults in development and test', () => {
+    const dev = loadConfig({ NODE_ENV: 'development', ...database });
+    expect(dev).toMatchObject({
+      host: '127.0.0.1',
+      port: 3000,
+      appOrigin: 'http://127.0.0.1:5173',
+      trustProxyHops: 0,
+      logLevel: 'info',
+    });
+    expect(dev.storageDir).toMatch(/storage$/);
+    expect(loadConfig({ NODE_ENV: 'test' }).appOrigin).toBe('http://localhost:3000');
+  });
+
+  it('requires NODE_ENV', () => {
+    expect(problemsOf({})).toEqual(['missing NODE_ENV']);
+  });
+
+  it('requires origin, proxy hops, storage and the database in production, and names all of them', () => {
+    expect(problemsOf({ NODE_ENV: 'production' })).toEqual([
+      'missing APP_ORIGIN (required in production)',
+      'missing TRUST_PROXY_HOPS (required in production)',
+      'missing STORAGE_DIR (required in production)',
+      'missing DB_NAME',
+      'missing DB_USER',
+      'missing DB_PASSWORD',
+      'missing COOKIE_SECRET',
+    ]);
+  });
+
+  describe('database login', () => {
+    it('is required in development', () => {
+      expect(problemsOf({ NODE_ENV: 'development' })).toEqual([
+        'missing DB_NAME',
+        'missing DB_USER',
+        'missing DB_PASSWORD',
+        'missing COOKIE_SECRET',
+      ]);
+    });
+
+    it('is optional in tests, but all or nothing', () => {
+      expect(loadConfig({ NODE_ENV: 'test' }).database).toBeUndefined();
+      expect(problemsOf({ NODE_ENV: 'test', DB_NAME: 'erp_test' })).toEqual([
+        'missing DB_USER',
+        'missing DB_PASSWORD',
+      ]);
+    });
+
+    it('has defaults for host and port', () => {
+      expect(loadConfig(production).database).toEqual({
+        host: '127.0.0.1',
+        port: 3306,
+        name: 'erp',
+        user: 'erp_app',
+        password: placeholderPassword,
+      });
+    });
+
+    it.each([
+      ['DB_PASSWORD', 'x'.repeat(31)],
+      ['DB_PASSWORD', `${'x'.repeat(20)} ${'x'.repeat(20)}`],
+      ['DB_NAME', 'erp; DROP DATABASE erp'],
+      ['DB_USER', "erp'@'%"],
+      ['DB_PORT', '0'],
+    ])('rejects invalid %s', (key, value) => {
+      const problems = problemsOf({ ...production, [key]: value });
+      expect(problems).toEqual([expect.stringMatching(new RegExp(`^invalid ${key} \\(expected `))]);
+    });
+  });
+
+  it('treats empty and blank values as missing', () => {
+    expect(problemsOf({ ...production, APP_ORIGIN: '', STORAGE_DIR: '   ' })).toEqual([
+      'missing APP_ORIGIN (required in production)',
+      'missing STORAGE_DIR (required in production)',
+    ]);
+  });
+
+  it.each([
+    ['NODE_ENV', 'staging'],
+    ['PORT', '99999'],
+    ['PORT', '3000abc'],
+    ['APP_ORIGIN', 'https://erp.example.com/app'],
+    // Built at runtime so the no-script-url lint rule stays on everywhere else.
+    ['APP_ORIGIN', ['javascript', 'alert(1)'].join(':')],
+    ['TRUST_PROXY_HOPS', 'true'],
+    ['TRUST_PROXY_HOPS', '9'],
+    ['LOG_LEVEL', 'verbose'],
+    ['STORAGE_DIR', 'relative/path'],
+  ])('rejects invalid %s', (key, value) => {
+    const problems = problemsOf({ ...production, [key]: value });
+    expect(problems).toHaveLength(1);
+    expect(problems[0]).toMatch(new RegExp(`^invalid ${key} \\(expected `));
+  });
+
+  it('rejects plain http and debug logging in production', () => {
+    expect(problemsOf({ ...production, APP_ORIGIN: 'http://erp.example.com' })).toEqual([
+      'invalid APP_ORIGIN (must use https in production)',
+    ]);
+    // Loopback origins are allowed, for local production builds and the e2e tests.
+    expect(loadConfig({ ...production, APP_ORIGIN: 'http://127.0.0.1:3100' }).appOrigin).toBe(
+      'http://127.0.0.1:3100',
+    );
+    expect(problemsOf({ ...production, LOG_LEVEL: 'debug' })).toEqual([
+      'invalid LOG_LEVEL (must be info or quieter in production, SEC-3)',
+    ]);
+  });
+
+  it('never puts a given value into the error message', () => {
+    const sentinel = 'hunter2-SENTINEL-7f3a';
+    const env = {
+      NODE_ENV: 'production',
+      APP_ORIGIN: `https://user:${sentinel}@erp.example.com/path`,
+      PORT: `${sentinel}`,
+      TRUST_PROXY_HOPS: sentinel,
+      LOG_LEVEL: sentinel,
+      STORAGE_DIR: sentinel,
+    };
+    try {
+      loadConfig(env);
+      expect.unreachable('loadConfig should throw');
+    } catch (error) {
+      expect(error).toBeInstanceOf(ConfigError);
+      expect(String((error as Error).message)).not.toContain(sentinel);
+      expect((error as ConfigError).problems).toHaveLength(5);
+    }
+  });
+});

@@ -1,0 +1,120 @@
+// INP-1: every route validates its input with a Zod schema, bad input gets 422 with field codes,
+// bodies are capped at 1 MB, and submitted values are never echoed back.
+import type { FastifyInstance } from 'fastify';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { z } from 'zod';
+import { csrfHeaders } from '../../../tests/setup/csrf.ts';
+import { buildApp } from '../app.ts';
+import { loadConfig } from '../config/env.ts';
+import type { ZodTypeProvider } from './validation.ts';
+
+const config = loadConfig({ NODE_ENV: 'test' });
+const sentinel = 'SENTINEL-<script>-4c1d';
+let app: FastifyInstance;
+let browser: Record<string, string>; // Origin, CSRF cookie and token, as a real browser sends them
+
+beforeAll(async () => {
+  app = await buildApp(config);
+  const typed = app.withTypeProvider<ZodTypeProvider>();
+  typed.post(
+    '/api/test/items/:projectId',
+    {
+      config: { access: 'public' },
+      schema: {
+        params: z.strictObject({ projectId: z.coerce.number().int().positive() }),
+        querystring: z.strictObject({ notify: z.enum(['yes', 'no']).optional() }),
+        body: z.strictObject({
+          name: z.string().min(1).max(10),
+          quantity: z.number().int().min(1),
+        }),
+      },
+    },
+    (request) => ({
+      projectId: request.params.projectId,
+      name: request.body.name,
+      quantity: request.body.quantity,
+    }),
+  );
+  await app.ready();
+  browser = await csrfHeaders(app, config.appOrigin);
+});
+
+afterAll(async () => {
+  await app.close();
+});
+
+function post(body: unknown, url = '/api/test/items/7') {
+  return app.inject({
+    method: 'POST',
+    url,
+    headers: browser,
+    payload: body as Record<string, unknown>,
+  });
+}
+
+describe('validation (INP-1)', () => {
+  it('passes valid input to the handler as parsed values', async () => {
+    const res = await post({ name: 'Bolts', quantity: 3 });
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toEqual({ projectId: 7, name: 'Bolts', quantity: 3 });
+  });
+
+  it.each([
+    ['a missing field', { name: 'Bolts' }, { 'body.quantity': 'invalid_type' }],
+    ['a field that is too long', { name: 'x'.repeat(11), quantity: 1 }, { 'body.name': 'too_big' }],
+    ['the wrong type', { name: 'Bolts', quantity: '3' }, { 'body.quantity': 'invalid_type' }],
+    [
+      'an extra field',
+      { name: 'Bolts', quantity: 1, isAdmin: true },
+      { body: 'unrecognized_keys' },
+    ],
+  ])('rejects %s with 422 and a field code', async (_label, body, fields) => {
+    const res = await post(body);
+    expect(res.statusCode).toBe(422);
+    expect(res.json()).toEqual({
+      error: {
+        code: 'VALIDATION_FAILED',
+        message: 'Some fields are invalid',
+        requestId: res.headers['x-request-id'],
+        fields,
+      },
+    });
+  });
+
+  it('validates params and the query string too', async () => {
+    expect((await post({ name: 'a', quantity: 1 }, '/api/test/items/abc')).json()).toMatchObject({
+      error: { fields: { 'params.projectId': 'invalid_type' } },
+    });
+    expect(
+      (await post({ name: 'a', quantity: 1 }, '/api/test/items/7?notify=maybe')).json(),
+    ).toMatchObject({ error: { fields: { 'querystring.notify': 'invalid_value' } } });
+  });
+
+  it('never echoes the submitted value back', async () => {
+    const res = await post({ name: sentinel, quantity: sentinel, [sentinel]: sentinel });
+    expect(res.statusCode).toBe(422);
+    expect(res.body).not.toContain('SENTINEL');
+  });
+});
+
+describe('body limits and malformed bodies', () => {
+  it('rejects a body over 1 MB with 413', async () => {
+    const res = await post({ name: 'x'.repeat(2 * 1024 * 1024), quantity: 1 });
+    expect(res.statusCode).toBe(413);
+    expect(res.json()).toMatchObject({
+      error: { code: 'PAYLOAD_TOO_LARGE', message: 'Request too large' },
+    });
+  });
+
+  it('rejects malformed JSON with a generic 400', async () => {
+    const res = await app.inject({
+      method: 'POST',
+      url: '/api/test/items/7',
+      headers: { ...browser, 'content-type': 'application/json' },
+      payload: `{"name": "${sentinel}", `,
+    });
+    expect(res.statusCode).toBe(400);
+    expect(res.json()).toMatchObject({ error: { code: 'BAD_REQUEST', message: 'Bad request' } });
+    expect(res.body).not.toContain('SENTINEL');
+  });
+});

@@ -1,0 +1,3 @@
+// Every table in the app. Each module adds its own file here.
+// Business tables always have company_id. System tables without it are listed in COMPLIANCE.md.
+export * from './rate-limit.ts';

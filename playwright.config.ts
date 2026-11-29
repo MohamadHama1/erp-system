@@ -1,0 +1,58 @@
+import { randomBytes } from 'node:crypto';
+import { existsSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { defineConfig, devices } from '@playwright/test';
+
+const port = 3100;
+const inCi = process.env.CI !== undefined;
+
+// The e2e server uses the test database login from .env locally, or from the environment in CI.
+if (existsSync('.env')) process.loadEnvFile('.env');
+const testDatabase = {
+  DB_HOST: process.env.DB_HOST ?? '127.0.0.1',
+  DB_PORT: process.env.DB_PORT ?? '3306',
+  DB_NAME: process.env.DB_TEST_NAME ?? '',
+  DB_USER: process.env.DB_USER ?? '',
+  DB_PASSWORD: process.env.DB_PASSWORD ?? '',
+  // A fresh secret per run is fine: nothing signed outlives the run.
+  COOKIE_SECRET: randomBytes(32).toString('base64url'),
+};
+
+export default defineConfig({
+  testDir: 'e2e',
+  // The e2e server writes rate-limit counters to erp_test. Empty it afterwards: no data left behind.
+  globalTeardown: './e2e/teardown.ts',
+  fullyParallel: true,
+  forbidOnly: inCi,
+  retries: inCi ? 1 : 0,
+  reporter: inCi ? 'github' : 'list',
+  use: { baseURL: `http://127.0.0.1:${port}` },
+  projects: [
+    {
+      name: 'desktop',
+      // Locally: the Microsoft Edge that ships with Windows, so no browser download. CI: Playwright's Chromium.
+      use: { ...devices['Desktop Chrome'], ...(inCi ? {} : { channel: 'msedge' }) },
+    },
+  ],
+  // Tests run against the production build, loaded the way Hostinger's LiteSpeed lsnode.js loads it:
+  // with require(). That fails if the server code ever uses top-level await.
+  webServer: {
+    command: 'node -e "require(\'./dist/server/index.js\')"',
+    url: `http://127.0.0.1:${port}/api/health`,
+    // Production mode needs these set explicitly (SEC-2). Plain http is accepted for APP_ORIGIN
+    // only because it's a loopback address.
+    env: {
+      NODE_ENV: 'production',
+      PORT: String(port),
+      HOST: '127.0.0.1',
+      APP_ORIGIN: `http://127.0.0.1:${port}`,
+      TRUST_PROXY_HOPS: '0',
+      STORAGE_DIR: join(tmpdir(), 'erp-e2e-storage'),
+      LOG_LEVEL: 'warn',
+      ...testDatabase,
+    },
+    reuseExistingServer: false,
+    timeout: 30_000,
+  },
+});

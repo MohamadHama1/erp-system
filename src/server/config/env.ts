@@ -1,0 +1,213 @@
+// Environment configuration, checked at startup (SPEC-platform §5.5, SEC-2).
+// The app refuses to start when anything is missing, empty or invalid. Errors name the variable
+// and what's expected, and never print the value, because values may be secrets.
+import { randomBytes } from 'node:crypto';
+import { isAbsolute, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { z } from 'zod';
+
+const projectRoot = fileURLToPath(new URL('../../../', import.meta.url));
+
+const nodeEnvs = ['development', 'test', 'production'] as const;
+const logLevels = ['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent'] as const;
+const quietLogLevels: ReadonlySet<string> = new Set(['fatal', 'error', 'warn', 'info', 'silent']);
+
+export type NodeEnv = (typeof nodeEnvs)[number];
+export type LogLevel = (typeof logLevels)[number];
+
+export interface AppConfig {
+  nodeEnv: NodeEnv;
+  host: string;
+  port: number;
+  /** The exact origin the app is served from, e.g. https://example.com. Used for Origin checks (SES-3). */
+  appOrigin: string;
+  /** How many proxies in front of the app may set X-Forwarded-For. 1 on Hostinger (T05). */
+  trustProxyHops: number;
+  logLevel: LogLevel;
+  /** Absolute path for files that must survive redeploys (uploads, kept logs, backups). */
+  storageDir: string;
+  /**
+   * The app's own database login (SPEC-platform §6). Required in development and production.
+   * Tests without a database leave it out. Migration credentials are never part of the app's config (DB-1).
+   */
+  database?: DatabaseConfig;
+  /**
+   * Root secret for cookie signing and keyed hashes (T08). Each use derives its own key from it
+   * (see security/keys.ts), so this value is never used directly. Required outside tests.
+   */
+  cookieSecret: string;
+}
+
+export interface DatabaseConfig {
+  host: string;
+  port: number;
+  name: string;
+  user: string;
+  password: string;
+}
+
+export class ConfigError extends Error {
+  readonly problems: readonly string[];
+
+  constructor(problems: readonly string[]) {
+    super(`Invalid environment configuration: ${problems.join('; ')}`);
+    this.name = 'ConfigError';
+    this.problems = problems;
+  }
+}
+
+function isOrigin(value: string): boolean {
+  try {
+    const url = new URL(value);
+    return (url.protocol === 'https:' || url.protocol === 'http:') && url.origin === value;
+  } catch {
+    return false;
+  }
+}
+
+/** https, or plain http on a loopback address (local production builds, e2e tests). */
+function isSecureOrLoopback(origin: string): boolean {
+  const url = new URL(origin);
+  return url.protocol === 'https:' || ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname);
+}
+
+const schema = z.object({
+  NODE_ENV: z.enum(nodeEnvs),
+  HOST: z.string().optional(),
+  PORT: port().optional(),
+  APP_ORIGIN: z.string().refine(isOrigin).optional(),
+  TRUST_PROXY_HOPS: z
+    .string()
+    .regex(/^[0-5]$/)
+    .transform(Number)
+    .optional(),
+  LOG_LEVEL: z.enum(logLevels).optional(),
+  STORAGE_DIR: z
+    .string()
+    .refine((path) => isAbsolute(path))
+    .optional(),
+  DB_HOST: z.string().optional(),
+  DB_PORT: port().optional(),
+  DB_NAME: z
+    .string()
+    .regex(/^[A-Za-z0-9_]{1,64}$/)
+    .optional(),
+  DB_USER: z
+    .string()
+    .regex(/^[A-Za-z0-9_]{1,80}$/)
+    .optional(),
+  DB_PASSWORD: z
+    .string()
+    .regex(/^\S{32,}$/)
+    .optional(),
+  COOKIE_SECRET: z
+    .string()
+    .regex(/^\S{32,}$/)
+    .optional(),
+});
+
+function port() {
+  return z
+    .string()
+    .regex(/^\d{1,5}$/)
+    .transform(Number)
+    .refine((value) => value >= 1 && value <= 65_535);
+}
+
+type Key = keyof z.input<typeof schema>;
+
+/** Static descriptions only: never include the value that was given. */
+const expected: Record<Key, string> = {
+  NODE_ENV: 'development, test or production',
+  HOST: 'a host name or IP address',
+  PORT: 'a whole number from 1 to 65535',
+  APP_ORIGIN: 'an origin like https://example.com, with no path',
+  TRUST_PROXY_HOPS: 'a whole number from 0 to 5',
+  LOG_LEVEL: logLevels.join(', '),
+  STORAGE_DIR: 'an absolute path',
+  DB_HOST: 'a host name or IP address',
+  DB_PORT: 'a whole number from 1 to 65535',
+  DB_NAME: 'letters, digits and underscores',
+  DB_USER: 'letters, digits and underscores',
+  DB_PASSWORD: 'at least 32 characters with no spaces (DB-2)',
+  COOKIE_SECRET: 'at least 32 random characters with no spaces',
+};
+
+const keys = Object.keys(expected) as Key[];
+
+/** Variables that must be set explicitly in production, because a wrong default there is unsafe. */
+const requiredInProduction: readonly Key[] = ['APP_ORIGIN', 'TRUST_PROXY_HOPS', 'STORAGE_DIR'];
+
+/** The app's database login: required everywhere except tests, which bring their own. */
+const databaseKeys: readonly Key[] = ['DB_NAME', 'DB_USER', 'DB_PASSWORD'];
+
+export function loadConfig(env: Readonly<Record<string, string | undefined>>): AppConfig {
+  // An empty or blank value counts as missing.
+  const given: Partial<Record<Key, string>> = {};
+  for (const key of keys) {
+    const value = env[key];
+    if (value !== undefined && value.trim() !== '') given[key] = value.trim();
+  }
+
+  const parsed = schema.safeParse(given);
+  if (!parsed.success) {
+    const problems = [...new Set(parsed.error.issues.map((issue) => String(issue.path[0])))]
+      .filter((key): key is Key => key in expected)
+      .map((key) =>
+        given[key] === undefined ? `missing ${key}` : `invalid ${key} (expected ${expected[key]})`,
+      );
+    throw new ConfigError(problems);
+  }
+
+  const values = parsed.data;
+  const problems: string[] = [];
+  if (values.NODE_ENV === 'production') {
+    for (const key of requiredInProduction) {
+      if (given[key] === undefined) problems.push(`missing ${key} (required in production)`);
+    }
+    if (values.APP_ORIGIN !== undefined && !isSecureOrLoopback(values.APP_ORIGIN)) {
+      problems.push('invalid APP_ORIGIN (must use https in production)');
+    }
+    if (values.LOG_LEVEL !== undefined && !quietLogLevels.has(values.LOG_LEVEL)) {
+      problems.push('invalid LOG_LEVEL (must be info or quieter in production, SEC-3)');
+    }
+  }
+  // Outside tests the database login is required. In tests it's all or nothing.
+  const databaseGiven = databaseKeys.filter((key) => given[key] !== undefined);
+  if (values.NODE_ENV !== 'test' || databaseGiven.length > 0) {
+    for (const key of databaseKeys) {
+      if (given[key] === undefined) problems.push(`missing ${key}`);
+    }
+  }
+  if (values.NODE_ENV !== 'test' && given.COOKIE_SECRET === undefined) {
+    problems.push('missing COOKIE_SECRET');
+  }
+  if (problems.length > 0) throw new ConfigError(problems);
+
+  const database =
+    values.DB_NAME !== undefined && values.DB_USER !== undefined && values.DB_PASSWORD !== undefined
+      ? {
+          host: values.DB_HOST ?? '127.0.0.1',
+          port: values.DB_PORT ?? 3306,
+          name: values.DB_NAME,
+          user: values.DB_USER,
+          password: values.DB_PASSWORD,
+        }
+      : undefined;
+
+  return {
+    nodeEnv: values.NODE_ENV,
+    host: values.HOST ?? '127.0.0.1',
+    port: values.PORT ?? 3000,
+    appOrigin:
+      values.APP_ORIGIN ??
+      // Development: the Vite dev server's own address, so the Origin check (SES-3) matches it.
+      (values.NODE_ENV === 'development' ? 'http://127.0.0.1:5173' : 'http://localhost:3000'),
+    trustProxyHops: values.TRUST_PROXY_HOPS ?? 0,
+    logLevel: values.LOG_LEVEL ?? 'info',
+    storageDir: values.STORAGE_DIR ?? resolve(projectRoot, 'storage'),
+    ...(database ? { database } : {}),
+    // Tests without a secret get a fresh random one, so nothing secret ever lives in test code.
+    cookieSecret: values.COOKIE_SECRET ?? randomBytes(32).toString('base64url'),
+  };
+}

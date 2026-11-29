@@ -1,0 +1,37 @@
+# Secrets (security_Rules.md SEC-1). Only .env.example is committed.
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+
+# Dependencies and build output
+node_modules/
+dist/
+coverage/
+*.tsbuildinfo
+
+# Runtime data: logs, uploaded files, backups and database dumps
+logs/
+*.log
+uploads/
+storage/
+backups/
+*.sql.gz
+*.dump
+
+# Test output
+playwright-report/
+test-results/
+
+# Local tool and editor files
+.claude/settings.local.json
+.impeccable/
+.vscode/*
+!.vscode/extensions.json
+.idea/
+.DS_Store
+Thumbs.db
+desktop.ini
