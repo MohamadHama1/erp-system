@@ -15,6 +15,7 @@
 
 @import './tokens.css';
 @import './shell.css';
+@import './public.css';
 
 /* Tailwind's dark: variant follows the `dark` class on <html> (SPEC-platform §8.4). */
 @custom-variant dark (&:where(.dark, .dark *));

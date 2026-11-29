@@ -656,3 +656,29 @@ The 7 open questions in app.md §16:
   - app.md §5 now says sign-up takes the workspace address; the postal address is part of the company profile.
   - T17 is ticked.
 - **Next:** T18, company sign-up. Each new package (`@node-rs/argon2`, `better-auth`, `nodemailer`, a QR code library, the password list) still needs the owner's approval and a licence check when its task adds it.
+
+### T18: company sign-up (built)
+- **Approved by the owner before building:**
+  - **Packages:** `@node-rs/argon2` 2.2.2 (MIT) and `nodemailer` 10.6.1 (MIT-0). Nodemailer moved forward from T21, because sign-up sends the first email.
+  - **The breached-password list:** SecLists' `xato-net-10-million-passwords-100000.txt` (MIT), downloaded into `data/` with its licence and SHA-256. A test fails if the file changes.
+  - **Scope:** T18 ends at "Your company is ready". Signing in comes with T19 and 2FA setup with T20.
+- **What's built:**
+  - **The page:** `/signup`, in all four languages.
+    - It checks the workspace address as it's typed: free, taken, a look-alike, the wrong format, or reserved.
+    - Errors show next to the right field.
+  - **The emails:** "Check your email", then a link that lasts 24 hours and works once (AUTH-7). Its token is in the link's `#fragment`, so it never reaches a server log.
+  - **Following the link** creates the company, the Owner (password hashed with Argon2id, AUTH-2) and their Owner membership in one transaction. The first person to confirm an address gets it.
+  - **Passwords (AUTH-3):** 12 to 128 characters, not on the breached list (also after removing trailing digits and symbols, so `Password1234!` is refused), and not built from the person's or company's details.
+  - **The same answer** whether or not the email already has an account (AUTH-5). An existing account gets a warning email instead of a link.
+  - **Free bot protection:** a hidden field, a 3-second minimum, 5 sign-ups an hour per IP, and the email check itself.
+  - **The tables** `users`, `accounts` (shaped for Better Auth), `companies`, `memberships` and `signup_requests`. Every column is classified in COMPLIANCE.md.
+  - **The browser's API client** (`lib/api.ts`), with the CSRF token and typed errors.
+- **Found and fixed on the way:**
+  - **The CSP:** in the production build, Zod's check for `new Function` set off a CSP violation. The browser build now runs Zod "jitless". The browser tests caught it; the dev server doesn't send the CSP.
+  - **`pnpm dev`:** the API server took the port meant for Vite when a tool set `PORT`. It's now always 3000, where Vite's proxy points.
+  - **Test cleanup:** the database test helpers now switch off foreign-key checks when they empty or drop tables, now that tables refer to each other.
+- **Tests:**
+  - **API tests:** 31 against the test database (every path and rule above).
+  - **Unit tests:** the address rules, passwords, tokens, emails, the API client and the config.
+  - **Browser tests:** sign-up to "ready" with the email read from Mailpit, and the Arabic form on a phone. CI now runs Mailpit 1.34.0, pinned by digest, for them.
+- **Next:** T18a, tenant isolation (the scoped data layer and the cross-company test sweep), then T19, sign-in with Better Auth (its package needs the owner's approval).

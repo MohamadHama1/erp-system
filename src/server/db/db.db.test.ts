@@ -60,7 +60,7 @@ const row = (bucket: string) => ({
 });
 
 describe('migrations', () => {
-  it('created the platform tables in the test database', async () => {
+  it('created the platform and identity tables in the test database', async () => {
     const connection = await mysql.createConnection({
       host: migrateLogin.host,
       port: migrateLogin.port,
@@ -76,7 +76,12 @@ describe('migrations', () => {
     // Sorted here: MariaDB's collation puts `_` after letters, JavaScript puts it before.
     expect(rows.map((r) => String(r.name)).sort()).toEqual([
       '__drizzle_migrations',
+      'accounts',
+      'companies',
+      'memberships',
       'rate_limit_counters',
+      'signup_requests',
+      'users',
     ]);
   });
 });

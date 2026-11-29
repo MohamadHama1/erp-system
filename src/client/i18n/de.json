@@ -101,5 +101,64 @@
       "demoData": "Fiktive Demodaten",
       "version": "Version"
     }
+  },
+  "identity": {
+    "signup": {
+      "title": "Unternehmen erstellen",
+      "intro": "Richten Sie einen Arbeitsbereich für Ihr Unternehmen ein. Sie werden der Inhaber und können danach Ihr Team einladen.",
+      "companyName": "Name des Unternehmens",
+      "workspace": "Adresse des Arbeitsbereichs",
+      "workspaceHint": "3–40 Kleinbuchstaben, Ziffern und Bindestriche. Sie kann später nicht geändert werden.",
+      "workspaceStatus": {
+        "checking": "Wird geprüft…",
+        "free": "Verfügbar",
+        "taken": "Bereits vergeben",
+        "look-alike": "Zu ähnlich wie ein bestehender Arbeitsbereich",
+        "format": "3–40 Kleinbuchstaben, Ziffern und einzelne Bindestriche, beginnend mit einem Buchstaben",
+        "reserved": "Diese Adresse ist reserviert"
+      },
+      "country": "Land",
+      "countryHint": "Legt Währung, Umsatzsteuer und Rechnungsregeln fest.",
+      "countries": {
+        "SE": "Schweden",
+        "DE": "Deutschland"
+      },
+      "name": "Ihr Name",
+      "email": "Ihre E-Mail-Adresse",
+      "password": "Passwort",
+      "passwordHint": "Mindestens 12 Zeichen. Vermeiden Sie gängige Passwörter und Ihren eigenen oder den Namen Ihres Unternehmens.",
+      "passwordProblem": {
+        "too-short": "Verwenden Sie mindestens 12 Zeichen.",
+        "too-long": "Verwenden Sie höchstens 128 Zeichen.",
+        "breached": "Dieses Passwort steht auf Listen geleakter Passwörter. Wählen Sie ein anderes.",
+        "personal": "Bauen Sie das Passwort nicht aus Ihrem Namen, Ihrer E-Mail-Adresse oder Ihrem Unternehmen."
+      },
+      "honeypot": "Dieses Feld leer lassen",
+      "submit": "Unternehmen erstellen",
+      "submitting": "Wird gesendet…",
+      "required": "Bitte füllen Sie dieses Feld aus.",
+      "invalidEmail": "Geben Sie eine gültige E-Mail-Adresse ein.",
+      "formExpired": "Das Formular war zu lange geöffnet. Laden Sie die Seite neu und versuchen Sie es erneut.",
+      "rateLimited": "Zu viele Versuche aus diesem Netzwerk. Versuchen Sie es später erneut.",
+      "failed": "Etwas ist schiefgelaufen. Versuchen Sie es erneut.",
+      "checkEmailTitle": "Prüfen Sie Ihre E-Mails",
+      "checkEmailBody": "Wir haben eine E-Mail an {{email}} gesendet. Öffnen Sie den Link darin, um Ihr Unternehmen zu erstellen. Der Link funktioniert einmal und ist 24 Stunden gültig.",
+      "useAnotherEmail": "Andere E-Mail-Adresse verwenden"
+    },
+    "verify": {
+      "title": "E-Mail-Adresse wird bestätigt",
+      "working": "Ihr Unternehmen wird erstellt…",
+      "readyTitle": "Ihr Unternehmen ist bereit",
+      "readyBody": "{{workspace}} wurde erstellt. Die Adresse lautet {{url}}.",
+      "readyNext": "Als Nächstes folgen die Anmeldung und die Einrichtung der Zwei-Faktor-Authentifizierung.",
+      "invalidTitle": "Dieser Link funktioniert nicht",
+      "invalidBody": "Er ist abgelaufen oder wurde bereits verwendet. Fangen Sie neu an, um einen neuen Link zu erhalten.",
+      "takenTitle": "Die Adresse wurde vergeben",
+      "takenBody": "Jemand anderes hat dieselbe Adresse zuerst bestätigt. Fangen Sie neu an und wählen Sie eine andere.",
+      "missingBody": "Hier gibt es keinen Link zu bestätigen. Öffnen Sie den Link aus Ihrer E-Mail.",
+      "failedBody": "Etwas ist schiefgelaufen. Versuchen Sie es gleich noch einmal.",
+      "startAgain": "Neu anfangen",
+      "retry": "Erneut versuchen"
+    }
   }
 }

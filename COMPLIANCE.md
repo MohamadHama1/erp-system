@@ -4,7 +4,7 @@ This file is the evidence side of [security_Rules.md](security_Rules.md). It lis
 
 Update it in the same change as any schema change. A schema change isn't done until every new column is listed here.
 
-**Last updated:** 2026-11-28 (T07)
+**Last updated:** 2026-11-29 (T18: the identity tables)
 
 ---
 
@@ -23,6 +23,23 @@ Update it in the same change as any schema change. A schema change isn't done un
 | `rate_limit_counters` | `hits` | Non-personal | Requests counted in the window | Same row |
 | `rate_limit_counters` | `expires_at` | Non-personal | When the row may be deleted | Same row |
 | `__drizzle_migrations` | `id`, `hash`, `created_at` | Non-personal | Which migrations have run (managed by Drizzle) | Kept for the life of the database |
+| `users` | `id` | Personal (an identifier) | Links a person's account, memberships and sessions | As long as the account exists |
+| `users` | `name` | Personal | Shown to colleagues and in emails | As long as the account exists |
+| `users` | `email` | Personal | Signing in, and every email the app sends. Stored lowercased; unique | As long as the account exists |
+| `users` | `email_verified` | Personal | Whether they followed a link sent to the address | Same row |
+| `users` | `image` | Personal | A profile picture. Not used in V1 (always empty) | Same row |
+| `users` | `created_at`, `updated_at` | Personal | When the account was made and last changed | Same row |
+| `accounts` | `password` | **Credential**: an Argon2id hash (AUTH-2), never shown, logged or exported | Checking the password at sign-in | As long as the account exists |
+| `accounts` | `id`, `account_id`, `provider_id`, `user_id`, `created_at`, `updated_at` | Personal (identifiers) | Which sign-in method belongs to whom | Same row |
+| `accounts` | `access_token`, `refresh_token`, `id_token`, `scope`, `*_expires_at` | Credential | For sign-in through another provider. **Not used in V1** (always empty) | Same row |
+| `companies` | `id`, `slug`, `slug_skeleton`, `name`, `country`, `created_at` | Non-personal for a company. A sole trader's company name can be their own name, so it's treated as personal. | The workspace and its address | As long as the company exists |
+| `memberships` | all columns | Personal | Who belongs to which company, with which role and status | Until the `privacy` module deletes the person (T28) |
+| `signup_requests` | `email`, `owner_name`, `company_name`, `slug`, `country`, `language` | Personal | A sign-up waiting for its email to be confirmed | 24 hours: replaced by a new request, used up by the link, or cleared once expired |
+| `signup_requests` | `password_hash` | **Credential**: already Argon2id-hashed (AUTH-2) | Becomes the account's password when the link is followed | Same row |
+| `signup_requests` | `token_hash` | Credential: the SHA-256 hash of the link's token. The token itself is never stored (AUTH-7) | Matching the link when it's followed | Same row |
+| `signup_requests` | `id`, `expires_at`, `created_at` | Non-personal | Housekeeping | Same row |
+
+The breached-password list in `data/` isn't personal data about our users: it's a public list of common passwords, used only to refuse them (AUTH-3, `data/README.md`).
 
 ---
 
@@ -34,6 +51,9 @@ Every business table has `company_id`. These are the only exceptions:
 |---|---|
 | `rate_limit_counters` | Limits apply before anyone has logged in or is known to belong to a company |
 | `__drizzle_migrations` | The migration history belongs to the database, not to a company |
+| `companies` | It **is** the tenant: every other company-owned row points to it (TEN-1) |
+| `users`, `accounts` | A person can belong to several companies (SPEC-identity §2), so their account isn't owned by one. What they can reach in a company comes from `memberships`, which has `company_id`. |
+| `signup_requests` | No company exists yet: it's created when the link is followed |
 
 ---
 

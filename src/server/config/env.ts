@@ -36,6 +36,18 @@ export interface AppConfig {
    * (see security/keys.ts), so this value is never used directly. Required outside tests.
    */
   cookieSecret: string;
+  /**
+   * Outgoing email (SPEC-identity §9): an SMTP server and the sender. Required in production,
+   * Mailpit on this machine in development. Tests without it inject their own mailer.
+   */
+  mail?: MailConfig;
+}
+
+export interface MailConfig {
+  /** smtp:// or smtps://, with the login in the URL when the server needs one. A secret. */
+  smtpUrl: string;
+  /** The From header, e.g. `ERP System <no-reply@example.com>`. */
+  from: string;
 }
 
 export interface DatabaseConfig {
@@ -64,6 +76,18 @@ function isOrigin(value: string): boolean {
     return false;
   }
 }
+
+function isSmtpUrl(value: string): boolean {
+  try {
+    const url = new URL(value);
+    return (url.protocol === 'smtp:' || url.protocol === 'smtps:') && url.hostname !== '';
+  } catch {
+    return false;
+  }
+}
+
+/** An address, alone or with a display name. No line breaks, so no header can be added (INP-1). */
+const mailFromPattern = /^(?:[^<>\r\n@]{1,100} <[^\s<>@]+@[^\s<>@]+>|[^\s<>@]+@[^\s<>@]+)$/;
 
 /** https, or plain http on a loopback address (local production builds, e2e tests). */
 function isSecureOrLoopback(origin: string): boolean {
@@ -104,6 +128,8 @@ const schema = z.object({
     .string()
     .regex(/^\S{32,}$/)
     .optional(),
+  SMTP_URL: z.string().refine(isSmtpUrl).optional(),
+  MAIL_FROM: z.string().max(200).regex(mailFromPattern).optional(),
 });
 
 function port() {
@@ -131,12 +157,20 @@ const expected: Record<Key, string> = {
   DB_USER: 'letters, digits and underscores',
   DB_PASSWORD: 'at least 32 characters with no spaces (DB-2)',
   COOKIE_SECRET: 'at least 32 random characters with no spaces',
+  SMTP_URL: 'an smtp:// or smtps:// URL',
+  MAIL_FROM: 'an email address, optionally as "Name <address>"',
 };
 
 const keys = Object.keys(expected) as Key[];
 
 /** Variables that must be set explicitly in production, because a wrong default there is unsafe. */
-const requiredInProduction: readonly Key[] = ['APP_ORIGIN', 'TRUST_PROXY_HOPS', 'STORAGE_DIR'];
+const requiredInProduction: readonly Key[] = [
+  'APP_ORIGIN',
+  'TRUST_PROXY_HOPS',
+  'STORAGE_DIR',
+  'SMTP_URL',
+  'MAIL_FROM',
+];
 
 /** The app's database login: required everywhere except tests, which bring their own. */
 const databaseKeys: readonly Key[] = ['DB_NAME', 'DB_USER', 'DB_PASSWORD'];
@@ -195,6 +229,15 @@ export function loadConfig(env: Readonly<Record<string, string | undefined>>): A
         }
       : undefined;
 
+  // Development falls back to Mailpit on this machine. Tests only get mail settings they're given.
+  const mail =
+    values.SMTP_URL !== undefined || values.NODE_ENV === 'development'
+      ? {
+          smtpUrl: values.SMTP_URL ?? 'smtp://127.0.0.1:1025',
+          from: values.MAIL_FROM ?? 'ERP System <no-reply@erp.localhost>',
+        }
+      : undefined;
+
   return {
     nodeEnv: values.NODE_ENV,
     host: values.HOST ?? '127.0.0.1',
@@ -207,6 +250,7 @@ export function loadConfig(env: Readonly<Record<string, string | undefined>>): A
     logLevel: values.LOG_LEVEL ?? 'info',
     storageDir: values.STORAGE_DIR ?? resolve(projectRoot, 'storage'),
     ...(database ? { database } : {}),
+    ...(mail ? { mail } : {}),
     // Tests without a secret get a fresh random one, so nothing secret ever lives in test code.
     cookieSecret: values.COOKIE_SECRET ?? randomBytes(32).toString('base64url'),
   };

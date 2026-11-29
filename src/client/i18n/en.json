@@ -101,5 +101,64 @@
       "demoData": "Fictional demo data",
       "version": "Version"
     }
+  },
+  "identity": {
+    "signup": {
+      "title": "Create your company",
+      "intro": "Set up a workspace for your company. You'll be its Owner and can invite your team afterwards.",
+      "companyName": "Company name",
+      "workspace": "Workspace address",
+      "workspaceHint": "3–40 lowercase letters, digits and hyphens. It can't be changed later.",
+      "workspaceStatus": {
+        "checking": "Checking…",
+        "free": "Available",
+        "taken": "Already taken",
+        "look-alike": "Too similar to an existing workspace",
+        "format": "Use 3–40 lowercase letters, digits and single hyphens, starting with a letter",
+        "reserved": "This address is reserved"
+      },
+      "country": "Country",
+      "countryHint": "Sets the currency, VAT and invoice rules.",
+      "countries": {
+        "SE": "Sweden",
+        "DE": "Germany"
+      },
+      "name": "Your name",
+      "email": "Your email",
+      "password": "Password",
+      "passwordHint": "At least 12 characters. Avoid common passwords and your own or your company's name.",
+      "passwordProblem": {
+        "too-short": "Use at least 12 characters.",
+        "too-long": "Use at most 128 characters.",
+        "breached": "This password appears in lists of leaked passwords. Choose another one.",
+        "personal": "Don't build the password from your name, email or company."
+      },
+      "honeypot": "Leave this field empty",
+      "submit": "Create company",
+      "submitting": "Sending…",
+      "required": "Fill in this field.",
+      "invalidEmail": "Enter a valid email address.",
+      "formExpired": "This form was open for too long. Reload the page and try again.",
+      "rateLimited": "Too many attempts from this network. Try again later.",
+      "failed": "Something went wrong. Try again.",
+      "checkEmailTitle": "Check your email",
+      "checkEmailBody": "We've sent an email to {{email}}. Open the link in it to create your company. The link works once and expires in 24 hours.",
+      "useAnotherEmail": "Use a different email"
+    },
+    "verify": {
+      "title": "Confirming your email",
+      "working": "Creating your company…",
+      "readyTitle": "Your company is ready",
+      "readyBody": "{{workspace}} has been created. Its address is {{url}}.",
+      "readyNext": "Signing in and setting up two-factor authentication come next.",
+      "invalidTitle": "This link doesn't work",
+      "invalidBody": "It has expired or was already used. Start again to get a new link.",
+      "takenTitle": "That workspace address was taken",
+      "takenBody": "Someone else confirmed the same address first. Start again and choose another one.",
+      "missingBody": "There's no link to confirm here. Open the link from your email.",
+      "failedBody": "Something went wrong. Try again in a moment.",
+      "startAgain": "Start again",
+      "retry": "Try again"
+    }
   }
 }

@@ -154,15 +154,15 @@ The identity tables, all in Drizzle with migrations. Better Auth's tables are ge
 **Route:** `/signup`, with `POST /api/signup` to start and `POST /api/signup/verify` to finish.
 
 1. **The form:** company name, workspace address, country (SE/DE), the Owner's name, email and password.
-   - The address is checked as it's typed, by `GET /api/workspaces/available?slug=`.
-   - That check is rate limited, and answers only "free", "taken" or "not allowed".
+   - The address is checked as it's typed, by `GET /api/workspaces/available?address=`.
+   - That check is rate limited, and answers only whether the address is free, taken, too like an existing one, or against the rules.
 2. **The answer is always "Check your email".**
    - **New email:** a sign-up request is stored with the password already hashed, and a verification link goes out. It lasts 24 hours and works once (AUTH-7).
    - **Email that already has an account:** nothing is stored. That person gets an email saying an account already exists, with links to sign in and to reset the password.
    - **Either way,** the response and its timing are the same (AUTH-5).
 3. **Following the link:**
    - The address is checked again (first to verify wins), then the company, the user, their password and an Owner membership are created in one transaction.
-   - The Owner is signed in to the new workspace and sent straight to 2FA setup.
+   - The Owner is signed in to the new workspace and sent straight to 2FA setup (from T19 and T20; see "As built in T18").
 4. **Bot protection, free:**
    - a hidden honeypot field
    - a minimum time to fill the form
@@ -170,6 +170,40 @@ The identity tables, all in Drizzle with migrations. Better Auth's tables are ge
    - the email verification itself
 
    There's no CAPTCHA service (Open question 4).
+
+### As built in T18
+
+- **Scope (owner's decision, 2026-11-29):** T18 ends at "Your company is ready" after the link is followed. Signing the new Owner in comes with T19, and 2FA setup with T20.
+- **Packages** (owner-approved, licences checked): `@node-rs/argon2` 2.2.2 (MIT) and `nodemailer` 10.6.1 (MIT-0, with its own types). Nodemailer moved forward from T21, because sign-up sends the first email.
+- **Routes:**
+
+  | Route | Does | Limit |
+  |---|---|---|
+  | `GET /api/signup/form` | Hands out the form timer: the time, signed with HMAC | general |
+  | `GET /api/workspaces/available?address=` | Answers `free`, `taken`, `look-alike`, `format` or `reserved` | 30 a minute per IP |
+  | `POST /api/signup` | Always `202 { status: 'check-email' }`, or 422 with field codes for the workspace address and the password | 5 an hour per IP |
+  | `POST /api/signup/verify` | `201 { workspace }`, `410 LINK_INVALID` or `409 WORKSPACE_TAKEN` | 10 per 15 minutes per IP |
+
+- **The workspace-address rules** (`src/shared/identity/workspace-address.ts`) are shared with the form.
+  - Reserved words include the app's paths and future subdomains.
+  - Look-alikes are compared by "skeleton": 0→o, 1 and i→l, 5→s, rn→m, no hyphens.
+- **Bot checks:**
+  - A filled-in honeypot, a form sent within 3 seconds, or a forged timer gets the normal 202, but nothing is stored or sent, and `signup_blocked` is logged.
+  - A form older than 2 hours asks for a reload.
+- **AUTH-5:** both paths hash the password with Argon2id and hand one email to the mailer without waiting for it, so neither the answer nor its timing shows whether the email has an account.
+- **Passwords** (AUTH-3) are refused when they're:
+  - shorter than 12 or longer than 128 characters
+  - on the breached list (`data/breached-passwords.txt`, SecLists, MIT), including after their trailing digits and symbols are removed
+  - built from the person's name, email, company name or workspace address
+- **Verification links:** the token is in the link's `#fragment`. Browsers never send that to a server, and the page removes it from the address bar at once.
+- **Tables:** `users`, `accounts` (Better Auth's core fields), `companies`, `memberships` and `signup_requests` (migration `0001_identity_signup`).
+- **Tests:**
+  - API tests against the test database, for every path above
+  - browser tests: the whole flow with the email read from Mailpit, and the Arabic form on a phone
+- **Mailpit:**
+  - Playwright starts it on ports 1125 and 8125.
+  - CI runs Mailpit 1.34.0, pinned by digest.
+  - Development uses Mailpit on 1025 and 8025.
 
 ## 7. Sign-in and sessions (T19)
 

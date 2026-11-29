@@ -17,6 +17,8 @@ const production = {
   APP_ORIGIN: 'https://erp.example.com',
   TRUST_PROXY_HOPS: '1',
   STORAGE_DIR: '/home/app/erp-storage',
+  SMTP_URL: `smtps://mailer:${placeholderPassword}@smtp.example.com:465`,
+  MAIL_FROM: 'ERP System <no-reply@erp.example.com>',
   ...database,
 };
 
@@ -55,6 +57,31 @@ describe('loadConfig', () => {
     expect(loadConfig({ NODE_ENV: 'test' }).appOrigin).toBe('http://localhost:3000');
   });
 
+  describe('mail', () => {
+    it('is read in production, and its URL is kept as a secret value', () => {
+      expect(loadConfig(production).mail).toEqual({
+        smtpUrl: production.SMTP_URL,
+        from: 'ERP System <no-reply@erp.example.com>',
+      });
+    });
+
+    it('defaults to Mailpit on this machine in development, and is left out in tests', () => {
+      expect(loadConfig({ NODE_ENV: 'development', ...database }).mail).toEqual({
+        smtpUrl: 'smtp://127.0.0.1:1025',
+        from: 'ERP System <no-reply@erp.localhost>',
+      });
+      expect(loadConfig({ NODE_ENV: 'test' }).mail).toBeUndefined();
+    });
+
+    it.each([
+      ['an http URL', { SMTP_URL: 'http://smtp.example.com' }, 'invalid SMTP_URL'],
+      ['a From with a line break', { MAIL_FROM: 'a@b.se\r\nBcc: x@y.se' }, 'invalid MAIL_FROM'],
+      ['a From without an address', { MAIL_FROM: 'ERP System' }, 'invalid MAIL_FROM'],
+    ])('refuses %s', (_, overrides, problem) => {
+      expect(problemsOf({ ...production, ...overrides })[0]).toMatch(new RegExp(`^${problem}`));
+    });
+  });
+
   it('requires NODE_ENV', () => {
     expect(problemsOf({})).toEqual(['missing NODE_ENV']);
   });
@@ -64,6 +91,8 @@ describe('loadConfig', () => {
       'missing APP_ORIGIN (required in production)',
       'missing TRUST_PROXY_HOPS (required in production)',
       'missing STORAGE_DIR (required in production)',
+      'missing SMTP_URL (required in production)',
+      'missing MAIL_FROM (required in production)',
       'missing DB_NAME',
       'missing DB_USER',
       'missing DB_PASSWORD',
