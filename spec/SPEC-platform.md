@@ -520,6 +520,32 @@ GitHub Actions runs on every push and pull request.
 - **Spoofing and repudiation:** only owner-approved moves of `production` deploy. `main` and `production` require CI to pass, and the history shows who moved what.
 - **Rules touched:** DEP-1, DEP-2, DEP-3, GIT-1, SEC-1, REV-2.
 
+### As built in T11
+- **Repository:** https://github.com/MohamadHama1/erp-system, public, with no licence (owner's choice). It was created with the GitHub CLI, which the owner installed and signed in to.
+- **Workflow** (`.github/workflows/ci.yml`): one job, **CI**, running the steps above.
+  - **Pinned actions:** `actions/checkout` v7.0.1, `pnpm/action-setup` v6.1.1, `actions/setup-node` v7.1.0 and `actions/upload-artifact` v7.0.2, all to full commit SHAs.
+  - **gitleaks:** 8.30.1, checked against its SHA-256.
+  - **MariaDB:** 11.8, pinned by digest. It runs on the runner's network, bound to `127.0.0.1`. Through Docker's port mapping, logins arrived from `172.17.0.1` and the least-privilege users, created for localhost only, were refused, which CI caught on its first run.
+  - **`pnpm setup:local`** creates the databases, the users and `.env`, as on a developer machine, using a root option file written for the run.
+  - **On failure:** the Playwright report and screenshots are kept for 7 days.
+- **New tools:**
+  - `knip` 6.49.0 (ISC), with `knip.json` (`ignoreExportsUsedInFile`)
+  - `scripts/check-bundle-secrets.ts` (`pnpm check:bundle`, with tests), which names secret variables and files, never the values
+- **Dependabot:**
+  - Weekly npm and Actions updates, after a 1-day cooldown.
+  - Major versions of `@types/node` are ignored, because they follow the Node.js version the app runs on (24).
+  - Dependabot alerts and security updates are on.
+- **Branch ruleset "Protect main and production"** (active, no bypass, including for admins):
+  - no deletion and no force pushes
+  - changes by pull request only
+  - the **CI** check from GitHub Actions (app 15368) must pass on an up-to-date branch
+- **Secret scanning and push protection:** on, since GitHub enables both for public repositories.
+- **Proof:**
+  - PR #4 added a failing test. CI failed, GitHub showed it **BLOCKED**, and it was closed unmerged.
+  - PR #3 passed CI and was merged.
+- **Found by CI:** reopening a menu during its 100 ms closing animation broke the new menu, because Radix returned focus to the button when the old menu left. Fixed in #3: menus now close at once, with a regression test.
+- **Hostinger:** connecting a branch through the connector (`hosting_deploy`) deploys it at once and on every push afterwards. So the link to `production` is made at the first real deploy, after the production database and `COOKIE_SECRET` exist.
+
 ---
 
 ## 10. Hosting and deploy (T05, T11)
