@@ -1,0 +1,287 @@
+# Spec: jurisdiction — V1
+
+- **Module:** `jurisdiction` (app.md §4). Tasks T12–T16 in `tasks/todo.md`.
+- **Status:** approved by the owner on 2026-11-29, with the recommendations for Open questions 1–3.
+- **Sources checked:** 2026-11-29. Every value below links to its official source.
+
+## 1. Objective
+
+One place holds every rule that differs between Sweden and Germany. The rest of the app asks this module and never checks the country itself (CLAUDE.md).
+
+**What it covers:**
+- currency and time zone
+- VAT rates and VAT calculation
+- the small-business VAT exemption and its invoice note
+- validators for company IDs, VAT numbers and bank details
+- public holidays
+- required invoice fields
+- minimum annual leave
+- record retention periods
+- which legal pages a company's site needs
+
+**What it is:**
+- Pure TypeScript functions in `src/shared/jurisdiction/`, used by the server and, for previews, by the browser.
+- No database, no network and no clock. A function that depends on a date takes it as a parameter.
+- 100% branch coverage (app.md §5).
+
+**Not legal advice.** The app isn't certified accounting software (app.md §2). The module encodes the rules below as published on the date checked, and §9 says how they're kept current.
+
+## 2. The interface
+
+Every country pack implements one interface, so adding a country means adding one pack.
+
+```ts
+type CountryCode = 'SE' | 'DE';
+
+interface Jurisdiction {
+  code: CountryCode;
+  currency: { code: 'SEK' | 'EUR'; minorUnits: 2 };
+  timeZone: 'Europe/Stockholm' | 'Europe/Berlin';
+  vat: {
+    rates(on: IsoDate): VatRate[]; // rates in force on that date
+    smallBusinessExemption: Dated<SmallBusinessExemption>[];
+  };
+  validators: Validators; // §5
+  holidays(year: number, options: HolidayOptions): Holiday[]; // §6
+  invoiceRules: InvoiceRules; // §7
+  minimumLeaveDays(workdaysPerWeek: number): number; // §8
+  retentionYears: Record<RecordType, number>; // §8
+  legalPages: LegalPage[]; // §8
+}
+
+function getJurisdiction(code: CountryCode): Jurisdiction; // an unknown code is a type error
+```
+
+**Dated values.** Anything the law can change carries its validity and its source:
+
+```ts
+interface Dated<T> {
+  value: T;
+  validFrom: IsoDate; // inclusive
+  validTo?: IsoDate; // inclusive; missing = until further notice
+  source: { title: string; url: string; checked: IsoDate };
+}
+```
+
+Sweden's temporary food VAT (§3) is why: a rate can apply only between two dates, and an invoice dated outside them must not get it.
+
+## 3. Values per country
+
+| | Sweden | Germany |
+|---|---|---|
+| **Currency** | SEK, 2 decimals (ISO 4217) | EUR, 2 decimals (ISO 4217) |
+| **Time zone** | `Europe/Stockholm` ([IANA time zone database](https://www.iana.org/time-zones)) | `Europe/Berlin` (IANA) |
+| **VAT rates** | 25%, 12%, 6%, and 0% for exempt sales. Food is temporarily **6% instead of 12%**, from 2026-04-01 to 2027-12-31; restaurant meals stay 12%. [Skatteverket: momssatser](https://www.skatteverket.se/foretag/moms/saljavarorochtjanster/momssatserochundantagfranmoms.4.58d555751259e4d66168000409.html), [Skatteverket: livsmedelsmomsen sänks](https://www.skatteverket.se/omoss/pressochmedia/nyheter/2026/nyheter/livsmedelsmomsensankstill6procent.5.70685bee19c85dd5dd0a3f.html) | 19%, 7%, and 0% for exempt sales. [§ 12 UStG](https://www.gesetze-im-internet.de/ustg_1980/__12.html) |
+| **Small-business exemption** | **Momsbefrielse.** Turnover of at most **SEK 120,000** a year, and not above it in either of the two previous years. Raised from SEK 80,000 on 2025-01-01. It's voluntary. [Skatteverket: momsbefrielse](https://www.skatteverket.se/momsbefrielse), [Skatteverket: höjd omsättningsgräns](https://www.skatteverket.se/omoss/pressochmedia/nyheter/2024/nyheter/hojdomsattningsgransformoms.5.262c54c219391f2e9633e61.html) | **Kleinunternehmer.** Previous-year turnover of at most **€25,000** and current-year turnover of at most **€100,000** (from 2025-01-01). The exemption ends with the sale that crosses €100,000. [§ 19 UStG](https://www.gesetze-im-internet.de/ustg_1980/__19.html), [BMF-Schreiben 18.03.2025](https://www.bundesfinanzministerium.de/Content/DE/Downloads/BMF_Schreiben/Steuerarten/Umsatzsteuer/Umsatzsteuer-Anwendungserlass/2025-03-18-sonderregelung-kleinunternehmer.pdf?__blob=publicationFile) |
+| **Company IDs** | Organisationsnummer: 10 digits, the 3rd at least 2, ending in a check digit ([Skatteverket: field documentation](https://www.skatteverket.se/download/18.1927c51b15e7ee438721ff0/1506342397217/atagande_20170921.pdf)). Momsregistreringsnummer: `SE` + 12 digits, the organisationsnummer + `01` ([BZSt: EU VAT-ID formats](https://www.bzst.de/SharedDocs/Downloads/DE/Merkblaetter/ust_idnr_aufbau.pdf?__blob=publicationFile&v=8)). F-skatt status ([Skatteverket: F-skatt](https://www.skatteverket.se/foretag/drivaforetag/startaochregistrera/fochfaskatt.4.58d555751259e4d661680006355.html)). | Steuernummer (from the Finanzamt). USt-IdNr. (`DE` + 9 digits, from the BZSt). [BZSt: Aufbau der USt-IdNr.](https://www.bzst.de/SharedDocs/Downloads/DE/Merkblaetter/ust_idnr_aufbau.pdf?__blob=publicationFile&v=8) |
+| **Payment details** | Bankgiro: 7–8 digits, modulus-10 check digit ([Bankgirot](https://www.bankgirot.se/globalassets/dokument/anvandarmanualer/10-modul.pdf)). Plusgiro. IBAN: 24 characters ([SWIFT IBAN registry](https://www.swift.com/sites/default/files/files/IBAN_Registry.pdf)). | IBAN: 22 characters ([SWIFT IBAN registry](https://www.swift.com/sites/default/files/files/IBAN_Registry.pdf)). BIC (ISO 9362). |
+| **Invoice law** | [Mervärdesskattelag (2023:200)](https://www.riksdagen.se/sv/dokument-och-lagar/dokument/svensk-forfattningssamling/mervardesskattelag-2023200_sfs-2023-200/), 17 kap. 24 § | [§ 14 Abs. 4 UStG](https://www.gesetze-im-internet.de/ustg_1980/__14.html), [§ 33](https://www.gesetze-im-internet.de/ustdv_1980/__33.html) and [§ 34a UStDV](https://www.gesetze-im-internet.de/ustdv_1980/__34a.html) |
+| **Bookkeeping rules** | [Bokföringslagen (1999:1078)](https://data.riksdagen.se/dokument/sfs-1999-1078.html) | GoBD, [§ 147 AO](https://www.gesetze-im-internet.de/ao_1977/__147.html) |
+| **Record retention** | 7 years after the end of the calendar year in which the financial year ended (BFL 7 kap. 2 §). [BFN: arkivering](https://www.bfn.se/fragor-och-svar/arkivering/) | 10 years for books and annual accounts, **8 years for receipts and invoices** (Buchungsbelege), 6 years for business letters and other records (§ 147 Abs. 3 AO) |
+| **Public holidays** | National days in [Lag (1989:253) om allmänna helgdagar](https://www.riksdagen.se/sv/dokument-och-lagar/dokument/svensk-forfattningssamling/lag-1989253-om-allmanna-helgdagar_sfs-1989-253/), plus the de-facto days off (§6) | Per federal state. Only German Unity Day is federal law; 9 days apply in every state through the state laws. [BMI: Feiertage](https://www.bmi.bund.de/DE/themen/verfassung/staatliche-symbole/nationale-feiertage/nationale-feiertage-node.html) |
+| **Minimum annual leave** | 25 days ([Semesterlag (1977:480) 4 §](https://www.riksdagen.se/sv/dokument-och-lagar/dokument/svensk-forfattningssamling/semesterlag-1977480_sfs-1977-480/)) | 24 working days on a 6-day week ([§ 3 BUrlG](https://www.gesetze-im-internet.de/burlg/__3.html)), which is 20 days on a 5-day week |
+| **Legal pages** | Privacy notice (*integritetspolicy*), required by GDPR Art. 13 | Privacy notice (*Datenschutzerklärung*, GDPR Art. 13) and *Impressum* ([§ 5 DDG](https://www.gesetze-im-internet.de/ddg/__5.html), which replaced § 5 TMG in 2024) |
+
+## 4. Money and VAT
+
+**Money:**
+- Amounts are integers in minor units (öre, cents) with a currency code, never floats (plan.md decision 4).
+- VAT rates are integers in basis points: 25% is `2500`.
+- Quantities are integers in thousandths, so 7.5 hours is `7500`.
+- Every result is checked with `Number.isSafeInteger`. An overflow throws instead of rounding silently.
+
+**Rounding:** half away from zero, to the currency's minor unit. For positive amounts this is the usual "half-up". Away from zero means a cancellation invoice (negative amounts) mirrors the original to the öre or cent.
+
+**Totals (INP-4).** The server always calculates them. The browser may run the same code for a live preview, but the server's result is the one stored.
+1. **Line net** = quantity × unit price, rounded.
+2. **Net per rate** = the sum of the line nets with that rate.
+3. **VAT per rate** = net per rate × rate, rounded once per rate (app.md §5).
+4. **Total** = all nets + all VAT.
+
+This matches what both laws require the invoice to show: the taxable amount and the tax per rate (ML 17 kap. 24 §, § 14 Abs. 4 Nr. 7–8 UStG). Neither law prescribes a rounding method, so this is the app's policy.
+
+**Worked examples** (these become test cases in T13):
+
+| Country | Lines | Net per rate | VAT per rate | Total |
+|---|---|---|---|---|
+| SE | 7.5 h × 1,100.00 at 25%; 2 × 199.00 at 6% | 8,250.00 at 25%; 398.00 at 6% | 2,062.50; 23.88 | **SEK 10,734.38** |
+| DE | 12 h × 95.00 at 19%; 1 × 24.90 at 7% | 1,140.00 at 19%; 24.90 at 7% | 216.60; 1.74 (from 1.743) | **€1,383.24** |
+| DE, Kleinunternehmer | 12 h × 95.00 | 1,140.00, exempt | none, plus the § 19 note | **€1,140.00** |
+| Rounding | 1 × 0.50 at 25% | 0.50 | 0.13 (from 0.125, half away from zero) | 0.63 |
+| Cancellation | the SE example, negated | −8,250.00; −398.00 | −2,062.50; −23.88 | **SEK −10,734.38** |
+
+**Small-business exemption:** a company setting that the Owner declares; the app can't know the company's whole turnover.
+- While it's on, every rate is replaced by "exempt", and the invoice carries the country's note (§7).
+- The app warns, but doesn't block, when the company's invoiced total this year passes the threshold in force.
+
+## 5. Validators (T14)
+
+Each validator returns `{ ok: true, normalized }` or `{ ok: false, reason }`, never throws, and never echoes the input in the reason.
+
+| Validator | Rule | Source |
+|---|---|---|
+| **Organisationsnummer** | 10 digits, with an optional hyphen after the 6th. The 3rd digit is 2 or more for legal entities. Luhn check digit. | Skatteverket's field documentation (the 3rd digit is at least 2; the last is a check digit) |
+| **Swedish VAT number** | `SE` + a valid 10-digit organisationsnummer + `01` (14 characters) | Skatteverket |
+| **USt-IdNr.** | `DE` + 9 digits. **Format only:** the BZSt publishes the format but not the check-digit method, so none is applied (app.md §5 says "format check"). | [BZSt](https://www.bzst.de/SharedDocs/Downloads/DE/Merkblaetter/ust_idnr_aufbau.pdf?__blob=publicationFile&v=8) |
+| **Steuernummer** | Digits with the usual separators, 10–13 digits. **Format only:** the check differs by state. | [BZSt: Aufbau Steuernummer im Bundesschema](https://www.bzst.de/SharedDocs/Downloads/DE/WIdNr/AufbauSteuernummerBundesschema.pdf?__blob=publicationFile&v=3) |
+| **IBAN** | ISO 13616: the country's fixed length (SE 24, DE 22) and the mod-97 checksum. Any IBAN country is accepted; lengths come from a table. | [SWIFT IBAN registry](https://www.swift.com/sites/default/files/files/IBAN_Registry.pdf) |
+| **BIC** | ISO 9362: 8 or 11 characters, in the standard pattern | ISO 9362 |
+| **Bankgiro** | 7 or 8 digits, with an optional hyphen. Modulus-10 check digit, weighted 2-1 from the right. | [Bankgirot: beräkning av kontrollsiffra](https://www.bankgirot.se/globalassets/dokument/anvandarmanualer/10-modul.pdf) (examples 991-2346 and 5555-5551) |
+| **Plusgiro** | Stored as given, with no check in V1, because no official check-digit spec was found | none |
+
+**Personal data:** a Swedish sole trader's organisationsnummer is their personnummer, which is personal data. The demo only ever holds fictional numbers (app.md §2), and COMPLIANCE.md records the field as personal (Open question 1).
+
+## 6. Public holidays (T15)
+
+`holidays(year, options)` returns dated, named days off for any year. Easter-based days are calculated (the Gregorian computus), never hardcoded.
+
+**Sweden** ([Lag 1989:253](https://www.riksdagen.se/sv/dokument-och-lagar/dokument/svensk-forfattningssamling/lag-1989253-om-allmanna-helgdagar_sfs-1989-253/)):
+- **Fixed dates:** nyårsdagen 1 Jan, trettondedag jul 6 Jan, första maj, nationaldagen 6 Jun, juldagen 25 Dec, annandag jul 26 Dec.
+- **Easter-based:** långfredagen, påskdagen, annandag påsk, Kristi himmelsfärdsdag (39 days after Easter), pingstdagen (49 days after).
+- **Moving Saturdays:** midsommardagen is the Saturday from 20 to 26 June; alla helgons dag is the Saturday from 31 Oct to 6 Nov.
+- **De-facto days off:** midsommarafton, julafton and nyårsafton. They aren't public holidays in law; Riksdagen's preparatory works say they're treated like them in some contexts. They're **on by default** and can be switched off per company (app.md §2).
+
+**Germany:**
+- **Every state:** Neujahr, Karfreitag, Ostermontag, 1. Mai, Christi Himmelfahrt, Pfingstmontag, Tag der Deutschen Einheit (3 Oct), and both Weihnachtstage.
+- **State-wide extra days** (each checked against its state law in T15; Berlin, Thüringen and Sachsen are already confirmed from [berlin.de](https://www.berlin.de/sen/inneres/buerger-und-staat/verfassungs-und-verwaltungsrecht/artikel.1435639.php), [ThürFGtG](https://landesrecht.thueringen.de/jportal/?aiz=true&max=true&psml=bsthueprod.psml&quelle=jlink&query=FeiertG+TH) and [SächsSFG](https://www.revosax.sachsen.de/vorschrift/3997-SaechsSFG)):
+
+| State | Extra public holidays |
+|---|---|
+| Baden-Württemberg | Heilige Drei Könige, Fronleichnam, Allerheiligen |
+| Bayern | Heilige Drei Könige, Fronleichnam, Allerheiligen |
+| Berlin | Internationaler Frauentag (8 Mar) |
+| Brandenburg | Ostersonntag, Pfingstsonntag, Reformationstag |
+| Bremen, Hamburg, Niedersachsen, Schleswig-Holstein | Reformationstag |
+| Hessen | Fronleichnam |
+| Mecklenburg-Vorpommern | Internationaler Frauentag, Reformationstag |
+| Nordrhein-Westfalen, Rheinland-Pfalz | Fronleichnam, Allerheiligen |
+| Saarland | Fronleichnam, Mariä Himmelfahrt, Allerheiligen |
+| Sachsen | Reformationstag, Buß- und Bettag (the Wednesday from 16 to 22 Nov) |
+| Sachsen-Anhalt | Heilige Drei Könige, Reformationstag |
+| Thüringen | Weltkindertag (20 Sep), Reformationstag |
+
+- **Days in only some towns:** Mariä Himmelfahrt in Bayern's mainly Catholic municipalities, Fronleichnam in some municipalities of Sachsen and Thüringen, and the Augsburger Friedensfest (8 Aug, Augsburg). These are returned as `scope: 'some-municipalities'` and are **off by default**; a company can switch them on (Open question 3).
+- The company's federal state is a company setting (app.md §4, `company`).
+
+**Tests:** every day for 2025–2030 in both countries and all 16 states, against published calendars.
+
+## 7. Invoice rules (T16)
+
+**Required fields on a full invoice.** The `sales` module must fill every one, and a test checks each country's list.
+
+| Field | SE (ML 17 kap. 24 §) | DE (§ 14 Abs. 4 UStG) |
+|---|---|---|
+| Issue date | yes | yes |
+| Unique sequential number (one or more series) | yes | yes |
+| Seller's name and address | yes, in full | yes, in full |
+| Buyer's name and address | yes, in full | yes, in full |
+| Seller's VAT number | the momsregistreringsnummer | the USt-IdNr. or, if there is none, the Steuernummer |
+| Quantity and kind of goods, or scope and kind of service | yes | yes |
+| Date of supply, if not the issue date | yes | yes (the Leistungszeitpunkt) |
+| Net amount per rate or exemption, with discounts | yes | yes |
+| VAT rate, and VAT amount per rate | yes | yes |
+| Why no VAT is charged, when it isn't | a reference to the rule | the exemption note |
+| F-skatt | "Godkänd för F-skatt", when the company has it ([Skatteverket](https://www.skatteverket.se/foretag/drivaforetag/startaochregistrera/fochfaskatt.4.58d555751259e4d661680006355.html)) | — |
+| Company details for a GmbH | — | legal form, registered office, register court and number, managing directors ([§ 35a GmbHG](https://www.gesetze-im-internet.de/gmbhg/__35a.html)) |
+
+Sources for the lists: [riksdagen.se, ML (2023:200)](https://www.riksdagen.se/sv/dokument-och-lagar/dokument/svensk-forfattningssamling/mervardesskattelag-2023200_sfs-2023-200/), [Skatteverket: momslagens regler om fakturering](https://www.skatteverket.se/foretag/moms/saljavarorochtjanster/momslagensregleromfakturering.4.58d555751259e4d66168000403.html) and [§ 14 UStG](https://www.gesetze-im-internet.de/ustg_1980/__14.html). T16 copies each item verbatim from the law into the code, with its paragraph.
+
+**Simplified invoices.** Sweden allows them up to SEK 4,000 including VAT; Germany allows Kleinbetragsrechnungen up to €250 (§ 33 UStDV) and simplified Kleinunternehmer invoices (§ 34a UStDV). **The app always issues full invoices.** They satisfy both laws, and that's simpler and safer.
+
+**Exemption notes** (copied verbatim, by invoice language, in T16):
+
+| | SV | DE | EN |
+|---|---|---|---|
+| SE momsbefrielse | Skatteverket's wording, which refers to **18 kap. 4 § mervärdesskattelagen** | a faithful translation | a faithful translation |
+| DE § 19 UStG | a faithful translation | "Gemäß § 19 UStG wird keine Umsatzsteuer berechnet." The law needs a clear note, not a fixed wording (BMF-Schreiben 18.03.2025). | "No VAT is charged under § 19 UStG (small-business exemption)." |
+
+**German e-invoicing (a known gap, Open question 2).**
+- Since 2025, German businesses must be able to receive structured e-invoices (XRechnung or ZUGFeRD).
+- Issuing PDF invoices to other German businesses is allowed only until **2026-12-31**, or **2027-12-31** for companies whose previous-year turnover was at most €800,000. Kleinunternehmer are exempt.
+- [BMF: FAQ E-Rechnung](https://www.bundesfinanzministerium.de/Content/DE/FAQ/e-rechnung.html), [BMF-Schreiben 15.10.2025](https://www.bundesfinanzministerium.de/Content/DE/Downloads/BMF_Schreiben/Steuerarten/Umsatzsteuer/Umsatzsteuer-Anwendungserlass/2025-10-15-einfuehrung-obligatorische-e-rechnung.pdf?__blob=publicationFile).
+- V1 makes PDF invoices. E-invoicing is deferred (app.md §13), and T37 already checks that the PDF library can produce PDF/A-3, which ZUGFeRD needs.
+
+## 8. Leave, retention and legal pages (T16)
+
+**Minimum leave:**
+- **SE:** 25 days a year (Semesterlag 4 §). Someone who starts after 31 August gets 5 days for that year.
+- **DE:** 24 working days on a 6-day week (§ 3 BUrlG), scaled to the person's week: `24 × workdaysPerWeek / 6`, which is 20 for 5 days.
+- The `staff` module uses these as the floor. A company may give more.
+
+**Retention:** in whole years, counted from the end of the year the record belongs to. The `privacy` module (T30) deletes nothing earlier.
+
+| Record type | SE | DE |
+|---|---|---|
+| Invoices, receipts and other vouchers | 7 | 8 |
+| Books, ledgers and annual accounts | 7 | 10 |
+| Business letters and other records | 7 | 6 |
+
+**Legal pages** (the `privacy` module writes them in T29):
+- **SE:** a privacy notice.
+- **DE:** a privacy notice and an Impressum.
+- **Cookies:** the app sets only cookies it needs to work, so neither country requires a consent banner (TDDDG § 25 Abs. 2, the Swedish LEK). A new cookie that isn't strictly necessary would reopen this.
+
+## 9. Keeping the rules current
+
+- Every value has a source and a `checked` date.
+- **Before each production deploy and at least yearly:**
+  - a test fails when any source is more than 12 months past its `checked` date, so the values get reviewed
+  - a test fails when a dated value ends within the next 90 days with nothing following it, such as Sweden's food VAT on 2027-12-31
+- A change of law is a new `Dated` entry, not an edit, so old invoices keep the rules they were issued under.
+
+## 10. Adding a country
+
+1. A new pack file, `src/shared/jurisdiction/<cc>.ts`, written to satisfy `Jurisdiction`. TypeScript then reports anything missing.
+2. Its code added to `CountryCode`.
+3. A source for every value.
+4. The same tests, run against the new country.
+
+No other module changes. That's the point of the interface.
+
+## 11. Tests
+
+- **Coverage:** 100% branch coverage of `src/shared/jurisdiction/`, enforced in CI from T13.
+- **Cases:** the worked examples in §4, plus valid and invalid examples for every validator (Skatteverket's own number 202100-5448, Bankgirot's 991-2346 and 5555-5551, SWIFT's sample IBANs).
+- **Holidays:** 2025–2030 against published calendars.
+- **Integers:** a test that no function returns a non-integer amount, and that overflow throws.
+- **Freshness:** the tests in §9.
+- **No new packages.** Plain table-driven Vitest tests are enough.
+
+## 12. Threat model (GEN-1)
+
+- **Untrusted input:** amounts, quantities, dates and ID strings typed by users. They reach this module only after Zod has checked their shape (INP-1); this module checks their meaning.
+- **Worth protecting:** the correctness of money and tax, and so the company's books and the customer's trust.
+- **Tampering:** the browser could send its own totals. The server recalculates every total and ignores the browser's (INP-4). Pure, integer-only code removes floating-point drift.
+- **Repudiation:** issued invoices are locked (sales); a dated rule keeps the rule in force on the invoice date.
+- **Information disclosure:** validators never echo input in their reasons. A Swedish sole trader's organisationsnummer is personal data (§5).
+- **Denial of service:** inputs are bounded by Zod (lengths, counts), and every function is linear in its input.
+- **Rules touched:** INP-4, INP-1 (with platform), REV-2.
+
+## 13. Not in V1
+
+- Reverse charge, cross-border EU sales and export (*omvänd betalningsskyldighet*, *Steuerschuldnerschaft des Leistungsempfängers*)
+- Margin schemes, ROT/RUT, and construction-specific rules
+- E-invoicing (XRechnung, ZUGFeRD, Peppol): see §7
+- A product catalogue that maps goods to VAT rates; users pick the rate per line
+- Live checks against VIES or Bolagsverket, which would mean new third-party services (GEN-2)
+- A check digit for the USt-IdNr. and per-state Steuernummer checks
+- Plusgiro check digits
+
+## 14. Open questions
+
+*Answered 2026-11-29: the owner approved all three recommendations.*
+
+1. **Swedish sole traders** (*enskild firma*), whose organisationsnummer is a personnummer. Recommended: **allow them**, record the field as personal data in COMPLIANCE.md, and keep the demo to fictional numbers.
+2. **German e-invoicing from 2027/2028.** Recommended: **keep it deferred for the CV demo**, show a short notice on German invoices that structured e-invoices are planned, and look at ZUGFeRD again in the `sales` spec (T37).
+3. **Holidays in only some towns** (Bayern's Mariä Himmelfahrt and the like). Recommended: **off by default**, and a company can switch each one on.
+
+## 15. Acceptance criteria (app.md §5, jurisdiction)
+
+- [ ] One pack per country behind `Jurisdiction`. `getJurisdiction` takes only known codes (T13).
+- [ ] VAT rates as dated values, and totals calculated per rate on the net sum with half-away-from-zero rounding, in integer minor units. The worked examples pass (T13).
+- [ ] Validators for organisationsnummer, the Swedish VAT number, the USt-IdNr. format, the Steuernummer format, IBAN, BIC and Bankgiro (T14).
+- [ ] Holidays for any year: Sweden with the de-facto days, and Germany per state, tested for 2025–2030 (T15).
+- [ ] Required invoice fields per country with their sources, and the exemption notes as worded in §7 (T16).
+- [ ] Minimum leave, retention years and legal pages per country (T16).
+- [ ] Freshness tests on every source and dated value (T13 onwards).
+- [ ] 100% branch coverage.

@@ -310,8 +310,8 @@ Phase 2 can run alongside Phase 1, and it only touches `src/shared/jurisdiction/
 - how new countries get added
 
 **Acceptance:**
-- [ ] Every value in app.md §2's country table has a cited source.
-- [ ] The owner approves the spec.
+- [x] Every value in app.md §2's country table has a cited source.
+- [x] The owner approves the spec (2026-11-29).
 
 **Depends on:** T02
 **Files:** `spec/SPEC-jurisdiction.md`

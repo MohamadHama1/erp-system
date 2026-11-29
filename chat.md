@@ -510,3 +510,18 @@ The 7 open questions in app.md §16:
   - Stripe test mode only
   - subdomains shown on `*.localhost`, with a paid domain left as a later decision
   - the website in all four languages
+
+### T12: the jurisdiction spec (approved)
+- **What it covers:** `spec/SPEC-jurisdiction.md` is the contract for every Swedish and German rule:
+  - the `Jurisdiction` interface and `getJurisdiction(country)`
+  - dated values (`validFrom`, `validTo`, an official source)
+  - money in integer minor units and VAT per rate on the net sum, with worked examples
+  - validators for company, VAT, tax and bank numbers
+  - public holidays (Swedish national days, German nationwide days plus each state)
+  - invoice rules, exemption notes, leave minimums, retention periods and legal pages
+  - how values are kept current, how a country is added, the tests, the threat model and the acceptance criteria
+- **Sources:** every value in app.md §2's country table links to an official source (Skatteverket, riksdagen.se, BFN, BMF, gesetze-im-internet.de, BZSt, Bankgirot, SWIFT).
+- **Approved by the owner** ("Approve the spec"), with the recommendations for the open questions:
+  - **Swedish sole traders are allowed.** Their organisation number is their personal identity number, so it's classed as personal data.
+  - **German e-invoicing is deferred.** German invoices show a short notice that structured e-invoices (XRechnung, ZUGFeRD) are planned. PDF invoices to German businesses are allowed until 2026-12-31, or 2027-12-31 for smaller companies; ZUGFeRD is looked at again in the `sales` spec (T37).
+  - **Holidays that only apply in some towns** (for example the Augsburger Friedensfest) are off by default; a company can turn them on.
