@@ -378,23 +378,24 @@ Phase 2 can run alongside Phase 1, and it only touches `src/shared/jurisdiction/
 **What:** the remaining country values the later modules need.
 
 **Acceptance:**
-- [ ] **Invoices:** required invoice fields per country, each with its source. Exemption-note wording copied from official sources.
-- [ ] **Other values:** minimum leave days, retention years per record type, and which legal pages are required.
-- [ ] 100% branch coverage.
+- [x] **Invoices:** required invoice fields per country, each with its source. Exemption-note wording copied from official sources.
+- [x] **Other values:** minimum leave days, retention years per record type, and which legal pages are required.
+- [x] 100% branch coverage.
 
 **Verify:** `pnpm vitest run src/shared/jurisdiction --coverage`
 **Depends on:** T13
 **Files:**
 - `src/shared/jurisdiction/invoice-rules.ts`
-- `se.ts`
-- `de.ts`
+- `leave.ts`
+- `se.ts` and `de.ts` (retention and legal pages)
+- `types.ts`
 - the tests
 
 **Size:** S
 
 ### Checkpoint B: jurisdiction
-- [ ] 100% branch coverage on `src/shared/jurisdiction/`
-- [ ] Every value is linked to a source in the spec
+- [x] 100% branch coverage on `src/shared/jurisdiction/`
+- [x] Every value is linked to a source in the spec
 - [ ] The owner reviews
 
 ---

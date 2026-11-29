@@ -587,3 +587,29 @@ The 7 open questions in app.md §16:
   - Coverage is still 100% in jurisdiction.
 - **Freshness:** the 12-month source check now covers every holiday law, and the list of official sites includes the 16 state law portals.
 - **Spec updates (no change in scope):** §6 records the result fields, the options, the 2023 start, the sources for the de-facto days, the Berlin one-offs and that all 16 states were checked. §15's holidays line is ticked.
+
+### T16: invoice rules, leave, retention and legal pages (built)
+- **Invoice rules** (`src/shared/jurisdiction/invoice-rules.ts`):
+  - Every item in ML 17 kap. 24 § (17 points) and § 14 Abs. 4 UStG (10 points), quoted word for word with its paragraph, plus F-skatt (SFL 10 kap. 12 §) and the GmbH details (§ 35a GmbHG).
+  - Each says when it applies. `fieldsFor(situation)` gives the fields one invoice needs. Items V1 never issues (reverse charge, self-billing, margin schemes) are listed but never required.
+  - Differences the law sets:
+    - Germany always needs the supply date; Sweden only when it differs.
+    - A Swedish company under momsbefrielse has no VAT number to print; a Kleinunternehmer still has a Steuernummer.
+- **Notes, in Swedish, German and English:**
+  - **Momsbefrielse:** "Försäljningen är undantagen från momsplikt enligt 18 kap. 4 § mervärdesskattelagen." It combines Skatteverket's wording with the reference the law asks for.
+  - **F-skatt:** "Godkänd för F-skatt".
+  - **Kleinunternehmer:** "Für diese Leistung gilt die Steuerbefreiung für Kleinunternehmer (§ 19 UStG)."
+- **A change to the approved spec, approved by the owner ("Commit and open PR", with the new German note):**
+  - The German note no longer reads "Gemäß § 19 UStG wird keine Umsatzsteuer berechnet."
+  - Since 2025, § 34a UStDV asks for a note that the Kleinunternehmer exemption applies, and T16 asks for official wording, so the note takes the regulation's own words.
+  - The BMF's 2025 letter accepts any clear wording (its example is "steuerfreier Kleinunternehmer"), so the old sentence wasn't wrong, just not official wording.
+- **Minimum leave** (`leave.ts`): Sweden 25 days, or 5 days in a year the employment starts after 31 August (Semesterlag 4 §). Germany 24 × working days / 6, which is 20 on a five-day week (§ 3 BUrlG).
+- **Retention:** Sweden 7 years for everything (BFL 7 kap. 2 §). Germany 8 for vouchers, 10 for books and 6 for letters (§ 147 Abs. 3 AO, as amended in 2025).
+- **Legal pages:** Sweden an integritetspolicy (GDPR Art. 13). Germany a Datenschutzerklärung and an Impressum (§ 5 DDG).
+- **Every text was read on its official site:** riksdagen.se, Skatteverket, gesetze-im-internet.de, the BMF and EUR-Lex.
+- **Tests:**
+  - Each country's field list, order and wording, the situations, the notes, leave, retention and the legal pages.
+  - Five deliberate bugs were each caught, including German vouchers kept 10 years and leave scaled to a five-day week.
+  - Coverage is still 100% in jurisdiction, and the freshness tests now cover every new source.
+- **Not in T16:** the notice on German invoices that structured e-invoices are planned (Open question 2). It's app wording, so it comes with the `sales` spec (T37).
+- **Checkpoint B:** 100% coverage and a source for every value are ticked. The owner's review is what's left.

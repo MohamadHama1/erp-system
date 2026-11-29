@@ -1,5 +1,7 @@
 // Germany (SPEC-jurisdiction §3). Every value links to the official page it comes from.
 import { germanHolidays } from './holidays.ts';
+import { germanInvoiceRules } from './invoice-rules.ts';
+import { germanLeave } from './leave.ts';
 import type { Dated, Jurisdiction, SmallBusinessExemption, Source, VatRate } from './types.ts';
 import { validateBic, validateIban, validateSteuernummer, validateUstIdNr } from './validators.ts';
 import { vatRules } from './vat.ts';
@@ -45,6 +47,23 @@ const smallBusinessExemption: readonly Dated<SmallBusinessExemption>[] = [
   },
 ];
 
+/**
+ * § 147 Abs. 3 AO: 10 years for books and annual accounts (Abs. 1 Nr. 1), 8 for Buchungsbelege
+ * (Nr. 4) and 6 for business letters and other records, counted from the end of the calendar year
+ * the record was made (Abs. 4).
+ */
+const abgabenordnung: Source = {
+  title: '§ 147 AO (Ordnungsvorschriften für die Aufbewahrung von Unterlagen)',
+  url: 'https://www.gesetze-im-internet.de/ao_1977/__147.html',
+  checked,
+};
+
+const gdpr: Source = {
+  title: 'GDPR (EU 2016/679), Article 13',
+  url: 'https://eur-lex.europa.eu/eli/reg/2016/679/oj',
+  checked,
+};
+
 export const de: Jurisdiction = {
   code: 'DE',
   currency: { code: 'EUR', minorUnits: 2 },
@@ -57,4 +76,19 @@ export const de: Jurisdiction = {
     bic: validateBic,
   },
   holidays: germanHolidays,
+  invoiceRules: germanInvoiceRules,
+  leave: germanLeave,
+  retention: { years: { vouchers: 8, books: 10, correspondence: 6 }, source: abgabenordnung },
+  legalPages: [
+    { id: 'privacy-notice', name: 'Datenschutzerklärung', source: gdpr },
+    {
+      id: 'impressum',
+      name: 'Impressum',
+      source: {
+        title: '§ 5 DDG (Allgemeine Informationspflichten)',
+        url: 'https://www.gesetze-im-internet.de/ddg/__5.html',
+        checked,
+      },
+    },
+  ],
 };

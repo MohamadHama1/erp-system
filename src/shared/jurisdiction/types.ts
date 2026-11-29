@@ -1,7 +1,7 @@
 // The contract every country pack implements (SPEC-jurisdiction §2). Adding a country means adding
 // one pack that satisfies `Jurisdiction`, and TypeScript reports anything it's missing (§10).
-// T13 covers currency, time zone and VAT, T14 the validators and T15 the holidays. Invoice rules,
-// leave, retention and legal pages join the interface in T16.
+// T13 added currency, time zone and VAT, T14 the validators, T15 the holidays, and T16 the invoice
+// rules, leave, retention and legal pages.
 
 export type CountryCode = 'SE' | 'DE';
 
@@ -160,6 +160,115 @@ export interface HolidayOptions {
   readonly municipalDays?: readonly HolidayId[];
 }
 
+/** The languages an invoice can be issued in (§7). */
+export type InvoiceLanguage = 'sv' | 'de' | 'en';
+
+/** When a field the law lists must be on an invoice. */
+export type InvoiceFieldCondition =
+  | 'always'
+  /** The seller is registered for VAT: it doesn't use the small-business exemption. */
+  | 'vat-registered'
+  /** The invoice charges VAT. */
+  | 'vat-charged'
+  /** A sale on it is exempt: by the small-business exemption, or a line at the exempt rate. */
+  | 'exempt'
+  | 'supply-date-differs'
+  | 'has-f-skatt'
+  | 'gmbh'
+  /** Reverse charge, self-billing, margin schemes and the like, which V1 never issues (§13). */
+  | 'not-in-v1';
+
+export type InvoiceFieldId =
+  | 'issue-date'
+  | 'invoice-number'
+  | 'seller-vat-number'
+  | 'buyer-vat-number'
+  | 'seller-name-address'
+  | 'buyer-name-address'
+  | 'goods-or-services'
+  | 'supply-date'
+  | 'net-per-rate'
+  | 'vat-rate'
+  | 'vat-amount'
+  | 'self-billing-note'
+  | 'exemption-note'
+  | 'reverse-charge-note'
+  | 'new-vehicle-details'
+  | 'travel-margin-note'
+  | 'margin-scheme-note'
+  | 'buyer-retention-note'
+  | 'f-skatt'
+  | 'company-register-details';
+
+export interface InvoiceField {
+  readonly id: InvoiceFieldId;
+  /** The paragraph it comes from, such as "ML 17 kap. 24 § 1". */
+  readonly reference: string;
+  /** The law's own wording. */
+  readonly text: string;
+  readonly when: InvoiceFieldCondition;
+  readonly source: Source;
+}
+
+/** A note printed on an invoice, in every invoice language. */
+export interface InvoiceNote {
+  readonly text: Readonly<Record<InvoiceLanguage, string>>;
+  /** The language whose wording comes from the official source; the others are translations. */
+  readonly official: InvoiceLanguage;
+  readonly source: Source;
+}
+
+/** The facts about one invoice that decide which fields it needs. */
+export interface InvoiceSituation {
+  readonly smallBusinessExempt: boolean;
+  /** A line uses the exempt rate, so the invoice must say why there's no VAT on it. */
+  readonly hasExemptLines: boolean;
+  readonly supplyDateDiffers: boolean;
+  /** Sweden: the company is approved for F-skatt. */
+  readonly fSkatt?: boolean;
+  /** Germany: the company is a GmbH (§ 35a GmbHG). */
+  readonly gmbh?: boolean;
+}
+
+export interface InvoiceRules {
+  /** Every item the law lists, in its order, each with when it applies (§7). */
+  readonly requiredFields: readonly InvoiceField[];
+  /** The fields one invoice must carry. */
+  fieldsFor(situation: InvoiceSituation): InvoiceField[];
+  /** The note on every invoice while the company uses the small-business exemption. */
+  readonly smallBusinessExemptionNote: InvoiceNote;
+  /** Sweden: the F-skatt statement, for a company approved for F-skatt. */
+  readonly fSkattNote?: InvoiceNote;
+}
+
+export interface LeaveRules {
+  /**
+   * The legal minimum of paid leave days a year. `workdaysPerWeek` is 1 to 7. In Sweden, someone
+   * whose employment starts after 31 August gets 5 days for that year (§8).
+   */
+  minimumDays(
+    workdaysPerWeek: number,
+    options?: { readonly startsAfterAugust31?: boolean },
+  ): number;
+  readonly source: Source;
+}
+
+/** Vouchers are invoices and receipts; books are ledgers and annual accounts; the rest is correspondence. */
+export type RecordType = 'vouchers' | 'books' | 'correspondence';
+
+export interface RetentionRules {
+  /** Whole years, counted from the end of the year the record belongs to (§8). */
+  readonly years: Readonly<Record<RecordType, number>>;
+  readonly source: Source;
+}
+
+export interface LegalPage {
+  readonly id: 'privacy-notice' | 'impressum';
+  /** Its name in the country's language. */
+  readonly name: string;
+  readonly source: Source;
+}
+
 export interface Jurisdiction {
   readonly code: CountryCode;
   readonly currency: { readonly code: 'SEK' | 'EUR'; readonly minorUnits: 2 };
@@ -168,4 +277,9 @@ export interface Jurisdiction {
   readonly validators: Validators;
   /** The company's days off in a year from 2023 on, in date order (§6). */
   holidays(year: number, options?: HolidayOptions): Holiday[];
+  readonly invoiceRules: InvoiceRules;
+  readonly leave: LeaveRules;
+  readonly retention: RetentionRules;
+  /** The pages the company's public site must have (§8). */
+  readonly legalPages: readonly LegalPage[];
 }
