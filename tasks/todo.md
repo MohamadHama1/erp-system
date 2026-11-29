@@ -396,26 +396,44 @@ Phase 2 can run alongside Phase 1, and it only touches `src/shared/jurisdiction/
 
 ---
 
-## Phase 3: identity
-*These tasks get filled in when `spec/SPEC-identity.md` is approved. The headline criteria come from app.md §5.*
+## Phase 3: identity and companies
+*These tasks get filled in when `spec/SPEC-identity.md` is approved. The headline criteria come from app.md §5. Many companies share one installation (owner's decision, 29 November 2026), so tenancy is designed in here, before any login exists.*
 
-- [ ] **T17 · Spec: identity.**
+- [ ] **T17 · Spec: identity and tenancy.**
   - Check Better Auth against AUTH-1…7, SES-1…2 and ADM-1…3 using its official docs. Record any gaps.
+  - **Tenancy model:** each company is a workspace with a unique, readable address (`nordvik-lund`).
+    - Every company-owned table is scoped by `company_id` on the server, never by what the browser sends.
+    - The workspace is found from the path (`/c/<workspace>/…`) or, later, the subdomain (T64), by one tenant resolver.
+  - **Sign-in flow:** workspace first, then the employee's own login (plan.md Open question 3).
+  - **Routes:** the public website takes `/`, sign-in and sign-up move to `/login` and `/signup`, and the app moves under `/c/<workspace>/`.
+  - A new Critical security rule, **TEN-1 (tenant isolation)**, with its Done when test, added to `security_Rules.md`.
   - Threat model.
   - Owner approval.
-- [ ] **T18 · Setup wizard.**
-  - Runs once, creates the Owner and the company (name and country SE/DE), then switches itself off for good.
+- [ ] **T18 · Company sign-up** (replaces the one-time setup wizard).
+  - Anyone can create a company from the website.
+  - Sign-up creates the company (name, workspace address, country SE/DE) and its Owner account, then sends them to set up 2FA.
   - Argon2id hashing (AUTH-2) and the password policy (AUTH-3).
-- [ ] **T19 · Login, logout and sessions.**
+  - Workspace addresses are checked for format, reserved words (`www`, `api`, `admin`, …) and look-alikes.
+  - Sign-up is rate limited (RATE-1: 5 per hour per IP) and protected against bots without a paid service.
+- [ ] **T18a · Tenant isolation.**
+  - Company-owned data is only reached through a scoped data layer that adds `company_id` to every query.
+  - **Tests:** a user of company A can't read, change, list, count or guess an ID from company B, through any route. This test sweep grows with every module.
+  - Seed data has two demo companies, one Swedish and one German.
+- [ ] **T19 · Sign-in, logout and sessions.**
+  - **Step 1:** enter the workspace address. "Forgot it?" emails every workspace for that address, and answers the same whether the email is known or not (AUTH-5).
+  - **Step 2:** the employee's own email, password and 2FA, on `/c/<workspace>/login`. There's no shared company password: every person has their own login.
+  - Sessions belong to one workspace. A session from company A is refused in company B.
   - Cookie flags (SES-1) and timeouts (SES-2).
   - Generic errors (AUTH-5).
   - Login rate limits (RATE-1).
-  - Login UI in all four languages.
+  - Sign-in UI in all four languages.
 - [ ] **T20 · TOTP 2FA.**
   - Setup is required at first login, for every role.
   - Hashed backup codes.
   - Admin pages need MFA (AUTH-4).
-- [ ] **T21 · Email and invitations.**
+- [ ] **T21 · Email and invitations: employee accounts.**
+  - The company Owner creates employee accounts by invitation and gives each one a role (Owner, Manager or Employee), with the permissions in app.md §5.
+  - The Owner can change a role or switch an account off at any time. Switching an account off signs it out everywhere.
   - Nodemailer, with Mailpit in development.
   - Invites expire after 7 days and work once.
   - Accepting an invite sets a password and 2FA.
@@ -434,8 +452,39 @@ Phase 2 can run alongside Phase 1, and it only touches `src/shared/jurisdiction/
   - Protection against edits (LOG-4).
 
 ### Checkpoint C and security pass 1
-- [ ] Every AUTH, SES, ADM, RATE and LOG rule passes its Done when test, and the result goes in the security_Rules.md Report
+- [ ] Every AUTH, SES, ADM, RATE, LOG and TEN rule passes its Done when test, and the result goes in the security_Rules.md Report
 - [ ] **Security pass 2** runs here if this is the first deploy of real features: HTTPS, headers, exposed files, debug mode
+- [ ] The owner reviews
+
+## Phase 3b: the public website
+*The landing page visitors see first. Its header and hero lead to company sign-in and sign-up, so it follows Phase 3. It's a "persuade" surface with its own design direction, separate from the app's five designs.*
+
+- [ ] **T24a · Spec and design: the website.**
+  - **Tools:** taste-skill (design-taste-frontend), Impeccable and Emil Kowalski's skills, designed in Figma through the Figma connector (which needs signing in once).
+  - **Sections:**
+    - a header with **Log in** and **Create your company**
+    - a hero with the same two actions
+    - the services, one section per module: tasks and projects, customers, quotes and invoices, expenses, calendar, staff and leave, dashboard and reports
+    - Sweden and Germany rules, the four languages with right-to-left, and the security work
+    - a footer with the legal pages
+  - **Ambition:** bold, distinctive and heavily animated: scroll-driven scenes, product UI in motion, and shader effects where they help.
+  - **Bounds:** WCAG 2.2 AA. A calm version under `prefers-reduced-motion`. The main content within 2.5 s on simulated 4G. No layout shift.
+  - **Truth:** only real facts. No invented customers, testimonials, logos or numbers (PRODUCT.md).
+  - Animation libraries must be free and open source: Motion and three.js (both MIT) qualify. GSAP's licence isn't open source, so it's out.
+  - The owner approves the design before building.
+- [ ] **T24b · Build the website.**
+  - Built in the same app, under `/`, so the CSP stays strict: no inline scripts or styles.
+  - Every animation has a reduced-motion fallback. Heavy scenes load only when they come into view.
+  - All four languages, with Arabic mirrored. It works from 360 px to wide screens.
+  - **Tests:**
+    - Playwright: every action leads to the right page, no CSP violations, no horizontal scroll, and the reduced-motion version works
+    - a performance budget in CI
+  - Impeccable's finish review, and screenshots for the CV.
+- [ ] **T24c · Website and sign-in, end to end.**
+  - Playwright walks the full journey: website → Create your company → set up 2FA → the new company's dashboard. Then sign out → Log in → workspace → employee login.
+
+### Checkpoint C2
+- [ ] The website passes its performance, accessibility and CSP tests
 - [ ] The owner reviews
 
 ## Phase 4: privacy, notifications, company
@@ -567,3 +616,40 @@ Phase 2 can run alongside Phase 1, and it only touches `src/shared/jurisdiction/
 
 ### Checkpoint: V1 done
 - [ ] app.md §12 success criteria are all met
+
+## Phase 10: the paid service (after V1)
+*Owner's request (29 November 2026): companies pay for their accounts and get their own subdomain, so the CV shows a complete service. Payments run in Stripe's test mode, so the whole flow works with no real money (plan.md Open question 5).*
+
+- [ ] **T60 · Spec: `SPEC-billing`.**
+  - Plans and what each one includes.
+  - The trial, payment, grace period and suspension rules.
+  - The data kept (no card data ever touches the app; Stripe Checkout holds it).
+  - **GEN-2 approvals:** Stripe as a new third-party service, and the webhook endpoint.
+  - Threat model.
+  - Owner approval.
+- [ ] **T61 · The operator console.**
+  - A separate admin area for running the service: the list of companies, their plan and status, and suspending or reactivating one.
+  - It never shows a company's own data (TEN-1).
+  - MFA and re-authentication required (ADM-1…3, AUTH-4).
+  - Every action is in the security log.
+- [ ] **T62 · Subscriptions with Stripe (test mode).**
+  - The company Owner picks a plan, pays through Stripe Checkout, and manages it in Stripe's customer portal.
+  - Signed webhooks keep each company's status up to date, and replays are refused.
+  - An unpaid or cancelled company becomes read-only, then suspended, on the spec's schedule. Its data is never deleted without the privacy module's rules.
+  - **Tests:** every webhook event, bad signatures, out-of-order events, and access in each status.
+- [ ] **T63 · Spike: subdomains.**
+  - Check what Hostinger supports for wildcard subdomains and their SSL.
+  - Subdomains work for free locally, because browsers send `*.localhost` to this computer (`nordvik-lund.localhost`).
+  - A public subdomain needs a domain of our own. That costs money, so it's the owner's decision (plan.md Open question 6).
+- [ ] **T64 · A subdomain per company.**
+  - `<workspace>.<domain>` opens that company's sign-in and app, through the tenant resolver from T17.
+  - Each subdomain gets its own cookies and its own Origin check (SES-1, SES-3).
+  - Old `/c/<workspace>` addresses redirect to the subdomain.
+  - **Tests:** the same cross-company sweep as T18a, run on subdomains.
+- [ ] **T65 · Security pass 5: the service.**
+  - Tenant isolation, billing and webhooks, the operator console and subdomains, reviewed in full.
+  - The result goes in the security_Rules.md Report.
+
+### Checkpoint: the paid service
+- [ ] A new company can sign up, pay (test mode), invite employees with roles, and work in its own subdomain or workspace address
+- [ ] The owner reviews

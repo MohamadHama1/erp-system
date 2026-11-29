@@ -3,11 +3,11 @@
 - **Source spec:** [app.md](../app.md) (approved 2026-11-28)
 - **Rules:** [security_Rules.md](../security_Rules.md)
 - **Tasks:** tracked in [todo.md](todo.md)
-- **Status:** draft, waiting for the owner's approval. No code until it's approved.
+- **Status:** approved by the owner on 2026-11-28. The change to a multi-company service (Phases 3, 3b and 10, and Open questions 3–7 as recommended) was approved on 2026-11-29.
 
 ## Overview
 
-V1 is built in 10 phases that follow the module build order in app.md §4. Each phase ends with a checkpoint, and four of them include a full security test pass (app.md §10).
+V1 is built in 10 phases that follow the module build order in app.md §4, with a public website (Phase 3b) after identity. After V1, Phase 10 turns it into a paid service: subscriptions in Stripe's test mode and a subdomain per company. Each phase ends with a checkpoint, and four of them include a full security test pass (app.md §10).
 
 Each module starts with its own spec (`spec/SPEC-<module-id>.md`), which the owner approves. Its tasks are then built as thin vertical slices: database, API, UI and tests together. The app stays working after every task.
 
@@ -43,6 +43,11 @@ These come from app.md §6, with the reasons behind them.
 9. **Seed data grows with the app.**
    - Every module adds fictional demo data for an SE company and a DE company.
    - `pnpm db:seed` always produces a full demo.
+10. **Many companies share one installation** (changed 2026-11-29, owner's request, for a CV that shows a complete service).
+    - Each company is a workspace with its own address.
+    - All company data is scoped by `company_id` on the server, through one scoped data layer, and proven by cross-company tests (TEN-1).
+    - One tenant resolver finds the workspace from the path now (`/c/<workspace>`), and from the subdomain later.
+    - Paid plans and subdomains come after V1 (Phase 10). Payments use Stripe's test mode, so no real money moves.
 
 ## Phases and tasks
 
@@ -74,17 +79,25 @@ The full task details are in [todo.md](todo.md).
 
 **Checkpoint B:** jurisdiction done.
 
-### Phase 3: identity
-- T17 Spec
-- T18 Setup wizard and first Owner
-- T19 Login and sessions
+### Phase 3: identity and companies
+- T17 Spec, including the tenancy model, the sign-in flow and the TEN-1 rule
+- T18 Company sign-up (replaces the setup wizard)
+- T18a Tenant isolation: a scoped data layer and cross-company tests
+- T19 Sign-in: workspace, then the employee's own login; sessions
 - T20 TOTP 2FA and backup codes
-- T21 Email sending and invitations
+- T21 Email and invitations: the Owner creates employee accounts with roles
 - T22 Password reset
 - T23 Roles and permissions guard
 - T24 Security log and alerts
 
 **Checkpoint C and security pass 1.**
+
+### Phase 3b: the public website
+- T24a Spec and design: a bold, animated landing page with Log in and Create your company in the header and hero (taste-skill, Impeccable, Emil Kowalski's skills, Figma)
+- T24b Build it: CSP-safe, reduced-motion fallbacks, four languages with RTL, a performance budget
+- T24c End-to-end: website → sign-up → 2FA → dashboard, and website → workspace → employee login
+
+**Checkpoint C2.**
 
 ### Phase 4: privacy, notifications, company
 - T25 Specs for these three modules
@@ -145,6 +158,16 @@ The full task details are in [todo.md](todo.md).
 
 **Checkpoint: V1 done.**
 
+### Phase 10: the paid service (after V1)
+- T60 Spec: plans, trial, payment and suspension rules (Stripe, test mode)
+- T61 Operator console: companies, plans, suspend and reactivate, never a company's own data
+- T62 Subscriptions with Stripe Checkout and signed webhooks
+- T63 Spike: subdomains on Hostinger (free locally on `*.localhost`; a public one needs a domain)
+- T64 A subdomain per company
+- T65 Security pass 5: tenancy, billing, operator console, subdomains
+
+**Checkpoint: the paid service.**
+
 ## Checkpoints
 
 Every checkpoint covers:
@@ -173,8 +196,20 @@ Every checkpoint covers:
 | Tax-rule mistakes in two countries | Medium | `jurisdiction` with official sources linked per value, 100% branch coverage, and sample invoices checked against Skatteverket and § 14 UStG |
 | Scope creep across 13 modules | Medium | Approved module specs only. New ideas go to app.md §13. |
 | Mailpit, MariaDB or Node 24 can't be installed on this PC | Low | Use the portable versions, or Docker (also free) as a fallback |
+| One company sees another company's data | Critical | Tenancy designed in T17, before any login. One scoped data layer. A cross-company test sweep (T18a) that grows with every module. Security pass 5. |
+| The website's heavy animation hurts speed, accessibility or the CSP | Medium | A performance budget in CI. A full reduced-motion version. Free, CSP-safe libraries only. Heavy scenes load only when they come into view. |
+| Subdomains need a paid domain, and Hostinger may not support wildcard subdomains | Medium | Spike T63 before T64. Workspace addresses (`/c/<workspace>`) work without one. Subdomains are shown for free on `*.localhost`. |
 
 ## Open questions
 
-1. **GitHub repo: public or private?** Public shows the code on your CV and gets free secret scanning. Private keeps it hidden until you're ready. Needed by T11.
-2. **Repo licence:** MIT is common for portfolio projects. Needed by T11, and it's your choice.
+1. **GitHub repo: public or private?** Answered: public (T11).
+2. **Repo licence:** Answered: no licence.
+3. **How sign-in works (needed by T17).** Recommended: **workspace first, then the employee's own login**, like Slack.
+   - Step 1: the visitor enters the company's workspace address. "Forgot it?" emails them their workspaces.
+   - Step 2: the employee signs in with their own email, password and 2FA.
+   - There's no separate company password: a shared password can't be traced to a person, and it can't have 2FA, which SOC 2 and ISO 27001 expect. The company's Owner is just the employee with the Owner role.
+   - With subdomains (T64), step 1 happens by itself.
+4. **Workspace address until subdomains (needed by T17).** Recommended: `/c/<workspace>` on the current domain. It's free and works on Hostinger today.
+5. **Payments (needed by T60).** Recommended: **Stripe test mode only.** The full flow works with test cards and no real money, which suits a CV. Taking real money would need a registered business, VAT handling, terms of service, and Stripe's fees.
+6. **A domain for subdomains (needed by T63).** A public `<workspace>.<domain>` needs a domain of our own, which costs money (roughly €10–15 a year), against the free-only rule. Alternative: show subdomains locally on `*.localhost` for free, and keep `/c/<workspace>` on the live site.
+7. **Website languages (needed by T24a).** Recommended: all four, with Arabic mirrored, like the app.
