@@ -1,0 +1,19 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "erp-built",
+      "runtimeExecutable": "fnm",
+      "runtimeArgs": ["exec", "--using=24", "pnpm", "start"],
+      "port": 3000,
+      "url": "http://127.0.0.1:3000"
+    },
+    {
+      "name": "erp-dev",
+      "runtimeExecutable": "fnm",
+      "runtimeArgs": ["exec", "--using=24", "pnpm", "dev"],
+      "port": 5173,
+      "url": "http://127.0.0.1:5173"
+    }
+  ]
+}

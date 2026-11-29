@@ -473,3 +473,40 @@ The 7 open questions in app.md §16:
 - **Proof:** PR #4, with a deliberately failing test, was blocked and closed unmerged. PR #3 passed CI and was merged (`500a14d`), on the owner's go-ahead.
 - **Auto-fix** is on for this session's PRs: the app wakes Claude on CI failures, conflicts and review comments.
 - **Still open in T11:** linking Hostinger to `production`. The connector's link deploys at once, so it waits for the first real deploy, which needs the production database (DB-1, still open), `COOKIE_SECRET` typed into hPanel by the owner, and the owner's approval.
+
+### Plan change: a multi-company service with a public website (approved)
+- **The owner's request:**
+  - a public **landing page** whose header and hero lead to sign-in: the company first, then the employee
+  - the page shows the services, with a bold design and lots of animation, using taste-skill, Impeccable, Emil Kowalski's skills and the Figma connector
+  - **many companies** use the service; each company gives its employees accounts with permissions
+  - **at the end**, companies pay for their accounts and get **their own subdomain**
+  - It's mostly for the CV: to show a complete service can be built.
+- **How it fits the plan** (`tasks/plan.md`, `tasks/todo.md` and `app.md`, waiting for the owner's approval):
+  - **Phase 3 becomes "identity and companies":**
+    - the tenancy model and a new Critical rule, TEN-1 (tenant isolation), in the T17 spec
+    - company sign-up replaces the setup wizard (T18)
+    - a scoped data layer with cross-company tests (T18a)
+    - workspace-first sign-in (T19)
+    - the Owner creates employee accounts with roles (T21)
+  - **Phase 3b: the public website** (T24a design in Figma, T24b build, T24c end-to-end).
+  - **Phase 10, after V1: the paid service:**
+    - the billing spec (T60)
+    - an operator console (T61)
+    - Stripe subscriptions in test mode (T62)
+    - a subdomain spike (T63) and a subdomain per company (T64)
+    - security pass 5 (T65)
+  - **New module ids:** `website` and `billing`.
+- **Why tenancy comes now:** login doesn't exist yet. Every table already has a `company_id`, so designing many companies in before T17 costs little. Adding them later would mean reworking every module.
+- **Recommendations, in plan.md Open questions 3–7:**
+  - workspace-first sign-in with each person's own login, and no shared company password
+  - `/c/<workspace>` until subdomains exist
+  - Stripe in **test mode** only
+  - subdomains shown for free on `*.localhost`, because a public one needs a paid domain
+  - the website in all four languages
+- **Free-only rule:** taking real payments and buying a domain would both cost money. They stay the owner's decision at T60 and T63; nothing paid is planned without it. GSAP is left out because its licence isn't open source. Motion and three.js (MIT) are used instead.
+- **Approved by the owner** ("Approve the plan"), including the recommendations for Open questions 3–7:
+  - workspace-first sign-in with each person's own login
+  - `/c/<workspace>` until subdomains exist
+  - Stripe test mode only
+  - subdomains shown on `*.localhost`, with a paid domain left as a later decision
+  - the website in all four languages

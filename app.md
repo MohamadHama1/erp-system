@@ -39,7 +39,9 @@ All of this works in any of the four languages, on a phone or a laptop.
 
 ## 2. Assumptions
 
-1. **One company per installation.** Every table still carries a `company_id`, so the app could serve many companies later without a rewrite.
+1. **Many companies per installation** (changed 2026-11-29 at the owner's request, so the CV shows a complete service).
+   - Each company signs up for its own workspace, and every table carries a `company_id` that the server enforces (TEN-1).
+   - Companies pay for their accounts and get their own subdomain after V1 (`billing`), with payments in Stripe's test mode.
 2. **Only staff log in.** Customers appear in the app as records, not as users.
 3. **Country is a company setting: Sweden (SE) or Germany (DE).** It's chosen in the setup wizard and can only change until the first invoice is issued. The country decides:
 
@@ -100,7 +102,8 @@ Each module gets its own spec in `spec/SPEC-<module-id>.md` before it's built. M
 |---|---|---|
 | `platform` | App shell, EN/SV/DE/AR with RTL, dark mode, responsive layout, security middleware (headers, CSRF, rate limits, env check, errors, logging), CI, deploy pipeline | none |
 | `jurisdiction` | Country rules for SE and DE as pure, fully tested code: currency, VAT rates, small-business exemption, ID validation (org. number, VAT IDs, IBAN, Bankgiro), required invoice fields, holidays, leave minimums, retention periods, legal page templates | none |
-| `identity` | Setup wizard, invitations, login with 2FA, sessions, password reset, roles and permissions, security log | platform |
+| `identity` | Companies as workspaces (tenancy and isolation), company sign-up, sign-in (workspace, then the employee's own login with 2FA), invitations, sessions, password reset, roles and permissions, security log | platform |
+| `website` | The public landing page: the services, sign-in and sign-up actions, legal links | identity |
 | `privacy` | Legal pages, data export, deletion and anonymisation, backups, retention jobs. Each later module plugs its own data in. | identity, jurisdiction |
 | `notifications` | In-app notifications (bell, unread count, mark as read) | identity |
 | `company` | Company profile and country, IDs, bank details, small-business exemption, F-skatt, invoice settings, federal state (DE) | identity, jurisdiction |
@@ -111,12 +114,13 @@ Each module gets its own spec in `spec/SPEC-<module-id>.md` before it's built. M
 | `calendar` | Appointments with day, week and staff views, conflict warnings, approved leave shown | identity, customers, staff |
 | `finance` | Expenses with receipt upload, income vs. expenses, profit per month | company, sales |
 | `insights` | Dashboard home, revenue chart, top customers, open receivables, customer history | tasks, sales, finance, calendar, customers, notifications |
+| `billing` | After V1: plans, subscriptions in Stripe's test mode, the operator console, a subdomain per company | identity, company |
 
 **Build order:**
 ```
-platform, jurisdiction → identity → privacy, notifications, company
+platform, jurisdiction → identity → website → privacy, notifications, company
         → customers, staff → tasks, sales → calendar, finance → insights
-        → launch (full security review, deploy)
+        → launch (full security review, deploy) → billing (the paid service)
 ```
 
 Arrows go one way only. `jurisdiction` has no dependencies and no database access, so each country's rules can be tested on their own. `insights` is read-only and comes last, so customer history doesn't create a loop with `customers`.
@@ -150,8 +154,10 @@ These are the headline criteria. Each module's own spec adds detail before it's 
 - [ ] **100% branch coverage.** This module is pure functions only.
 
 ### identity
-- [ ] A one-time setup wizard creates the Owner account and the company, including its country, and then switches itself off.
-- [ ] The Owner invites people by email. Invite links expire after 7 days and work once.
+- [ ] Anyone can create a company from the website. Sign-up creates the company's workspace (name, address, country) and its Owner account.
+- [ ] One company never sees or changes another company's data, through any route (TEN-1, cross-company tests).
+- [ ] Sign-in goes workspace first, then the employee's own email, password and 2FA. There are no shared company passwords.
+- [ ] The Owner gives employees their accounts by email invitation, with a role and its permissions. Invite links expire after 7 days and work once.
 - [ ] Login takes email, password and a TOTP code for every role, with one-time backup codes (AUTH-1…5).
 - [ ] Password reset by email follows AUTH-6.
 - [ ] Roles and permissions follow the matrix below and are checked on the server for every request (ADM-1…3).
@@ -546,7 +552,7 @@ From the original list unless noted. Each line gets its own delta spec when it's
 
 | Question | Answer |
 |---|---|
-| Single business or SaaS? | A personal portfolio project for the owner's CV: one company per installation, with tenancy-ready tables |
+| Single business or SaaS? | ~~One company per installation~~ **Changed 2026-11-29:** a multi-company service, still a portfolio project for the CV. It has a public website, company sign-up, and workspace sign-in. After V1, paid plans (Stripe test mode) and a subdomain per company (plan.md Phase 10). |
 | App name | **ERP System** |
 | Lock issued invoices and add cancellation invoices in V1? | Yes |
 | Tech stack | Yes, with **everything free and open source**, no paid tools |
@@ -556,7 +562,7 @@ From the original list unless noted. Each line gets its own delta spec when it's
 | Country | **Sweden and Germany, switchable per company.** The owner is in Helsingborg, Sweden. |
 | Languages | **English, Swedish, Arabic, German** |
 
-No questions are open.
+**Open since 2026-11-29:** the sign-in flow, workspace addresses, payments, a domain for subdomains, and the website's languages. Each has a recommendation in `tasks/plan.md` (Open questions 3–7) and is settled by the task that needs it.
 
 ---
 
