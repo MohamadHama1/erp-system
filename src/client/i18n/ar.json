@@ -1,0 +1,105 @@
+{
+  "platform": {
+    "app": {
+      "name": "ERP System",
+      "skipToContent": "الانتقال إلى المحتوى",
+      "loading": "جارٍ التحميل…"
+    },
+    "nav": {
+      "label": "التنقل الرئيسي",
+      "main": "القائمة",
+      "other": "أخرى",
+      "openMenu": "فتح القائمة",
+      "closeMenu": "إغلاق القائمة",
+      "home": "الرئيسية",
+      "breadcrumb": "مسار التنقل"
+    },
+    "modules": {
+      "dashboard": {
+        "title": "لوحة التحكم",
+        "description": "ما يحتاج إلى انتباهك اليوم"
+      },
+      "tasks": {
+        "title": "المهام",
+        "description": "مهامك ومواعيدها النهائية"
+      },
+      "projects": {
+        "title": "المشاريع",
+        "description": "مشاريع العملاء ومدى تقدمها"
+      },
+      "customers": {
+        "title": "العملاء",
+        "description": "جهات الاتصال والملاحظات والسجل لكل عميل"
+      },
+      "quotes": {
+        "title": "عروض الأسعار",
+        "description": "عروض أسعار تتحول إلى فواتير"
+      },
+      "invoices": {
+        "title": "الفواتير",
+        "description": "الفواتير والمدفوعات والتذكيرات"
+      },
+      "expenses": {
+        "title": "المصروفات",
+        "description": "المصروفات مع الإيصالات، والربح الشهري"
+      },
+      "calendar": {
+        "title": "التقويم",
+        "description": "المواعيد لك ولفريقك"
+      },
+      "staff": {
+        "title": "الموظفون والإجازات",
+        "description": "ملفات الموظفين وطلبات الإجازة"
+      },
+      "reports": {
+        "title": "التقارير",
+        "description": "الإيرادات والعملاء والذمم المدينة"
+      },
+      "settings": {
+        "title": "الإعدادات",
+        "description": "بيانات الشركة والتفضيلات"
+      }
+    },
+    "placeholder": {
+      "title": "يأتي في خطوة لاحقة",
+      "body": "{{module}} جزء من خطة البناء، ويأتي بعد اكتمال الأجزاء التي يعتمد عليها."
+    },
+    "notFound": {
+      "title": "الصفحة غير موجودة",
+      "body": "ربما كُتب العنوان بشكل خاطئ، أو نُقلت الصفحة.",
+      "back": "الذهاب إلى لوحة التحكم"
+    },
+    "header": {
+      "appearance": "المظهر",
+      "design": "التصميم",
+      "theme": "السمة",
+      "language": "اللغة",
+      "notifications": "الإشعارات",
+      "account": "الحساب",
+      "comingLater": "متاح بعد بناء تسجيل الدخول"
+    },
+    "designs": {
+      "soft": "ناعم",
+      "classic": "كلاسيكي",
+      "violet": "بنفسجي",
+      "workspace": "مساحة العمل",
+      "sky": "سماوي"
+    },
+    "themes": {
+      "light": "فاتح",
+      "dark": "داكن",
+      "system": "حسب النظام"
+    },
+    "languages": {
+      "en": "English",
+      "sv": "Svenska",
+      "de": "Deutsch",
+      "ar": "العربية"
+    },
+    "status": {
+      "data": "البيانات",
+      "demoData": "بيانات تجريبية وهمية",
+      "version": "الإصدار"
+    }
+  }
+}

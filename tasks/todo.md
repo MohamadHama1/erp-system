@@ -219,21 +219,23 @@ This overwrites Hostinger's placeholder site, so **the owner approves the deploy
 **Size:** M
 
 ### T09 · Design direction
-**What:** set the visual direction with Impeccable before building screens: type, colours for light and dark themes, spacing, and component style. Emil Kowalski's skills guide motion.
+**What:** set the visual direction with Impeccable before building screens. The owner chose five switchable designs, each modelled on a reference dashboard (chat.md, 29 November 2026): Soft, Classic, Violet, Workspace and Sky, each in light and dark. Emil Kowalski's skills guide motion.
 
 **Acceptance:**
-- [ ] `DESIGN.md` describes the design system: tokens for both themes, type scale, and the RTL rules.
-- [ ] Colour contrast meets WCAG 2.2 AA in both themes.
-- [ ] The owner approves the direction.
+- [x] The owner approves the five designs from the preview (`.impeccable/mocks/designs/index.html`).
+- [x] `src/client/styles/tokens.css` holds the tokens for all five designs in light and dark: colours, fonts, sizes, corners and shadows.
+- [x] Colour contrast meets WCAG 2.2 AA in all ten design and theme combinations.
+- `DESIGN.md` moved to T10: Impeccable's documenter writes it from the built shell.
 
 **Verify:**
-- a contrast check of the token pairs
+- a contrast test over every token pair
 - the owner's approval recorded in chat.md
 
 **Depends on:** T04
 **Files:**
-- `DESIGN.md`
-- `src/client/styles/tokens.css`
+- `src/client/styles/tokens.css`, `app.css`, `designs.ts` and `tokens.test.ts`
+- `vite.config.ts` (Tailwind plugin, no inlined assets)
+- `src/client/main.tsx`
 
 **Size:** S
 
@@ -241,12 +243,13 @@ This overwrites Hostinger's placeholder site, so **the owner approves the deploy
 **What:** the frame every module plugs into.
 
 **Acceptance:**
-- [ ] **Layout and navigation:** a sidebar on desktop and a drawer on phones, usable from 360 px wide. React Router handles one route group per module.
-- [ ] **Theme:** light, dark or system. **Language:** EN, SV, DE or AR, where AR sets `dir="rtl"` and the layout mirrors through logical CSS properties. Both are saved per browser for now, and per user once identity exists.
-- [ ] **Translations:** no text is written directly into components. A test fails if any locale is missing a key.
+- [x] **Layout and navigation:** a sidebar on desktop and a drawer on phones, usable from 360 px wide. React Router handles one route group per module.
+- [x] **Design:** one of the five designs, switchable from the header. **Theme:** light, dark or system. **Language:** EN, SV, DE or AR, where AR sets `dir="rtl"` and the layout mirrors through logical CSS properties. All three are saved per browser for now, and per user once identity exists.
+- [x] **Translations:** no text is written directly into components. A test fails if any locale is missing a key.
+- [x] **Design system record:** `DESIGN.md` (and Impeccable's `.impeccable/design.json`) describes the tokens, type scale, RTL rules and how designs switch. Impeccable's documenter writes it from the built shell, after the finish review against the direction contract.
 
 **Verify:**
-- Playwright in EN and AR at 375 px and 1440 px, with screenshots of both themes
+- Playwright in EN and AR at 375 px and 1440 px, with screenshots of every design in both themes
 - the i18n key-parity test
 
 **Depends on:** T09

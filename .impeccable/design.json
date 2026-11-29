@@ -1,0 +1,419 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-11-29T02:43:04.073Z",
+  "title": "Design System: ERP System",
+  "extensions": {
+    "colorMeta": {
+      "ground": {
+        "role": "neutral",
+        "displayName": "Frosted Ground",
+        "canonical": "#e7e8ec",
+        "oklch": "oklch(93.1% 0.005 275.0)",
+        "tonalRamp": [
+          "#0b0b0c",
+          "#252526",
+          "#414244",
+          "#606164",
+          "#818285",
+          "#a4a5a7",
+          "#c8c9cb",
+          "#eeeeef"
+        ]
+      },
+      "surface": {
+        "role": "neutral",
+        "displayName": "Card Surface",
+        "canonical": "#f9f9fb",
+        "oklch": "oklch(98.3% 0.003 286.4)",
+        "tonalRamp": [
+          "#0b0b0b",
+          "#252526",
+          "#424243",
+          "#616162",
+          "#828284",
+          "#a5a5a6",
+          "#c9c9ca",
+          "#eeeeef"
+        ]
+      },
+      "surface-muted": {
+        "role": "neutral",
+        "displayName": "Muted Surface",
+        "canonical": "#eff0f3",
+        "oklch": "oklch(95.5% 0.004 271.4)",
+        "tonalRamp": [
+          "#0b0b0c",
+          "#252526",
+          "#414243",
+          "#606163",
+          "#818285",
+          "#a4a5a7",
+          "#c8c9ca",
+          "#eeeeef"
+        ]
+      },
+      "ink": {
+        "role": "neutral",
+        "displayName": "Ink",
+        "canonical": "#1d1e22",
+        "oklch": "oklch(23.6% 0.008 274.6)",
+        "tonalRamp": [
+          "#0b0b0c",
+          "#242527",
+          "#414245",
+          "#606165",
+          "#818287",
+          "#a4a5a8",
+          "#c8c9cc",
+          "#eeeef0"
+        ]
+      },
+      "ink-muted": {
+        "role": "neutral",
+        "displayName": "Muted Ink",
+        "canonical": "#55585f",
+        "oklch": "oklch(46.0% 0.012 267.3)",
+        "tonalRamp": [
+          "#0a0b0d",
+          "#242528",
+          "#404247",
+          "#5e6168",
+          "#7f8289",
+          "#a3a5aa",
+          "#c7c9cd",
+          "#edeef1"
+        ]
+      },
+      "hairline": {
+        "role": "neutral",
+        "displayName": "Hairline",
+        "canonical": "#dcdde3",
+        "oklch": "oklch(89.9% 0.008 278.6)",
+        "tonalRamp": [
+          "#0b0b0c",
+          "#242527",
+          "#414245",
+          "#606165",
+          "#818287",
+          "#a4a5a9",
+          "#c8c9cc",
+          "#eeeef0"
+        ]
+      },
+      "pill-grey": {
+        "role": "neutral",
+        "displayName": "Pill Grey",
+        "canonical": "#dcdde2",
+        "oklch": "oklch(89.8% 0.007 277.2)",
+        "tonalRamp": [
+          "#0b0b0c",
+          "#252527",
+          "#414245",
+          "#606165",
+          "#818286",
+          "#a4a5a8",
+          "#c8c9cb",
+          "#eeeef0"
+        ]
+      },
+      "lime-highlight": {
+        "role": "primary",
+        "displayName": "Lime Highlight",
+        "canonical": "#e6f67a",
+        "oklch": "oklch(93.6% 0.150 115.4)",
+        "tonalRamp": [
+          "#0b0d00",
+          "#242900",
+          "#414700",
+          "#5f6900",
+          "#808b0f",
+          "#a2ad5f",
+          "#c7cf9a",
+          "#edf2d4"
+        ]
+      },
+      "violet-link": {
+        "role": "secondary",
+        "displayName": "Violet Link",
+        "canonical": "#5a3ec2",
+        "oklch": "oklch(47.6% 0.195 286.1)",
+        "tonalRamp": [
+          "#0a0620",
+          "#231a4f",
+          "#3f3184",
+          "#5e49bd",
+          "#7d6de4",
+          "#9f97f5",
+          "#c4c1ff",
+          "#ebeaff"
+        ]
+      },
+      "focus-violet": {
+        "role": "secondary",
+        "displayName": "Focus Violet",
+        "canonical": "#6a4cd6",
+        "oklch": "oklch(52.8% 0.201 287.4)",
+        "tonalRamp": [
+          "#0b0620",
+          "#241950",
+          "#412f86",
+          "#6047bf",
+          "#7f6be6",
+          "#a096f7",
+          "#c5c0ff",
+          "#ebeaff"
+        ]
+      },
+      "input-stroke": {
+        "role": "neutral",
+        "displayName": "Input Stroke",
+        "canonical": "#7c818b",
+        "oklch": "oklch(60.2% 0.016 264.4)",
+        "tonalRamp": [
+          "#0a0b0d",
+          "#232529",
+          "#3f4248",
+          "#5d616a",
+          "#7e828b",
+          "#a1a5ac",
+          "#c6c9ce",
+          "#edeef1"
+        ]
+      },
+      "success": {
+        "role": "status",
+        "displayName": "Success Green",
+        "canonical": "#13733a",
+        "oklch": "oklch(48.9% 0.123 151.3)",
+        "tonalRamp": [
+          "#020f05",
+          "#092d16",
+          "#174e2a",
+          "#257240",
+          "#4a9560",
+          "#7db58a",
+          "#aed5b6",
+          "#dff5e3"
+        ]
+      },
+      "warning": {
+        "role": "status",
+        "displayName": "Warning Amber",
+        "canonical": "#8e5400",
+        "oklch": "oklch(50.1% 0.112 65.6)",
+        "tonalRamp": [
+          "#140801",
+          "#371f04",
+          "#5d380b",
+          "#875415",
+          "#ab753c",
+          "#c79c71",
+          "#e2c3a5",
+          "#fdebda"
+        ]
+      },
+      "danger": {
+        "role": "status",
+        "displayName": "Danger Red",
+        "canonical": "#b0241c",
+        "oklch": "oklch(49.4% 0.177 28.8)",
+        "tonalRamp": [
+          "#1b0302",
+          "#460e0a",
+          "#751f18",
+          "#a93026",
+          "#d05548",
+          "#e78678",
+          "#fcb5aa",
+          "#ffe3dc"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "headline": {
+        "displayName": "Page title",
+        "purpose": "The page title in the top bar; 18–28px by design."
+      },
+      "title": {
+        "displayName": "Card title",
+        "purpose": "Card headings; 14–18px by design."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Running text, 13–15px by design."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Menu group labels and Sky navigation group labels."
+      }
+    },
+    "designs": {
+      "source": "src/client/styles/tokens.css",
+      "list": [
+        "soft",
+        "classic",
+        "violet",
+        "workspace",
+        "sky"
+      ],
+      "default": "soft",
+      "switch": "data-design on <html>; the dark class for dark mode",
+      "fonts": {
+        "soft": "Readex Pro",
+        "classic": "Inter",
+        "violet": "Manrope",
+        "workspace": "Noto Sans",
+        "sky": "Albert Sans",
+        "arabicFallback": "Noto Sans Arabic"
+      }
+    },
+    "shadows": [
+      {
+        "name": "card-soft",
+        "value": "0 1px 2px rgb(24 24 32 / 0.04), 0 12px 32px -16px rgb(24 24 32 / 0.16)",
+        "purpose": "Resting cards and the tool pill in Soft."
+      },
+      {
+        "name": "menu",
+        "value": "0 12px 32px -12px rgb(0 0 0 / 0.28), 0 2px 6px rgb(0 0 0 / 0.06)",
+        "purpose": "Dropdown menus in every design."
+      },
+      {
+        "name": "drawer",
+        "value": "0 0 48px rgb(0 0 0 / 0.25)",
+        "purpose": "The phone navigation drawer."
+      }
+    ],
+    "motion": [
+      {
+        "name": "look-change",
+        "value": "150ms ease-out",
+        "purpose": "Colour cross-fade when the design or theme changes."
+      },
+      {
+        "name": "menu-in",
+        "value": "160ms cubic-bezier(0.23, 1, 0.32, 1)",
+        "purpose": "Menus scale in from their trigger."
+      },
+      {
+        "name": "menu-out",
+        "value": "100ms ease-in",
+        "purpose": "Menus close."
+      },
+      {
+        "name": "drawer",
+        "value": "260ms cubic-bezier(0.32, 0.72, 0, 1)",
+        "purpose": "The drawer slides in from the reading-start edge."
+      },
+      {
+        "name": "press",
+        "value": "100ms ease-out, scale 0.96",
+        "purpose": "Icon buttons acknowledge a press."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "title-wraps",
+        "value": "640px"
+      },
+      {
+        "name": "sidebar",
+        "value": "1024px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Navigation item",
+      "kind": "nav",
+      "refersTo": "nav-item",
+      "description": "A sidebar link with a 20px icon; the active page fills with the design accent.",
+      "html": "<nav class=\"ds-nav\"><a class=\"ds-nav-item ds-active\" href=\"#\"><svg viewBox=\"0 0 24 24\" width=\"20\" height=\"20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><rect width=\"7\" height=\"9\" x=\"3\" y=\"3\" rx=\"1\"/><rect width=\"7\" height=\"5\" x=\"14\" y=\"3\" rx=\"1\"/><rect width=\"7\" height=\"9\" x=\"14\" y=\"12\" rx=\"1\"/><rect width=\"7\" height=\"5\" x=\"3\" y=\"16\" rx=\"1\"/></svg>Dashboard</a><a class=\"ds-nav-item\" href=\"#\"><svg viewBox=\"0 0 24 24\" width=\"20\" height=\"20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2\"/><circle cx=\"9\" cy=\"7\" r=\"4\"/></svg>Customers</a></nav>",
+      "css": ".ds-nav{display:flex;flex-direction:column;gap:var(--nav-gap,10px);width:220px}.ds-nav-item{display:flex;align-items:center;gap:12px;min-height:var(--nav-height,50px);padding-inline:18px;border-radius:var(--corner-nav,18px);background:var(--sidebar-item,#dcdde2);color:var(--sidebar-foreground,#1d1e22);font-weight:500;text-decoration:none;transition:background-color .15s ease-out}.ds-nav-item:hover{background:var(--sidebar-accent,#d2d3d9)}.ds-nav-item:focus-visible{outline:2px solid var(--sidebar-ring,#6a4cd6);outline-offset:2px}.ds-nav-item.ds-active{background:var(--sidebar-primary,#e6f67a);color:var(--sidebar-primary-foreground,#1d1e22);font-weight:600}"
+    },
+    {
+      "name": "Icon button",
+      "kind": "custom",
+      "refersTo": "icon-button",
+      "description": "A 40px square holding one icon; its label is its tooltip and accessible name.",
+      "html": "<button class=\"ds-icon-btn\" aria-label=\"Appearance\" title=\"Appearance\"><svg viewBox=\"0 0 24 24\" width=\"20\" height=\"20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M12 22a1 1 0 0 1 0-20 10 9 0 0 1 10 9 5 5 0 0 1-5 5h-2.25a1.75 1.75 0 0 0-1.4 2.8l.3.4a1.75 1.75 0 0 1-1.4 2.8z\"/><circle cx=\"13.5\" cy=\"6.5\" r=\".5\" fill=\"currentColor\"/><circle cx=\"17.5\" cy=\"10.5\" r=\".5\" fill=\"currentColor\"/><circle cx=\"6.5\" cy=\"12.5\" r=\".5\" fill=\"currentColor\"/><circle cx=\"8.5\" cy=\"7.5\" r=\".5\" fill=\"currentColor\"/></svg></button>",
+      "css": ".ds-icon-btn{display:inline-flex;align-items:center;justify-content:center;width:40px;height:40px;border:1px solid var(--border,#dcdde3);border-radius:var(--corner-control,14px);background:var(--card,#f9f9fb);color:var(--foreground,#1d1e22);cursor:pointer;transition:background-color .15s ease-out,scale .1s ease-out}.ds-icon-btn:hover{background:var(--accent,#eff0f3)}.ds-icon-btn:active{scale:.96}.ds-icon-btn:focus-visible{outline:2px solid var(--ring,#6a4cd6);outline-offset:2px}"
+    },
+    {
+      "name": "Card",
+      "kind": "card",
+      "refersTo": "card",
+      "description": "The resting container for page content, with an icon chip and a title.",
+      "html": "<section class=\"ds-card\"><span class=\"ds-chip\"><svg viewBox=\"0 0 24 24\" width=\"24\" height=\"24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><rect x=\"2\" y=\"6\" width=\"20\" height=\"8\" rx=\"1\"/><path d=\"M17 14v7M7 14v7M17 3v3M7 3v3\"/></svg></span><div><h2 class=\"ds-card-title\">Coming in a later step</h2><p class=\"ds-card-body\">Customers is part of the build plan. It arrives once the parts it depends on are built.</p></div></section>",
+      "css": ".ds-card{display:flex;gap:16px;max-width:520px;padding:var(--space-card,22px);border:1px solid var(--card-border,transparent);border-radius:var(--corner-card,24px);background:var(--card,#f9f9fb);color:var(--card-foreground,#1d1e22);box-shadow:var(--elevation-card,0 1px 2px rgb(24 24 32/.04),0 12px 32px -16px rgb(24 24 32/.16))}.ds-chip{display:grid;place-items:center;width:52px;height:52px;flex:none;border-radius:var(--figure-chip-corner,16px);background:var(--tone-1-soft,#fbe2c4);color:var(--tone-1,#a85a06)}.ds-card-title{margin:0;font-size:var(--size-h2,18px);font-weight:600}.ds-card-body{margin:6px 0 0;color:var(--muted-foreground,#55585f)}"
+    },
+    {
+      "name": "Menu",
+      "kind": "custom",
+      "refersTo": "menu-item-highlighted",
+      "description": "A non-modal dropdown with group labels and radio items; the checked item shows a check.",
+      "html": "<div class=\"ds-menu\" role=\"menu\"><div class=\"ds-menu-label\">Design</div><div class=\"ds-menu-item ds-checked\" role=\"menuitemradio\" aria-checked=\"true\" tabindex=\"0\"><span class=\"ds-check\"><svg viewBox=\"0 0 24 24\" width=\"16\" height=\"16\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M20 6 9 17l-5-5\"/></svg></span>Soft</div><div class=\"ds-menu-item\" role=\"menuitemradio\" aria-checked=\"false\" tabindex=\"0\"><span class=\"ds-check\"></span>Classic</div><div class=\"ds-menu-item\" role=\"menuitemradio\" aria-checked=\"false\" tabindex=\"0\"><span class=\"ds-check\"></span>Sky</div></div>",
+      "css": ".ds-menu{width:220px;padding:6px;border:1px solid var(--border,#dcdde3);border-radius:var(--corner-control,14px);background:var(--popover,#f9f9fb);color:var(--popover-foreground,#1d1e22);box-shadow:0 12px 32px -12px rgb(0 0 0/.28),0 2px 6px rgb(0 0 0/.06)}.ds-menu-label{padding:8px 10px 4px;color:var(--muted-foreground,#55585f);font-size:12px;font-weight:600}.ds-menu-item{display:flex;align-items:center;gap:8px;min-height:36px;padding-inline:8px 12px;border-radius:10px;cursor:pointer;outline:none}.ds-menu-item:hover,.ds-menu-item:focus-visible{background:var(--accent,#eff0f3)}.ds-menu-item.ds-checked{font-weight:600}.ds-check{display:inline-grid;width:18px;place-items:center;color:var(--link,#5a3ec2)}"
+    },
+    {
+      "name": "Status pill",
+      "kind": "chip",
+      "refersTo": "status-pill",
+      "description": "Invoice state: a soft background with matching text; Open is amber or blue by design.",
+      "html": "<span class=\"ds-pill ds-paid\">Paid</span> <span class=\"ds-pill ds-open\">Open</span> <span class=\"ds-pill ds-overdue\">Overdue</span>",
+      "css": ".ds-pill{display:inline-flex;align-items:center;padding:3px 9px;border-radius:var(--corner-pill,999px);font-size:12px;font-weight:600}.ds-paid{background:var(--success-soft,#dff3e5);color:var(--success,#13733a)}.ds-open{background:var(--status-open-soft,#fbebd0);color:var(--status-open,#8e5400)}.ds-overdue{background:var(--danger-soft,#fbe4e1);color:var(--danger,#b0241c)}"
+    }
+  ],
+  "narrative": {
+    "northStar": "One Floor Plan, Five Interiors",
+    "overview": "ERP System is one building with five interiors. The floor plan never changes: navigation at the inline start, a top bar with the page title and the tools, and the page below it. Each user picks the interior they want to work in: **Soft**, **Classic**, **Violet**, **Workspace** or **Sky**, each in light and dark. The owner chose the five from reference dashboards of polished, mainstream business software. Convention is the commitment here: each design is built to its reference's level of craft, with no added quirks.\n\nThe values in the frontmatter are the default design, Soft in light mode. Every design defines the same semantic tokens with its own values in `src/client/styles/tokens.css`, which is the source of truth; `src/client/styles/designs.ts` lists the designs. The design is chosen with `data-design` on `<html>`, and dark mode adds the `dark` class. Components only ever name semantic tokens, so every screen works in all ten combinations, and in Arabic, mirrored right to left.\n\nThe system is calm and dense enough for all-day work. Colour does real jobs (the active page, state, focus, status) and never decorates. The voice of the interface is formal and precise.",
+    "keyCharacteristics": [
+      "One shared token vocabulary (shadcn/ui names plus status, tile, chart and size tokens), five value sets.",
+      "WCAG 2.2 AA in every design and theme, checked by a test over 633 colour pairs.",
+      "Logical properties only, so the whole layout mirrors for Arabic.",
+      "Self-hosted variable fonts, one family per design, with Arabic coverage.",
+      "Native platform pieces where they keep the CSP strict: a `<dialog>` drawer, non-modal Radix menus."
+    ],
+    "rules": [
+      {
+        "name": "The Shared Vocabulary Rule",
+        "body": "Components name semantic tokens only (`--card`, `--muted-foreground`, `--sidebar-primary`, `bg-card`, `text-muted-foreground`). A hex value or a design name inside a component is a defect.",
+        "section": "colors"
+      },
+      {
+        "name": "The Ten Rooms Rule",
+        "body": "Every colour pair in use meets WCAG 2.2 AA in all ten design and theme combinations: 4.5:1 for text, 3:1 for icons, chart marks, focus rings and input outlines. `tokens.test.ts` is the gate, and a new pair gets a line there before it ships.",
+        "section": "colors"
+      },
+      {
+        "name": "The Navy on Sky Rule",
+        "body": "Text and icons on Sky's bright fills are deep navy, never white. White on that blue fails AA.",
+        "section": "colors"
+      },
+      {
+        "name": "The One Family Rule",
+        "body": "Each design uses its one family for everything. Hierarchy comes from size and weight, never from a second face.",
+        "section": "typography"
+      },
+      {
+        "name": "The Logical Edge Rule",
+        "body": "Layout uses inline-start and inline-end only, never left or right, so Arabic mirrors without extra CSS. `tests/client-source.test.ts` fails on any physical utility or property.",
+        "section": "layout"
+      }
+    ],
+    "dos": [
+      "**Do** switch designs with `data-design` on `<html>` and dark mode with the `dark` class; `public/theme-init.js` applies both before the first paint.",
+      "**Do** style with the token utilities (`bg-card`, `text-muted-foreground`, `rounded-card`, `p-card`, `shadow-card`) or the semantic custom properties.",
+      "**Do** add a line to `tokens.test.ts` for every new colour pair, and keep all ten combinations at WCAG 2.2 AA.",
+      "**Do** give every icon-only control a text label through `IconButton`'s `label`.",
+      "**Do** check new screens in all five designs, both themes, and Arabic at 360px and 1440px."
+    ],
+    "donts": [
+      "**Don't** use left or right in layout; use inline-start and inline-end.",
+      "**Don't** add inline `<style>` tags, inline scripts, or libraries that inject them; use non-modal Radix and native elements instead (CSP `style-src 'self'`).",
+      "**Don't** load fonts or assets from another origin; fonts are bundled from Fontsource (CSP `font-src 'self'`).",
+      "**Don't** put white text on Sky's sky-blue fills.",
+      "**Don't** build a screen that only works in one design."
+    ]
+  }
+}

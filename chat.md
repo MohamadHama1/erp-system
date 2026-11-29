@@ -326,3 +326,121 @@ The 7 open questions in app.md §16:
   - typecheck and lint pass
   - **182 tests** (incl. MariaDB) and 2 Playwright tests pass
 - **Not committed yet.**
+
+### T08 committed, T09: five switchable designs
+- **T08 commit:** `921b746`.
+- **Product context (Impeccable):** `PRODUCT.md` was written from the owner's answers:
+  - Both audiences count equally: people running a business, and people judging the portfolio.
+  - The demo company is a consulting / agency firm.
+  - The voice is formal and precise.
+- **Direction:** Impeccable rolled four directions: Blankett, DIN 5008 Letter, Metro Line Map and the category standard. The owner declined all four and asked for **five designs to switch between**, each like one of five reference dashboards the owner supplied.
+- **The five designs:** the preview is `.impeccable/mocks/designs/index.html`, with switches for design, light/dark and LTR/RTL.
+  1. **Soft:** frosted grey ground, a lime highlight on the active item, pastel figure tiles and large rounded corners. Font: Readex Pro.
+  2. **Classic:** white and blue, round coloured icon badges, sparklines and a status bar at the bottom. Font: Inter.
+  3. **Violet:** purple with orange, compact, square icon chips and an area chart. Font: Manrope.
+  4. **Workspace:** an icon-only side rail, module tabs, and coloured markers and figures. Font: Noto Sans.
+  5. **Sky:** sky-blue fills, grouped navigation with a breadcrumb, and trend pills. Font: Albert Sans.
+- **Fonts:**
+  - Arabic uses Noto Sans Arabic. Readex Pro has its own Arabic.
+  - Every font is OFL and will be self-hosted.
+  - A browser downloads only the fonts of the design in use.
+- **How it's built:**
+  - There is one set of screens. Each design is a set of tokens (colours, fonts, sizes, corners and shadows) plus a few layout switches: rail or full sidebar, tile layout and chart style.
+  - So every module is built once and works in all five designs.
+- **Defaults I chose (the owner can change them):**
+  - Each user picks their design, and it's saved per user like the theme and language. The Owner sets the company default.
+  - Every design has a light and a dark version.
+  - Where a reference's colours failed WCAG 2.2 AA, they were adjusted. For example, Sky's active item keeps the bright sky blue but uses dark navy text instead of white.
+  - The designs follow the references' style only. No logos, names or images were copied.
+- **Contrast:** 402 colour pairs across the 10 design and theme combinations pass WCAG 2.2 AA. The smallest margin is 0.33.
+- **Reference images:** kept locally in `.impeccable/references/`. That folder is gitignored because the images are other designers' work and the repo is public.
+- **Scope change:**
+  - `app.md` §5 (platform) now includes the five switchable designs.
+  - T09 and T10 in `tasks/todo.md` were updated to match.
+  - `PRODUCT.md` records the look as a brand commitment.
+- **Approved:** the owner approved all five designs ("Approve all five"), including the defaults above.
+- **Direction contract:** written to Impeccable's brief for the app shell (`.impeccable/surfaces/src-client-app-tsx.md`), which the later design reviews check the build against.
+
+### T09 done: tokens, fonts and Tailwind for the five designs
+- **New packages** (DEP-3 review: official maintainers, high weekly downloads, no install scripts):
+  - `tailwindcss` 4.3.5 and `@tailwindcss/vite` 4.3.5 (MIT, Tailwind Labs), dev only
+  - `@fontsource-variable/` `readex-pro`, `inter`, `manrope`, `noto-sans`, `albert-sans` and `noto-sans-arabic`, all 5.3.0 (fonts under OFL-1.1, packaged by the Fontsource project, no dependencies)
+- **Tokens:** `src/client/styles/tokens.css` holds all five designs in light and dark.
+  - The colour names follow shadcn/ui, so its components follow each design without changes.
+  - `app.css` maps the tokens onto Tailwind utilities.
+  - `designs.ts` lists the designs. Soft is the default until the Owner sets a company default.
+- **Fonts:**
+  - They're served from the app itself, never from a font CDN.
+  - A visitor downloads only the font of their design, and only the character sets the page needs, out of 1.2 MB of font files on disk.
+  - **English, Swedish and German:** one file of 24–47 KB.
+  - **Arabic adds:** 22 KB in Soft (Readex Pro's own Arabic), or 162 KB of Noto Sans Arabic in the other four designs.
+- **Found by the tests:** Vite inlined a small font file into the CSS as a `data:` URL, and the CSP blocked it (`font-src 'self'`). The existing Playwright CSP check caught it. Vite no longer inlines any assets.
+- **Contrast test:** 633 checks over every token pair in all ten design and mode combinations. I broke two tokens on purpose to confirm the test fails, then restored them.
+- **Audit (DEP-1 deferral):**
+  - `pnpm audit` reports one **moderate** finding: GHSA-67mh-4wv8-2f99 in esbuild 0.18.20. It comes in via `drizzle-kit` → `@esbuild-kit`, a dev-only tool.
+  - It was already in the committed lockfile and isn't caused by T09. The advisory was published after the T07 audit.
+  - The flaw is in esbuild's development server, which drizzle-kit never starts, and nothing from it ships to the server.
+  - **Review date:** at T11 (CI), or sooner if a drizzle-kit release drops `@esbuild-kit`.
+- **Verified:**
+  - typecheck and lint pass
+  - **815 tests** (incl. MariaDB) and 2 Playwright tests pass
+  - the production build has no inlined fonts and no external URLs
+- **Next:** T10 (the app shell) builds the design switcher, navigation and theme on these tokens. It ends with Impeccable's finish review against the direction contract and `DESIGN.md`.
+- **Not committed yet.**
+
+### Data loss from OneDrive, and the restore
+- **What happened:**
+  - On 29 November 2026 at 02:42, about 30 seconds after OneDrive restarted, almost every file in this folder was deleted, including `.git` and `.env`. Nothing in the project deletes files.
+  - OneDrive's cloud copy had nothing newer than 21:17 on 28 November (T02). Sync had stalled, probably on the tens of thousands of `node_modules` files, so restoring from OneDrive only brought back T01–T02 versions.
+- **How it was restored:**
+  - **T01–T08:** the exact tree of commit `921b746`, from a copy of the tracked files taken for the secret scan just before that commit (76 files, including the migrations and the lockfile).
+  - **T09 and the start of T10:** replayed from the session transcript. Every edit after the T08 commit applied cleanly. The seven T10 translation files that survived on disk matched the rebuild byte for byte.
+  - **Packages:** reinstalled at the exact versions used before. `node_modules` was deleted and reinstalled cleanly, because OneDrive had left it half gutted.
+- **What changed:**
+  - **Git history:** the five original commits can't be recovered. They're now one commit, `f69c317` ("restore the project as committed at T08"), with the T08 tree; its message lists the original hashes. T09 and the T10 work so far are uncommitted, as they were before.
+  - **`.env`:** regenerated by `pnpm setup:local`. The local database users have new passwords, and there's a new `COOKIE_SECRET`.
+  - **Lint fix (T10):** ESLint now knows `public/theme-init.js` is a plain browser script.
+- **Verified after the restore:**
+  - typecheck and lint pass
+  - **841 tests** (incl. MariaDB) and 2 Playwright tests pass
+  - the build's client bundle has the same content hash as before the loss
+- **Backups outside OneDrive:** `C:\Users\moham\erp-backups\` holds a git bundle and the working tree (without `.env`).
+- **Moved out of OneDrive (owner approved):** the project now lives in `C:\Dev\erp-system`.
+  - Every file was compared with the old copy.
+  - Typecheck, lint, the 841 tests, the build and the Playwright tests all passed there before the old copy was removed.
+  - The old OneDrive folder is in the Windows Recycle Bin, and the owner confirmed OneDrive's deletion of its `node_modules`.
+- **Still to do:** push to the public GitHub repo (T11), so there's a copy off this computer.
+
+### T10 done: the app shell
+- **New packages** (approved with the platform spec, DEP-3 review: official maintainers, millions of weekly downloads, no install scripts):
+  - `react-router` 8.5.3, `i18next` 27.2.10, `react-i18next` 18.0.3, `@radix-ui/react-dropdown-menu` 2.2.1, `clsx` 2.1.1 and `tailwind-merge` 3.7.1 (all MIT)
+  - `lucide-react` 1.82.0 (ISC)
+- **Built:**
+  - **Shell:** a sidebar from 1024 px (Workspace's 72 px icon rail), a native `<dialog>` drawer below that, and a top bar with the page title, the Appearance menu (design and theme) and the Language menu. The bell and account are placeholders for `notifications` and `identity`.
+  - **Pages:** one lazy route group per page, each owned by its module. Every page shows a "coming in a later step" card, and unknown addresses show a not-found page inside the shell.
+  - **Preferences:** the design, theme and language are saved per browser and applied before the first paint by `public/theme-init.js`, so there's no flash of the wrong look. Switching cross-fades the colours in 150 ms.
+  - **Languages:** English, Swedish, German and Arabic. Arabic mirrors the whole layout. A first visit picks the browser's language.
+- **Threat model (GEN-1):** recorded in `spec/SPEC-platform.md` before the code. Saved preferences are only used after an allowlist check. Radix menus run non-modal and the drawer is a native `<dialog>`, because Radix's modal mode injects a `<style>` tag that the CSP blocks.
+- **Tests:**
+  - **852 unit and database tests**, including:
+    - the preferences and `theme-init.js` agreement
+    - key parity across the four languages
+    - source checks that fail on left/right CSS and on text written straight into components
+  - **59 Playwright tests.** Every one fails on any page error, console error or CSP violation.
+- **Found by the tests and screenshots, and fixed:**
+  - The phone menu button showed on desktop in every design (a CSS order mistake); a test now checks it's hidden.
+  - A skip-link test raced the first render.
+  - The suite ran into its own rate limit (see the open question below).
+- **Design review (Impeccable):** the finish reviewer and documenter usually run as separate agents. Because agents weren't requested, I ran their in-thread versions.
+  - **Disposition `fix`:** one material fix. The colour fade was 200 ms, but the direction contract says 150 ms. It's fixed, and the follow-up verdict scored it resolved (`ship` for that fix).
+  - The shell matches the approved preview in all five designs. The dashboard's contents (figure tiles, charts, tables, the greeting, search and filters, Workspace's module tabs) are not part of T10 and come with T53. The company name joins the brand and the status bar with `company`.
+  - **Design system record:** `DESIGN.md` and `.impeccable/design.json` were written from the built code (North Star: "One Floor Plan, Five Interiors").
+- **Open question for the owner (GEN-2, rate limits):** RATE-1 counts every request, including the page's static files (scripts, styles and fonts), at 100 a minute per IP. Each of those is also a database write.
+  - One page load is about 8 requests, so a small office sharing one IP could hit the limit in normal use.
+  - **Recommended:** keep the limit on `/api` and the HTML page, but don't count requests for built static files.
+  - This changes a rate limit, so it needs your approval.
+- **Verified:**
+  - typecheck and lint pass
+  - 852 tests and 59 Playwright tests pass
+  - `pnpm audit` shows only the moderate drizzle-kit finding deferred to T11
+- **Not committed yet** (T09 and T10).

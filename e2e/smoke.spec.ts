@@ -1,22 +1,18 @@
-// T04 smoke test: the production build loads in a real browser and reaches the API.
-import { expect, test } from '@playwright/test';
+// Smoke test: the production build loads in a real browser with no errors or CSP violations, the
+// API answers, and deep links fall back to the app.
+import { expect, test } from './fixtures.ts';
 
-test.describe('hello-world slice', () => {
-  test('the app loads and shows the API health status', async ({ page }) => {
-    const errors: string[] = [];
-    page.on('pageerror', (error) => errors.push(error.message));
-    page.on('console', (message) => {
-      if (message.type() === 'error') errors.push(message.text());
-    });
-
+test.describe('smoke', () => {
+  test('the app loads, and the API is healthy', async ({ page, request }) => {
     await page.goto('/');
-    await expect(page.getByRole('heading', { name: 'ERP System' })).toBeVisible();
-    await expect(page.getByTestId('health')).toHaveText('ok');
-    expect(errors).toEqual([]);
+    await expect(page.getByRole('heading', { level: 1, name: 'Dashboard' })).toBeVisible();
+    const health = await request.get('/api/health');
+    expect(health.ok()).toBe(true);
+    expect(await health.json()).toMatchObject({ status: 'ok' });
   });
 
   test('a client-side route falls back to the app', async ({ page }) => {
     await page.goto('/customers/42');
-    await expect(page.getByTestId('health')).toHaveText('ok');
+    await expect(page.getByRole('heading', { level: 1, name: 'Customers' })).toBeVisible();
   });
 });

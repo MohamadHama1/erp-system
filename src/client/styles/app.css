@@ -1,0 +1,155 @@
+/*
+ * The app's single stylesheet: Tailwind, the self-hosted fonts and the design tokens.
+ * Vite builds it into one CSS file, so nothing is inline (SPEC-platform §8.6, CSP style-src 'self').
+ */
+@import 'tailwindcss';
+
+/* Fonts (SIL Open Font License), served from /assets, never from a font CDN (CSP font-src 'self').
+   Each design names one family; a browser downloads only the faces and subsets a page uses. */
+@import '@fontsource-variable/readex-pro/wght.css';
+@import '@fontsource-variable/inter/wght.css';
+@import '@fontsource-variable/manrope/wght.css';
+@import '@fontsource-variable/noto-sans/wght.css';
+@import '@fontsource-variable/albert-sans/wght.css';
+@import '@fontsource-variable/noto-sans-arabic/wght.css';
+
+@import './tokens.css';
+@import './shell.css';
+
+/* Tailwind's dark: variant follows the `dark` class on <html> (SPEC-platform §8.4). */
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* Tokens as Tailwind utilities: bg-card, text-muted-foreground, rounded-card, p-card, shadow-card... */
+@theme inline {
+  --font-sans: var(--font-design);
+
+  --text-body: var(--size-body);
+  --text-h1: var(--size-h1);
+  --text-h2: var(--size-h2);
+  --text-figure: var(--size-figure);
+  --text-figure-label: var(--size-figure-label);
+
+  --spacing-card: var(--space-card);
+  --spacing-gap: var(--space-gap);
+
+  --radius-sm: calc(var(--corner-control) - 2px);
+  --radius-md: var(--corner-control);
+  --radius-lg: var(--corner-nav);
+  --radius-xl: var(--corner-card);
+  --radius-card: var(--corner-card);
+  --radius-control: var(--corner-control);
+  --radius-nav: var(--corner-nav);
+  --radius-mark: var(--corner-mark);
+  --radius-pill: var(--corner-pill);
+
+  --shadow-card: var(--elevation-card);
+
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-card-border: var(--card-border);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-border-subtle: var(--border-subtle);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-link: var(--link);
+  --color-table-head: var(--table-head);
+
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-item: var(--sidebar-item);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-ring: var(--sidebar-ring);
+
+  --color-brand-mark: var(--brand-mark);
+  --color-brand-mark-foreground: var(--brand-mark-foreground);
+  --color-avatar: var(--avatar);
+  --color-avatar-foreground: var(--avatar-foreground);
+  --color-badge-foreground: var(--badge-foreground);
+
+  --color-tone-1: var(--tone-1);
+  --color-tone-1-soft: var(--tone-1-soft);
+  --color-tone-1-tile: var(--tone-1-tile);
+  --color-tone-2: var(--tone-2);
+  --color-tone-2-soft: var(--tone-2-soft);
+  --color-tone-2-tile: var(--tone-2-tile);
+  --color-tone-3: var(--tone-3);
+  --color-tone-3-soft: var(--tone-3-soft);
+  --color-tone-3-tile: var(--tone-3-tile);
+  --color-tone-4: var(--tone-4);
+  --color-tone-4-soft: var(--tone-4-soft);
+  --color-tone-4-tile: var(--tone-4-tile);
+
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+  --color-chart-grid: var(--chart-grid);
+  --color-chart-axis: var(--chart-axis);
+
+  --color-success: var(--success);
+  --color-success-soft: var(--success-soft);
+  --color-warning: var(--warning);
+  --color-warning-soft: var(--warning-soft);
+  --color-danger: var(--danger);
+  --color-danger-soft: var(--danger-soft);
+  --color-info: var(--info);
+  --color-info-soft: var(--info-soft);
+  --color-status-open: var(--status-open);
+  --color-status-open-soft: var(--status-open-soft);
+}
+
+@layer base {
+  html {
+    color-scheme: light;
+    scrollbar-color: var(--scrollbar) transparent;
+  }
+
+  html.dark {
+    color-scheme: dark;
+  }
+
+  body {
+    min-height: 100dvh;
+    font-size: var(--size-body);
+    line-height: 1.5;
+    color: var(--foreground);
+    background: var(--wash), var(--background);
+    background-attachment: fixed;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  *,
+  ::before,
+  ::after {
+    border-color: var(--border);
+  }
+
+  ::selection {
+    background: var(--selection);
+    color: var(--foreground);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+}

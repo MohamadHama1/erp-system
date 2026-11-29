@@ -28,7 +28,12 @@ test-results/
 
 # Local tool and editor files
 .claude/settings.local.json
-.impeccable/
+# Impeccable: its config, surfaces and design.json are committed. Only machine-local files are ignored
+# (its runtime folders ignore themselves).
+.impeccable/hook.cache.json
+.impeccable/config.local.json
+# Design reference images are other designers' work: kept locally, never published
+.impeccable/references/
 .vscode/*
 !.vscode/extensions.json
 .idea/

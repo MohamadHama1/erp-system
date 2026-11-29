@@ -47,7 +47,9 @@ export default defineConfig({
       PORT: String(port),
       HOST: '127.0.0.1',
       APP_ORIGIN: `http://127.0.0.1:${port}`,
-      TRUST_PROXY_HOPS: '0',
+      // One trusted proxy hop, as on Hostinger. e2e/fixtures.ts gives each test its own
+      // X-Forwarded-For address, so tests don't share a rate-limit bucket.
+      TRUST_PROXY_HOPS: '1',
       STORAGE_DIR: join(tmpdir(), 'erp-e2e-storage'),
       LOG_LEVEL: 'warn',
       ...testDatabase,

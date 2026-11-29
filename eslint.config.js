@@ -23,6 +23,15 @@ export default defineConfig(
     extends: [tseslint.configs.disableTypeChecked],
   },
 
+  // public/theme-init.js runs in the browser as a plain script, before the app (SPEC-platform §8.4).
+  {
+    files: ['public/**/*.js'],
+    languageOptions: {
+      sourceType: 'script',
+      globals: { window: 'readonly', document: 'readonly', navigator: 'readonly' },
+    },
+  },
+
   // security_Rules.md GEN-3 and INP-2: no dynamic code execution.
   // INP-3: no SQL built from strings. Drizzle's sql`` template is fine, because it sends ${values} as parameters.
   {

@@ -130,6 +130,7 @@ These are the headline criteria. Each module's own spec adds detail before it's 
 ### platform
 - [ ] The interface switches between EN, SV, DE and AR, and the choice is saved per user. AR mirrors the whole layout right-to-left. Numbers, dates and currency follow the chosen language.
 - [ ] Light, dark and system theme, saved per user.
+- [ ] Five switchable designs (Soft, Classic, Violet, Workspace and Sky), each in light and dark. Each user picks one, saved per user, and the Owner sets the company default.
 - [ ] Every screen is usable from 360 px phones up to wide desktops.
 - [ ] Every response carries the headers, CSRF protection, rate limits and generic errors from [security_Rules.md](security_Rules.md) (HDR, SES-3, RATE, SEC).
 - [ ] CI checks every push (types, lint, tests, audit, secret scan, build), and the app deploys to the Hostinger target from a Git branch.

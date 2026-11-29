@@ -1,0 +1,105 @@
+{
+  "platform": {
+    "app": {
+      "name": "ERP System",
+      "skipToContent": "Zum Inhalt springen",
+      "loading": "Wird geladen…"
+    },
+    "nav": {
+      "label": "Hauptnavigation",
+      "main": "Menü",
+      "other": "Weiteres",
+      "openMenu": "Menü öffnen",
+      "closeMenu": "Menü schließen",
+      "home": "Start",
+      "breadcrumb": "Brotkrümelnavigation"
+    },
+    "modules": {
+      "dashboard": {
+        "title": "Übersicht",
+        "description": "Was heute Ihre Aufmerksamkeit braucht"
+      },
+      "tasks": {
+        "title": "Aufgaben",
+        "description": "Ihre Aufgaben und deren Fristen"
+      },
+      "projects": {
+        "title": "Projekte",
+        "description": "Kundenprojekte und ihr Fortschritt"
+      },
+      "customers": {
+        "title": "Kunden",
+        "description": "Kontakte, Notizen und Verlauf zu jedem Kunden"
+      },
+      "quotes": {
+        "title": "Angebote",
+        "description": "Angebote, aus denen Rechnungen werden"
+      },
+      "invoices": {
+        "title": "Rechnungen",
+        "description": "Rechnungen, Zahlungen und Mahnungen"
+      },
+      "expenses": {
+        "title": "Ausgaben",
+        "description": "Ausgaben mit Belegen, und der Gewinn pro Monat"
+      },
+      "calendar": {
+        "title": "Kalender",
+        "description": "Termine für Sie und Ihr Team"
+      },
+      "staff": {
+        "title": "Personal & Urlaub",
+        "description": "Mitarbeiterprofile und Urlaubsanträge"
+      },
+      "reports": {
+        "title": "Berichte",
+        "description": "Umsatz, Kunden und offene Forderungen"
+      },
+      "settings": {
+        "title": "Einstellungen",
+        "description": "Firmendaten und Einstellungen"
+      }
+    },
+    "placeholder": {
+      "title": "Folgt in einem späteren Schritt",
+      "body": "{{module}} ist Teil des Bauplans. Es folgt, sobald die Teile fertig sind, auf denen es aufbaut."
+    },
+    "notFound": {
+      "title": "Seite nicht gefunden",
+      "body": "Die Adresse ist möglicherweise falsch geschrieben, oder die Seite wurde verschoben.",
+      "back": "Zur Übersicht"
+    },
+    "header": {
+      "appearance": "Darstellung",
+      "design": "Design",
+      "theme": "Farbschema",
+      "language": "Sprache",
+      "notifications": "Benachrichtigungen",
+      "account": "Konto",
+      "comingLater": "Verfügbar, sobald die Anmeldung gebaut ist"
+    },
+    "designs": {
+      "soft": "Sanft",
+      "classic": "Klassisch",
+      "violet": "Violett",
+      "workspace": "Arbeitsplatz",
+      "sky": "Himmel"
+    },
+    "themes": {
+      "light": "Hell",
+      "dark": "Dunkel",
+      "system": "System"
+    },
+    "languages": {
+      "en": "English",
+      "sv": "Svenska",
+      "de": "Deutsch",
+      "ar": "العربية"
+    },
+    "status": {
+      "data": "Daten",
+      "demoData": "Fiktive Demodaten",
+      "version": "Version"
+    }
+  }
+}

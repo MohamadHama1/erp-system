@@ -1,0 +1,105 @@
+{
+  "platform": {
+    "app": {
+      "name": "ERP System",
+      "skipToContent": "Skip to content",
+      "loading": "Loading…"
+    },
+    "nav": {
+      "label": "Main navigation",
+      "main": "Main",
+      "other": "Other",
+      "openMenu": "Open menu",
+      "closeMenu": "Close menu",
+      "home": "Home",
+      "breadcrumb": "Breadcrumb"
+    },
+    "modules": {
+      "dashboard": {
+        "title": "Dashboard",
+        "description": "What needs your attention today"
+      },
+      "tasks": {
+        "title": "Tasks",
+        "description": "Your tasks and their deadlines"
+      },
+      "projects": {
+        "title": "Projects",
+        "description": "Client projects and their progress"
+      },
+      "customers": {
+        "title": "Customers",
+        "description": "Contacts, notes and history for each customer"
+      },
+      "quotes": {
+        "title": "Quotes",
+        "description": "Quotes that turn into invoices"
+      },
+      "invoices": {
+        "title": "Invoices",
+        "description": "Invoices, payments and reminders"
+      },
+      "expenses": {
+        "title": "Expenses",
+        "description": "Expenses with receipts, and profit per month"
+      },
+      "calendar": {
+        "title": "Calendar",
+        "description": "Appointments for you and your team"
+      },
+      "staff": {
+        "title": "Staff & leave",
+        "description": "Employee profiles and leave requests"
+      },
+      "reports": {
+        "title": "Reports",
+        "description": "Revenue, customers and receivables"
+      },
+      "settings": {
+        "title": "Settings",
+        "description": "Company details and preferences"
+      }
+    },
+    "placeholder": {
+      "title": "Coming in a later step",
+      "body": "{{module}} is part of the build plan. It arrives once the parts it depends on are built."
+    },
+    "notFound": {
+      "title": "Page not found",
+      "body": "The address may be mistyped, or the page has moved.",
+      "back": "Go to the dashboard"
+    },
+    "header": {
+      "appearance": "Appearance",
+      "design": "Design",
+      "theme": "Theme",
+      "language": "Language",
+      "notifications": "Notifications",
+      "account": "Account",
+      "comingLater": "Available once sign-in is built"
+    },
+    "designs": {
+      "soft": "Soft",
+      "classic": "Classic",
+      "violet": "Violet",
+      "workspace": "Workspace",
+      "sky": "Sky"
+    },
+    "themes": {
+      "light": "Light",
+      "dark": "Dark",
+      "system": "System"
+    },
+    "languages": {
+      "en": "English",
+      "sv": "Svenska",
+      "de": "Deutsch",
+      "ar": "العربية"
+    },
+    "status": {
+      "data": "Data",
+      "demoData": "Fictional demo data",
+      "version": "Version"
+    }
+  }
+}

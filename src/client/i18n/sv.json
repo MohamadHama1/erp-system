@@ -1,0 +1,105 @@
+{
+  "platform": {
+    "app": {
+      "name": "ERP System",
+      "skipToContent": "Hoppa till innehållet",
+      "loading": "Laddar…"
+    },
+    "nav": {
+      "label": "Huvudnavigering",
+      "main": "Meny",
+      "other": "Övrigt",
+      "openMenu": "Öppna menyn",
+      "closeMenu": "Stäng menyn",
+      "home": "Start",
+      "breadcrumb": "Sökväg"
+    },
+    "modules": {
+      "dashboard": {
+        "title": "Översikt",
+        "description": "Det som behöver din uppmärksamhet i dag"
+      },
+      "tasks": {
+        "title": "Uppgifter",
+        "description": "Dina uppgifter och deras tidsfrister"
+      },
+      "projects": {
+        "title": "Projekt",
+        "description": "Kundprojekt och hur de går"
+      },
+      "customers": {
+        "title": "Kunder",
+        "description": "Kontakter, anteckningar och historik för varje kund"
+      },
+      "quotes": {
+        "title": "Offerter",
+        "description": "Offerter som blir fakturor"
+      },
+      "invoices": {
+        "title": "Fakturor",
+        "description": "Fakturor, betalningar och påminnelser"
+      },
+      "expenses": {
+        "title": "Utgifter",
+        "description": "Utgifter med kvitton, och resultat per månad"
+      },
+      "calendar": {
+        "title": "Kalender",
+        "description": "Bokningar för dig och ditt team"
+      },
+      "staff": {
+        "title": "Personal och ledighet",
+        "description": "Personalprofiler och ledighetsansökningar"
+      },
+      "reports": {
+        "title": "Rapporter",
+        "description": "Intäkter, kunder och kundfordringar"
+      },
+      "settings": {
+        "title": "Inställningar",
+        "description": "Företagsuppgifter och inställningar"
+      }
+    },
+    "placeholder": {
+      "title": "Kommer i ett senare steg",
+      "body": "{{module}} ingår i byggplanen. Den kommer när delarna den bygger på är klara."
+    },
+    "notFound": {
+      "title": "Sidan hittades inte",
+      "body": "Adressen kan vara felstavad, eller så har sidan flyttats.",
+      "back": "Gå till översikten"
+    },
+    "header": {
+      "appearance": "Utseende",
+      "design": "Design",
+      "theme": "Tema",
+      "language": "Språk",
+      "notifications": "Aviseringar",
+      "account": "Konto",
+      "comingLater": "Tillgängligt när inloggningen är byggd"
+    },
+    "designs": {
+      "soft": "Mjuk",
+      "classic": "Klassisk",
+      "violet": "Violett",
+      "workspace": "Arbetsyta",
+      "sky": "Himmel"
+    },
+    "themes": {
+      "light": "Ljust",
+      "dark": "Mörkt",
+      "system": "System"
+    },
+    "languages": {
+      "en": "English",
+      "sv": "Svenska",
+      "de": "Deutsch",
+      "ar": "العربية"
+    },
+    "status": {
+      "data": "Data",
+      "demoData": "Fiktiv demodata",
+      "version": "Version"
+    }
+  }
+}

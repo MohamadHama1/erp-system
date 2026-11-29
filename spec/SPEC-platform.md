@@ -398,6 +398,77 @@ On `SIGTERM` or `SIGINT`, the app stops accepting requests, finishes the ones in
 - **Libraries:** any library that would inject `<style>` or `<script>` tags at runtime must be set up to use a normal CSS file instead, or it isn't used.
 - **Check:** Playwright fails a test whenever the browser reports a CSP violation (`securitypolicyviolation`) on any page.
 
+### T10 threat model (GEN-1)
+- **Untrusted input:**
+  - the saved preferences in `localStorage` (a user, an extension or injected script can change them)
+  - the URL path
+  - the browser's language list
+- **Worth protecting:** the CSP staying strict (no inline script or style), and no secret ever reaching the bundle.
+- **Tampering:**
+  - Preferences are only ever used after matching an allowlist (the five designs, three themes and four languages). Anything else falls back to the default, both in `theme-init.js` and in React.
+  - The URL only picks a route, and unknown paths show the not-found page.
+- **Information disclosure:**
+  - Translations are static files, rendered through React's escaping (`escapeValue: false` only because React escapes). Never through `dangerouslySetInnerHTML` (INP-2).
+  - The bundle only sees `PUBLIC_` variables (SEC-1).
+- **Elevation of privilege:** the navigation shows every module, but hiding a link is never the protection. The server denies by default (ADM-1 groundwork), and role-based menus come with `identity`.
+- **CSP (HDR-2):**
+  - Radix menus run with `modal={false}`, because modal mode injects a `<style>` tag (react-remove-scroll) that `style-src 'self'` blocks.
+  - The phone drawer is a native `<dialog>`, for the same reason.
+  - Playwright fails on any CSP violation.
+- **Rules touched:** HDR-2, INP-2, SEC-1, DEP-3.
+
+### As built in T09
+- **Five designs:** Soft, Classic, Violet, Workspace and Sky (`styles/designs.ts`), chosen with `data-design` on `<html>`. Without the attribute, Soft applies. Dark mode is the `dark` class, as in §8.4.
+- **Tokens** (`styles/tokens.css`):
+  - plain custom properties, one light and one dark block per design
+  - colour names follow shadcn/ui (`--background`, `--card`, `--primary`, `--muted-foreground`, `--sidebar-*`...), plus status, figure-tile, chart, size and corner tokens
+- **Tailwind** (`styles/app.css`): `@theme inline` maps the tokens onto utilities such as `bg-card`, `text-muted-foreground`, `rounded-card`, `p-card` and `shadow-card`, so every utility follows the active design.
+- **Fonts:** Fontsource variable packages (OFL), bundled by Vite and served from `/assets`.
+  - Readex Pro (Soft, with its own Arabic), Inter (Classic), Manrope (Violet), Noto Sans (Workspace) and Albert Sans (Sky)
+  - Noto Sans Arabic covers Arabic in the other four designs
+  - a browser downloads only the faces and subsets the page uses
+- **No inlined assets:** `build.assetsInlineLimit: 0`. Vite used to inline small font subsets as `data:` URLs, which the CSP (`font-src 'self'`) blocks. The Playwright CSP check caught it.
+- **Test:** `styles/tokens.test.ts` checks the following.
+  - Every design defines the same tokens.
+  - Dark blocks only override colours.
+  - The designs match `designs.ts`.
+  - Every colour pair in use meets WCAG 2.2 AA in all ten combinations: 4.5:1 for text, and 3:1 for icons, chart marks, focus rings and input borders.
+  - No stylesheet loads anything from another origin.
+
+### As built in T10
+- **Packages** (approved with this spec):
+  - `react-router` 8.5.3: the declarative `BrowserRouter` API, unchanged from v7
+  - `i18next` 27.2.10 and `react-i18next` 18.0.3
+  - `lucide-react` 1.82.0
+  - `@radix-ui/react-dropdown-menu` 2.2.1
+  - `clsx` 2.1.1 and `tailwind-merge` 3.7.1 (`lib/cn.ts`, told about the token utilities)
+- **Preferences** (`lib/preferences.ts`, `lib/PreferencesProvider.tsx`):
+  - The design, theme and language are stored as `erp.design`, `erp.theme` and `erp.language`, and are only used after matching an allowlist.
+  - `public/theme-init.js` repeats the same rules before React. `tests/theme-init.test.ts` runs it in a sandbox and checks both agree.
+  - Switching design or theme cross-fades the colours in 150 ms, with no fade under reduced motion.
+- **i18n** (`i18n/`):
+  - English is bundled; Swedish, German and Arabic are separate chunks.
+  - Keys are type-checked through `i18next.d.ts`.
+  - `locales.test.ts` checks key parity, empty values and placeholders.
+- **Shell** (`components/layout/`):
+  - **Navigation:** `nav.ts` maps each page to the module that owns it. Routes are one group per page, lazy-loaded, with a not-found page inside the shell.
+  - **Sidebar:** from 1024 px. Below that, a native `<dialog>` drawer.
+  - **Top bar:** the title, then the description (or a breadcrumb in Sky), then Appearance and Language menus and the disabled bell and account placeholders.
+  - **Status bar:** shown in Classic only.
+  - **Styles:** `styles/shell.css` holds all five designs, with logical properties only.
+- **Source checks** (`tests/client-source.test.ts`): they fail on physical Tailwind utilities or CSS properties, and on text or text attributes written straight into components.
+- **Playwright** (`e2e/shell.spec.ts`, 59 tests):
+  - navigation, and switching design, theme and language, each persisted
+  - preferences applied with the app bundle blocked
+  - the system theme followed live, and the browser language picked on a first visit
+  - RTL, the drawer, the skip link, keyboard menus, the not-found page
+  - no horizontal scrolling at 360 and 1440 px in every design
+  - screenshots of every design in both themes, in English and Arabic at 375 and 1440 px (`test-results/shell/`)
+  - `e2e/fixtures.ts` fails every test on page errors, console errors or CSP violations
+- **e2e and rate limiting:**
+  - The e2e server trusts one proxy hop, as on Hostinger.
+  - Each test sends its own `X-Forwarded-For` address, so the suite doesn't share one 100-a-minute bucket. Production behaviour is unchanged.
+
 ---
 
 ## 9. CI (T11)
