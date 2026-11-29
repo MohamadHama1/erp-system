@@ -1,5 +1,7 @@
 // Sweden (SPEC-jurisdiction §3). Every value links to the official page it comes from.
 import { swedishHolidays } from './holidays.ts';
+import { swedishInvoiceRules } from './invoice-rules.ts';
+import { swedishLeave } from './leave.ts';
 import type { Dated, Jurisdiction, SmallBusinessExemption, Source, VatRate } from './types.ts';
 import {
   validateBankgiro,
@@ -74,6 +76,13 @@ const smallBusinessExemption: readonly Dated<SmallBusinessExemption>[] = [
   },
 ];
 
+/** BFL 7 kap. 2 §: to the end of the seventh year after the calendar year the financial year ended. */
+const bokforingslagen: Source = {
+  title: 'Bokföringslag (1999:1078), 7 kap. 2 §',
+  url: 'https://data.riksdagen.se/dokument/sfs-1999-1078.html',
+  checked,
+};
+
 export const se: Jurisdiction = {
   code: 'SE',
   currency: { code: 'SEK', minorUnits: 2 },
@@ -87,4 +96,18 @@ export const se: Jurisdiction = {
     bic: validateBic,
   },
   holidays: swedishHolidays,
+  invoiceRules: swedishInvoiceRules,
+  leave: swedishLeave,
+  retention: { years: { vouchers: 7, books: 7, correspondence: 7 }, source: bokforingslagen },
+  legalPages: [
+    {
+      id: 'privacy-notice',
+      name: 'Integritetspolicy',
+      source: {
+        title: 'GDPR (EU 2016/679), Article 13',
+        url: 'https://eur-lex.europa.eu/eli/reg/2016/679/oj',
+        checked,
+      },
+    },
+  ],
 };

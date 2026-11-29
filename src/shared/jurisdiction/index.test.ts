@@ -69,6 +69,22 @@ describe('Sweden', () => {
     expect(se.validators.bankgiro?.('9912346')).toEqual({ ok: true, normalized: '991-2346' });
   });
 
+  it('keeps every record for 7 years (BFL 7 kap. 2 §)', () => {
+    expect(se.retention.years).toEqual({ vouchers: 7, books: 7, correspondence: 7 });
+    expect(se.retention.source.title).toContain('Bokföringslag');
+  });
+
+  it('needs a privacy notice on the company site', () => {
+    expect(se.legalPages.map((page) => [page.id, page.name])).toEqual([
+      ['privacy-notice', 'Integritetspolicy'],
+    ]);
+  });
+
+  it('has the Swedish invoice rules and 25 days of leave', () => {
+    expect(se.invoiceRules.fSkattNote?.text.sv).toBe('Godkänd för F-skatt');
+    expect(se.leave.minimumDays(5)).toBe(25);
+  });
+
   it('gives the Swedish holidays, midsummer included', () => {
     expect(se.holidays(2026).find((holiday) => holiday.id === 'midsummer-day')?.date).toBe(
       '2026-06-20',
@@ -113,6 +129,24 @@ describe('Germany', () => {
     });
     expect(de.validators.vatNumber('DE123456789')).toMatchObject({ ok: true });
     expect(de.validators.bankgiro).toBeUndefined();
+  });
+
+  it('keeps vouchers 8 years, books 10 and letters 6 (§ 147 Abs. 3 AO)', () => {
+    expect(de.retention.years).toEqual({ vouchers: 8, books: 10, correspondence: 6 });
+    expect(de.retention.source.url).toContain('ao_1977/__147');
+  });
+
+  it('needs a privacy notice and an Impressum', () => {
+    expect(de.legalPages.map((page) => [page.id, page.name])).toEqual([
+      ['privacy-notice', 'Datenschutzerklärung'],
+      ['impressum', 'Impressum'],
+    ]);
+    expect(de.legalPages[1]?.source.url).toContain('ddg/__5');
+  });
+
+  it('has the German invoice rules and 20 days of leave on a 5-day week', () => {
+    expect(de.invoiceRules.fSkattNote).toBeUndefined();
+    expect(de.leave.minimumDays(5)).toBe(20);
   });
 
   it('gives the holidays of the company state', () => {

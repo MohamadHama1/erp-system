@@ -45,9 +45,9 @@ interface Jurisdiction {
   };
   validators: Validators; // §5
   holidays(year: number, options?: HolidayOptions): Holiday[]; // §6
-  invoiceRules: InvoiceRules; // §7
-  minimumLeaveDays(workdaysPerWeek: number): number; // §8
-  retentionYears: Record<RecordType, number>; // §8
+  invoiceRules: InvoiceRules; // §7: requiredFields, fieldsFor(situation), the notes
+  leave: { minimumDays(workdaysPerWeek: number, options?): number; source }; // §8
+  retention: { years: Record<RecordType, number>; source }; // §8
   legalPages: LegalPage[]; // §8
 }
 
@@ -177,6 +177,9 @@ Each day comes back with a stable `id` (which the app's languages translate), it
 ## 7. Invoice rules (T16)
 
 **Required fields on a full invoice.** The `sales` module must fill every one, and a test checks each country's list.
+- In the code, each field quotes its law word for word, with its paragraph, and says when it applies. `invoiceRules.fieldsFor(situation)` gives the fields one invoice needs.
+- The situation covers the small-business exemption, lines at the exempt rate, a supply date that differs, F-skatt and a GmbH.
+- Items for situations V1 never issues, such as reverse charge, self-billing and margin schemes, are listed but never required (§13).
 
 | Field | SE (ML 17 kap. 24 §) | DE (§ 14 Abs. 4 UStG) |
 |---|---|---|
@@ -184,13 +187,13 @@ Each day comes back with a stable `id` (which the app's languages translate), it
 | Unique sequential number (one or more series) | yes | yes |
 | Seller's name and address | yes, in full | yes, in full |
 | Buyer's name and address | yes, in full | yes, in full |
-| Seller's VAT number | the momsregistreringsnummer | the USt-IdNr. or, if there is none, the Steuernummer |
+| Seller's VAT number | the momsregistreringsnummer, when the company is registered for VAT (not under momsbefrielse) | the USt-IdNr. or, if there is none, the Steuernummer (a Kleinunternehmer has one too) |
 | Quantity and kind of goods, or scope and kind of service | yes | yes |
-| Date of supply, if not the issue date | yes | yes (the Leistungszeitpunkt) |
+| Date of supply | only if it differs from the issue date | always (the Leistungszeitpunkt), even when it's the issue date |
 | Net amount per rate or exemption, with discounts | yes | yes |
 | VAT rate, and VAT amount per rate | yes | yes |
 | Why no VAT is charged, when it isn't | a reference to the rule | the exemption note |
-| F-skatt | "Godkänd för F-skatt", when the company has it ([Skatteverket](https://www.skatteverket.se/foretag/drivaforetag/startaochregistrera/fochfaskatt.4.58d555751259e4d661680006355.html)) | — |
+| F-skatt | "Godkänd för F-skatt", when the company has it. The payer may rely on it when it's stated in a document such as the invoice ([SFL 10 kap. 12 §](https://www.riksdagen.se/sv/dokument-och-lagar/dokument/svensk-forfattningssamling/skatteforfarandelag-20111244_sfs-2011-1244/), [Skatteverket](https://www.skatteverket.se/foretag/drivaforetag/startaochregistrera/fochfaskatt.4.58d555751259e4d661680006355.html)) | — |
 | Company details for a GmbH | — | legal form, registered office, register court and number, managing directors ([§ 35a GmbHG](https://www.gesetze-im-internet.de/gmbhg/__35a.html)) |
 
 Sources for the lists: [riksdagen.se, ML (2023:200)](https://www.riksdagen.se/sv/dokument-och-lagar/dokument/svensk-forfattningssamling/mervardesskattelag-2023200_sfs-2023-200/), [Skatteverket: momslagens regler om fakturering](https://www.skatteverket.se/foretag/moms/saljavarorochtjanster/momslagensregleromfakturering.4.58d555751259e4d66168000403.html) and [§ 14 UStG](https://www.gesetze-im-internet.de/ustg_1980/__14.html). T16 copies each item verbatim from the law into the code, with its paragraph.
@@ -201,8 +204,15 @@ Sources for the lists: [riksdagen.se, ML (2023:200)](https://www.riksdagen.se/sv
 
 | | SV | DE | EN |
 |---|---|---|---|
-| SE momsbefrielse | Skatteverket's wording, which refers to **18 kap. 4 § mervärdesskattelagen** | a faithful translation | a faithful translation |
-| DE § 19 UStG | a faithful translation | "Gemäß § 19 UStG wird keine Umsatzsteuer berechnet." The law needs a clear note, not a fixed wording (BMF-Schreiben 18.03.2025). | "No VAT is charged under § 19 UStG (small-business exemption)." |
+| SE momsbefrielse | "Försäljningen är undantagen från momsplikt enligt 18 kap. 4 § mervärdesskattelagen." | a faithful translation | "The sale is exempt from VAT under Chapter 18, Section 4 of the Swedish VAT Act (mervärdesskattelagen)." |
+| DE § 19 UStG | a faithful translation | "Für diese Leistung gilt die Steuerbefreiung für Kleinunternehmer (§ 19 UStG)." | "The small-business exemption (Kleinunternehmer, § 19 UStG) applies to this supply, so no VAT is charged." |
+
+Where the wordings come from (checked 2026-11-29):
+- **Sweden:** Skatteverket says the invoice must state "att försäljningen är undantagen från momsplikt" ([momsbefrielse](https://www.skatteverket.se/momsbefrielse)). ML 17 kap. 24 § 13 a) asks for a reference to the provision, which is 18 kap. 4 §, and 18 kap. 41 § says VAT must not be shown.
+- **Germany:**
+  - Since 2025, [§ 34a Satz 1 Nr. 5 UStDV](https://www.gesetze-im-internet.de/ustdv_1980/__34a.html) asks for a note "dass für die Lieferung oder sonstige Leistung die Steuerbefreiung für Kleinunternehmer gilt (§ 19 des Gesetzes)", and the note above takes those words.
+  - The BMF-Schreiben of 18.03.2025 accepts any wording that names the exemption clearly; its example is "steuerfreier Kleinunternehmer".
+  - **This replaces the draft's "Gemäß § 19 UStG wird keine Umsatzsteuer berechnet."**, which says no VAT is charged but doesn't name the exemption in the 2025 regulation's words.
 
 **German e-invoicing (a known gap, Open question 2).**
 - Since 2025, German businesses must be able to receive structured e-invoices (XRechnung or ZUGFeRD).
@@ -215,6 +225,7 @@ Sources for the lists: [riksdagen.se, ML (2023:200)](https://www.riksdagen.se/sv
 **Minimum leave:**
 - **SE:** 25 days a year (Semesterlag 4 §). Someone who starts after 31 August gets 5 days for that year.
 - **DE:** 24 working days on a 6-day week (§ 3 BUrlG), scaled to the person's week: `24 × workdaysPerWeek / 6`, which is 20 for 5 days.
+- In the code: `leave.minimumDays(workdaysPerWeek, { startsAfterAugust31 })`, for 1 to 7 working days a week. In Sweden the week length doesn't change the 25 days.
 - The `staff` module uses these as the floor. A company may give more.
 
 **Retention:** in whole years, counted from the end of the year the record belongs to. The `privacy` module (T30) deletes nothing earlier.
@@ -290,7 +301,7 @@ No other module changes. That's the point of the interface.
 - [x] VAT rates as dated values, and totals calculated per rate on the net sum with half-away-from-zero rounding, in integer minor units. The worked examples pass (T13).
 - [x] Validators for organisationsnummer, the Swedish VAT number, the USt-IdNr. format, the Steuernummer format, IBAN, BIC and Bankgiro (T14).
 - [x] Holidays for any year: Sweden with the de-facto days, and Germany per state, tested for 2025–2030 (T15).
-- [ ] Required invoice fields per country with their sources, and the exemption notes as worded in §7 (T16).
-- [ ] Minimum leave, retention years and legal pages per country (T16).
-- [ ] Freshness tests on every source and dated value (T13 onwards).
-- [ ] 100% branch coverage.
+- [x] Required invoice fields per country with their sources, and the exemption notes as worded in §7 (T16).
+- [x] Minimum leave, retention years and legal pages per country (T16).
+- [x] Freshness tests on every source and dated value (T13 onwards).
+- [x] 100% branch coverage.

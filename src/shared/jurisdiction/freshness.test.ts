@@ -25,8 +25,9 @@ function datedValues(code: CountryCode): { key: string; entry: Dated<unknown> }[
 }
 
 /**
- * Every source a pack cites besides its dated values: today, the holiday laws, read across the
- * years the one-off days fall in, for every state and with every town-only day switched on.
+ * Every source a pack cites besides its dated values: the holiday laws (read across the years the
+ * one-off days fall in, for every state, with every town-only day on), the invoice rules and notes,
+ * leave, retention and the legal pages.
  */
 function otherSources(code: CountryCode): { key: string; source: Source }[] {
   const pack = getJurisdiction(code);
@@ -38,14 +39,23 @@ function otherSources(code: CountryCode): { key: string; source: Source }[] {
     })),
   ];
   const years = Array.from({ length: 10 }, (_, index) => 2023 + index);
-  return years.flatMap((year) =>
-    options.flatMap((option) =>
-      pack.holidays(year, option).map((holiday) => ({
-        key: `holiday "${holiday.id}"`,
-        source: holiday.source,
-      })),
+  const { invoiceRules } = pack;
+  const notes = [invoiceRules.smallBusinessExemptionNote, invoiceRules.fSkattNote];
+  return [
+    ...years.flatMap((year) =>
+      options.flatMap((option) =>
+        pack.holidays(year, option).map((holiday) => ({
+          key: `holiday "${holiday.id}"`,
+          source: holiday.source,
+        })),
+      ),
     ),
-  );
+    ...invoiceRules.requiredFields.map((field) => ({ key: field.reference, source: field.source })),
+    ...notes.flatMap((note) => (note ? [{ key: 'invoice note', source: note.source }] : [])),
+    { key: 'minimum leave', source: pack.leave.source },
+    { key: 'retention', source: pack.retention.source },
+    ...pack.legalPages.map((page) => ({ key: `legal page "${page.id}"`, source: page.source })),
+  ];
 }
 
 /** Government and law sites only. A new kind of source is added here on purpose. */
@@ -57,6 +67,7 @@ const officialHosts = [
   'bundesfinanzministerium.de',
   'bzst.de',
   'bmi.bund.de',
+  'eur-lex.europa.eu',
   // The 16 states' law portals. NI-VORIS is Niedersachsen's official one, run by Wolters Kluwer.
   'landesrecht-bw.de',
   'gesetze-bayern.de',
