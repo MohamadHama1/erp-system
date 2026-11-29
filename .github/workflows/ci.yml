@@ -67,12 +67,16 @@ jobs:
         run: pnpm knip
 
       - name: Start MariaDB 11.8 with a password made for this run
+        # Host networking, bound to 127.0.0.1: the tests then connect from localhost, which is the
+        # only host the least-privilege users are created for (setup:local). Through Docker's port
+        # mapping they would arrive from 172.17.0.1 and be refused.
         run: |
           password="$(openssl rand -base64 48 | tr -d '/+=\n' | cut -c1-40)"
           echo "::add-mask::${password}"
-          docker run --detach --name mariadb --publish 127.0.0.1:3306:3306 \
+          docker run --detach --name mariadb --network host \
             --env MARIADB_ROOT_PASSWORD="${password}" \
-            mariadb:11.8@sha256:73c35e8483b56390cc98f8d6d9840244bd03c929aea7109490641b9389a18088
+            mariadb:11.8@sha256:73c35e8483b56390cc98f8d6d9840244bd03c929aea7109490641b9389a18088 \
+            --bind-address=127.0.0.1
           umask 077
           printf '[client]\nuser=root\npassword=%s\nhost=127.0.0.1\nprotocol=tcp\n' "${password}" \
             > "$RUNNER_TEMP/root.cnf"

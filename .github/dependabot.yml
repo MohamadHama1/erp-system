@@ -10,6 +10,10 @@ updates:
     cooldown:
       default-days: 1
     open-pull-requests-limit: 5
+    ignore:
+      # @types/node follows the Node.js major version the app runs on (.node-version: 24).
+      - dependency-name: '@types/node'
+        update-types: ['version-update:semver-major']
 
   - package-ecosystem: github-actions
     directory: /
