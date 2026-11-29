@@ -5,7 +5,7 @@ These rules apply to every change in this project: code, configuration, dependen
 - **Project:** Business (full web app, Node.js on Hostinger shared hosting)
 - **Live target:** `upright-darksalmon-hummingbird-32.hostingersite.com`
 - **Compliance goals:** GDPR, ISO 27001, SOC 2, HIPAA (see [Compliance mapping](#compliance-mapping))
-- **Last updated:** 2026-11-28
+- **Last updated:** 2026-11-29 (TEN-1 added with the identity spec)
 
 The stack isn't chosen yet, so the rules are written to work with any framework. Once it is, each rule gets its library or setting filled in (for example "validation: Zod").
 
@@ -115,7 +115,7 @@ Each abuse case becomes a test.
 
 ---
 
-## 3. Authorization and admin routes
+## 3. Authorization, admin routes and tenancy
 
 **ADM-1 · Deny by default (Critical).** Every route checks on the server both **who** the user is and **whether they may act on this exact record**. For example, `/orders/123` must belong to the logged-in user. Hiding a button or a URL doesn't count.
 *Done when:* tests show user A gets 403 or 404 for user B's records on every resource type.
@@ -129,6 +129,16 @@ Each abuse case becomes a test.
 
 **ADM-3 · Least privilege (High).** Roles are an allowlist such as `user`, `staff`, `admin`. Nobody gets admin by default. Only an admin can change roles, and every change is logged (LOG-1).
 *Done when:* a test shows a user can't change their own role through the API.
+
+
+**TEN-1 · Tenant isolation (Critical).** Many companies share one installation (spec/SPEC-identity.md §4).
+- Every company-owned row has a `company_id`.
+- The server takes the company from the session, and the workspace in the URL must match it. It never takes it from the request body or query.
+- All company-owned data goes through one scoped data layer, which adds `company_id` to every query, including counts, joins, updates and deletes.
+- IDs are random, not sequential.
+- A record from another company answers 404, the same as a missing one.
+
+*Done when:* a test sweep signs in as a user of company A and, for every route and resource type, tries to read, list, count, change and delete company B's records by ID, by filter, and by putting B's workspace in the URL. Every attempt gets 404 with no B data in the response, and a session from A is refused on B's workspace.
 
 ---
 
@@ -406,6 +416,7 @@ This maps the rules to the controls each framework expects. Following these rule
 | AUTH-1…7 | 5.17, 8.5 | CC6.1 | Art. 32 |
 | SES-1…3 | 8.5, 8.26 | CC6.1, CC6.6 | Art. 32 |
 | ADM-1…3 | 5.15, 5.18, 8.2, 8.3 | CC6.1, CC6.3 | Art. 25, 32 |
+| TEN-1 | 5.15, 8.3 | CC6.1, CC6.3 | Art. 25, 32 |
 | INP-1…8 | 8.26, 8.28 | CC6.6, CC6.8 | Art. 32 |
 | HDR-1…3 | 8.20, 8.24 | CC6.7 | Art. 32 |
 | RATE-1 | 8.6, 8.26 | CC6.6 | Art. 32 |
@@ -426,6 +437,7 @@ Any rule that is deliberately not met goes here, with the owner's approval.
 | Rule | What's different | Why | Approved by | Review date |
 |---|---|---|---|---|
 | RATE-1 | The hello-world site deployed in T05 has no rate limiting | The limiter needs the database store from T07 and T08. The site has only a health check and static files, with no inputs, logins or data. Security headers (HDR-1, HDR-2) were added before the deploy. | Owner, 2026-11-28 | **Closed in code 2026-11-29 (T08).** The live site still runs the T05 build until the next deploy, which brings the limiter. |
+| AUTH-4 | Backup codes are stored encrypted with a dedicated AES-256-GCM key (derived from `COOKIE_SECRET`), not hashed. Applies from T20. | Better Auth's 2FA plugin decrypts the stored codes to compare them, so hashed storage isn't possible with it (spec/SPEC-identity.md §3). The codes work once each, the key lives only in the environment, and the per-account 2FA lockout still applies. | Owner, 2026-11-29 | When Better Auth supports hashed backup codes, or 2027-11-29 |
 | RATE-1 | The general limit doesn't count an exact GET or HEAD for a file that exists in the built client (`/assets/*`, `/theme-init.js`, `/favicon.svg`). The HTML page, the API, missing files, dotfiles, other methods and any other spelling of a path still count. | One page load is about 8 requests, and each counted request is a database write, so a small office sharing one IP could hit 100 a minute in normal use. Built files are fixed at startup, cheap to serve and cached by the browser, and counting them protects nothing. | Owner, 2026-11-29 | When `identity` adds logins (their own stricter limits still apply), or 2027-05-29 |
 
 ---

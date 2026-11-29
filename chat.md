@@ -627,3 +627,32 @@ The 7 open questions in app.md §16:
   - the German Kleinunternehmer note in § 34a UStDV's words (approved by the owner)
 - **Approved by the owner** ("Approve Checkpoint B"). app.md §5's jurisdiction criteria are ticked.
 - **Next:** Phase 3, identity and companies, starting with the T17 spec.
+
+### T17: the identity spec (approved)
+- **What it covers:** `spec/SPEC-identity.md`:
+  - **tenancy:** companies as workspaces at `/c/<workspace>`, one scoped data layer, and the new Critical rule TEN-1
+  - **company sign-up:** email verification first, with the same answer for known and unknown emails
+  - **sign-in:** the workspace, then each person's own email, password and TOTP code. Sessions are bound to one workspace, with idle and total limits, and the Owner gets the admin limits.
+  - **2FA** for every role, with backup codes and re-authentication for destructive actions
+  - invitations, password reset, the permission matrix as code, the security log and its alerts
+  - rate limits, the threat model and the acceptance criteria
+- **Better Auth checked** against every AUTH, SES and ADM rule, using its docs and its source:
+  - **Used for:** passwords (Argon2id), sessions and TOTP.
+  - **Our own code for:**
+    - sign-up verification, because its token is a reusable JWT
+    - password reset, because new requests don't cancel older links
+    - companies, memberships and invitations
+    - the `__Host-` cookie, because it always adds `__Secure-`
+    - the idle and total timeouts
+  - **Off:** its own HTTP endpoints, rate limiter and telemetry.
+- **Approved by the owner** ("Approve the spec"), with the recommendations for the five open questions:
+  1. Better Auth, with an **AUTH-4 exception**: backup codes stored encrypted with a dedicated AES-256-GCM key, not hashed, because the library decrypts them to compare. It's in security_Rules.md's Exceptions, for review by 2027-11-29.
+  2. One account per person, with a membership and role in each company.
+  3. The breached-password check uses a list kept in the repo, with no network calls (licence checked when it's added).
+  4. Bot protection on sign-up with a honeypot, a minimum fill time, the rate limit and email verification. No CAPTCHA service.
+  5. "New country" alerts use DB-IP's free country database locally (CC BY 4.0), with its credit line on the legal pages.
+- **Also recorded:**
+  - TEN-1 is in security_Rules.md §3, with its compliance mapping.
+  - app.md §5 now says sign-up takes the workspace address; the postal address is part of the company profile.
+  - T17 is ticked.
+- **Next:** T18, company sign-up. Each new package (`@node-rs/argon2`, `better-auth`, `nodemailer`, a QR code library, the password list) still needs the owner's approval and a licence check when its task adds it.
