@@ -525,3 +525,25 @@ The 7 open questions in app.md §16:
   - **Swedish sole traders are allowed.** Their organisation number is their personal identity number, so it's classed as personal data.
   - **German e-invoicing is deferred.** German invoices show a short notice that structured e-invoices (XRechnung, ZUGFeRD) are planned. PDF invoices to German businesses are allowed until 2026-12-31, or 2027-12-31 for smaller companies; ZUGFeRD is looked at again in the `sales` spec (T37).
   - **Holidays that only apply in some towns** (for example the Augsburger Friedensfest) are off by default; a company can turn them on.
+
+### T13: country packs, money and VAT (built)
+- **The coverage tool:** the owner approved `@vitest/coverage-v8` 5.1.2 ("Yes, add it"). It and the 11 packages it brings in are all MIT, and it's a dev dependency only.
+  - `pnpm test:coverage` runs every test with coverage, and CI now uses it.
+  - Every file in `src/shared/jurisdiction/` must reach 100% on every measure. A run with only some of the tests was checked to fail.
+- **What's built** in `src/shared/jurisdiction/`:
+  - `getJurisdiction('SE' | 'DE')`: an unknown code is a type error, and throws if it gets past the types.
+  - The Swedish and German packs: currency, time zone, VAT rates as dated values with official sources, and the small-business exemption limits.
+  - `calculateTotals`: integer-only math, with BigInt inside so nothing rounds by accident. Lines are rounded half away from zero, VAT is rounded once per rate on the net sum, and anything past the safe integers throws.
+  - The spec's five worked examples pass. A seeded check of 500 generated invoices shows every amount is a whole number, the parts add up, and a cancellation mirrors its invoice to the öre.
+  - The freshness tests (spec §9), which fail when:
+    - a source is more than 12 months past its check date
+    - a value ends within 90 days with nothing after it
+    - two values for the same thing overlap
+    - a source isn't an official site over HTTPS
+- **Checked against the law while building:**
+  - ML (2023:200) took effect on 2023-07-01, so the Swedish rates start there.
+  - § 28 UStG had 16% and 5% from 2020-07-01 to 2020-12-31, so the German 19% and 7% start on 2021-01-01.
+  - The Swedish law already sets food back to **12% from 2028-01-01** (9 kap. 3 § in its 2028 wording, Lag 2026:118), so the pack has that entry and food doesn't run out at the end of 2027. The spec now says so.
+- **Spec updates (no change in scope):** §2 lists the two lookups that were added (`rateTable` and `rate(id, on)`), §9's example and §11's package line are updated, and §15's two T13 lines are ticked.
+- **Test fix outside T13:** two existing tests that start a process (the server start-up test and the INP-3 ESLint test) sometimes passed Vitest's 5 s limit when the whole suite ran at once. They now get 30 s. Four full runs in a row passed.
+- **INP-4:** the server-side math exists now. Its "Done when" (a changed price or a negative quantity can't change what's charged) is proved with the invoice API in T43.

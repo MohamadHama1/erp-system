@@ -20,7 +20,9 @@ function start(env: Record<string, string>) {
   });
 }
 
-describe('server startup (SEC-2)', () => {
+// Each test starts a real Node process. A cold start can pass Vitest's 5 s default while the
+// whole suite runs in parallel, so the tests get as long as the child process does, and more.
+describe('server startup (SEC-2)', { timeout: 30_000 }, () => {
   it('exits with an error when NODE_ENV is missing', () => {
     const result = start({});
     expect(result.status).toBe(1);

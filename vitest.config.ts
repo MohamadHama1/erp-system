@@ -2,6 +2,17 @@ import { defineConfig } from 'vitest/config';
 
 export default defineConfig({
   test: {
+    // `pnpm test:coverage` (and CI) measures coverage. `jurisdiction` holds every tax and country
+    // rule, so each of its files must reach 100% on every measure (app.md §5, SPEC-jurisdiction §11).
+    coverage: {
+      provider: 'v8',
+      include: ['src/shared/jurisdiction/**/*.ts'],
+      exclude: ['src/**/*.test.ts'],
+      reporter: ['text', 'html'],
+      thresholds: {
+        'src/shared/jurisdiction/**': { 100: true, perFile: true },
+      },
+    },
     projects: [
       {
         test: {

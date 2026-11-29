@@ -13,7 +13,9 @@ async function restrictedMessages(code: string): Promise<string[]> {
     .map((message) => message.message);
 }
 
-describe('INP-3 lint rule', () => {
+// The first lintText call loads the whole ESLint config, which can pass Vitest's 5 s default
+// while the full suite runs in parallel.
+describe('INP-3 lint rule', { timeout: 30_000 }, () => {
   it.each([
     ['a ${} template in query()', 'pool.query(`SELECT * FROM t WHERE id = ${id}`);'],
     ['a ${} template in execute()', 'conn.execute(`DELETE FROM t WHERE name = ${name}`);'],
