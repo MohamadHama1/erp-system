@@ -121,6 +121,26 @@ test.describe('desktop, 1440 px', () => {
     await expect(page.locator('#main')).toBeFocused();
   });
 
+  test('reopens the menu at once after a choice', async ({ page }) => {
+    // Regression (CI, 29 November 2026): reopening while the menu was still animating closed left
+    // the new menu unusable. Any closing animation is stretched to a full second here, so the
+    // reopen lands inside it on every machine; with no closing animation this passes at once.
+    await page.goto('/');
+    await page.evaluate(() => {
+      const sheet = [...document.styleSheets].find((s) => s.href?.includes('/assets/'));
+      sheet?.insertRule(
+        '.menu-content[data-state="closed"] { animation-duration: 1s !important; }',
+        sheet.cssRules.length,
+      );
+    });
+    await page.getByRole('button', { name: 'Appearance' }).click();
+    await page.getByRole('menuitemradio', { name: 'Classic' }).click();
+    await page.getByRole('button', { name: 'Appearance' }).click();
+    await page.getByRole('menuitemradio', { name: 'Dark' }).click({ timeout: 5000 });
+    await expect(html(page)).toHaveClass(/\bdark\b/);
+    await expect(html(page)).toHaveAttribute('data-design', 'classic');
+  });
+
   test('opens the menus with the keyboard', async ({ page }) => {
     await page.goto('/');
     await page.getByRole('button', { name: 'Appearance' }).focus();

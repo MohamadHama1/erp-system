@@ -463,12 +463,11 @@
       transition: top 0.15s ease-out;
     }
 
+    /* Menus animate open and close at once. A closing animation keeps the old menu on the page,
+       and reopening during it broke the new menu: when the old one finally left, Radix returned
+       focus to the button, which closed the new menu (e2e "reopens the menu at once"). */
     .menu-content[data-state='open'] {
       animation: menu-in 0.16s cubic-bezier(0.23, 1, 0.32, 1);
-    }
-
-    .menu-content[data-state='closed'] {
-      animation: menu-out 0.1s ease-in forwards;
     }
 
     /* The drawer slides in from the reading-start edge: the left in LTR, the right in Arabic. */
@@ -521,13 +520,6 @@
     from {
       opacity: 0;
       transform: scale(0.96);
-    }
-  }
-
-  @keyframes menu-out {
-    to {
-      opacity: 0;
-      transform: scale(0.98);
     }
   }
 

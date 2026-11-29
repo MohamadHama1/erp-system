@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-11-29T02:43:04.073Z",
+  "generatedAt": "2026-11-29T12:32:17.659Z",
   "title": "Design System: ERP System",
   "extensions": {
     "colorMeta": {
@@ -297,8 +297,8 @@
       },
       {
         "name": "menu-out",
-        "value": "100ms ease-in",
-        "purpose": "Menus close."
+        "value": "none",
+        "purpose": "Menus close at once; a closing animation breaks a quick reopen."
       },
       {
         "name": "drawer",

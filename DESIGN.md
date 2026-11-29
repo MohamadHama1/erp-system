@@ -174,7 +174,7 @@ The corner language goes from round to crisp. Soft is the roundest: 24px cards, 
 
 ### Menus
 - **Style:** a popover surface with a menu shadow, 12px group labels, and radio items with a check in the link colour. Highlighted items fill with `--accent`.
-- **Behaviour:** Radix dropdowns, always non-modal. They open in 160ms (`cubic-bezier(0.23, 1, 0.32, 1)`), scaling from the trigger, and close in 100ms.
+- **Behaviour:** Radix dropdowns, always non-modal. They open in 160ms (`cubic-bezier(0.23, 1, 0.32, 1)`), scaling from the trigger, and close at once. A closing animation would leave the old menu on the page, and reopening during it breaks the new menu.
 
 ### Cards / Containers
 - **Corner Style:** `--corner-card` (24, 12, 12, 10 and 16px).
