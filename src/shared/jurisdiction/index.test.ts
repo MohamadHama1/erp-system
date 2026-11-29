@@ -1,0 +1,96 @@
+// The country packs behind getJurisdiction (SPEC-jurisdiction §2–3).
+import { describe, expect, it } from 'vitest';
+import { countryCodes, getJurisdiction } from './index.ts';
+import type { IsoDate, Jurisdiction } from './types.ts';
+
+/** The rates in force on a date, as `{ id: basisPoints }`. */
+function ratesOn(pack: Jurisdiction, on: IsoDate) {
+  return Object.fromEntries(pack.vat.rates(on).map((rate) => [rate.id, rate.basisPoints]));
+}
+
+describe('getJurisdiction', () => {
+  it('has a pack for every country code, each under its own code', () => {
+    expect(countryCodes).toEqual(['SE', 'DE']);
+    for (const code of countryCodes) expect(getJurisdiction(code).code).toBe(code);
+  });
+
+  it('rejects an unknown country at compile time and at runtime', () => {
+    // @ts-expect-error: 'FR' isn't a CountryCode.
+    expect(() => getJurisdiction('FR')).toThrow(RangeError);
+    // @ts-expect-error: nor is a name that every object inherits.
+    expect(() => getJurisdiction('constructor')).toThrow(RangeError);
+  });
+});
+
+describe('Sweden', () => {
+  const se = getJurisdiction('SE');
+
+  it('uses kronor with 2 decimals, on Stockholm time', () => {
+    expect(se.currency).toEqual({ code: 'SEK', minorUnits: 2 });
+    expect(se.timeZone).toBe('Europe/Stockholm');
+  });
+
+  it('has 25%, 12%, 6% and 0%, with food at 6% for now', () => {
+    expect(ratesOn(se, '2026-11-29')).toEqual({
+      standard: 2500,
+      reduced: 1200,
+      'reduced-low': 600,
+      food: 600,
+      exempt: 0,
+    });
+  });
+
+  it.each([
+    ['2026-03-31', 1200],
+    ['2026-04-01', 600],
+    ['2027-12-31', 600],
+    ['2028-01-01', 1200],
+  ] as const)('charges food on %s at %i basis points', (on, basisPoints) => {
+    expect(se.vat.rate('food', on)).toEqual({ id: 'food', basisPoints });
+  });
+
+  it('starts on 2023-07-01, when ML (2023:200) took effect', () => {
+    expect(se.vat.rates('2023-06-30')).toEqual([]);
+    expect(se.vat.rate('standard', '2023-07-01')).toEqual({ id: 'standard', basisPoints: 2500 });
+  });
+
+  it('exempts turnover up to SEK 120,000, this year and in each of the two before', () => {
+    expect(se.vat.smallBusinessExemption.map((entry) => [entry.validFrom, entry.value])).toEqual([
+      [
+        '2025-01-01',
+        { currentYearLimit: 12_000_000, previousYearLimit: 12_000_000, previousYears: 2 },
+      ],
+    ]);
+  });
+});
+
+describe('Germany', () => {
+  const de = getJurisdiction('DE');
+
+  it('uses euros with 2 decimals, on Berlin time', () => {
+    expect(de.currency).toEqual({ code: 'EUR', minorUnits: 2 });
+    expect(de.timeZone).toBe('Europe/Berlin');
+  });
+
+  it('has 19%, 7% and 0%', () => {
+    expect(ratesOn(de, '2026-11-29')).toEqual({ standard: 1900, reduced: 700, exempt: 0 });
+  });
+
+  it('has no separate food rate: food is on the reduced rate', () => {
+    expect(de.vat.rate('food', '2026-11-29')).toBeUndefined();
+  });
+
+  it('starts on 2021-01-01, after the temporary 16% and 5% of 2020', () => {
+    expect(de.vat.rates('2020-12-31')).toEqual([]);
+    expect(de.vat.rate('standard', '2021-01-01')).toEqual({ id: 'standard', basisPoints: 1900 });
+  });
+
+  it('exempts Kleinunternehmer: €25,000 last year and €100,000 this year', () => {
+    expect(de.vat.smallBusinessExemption.map((entry) => [entry.validFrom, entry.value])).toEqual([
+      [
+        '2025-01-01',
+        { currentYearLimit: 10_000_000, previousYearLimit: 2_500_000, previousYears: 1 },
+      ],
+    ]);
+  });
+});

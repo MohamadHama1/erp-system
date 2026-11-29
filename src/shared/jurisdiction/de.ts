@@ -1,0 +1,51 @@
+// Germany (SPEC-jurisdiction §3). Every value links to the official page it comes from.
+import type { Dated, Jurisdiction, SmallBusinessExemption, Source, VatRate } from './types.ts';
+import { vatRules } from './vat.ts';
+
+const checked = '2026-11-29';
+
+const ustg12: Source = {
+  title: '§ 12 UStG (Steuersätze)',
+  url: 'https://www.gesetze-im-internet.de/ustg_1980/__12.html',
+  checked,
+};
+const ustg4: Source = {
+  title: '§ 4 UStG (Steuerbefreiungen)',
+  url: 'https://www.gesetze-im-internet.de/ustg_1980/__4.html',
+  checked,
+};
+const ustg19: Source = {
+  title: '§ 19 UStG (Kleinunternehmer)',
+  url: 'https://www.gesetze-im-internet.de/ustg_1980/__19.html',
+  checked,
+};
+
+/**
+ * 19% and 7% apply again from 2021-01-01, after the temporary 16% and 5% from 2020-07-01 to
+ * 2020-12-31 (§ 28 UStG). Earlier dates aren't modelled.
+ */
+const afterTemporaryCut = '2021-01-01';
+
+const rateTable: readonly Dated<VatRate>[] = [
+  { value: { id: 'standard', basisPoints: 1900 }, validFrom: afterTemporaryCut, source: ustg12 },
+  // Food, books, local transport and the other items in § 12 Abs. 2 and Anlage 2.
+  { value: { id: 'reduced', basisPoints: 700 }, validFrom: afterTemporaryCut, source: ustg12 },
+  // Sales exempt from VAT (steuerfreie Umsätze).
+  { value: { id: 'exempt', basisPoints: 0 }, validFrom: afterTemporaryCut, source: ustg4 },
+];
+
+/** Kleinunternehmer: €25,000 last year and €100,000 this year, from 2025-01-01. */
+const smallBusinessExemption: readonly Dated<SmallBusinessExemption>[] = [
+  {
+    value: { currentYearLimit: 10_000_000, previousYearLimit: 2_500_000, previousYears: 1 },
+    validFrom: '2025-01-01',
+    source: ustg19,
+  },
+];
+
+export const de: Jurisdiction = {
+  code: 'DE',
+  currency: { code: 'EUR', minorUnits: 2 },
+  timeZone: 'Europe/Berlin',
+  vat: vatRules(rateTable, smallBusinessExemption),
+};

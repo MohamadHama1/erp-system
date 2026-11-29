@@ -321,9 +321,9 @@ Phase 2 can run alongside Phase 1, and it only touches `src/shared/jurisdiction/
 **What:** the `Jurisdiction` interface, plus SE and DE packs for currency, VAT rates and totals.
 
 **Acceptance:**
-- [ ] `getJurisdiction('SE' | 'DE')` returns a typed pack, and an unknown country is a type error.
-- [ ] Invoice totals are calculated per VAT rate on the net sum, rounded half-up, in integer minor units. The small-business exemption gives zero VAT.
-- [ ] 100% branch coverage.
+- [x] `getJurisdiction('SE' | 'DE')` returns a typed pack, and an unknown country is a type error.
+- [x] Invoice totals are calculated per VAT rate on the net sum, rounded half away from zero (half-up for positive amounts), in integer minor units. The small-business exemption gives zero VAT.
+- [x] 100% branch coverage, enforced in CI by `pnpm test:coverage`.
 
 **Verify:** `pnpm vitest run src/shared/jurisdiction --coverage`, using worked examples from official guidance as test cases.
 
@@ -335,7 +335,8 @@ Phase 2 can run alongside Phase 1, and it only touches `src/shared/jurisdiction/
 - `se.ts`
 - `de.ts`
 - `money.ts`
-- the tests
+- `dated.ts` (dated values) and `vat.ts` (rate lookups)
+- the tests, including the freshness tests (`freshness.test.ts`)
 
 **Size:** M
 

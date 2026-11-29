@@ -38,7 +38,9 @@ interface Jurisdiction {
   currency: { code: 'SEK' | 'EUR'; minorUnits: 2 };
   timeZone: 'Europe/Stockholm' | 'Europe/Berlin';
   vat: {
+    rateTable: Dated<VatRate>[]; // every rate, past and present
     rates(on: IsoDate): VatRate[]; // rates in force on that date
+    rate(id: VatRateId, on: IsoDate): VatRate | undefined; // e.g. 'food' on the invoice date
     smallBusinessExemption: Dated<SmallBusinessExemption>[];
   };
   validators: Validators; // §5
@@ -71,7 +73,7 @@ Sweden's temporary food VAT (§3) is why: a rate can apply only between two date
 |---|---|---|
 | **Currency** | SEK, 2 decimals (ISO 4217) | EUR, 2 decimals (ISO 4217) |
 | **Time zone** | `Europe/Stockholm` ([IANA time zone database](https://www.iana.org/time-zones)) | `Europe/Berlin` (IANA) |
-| **VAT rates** | 25%, 12%, 6%, and 0% for exempt sales. Food is temporarily **6% instead of 12%**, from 2026-04-01 to 2027-12-31; restaurant meals stay 12%. [Skatteverket: momssatser](https://www.skatteverket.se/foretag/moms/saljavarorochtjanster/momssatserochundantagfranmoms.4.58d555751259e4d66168000409.html), [Skatteverket: livsmedelsmomsen sänks](https://www.skatteverket.se/omoss/pressochmedia/nyheter/2026/nyheter/livsmedelsmomsensankstill6procent.5.70685bee19c85dd5dd0a3f.html) | 19%, 7%, and 0% for exempt sales. [§ 12 UStG](https://www.gesetze-im-internet.de/ustg_1980/__12.html) |
+| **VAT rates** | 25%, 12%, 6%, and 0% for exempt sales. Food is temporarily **6% instead of 12%**, from 2026-04-01 to 2027-12-31; restaurant meals stay 12%. The law already sets food back to 12% from 2028-01-01 (9 kap. 3 § in its 2028 wording, Lag 2026:118). [Skatteverket: momssatser](https://www.skatteverket.se/foretag/moms/saljavarorochtjanster/momssatserochundantagfranmoms.4.58d555751259e4d66168000409.html), [Skatteverket: livsmedelsmomsen sänks](https://www.skatteverket.se/omoss/pressochmedia/nyheter/2026/nyheter/livsmedelsmomsensankstill6procent.5.70685bee19c85dd5dd0a3f.html) | 19%, 7%, and 0% for exempt sales. [§ 12 UStG](https://www.gesetze-im-internet.de/ustg_1980/__12.html) |
 | **Small-business exemption** | **Momsbefrielse.** Turnover of at most **SEK 120,000** a year, and not above it in either of the two previous years. Raised from SEK 80,000 on 2025-01-01. It's voluntary. [Skatteverket: momsbefrielse](https://www.skatteverket.se/momsbefrielse), [Skatteverket: höjd omsättningsgräns](https://www.skatteverket.se/omoss/pressochmedia/nyheter/2024/nyheter/hojdomsattningsgransformoms.5.262c54c219391f2e9633e61.html) | **Kleinunternehmer.** Previous-year turnover of at most **€25,000** and current-year turnover of at most **€100,000** (from 2025-01-01). The exemption ends with the sale that crosses €100,000. [§ 19 UStG](https://www.gesetze-im-internet.de/ustg_1980/__19.html), [BMF-Schreiben 18.03.2025](https://www.bundesfinanzministerium.de/Content/DE/Downloads/BMF_Schreiben/Steuerarten/Umsatzsteuer/Umsatzsteuer-Anwendungserlass/2025-03-18-sonderregelung-kleinunternehmer.pdf?__blob=publicationFile) |
 | **Company IDs** | Organisationsnummer: 10 digits, the 3rd at least 2, ending in a check digit ([Skatteverket: field documentation](https://www.skatteverket.se/download/18.1927c51b15e7ee438721ff0/1506342397217/atagande_20170921.pdf)). Momsregistreringsnummer: `SE` + 12 digits, the organisationsnummer + `01` ([BZSt: EU VAT-ID formats](https://www.bzst.de/SharedDocs/Downloads/DE/Merkblaetter/ust_idnr_aufbau.pdf?__blob=publicationFile&v=8)). F-skatt status ([Skatteverket: F-skatt](https://www.skatteverket.se/foretag/drivaforetag/startaochregistrera/fochfaskatt.4.58d555751259e4d661680006355.html)). | Steuernummer (from the Finanzamt). USt-IdNr. (`DE` + 9 digits, from the BZSt). [BZSt: Aufbau der USt-IdNr.](https://www.bzst.de/SharedDocs/Downloads/DE/Merkblaetter/ust_idnr_aufbau.pdf?__blob=publicationFile&v=8) |
 | **Payment details** | Bankgiro: 7–8 digits, modulus-10 check digit ([Bankgirot](https://www.bankgirot.se/globalassets/dokument/anvandarmanualer/10-modul.pdf)). Plusgiro. IBAN: 24 characters ([SWIFT IBAN registry](https://www.swift.com/sites/default/files/files/IBAN_Registry.pdf)). | IBAN: 22 characters ([SWIFT IBAN registry](https://www.swift.com/sites/default/files/files/IBAN_Registry.pdf)). BIC (ISO 9362). |
@@ -226,7 +228,7 @@ Sources for the lists: [riksdagen.se, ML (2023:200)](https://www.riksdagen.se/sv
 - Every value has a source and a `checked` date.
 - **Before each production deploy and at least yearly:**
   - a test fails when any source is more than 12 months past its `checked` date, so the values get reviewed
-  - a test fails when a dated value ends within the next 90 days with nothing following it, such as Sweden's food VAT on 2027-12-31
+  - a test fails when a dated value ends within the next 90 days with nothing following it. (Sweden's temporary food rate ends on 2027-12-31, but the law already sets what follows it.)
 - A change of law is a new `Dated` entry, not an edit, so old invoices keep the rules they were issued under.
 
 ## 10. Adding a country
@@ -245,7 +247,7 @@ No other module changes. That's the point of the interface.
 - **Holidays:** 2025–2030 against published calendars.
 - **Integers:** a test that no function returns a non-integer amount, and that overflow throws.
 - **Freshness:** the tests in §9.
-- **No new packages.** Plain table-driven Vitest tests are enough.
+- **No other test packages.** Plain table-driven Vitest tests are enough, measured by Vitest's coverage tool (`@vitest/coverage-v8`, MIT, approved by the owner on 2026-11-29).
 
 ## 12. Threat model (GEN-1)
 
@@ -277,8 +279,8 @@ No other module changes. That's the point of the interface.
 
 ## 15. Acceptance criteria (app.md §5, jurisdiction)
 
-- [ ] One pack per country behind `Jurisdiction`. `getJurisdiction` takes only known codes (T13).
-- [ ] VAT rates as dated values, and totals calculated per rate on the net sum with half-away-from-zero rounding, in integer minor units. The worked examples pass (T13).
+- [x] One pack per country behind `Jurisdiction`. `getJurisdiction` takes only known codes (T13).
+- [x] VAT rates as dated values, and totals calculated per rate on the net sum with half-away-from-zero rounding, in integer minor units. The worked examples pass (T13).
 - [ ] Validators for organisationsnummer, the Swedish VAT number, the USt-IdNr. format, the Steuernummer format, IBAN, BIC and Bankgiro (T14).
 - [ ] Holidays for any year: Sweden with the de-facto days, and Germany per state, tested for 2025–2030 (T15).
 - [ ] Required invoice fields per country with their sources, and the exemption notes as worded in §7 (T16).
