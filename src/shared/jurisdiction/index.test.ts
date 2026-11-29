@@ -62,6 +62,12 @@ describe('Sweden', () => {
       ],
     ]);
   });
+
+  it('checks the organisationsnummer, the momsregistreringsnummer and Bankgiro', () => {
+    expect(se.validators.taxNumber('2021005448')).toEqual({ ok: true, normalized: '202100-5448' });
+    expect(se.validators.vatNumber('SE202100544801')).toMatchObject({ ok: true });
+    expect(se.validators.bankgiro?.('9912346')).toEqual({ ok: true, normalized: '991-2346' });
+  });
 });
 
 describe('Germany', () => {
@@ -92,5 +98,23 @@ describe('Germany', () => {
         { currentYearLimit: 10_000_000, previousYearLimit: 2_500_000, previousYears: 1 },
       ],
     ]);
+  });
+
+  it('checks the Steuernummer and the USt-IdNr., and has no giro number', () => {
+    expect(de.validators.taxNumber('21/815/08150')).toEqual({
+      ok: true,
+      normalized: '21/815/08150',
+    });
+    expect(de.validators.vatNumber('DE123456789')).toMatchObject({ ok: true });
+    expect(de.validators.bankgiro).toBeUndefined();
+  });
+});
+
+describe('in every country', () => {
+  it.each(countryCodes)('%s accepts any IBAN country and any BIC', (code) => {
+    const { validators } = getJurisdiction(code);
+    expect(validators.iban('DE89370400440532013000')).toMatchObject({ ok: true });
+    expect(validators.iban('SE4550000000058398257466')).toMatchObject({ ok: true });
+    expect(validators.bic('NDEASESS')).toMatchObject({ ok: true });
   });
 });

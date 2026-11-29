@@ -1,5 +1,6 @@
 // Germany (SPEC-jurisdiction §3). Every value links to the official page it comes from.
 import type { Dated, Jurisdiction, SmallBusinessExemption, Source, VatRate } from './types.ts';
+import { validateBic, validateIban, validateSteuernummer, validateUstIdNr } from './validators.ts';
 import { vatRules } from './vat.ts';
 
 const checked = '2026-11-29';
@@ -48,4 +49,10 @@ export const de: Jurisdiction = {
   currency: { code: 'EUR', minorUnits: 2 },
   timeZone: 'Europe/Berlin',
   vat: vatRules(rateTable, smallBusinessExemption),
+  validators: {
+    taxNumber: validateSteuernummer,
+    vatNumber: validateUstIdNr,
+    iban: validateIban,
+    bic: validateBic,
+  },
 };

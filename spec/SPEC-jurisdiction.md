@@ -118,16 +118,18 @@ This matches what both laws require the invoice to show: the taxable amount and 
 
 ## 5. Validators (T14)
 
-Each validator returns `{ ok: true, normalized }` or `{ ok: false, reason }`, never throws, and never echoes the input in the reason.
+Each validator returns `{ ok: true, normalized }` or `{ ok: false, reason }`, never throws, and never echoes the input in the reason. The reason is a code: `format`, `length` or `check-digit`.
+
+Each pack's `validators` has `taxNumber` (SE organisationsnummer, DE Steuernummer), `vatNumber` (SE momsregistreringsnummer, DE USt-IdNr.), `bankgiro` (SE only), and `iban` and `bic` (both).
 
 | Validator | Rule | Source |
 |---|---|---|
-| **Organisationsnummer** | 10 digits, with an optional hyphen after the 6th. The 3rd digit is 2 or more for legal entities. Luhn check digit. | Skatteverket's field documentation (the 3rd digit is at least 2; the last is a check digit) |
+| **Organisationsnummer** | 10 digits, with an optional hyphen after the 6th. The 3rd digit is 2 or more for legal entities. Luhn check digit. A sole trader's number is their personnummer, and sole traders are allowed (Open question 1), so any 3rd digit passes. | Skatteverket's field documentation (the 3rd digit is at least 2; the last is a check digit) |
 | **Swedish VAT number** | `SE` + a valid 10-digit organisationsnummer + `01` (14 characters) | Skatteverket |
 | **USt-IdNr.** | `DE` + 9 digits. **Format only:** the BZSt publishes the format but not the check-digit method, so none is applied (app.md §5 says "format check"). | [BZSt](https://www.bzst.de/SharedDocs/Downloads/DE/Merkblaetter/ust_idnr_aufbau.pdf?__blob=publicationFile&v=8) |
 | **Steuernummer** | Digits with the usual separators, 10–13 digits. **Format only:** the check differs by state. | [BZSt: Aufbau Steuernummer im Bundesschema](https://www.bzst.de/SharedDocs/Downloads/DE/WIdNr/AufbauSteuernummerBundesschema.pdf?__blob=publicationFile&v=3) |
-| **IBAN** | ISO 13616: the country's fixed length (SE 24, DE 22) and the mod-97 checksum. Any IBAN country is accepted; lengths come from a table. | [SWIFT IBAN registry](https://www.swift.com/sites/default/files/files/IBAN_Registry.pdf) |
-| **BIC** | ISO 9362: 8 or 11 characters, in the standard pattern | ISO 9362 |
+| **IBAN** | ISO 13616: the country's fixed length (SE 24, DE 22), check digits 02–98, and the mod-97 checksum. Any IBAN country is accepted. Other countries are held to ISO 13616's 15–34 characters, since SWIFT's site refuses automated downloads of the registry; the checksum still catches typing errors. | [SWIFT IBAN registry](https://www.swift.com/sites/default/files/files/IBAN_Registry.pdf) |
+| **BIC** | ISO 9362: 8 or 11 characters: a 4-character party prefix, a 2-letter country, a 2-character location and an optional 3-character branch. The prefix may hold digits, which is the more permissive reading of ISO 9362:2014. | ISO 9362 |
 | **Bankgiro** | 7 or 8 digits, with an optional hyphen. Modulus-10 check digit, weighted 2-1 from the right. | [Bankgirot: beräkning av kontrollsiffra](https://www.bankgirot.se/globalassets/dokument/anvandarmanualer/10-modul.pdf) (examples 991-2346 and 5555-5551) |
 | **Plusgiro** | Stored as given, with no check in V1, because no official check-digit spec was found | none |
 
@@ -281,7 +283,7 @@ No other module changes. That's the point of the interface.
 
 - [x] One pack per country behind `Jurisdiction`. `getJurisdiction` takes only known codes (T13).
 - [x] VAT rates as dated values, and totals calculated per rate on the net sum with half-away-from-zero rounding, in integer minor units. The worked examples pass (T13).
-- [ ] Validators for organisationsnummer, the Swedish VAT number, the USt-IdNr. format, the Steuernummer format, IBAN, BIC and Bankgiro (T14).
+- [x] Validators for organisationsnummer, the Swedish VAT number, the USt-IdNr. format, the Steuernummer format, IBAN, BIC and Bankgiro (T14).
 - [ ] Holidays for any year: Sweden with the de-facto days, and Germany per state, tested for 2025–2030 (T15).
 - [ ] Required invoice fields per country with their sources, and the exemption notes as worded in §7 (T16).
 - [ ] Minimum leave, retention years and legal pages per country (T16).

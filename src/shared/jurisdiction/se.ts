@@ -1,5 +1,12 @@
 // Sweden (SPEC-jurisdiction §3). Every value links to the official page it comes from.
 import type { Dated, Jurisdiction, SmallBusinessExemption, Source, VatRate } from './types.ts';
+import {
+  validateBankgiro,
+  validateBic,
+  validateIban,
+  validateOrganisationsnummer,
+  validateSwedishVatNumber,
+} from './validators.ts';
 import { vatRules } from './vat.ts';
 
 const checked = '2026-11-29';
@@ -71,4 +78,11 @@ export const se: Jurisdiction = {
   currency: { code: 'SEK', minorUnits: 2 },
   timeZone: 'Europe/Stockholm',
   vat: vatRules(rateTable, smallBusinessExemption),
+  validators: {
+    taxNumber: validateOrganisationsnummer,
+    vatNumber: validateSwedishVatNumber,
+    bankgiro: validateBankgiro,
+    iban: validateIban,
+    bic: validateBic,
+  },
 };
