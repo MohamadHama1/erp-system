@@ -453,3 +453,23 @@ The 7 open questions in app.md §16:
   - **Tests (written first):** 150 requests for a built file all succeed and leave the API's 100-request budget untouched. Each counted case still gets 429 on request 101.
   - **Records:** the RATE-1 table and the Exceptions table in `security_Rules.md`. The exception is reviewed when `identity` adds logins, or on 29 May 2027.
 - **e2e:** each test keeps its own client address. Even without static files, the 59 tests would share one 100-a-minute bucket.
+
+### T11: CI on GitHub
+- **Repository:** the owner installed the GitHub CLI (2.106.0, MIT, through winget) and signed in. Claude created **https://github.com/MohamadHama1/erp-system**: public, no licence (as decided), and no README.
+- **Before the first push:** a full-history gitleaks scan found no leaks (GIT-1).
+- **CI** runs on every push and pull request: frozen install with scripts blocked, typecheck, lint, gitleaks over the full history, `pnpm audit --prod`, knip, MariaDB plus all tests, build, a check that the build holds no secrets, and the Playwright tests.
+  - Everything outside the repo is pinned: actions to commit SHAs, gitleaks to a checksum, and MariaDB to a digest.
+  - The workflow can only read the repo and uses no secrets.
+- **New packages:** `knip` 6.49.0 (ISC, about 30 million weekly downloads) for DEP-2.
+- **Found by CI, and fixed:**
+  - **Database logins refused:** the test logins reached MariaDB from Docker's network address, so the localhost-only users were refused. MariaDB now runs on the runner's network.
+  - **Menu bug:** reopening a menu during its closing animation broke it (PR #3). Menus now close at once, with a regression test.
+- **Dependabot:**
+  - It proposed `@types/node` 26 (#1). That's now ignored, because the types follow Node 24, and Dependabot closed #1 itself.
+  - #2 (`lucide-react` 1.83) was asked to rebase onto the fixed `main`.
+- **Approved by the owner, and applied:**
+  - **Branch ruleset on `main` and `production`:** pull requests only, the CI check must pass on an up-to-date branch, no force pushes or deletion, and no bypass.
+  - **Dependabot alerts and security updates:** on. Secret scanning and push protection were already on.
+- **Proof:** PR #4, with a deliberately failing test, was blocked and closed unmerged. PR #3 passed CI and was merged (`500a14d`), on the owner's go-ahead.
+- **Auto-fix** is on for this session's PRs: the app wakes Claude on CI failures, conflicts and review comments.
+- **Still open in T11:** linking Hostinger to `production`. The connector's link deploys at once, so it waits for the first real deploy, which needs the production database (DB-1, still open), `COOKIE_SECRET` typed into hPanel by the owner, and the owner's approval.
