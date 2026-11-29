@@ -547,3 +547,21 @@ The 7 open questions in app.md §16:
 - **Spec updates (no change in scope):** §2 lists the two lookups that were added (`rateTable` and `rate(id, on)`), §9's example and §11's package line are updated, and §15's two T13 lines are ticked.
 - **Test fix outside T13:** two existing tests that start a process (the server start-up test and the INP-3 ESLint test) sometimes passed Vitest's 5 s limit when the whole suite ran at once. They now get 30 s. Four full runs in a row passed.
 - **INP-4:** the server-side math exists now. Its "Done when" (a changed price or a negative quantity can't change what's charged) is proved with the invoice API in T43.
+
+### T14: ID and bank validators (built)
+- **What's built** in `src/shared/jurisdiction/validators.ts`. Each check returns the number in its standard written form, or a reason code (`format`, `length` or `check-digit`). None throws or repeats the input, because an organisationsnummer can be a sole trader's personnummer.
+  - **Organisationsnummer:** 10 digits and a Luhn check digit. Sole traders' numbers pass (Open question 1).
+  - **Momsregistreringsnummer:** `SE`, a valid organisationsnummer, then `01`.
+  - **USt-IdNr.:** `DE` and 9 digits, format only.
+  - **Steuernummer:** 10–13 digits grouped by `/` or spaces, kept as the Finanzamt writes it (format only).
+  - **IBAN:** the exact length for Sweden (24) and Germany (22), check digits 02–98, and mod-97. Other countries' IBANs are accepted within ISO 13616's limits.
+  - **BIC:** 8 or 11 characters.
+  - **Bankgiro:** 7 or 8 digits and the mod-10 check digit, checked against Bankgirot's own document and examples.
+  - **Plusgiro** isn't checked, as the spec says.
+- **In the packs:** each has `validators` with `taxNumber`, `vatNumber`, `iban` and `bic`. Sweden also has `bankgiro`. Other modules ask the pack and never check the country.
+- **Tests:** valid and invalid examples for every check, using official samples and the numbers Skatteverket and Bankgirot publish about themselves (company numbers, not personal data).
+  - The sole-trader example has day 00, so it can't be anyone's real personnummer.
+  - Three deliberate bugs (no 02–98 rule, wrong mod-10 weights, no German IBAN length) were each caught by the tests.
+  - Coverage is still 100% in jurisdiction.
+- **Not fetched:** SWIFT's site refuses automated downloads (HTTP 403), so the IBAN registry and BIC rules couldn't be read. That's why other countries' IBANs only get the general limits. If the owner downloads the registry PDF, every country's exact length can be added.
+- **Spec updates (no change in scope):** §5 records the reason codes, the `validators` fields in each pack, the sole-trader rule, the IBAN fallback and the BIC pattern. §15's validator line is ticked.

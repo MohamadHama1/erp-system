@@ -344,14 +344,15 @@ Phase 2 can run alongside Phase 1, and it only touches `src/shared/jurisdiction/
 **What:** validation for the company and customer IDs used in both countries.
 
 **Acceptance:**
-- [ ] **Swedish IDs:** organisationsnummer (Luhn) and the Swedish VAT number (`SE` + 10 digits + `01`).
-- [ ] **German and bank IDs:** USt-IdNr. format, IBAN (mod-97) and Bankgiro (check digit).
-- [ ] 100% branch coverage, with valid and invalid examples for each.
+- [x] **Swedish IDs:** organisationsnummer (Luhn) and the Swedish VAT number (`SE` + 10 digits + `01`).
+- [x] **German and bank IDs:** USt-IdNr. format, IBAN (mod-97) and Bankgiro (check digit). The spec's Steuernummer format and BIC checks are in too.
+- [x] 100% branch coverage, with valid and invalid examples for each.
 
 **Verify:** `pnpm vitest run src/shared/jurisdiction --coverage`
 **Depends on:** T13
 **Files:**
 - `src/shared/jurisdiction/validators.ts`
+- `types.ts` (`Validators`), and each pack's `validators`
 - the tests
 
 **Size:** S

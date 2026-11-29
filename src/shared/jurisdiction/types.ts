@@ -1,7 +1,7 @@
 // The contract every country pack implements (SPEC-jurisdiction §2). Adding a country means adding
 // one pack that satisfies `Jurisdiction`, and TypeScript reports anything it's missing (§10).
-// T13 covers currency, time zone and VAT. Validators, holidays, invoice rules, leave, retention and
-// legal pages join the interface in T14–T16.
+// T13 covers currency, time zone and VAT, and T14 the validators. Holidays, invoice rules, leave,
+// retention and legal pages join the interface in T15–T16.
 
 export type CountryCode = 'SE' | 'DE';
 
@@ -60,9 +60,37 @@ export interface VatRules {
   readonly smallBusinessExemption: readonly Dated<SmallBusinessExemption>[];
 }
 
+/** Why a number isn't valid. A code, so the reason never repeats the input (§5). */
+export type ValidationFailure = 'format' | 'length' | 'check-digit';
+
+/** A valid number comes back in its standard written form. */
+export type Validation =
+  | { readonly ok: true; readonly normalized: string }
+  | { readonly ok: false; readonly reason: ValidationFailure };
+
+/** Checks a number. It never throws. */
+export type Validator = (input: string) => Validation;
+
+/** The checks for the numbers a company in the country gives (§5). */
+export interface Validators {
+  /**
+   * The number the tax office knows the company by: the organisationsnummer in Sweden (Luhn), and
+   * the Steuernummer in Germany (format only).
+   */
+  readonly taxNumber: Validator;
+  /** The VAT number: the momsregistreringsnummer in Sweden, the USt-IdNr. in Germany (format only). */
+  readonly vatNumber: Validator;
+  /** Bankgiro, in Sweden. Germany has no giro system, so its pack has none. Plusgiro isn't checked. */
+  readonly bankgiro?: Validator;
+  /** Any country's IBAN, and any BIC: both are international standards. */
+  readonly iban: Validator;
+  readonly bic: Validator;
+}
+
 export interface Jurisdiction {
   readonly code: CountryCode;
   readonly currency: { readonly code: 'SEK' | 'EUR'; readonly minorUnits: 2 };
   readonly timeZone: 'Europe/Stockholm' | 'Europe/Berlin';
   readonly vat: VatRules;
+  readonly validators: Validators;
 }
