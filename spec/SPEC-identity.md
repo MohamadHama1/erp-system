@@ -1,0 +1,477 @@
+# Spec: identity — V1
+
+- **Module:** `identity` (app.md §4). Tasks T17–T24 in `tasks/todo.md`.
+- **Status:** approved by the owner on 2026-11-29, with the recommendations for Open questions 1–5. This is the GEN-2 approval for the login flows it describes.
+- **Checked:** 2026-11-29, against Better Auth 1.7.29's docs and source (§3).
+
+## 1. Objective
+
+Many companies use one installation. Each company is a **workspace** with its own address, its own people and its own data. No company ever sees another's (TEN-1).
+
+**What it covers:**
+- **Tenancy:** companies, the workspace address, and one scoped data layer for every company-owned table.
+- **Company sign-up** from the website, with email verification.
+- **Sign-in:**
+  - first the workspace, then the person's own email, password and TOTP code
+  - there are no shared company passwords
+- **Sessions:** bound to one workspace, with idle and total timeouts.
+- **2FA:**
+  - TOTP for every role, set up at first sign-in
+  - one-time backup codes
+- **Employee accounts:**
+  - by email invitation, with a role
+  - switching an account off signs it out everywhere
+- **Password reset** by email.
+- **Roles and permissions:**
+  - the approved matrix as code
+  - checked on the server for every request
+- **The security log**, with alerts by email.
+
+**User stories:**
+- **Owner:** "I create my company from the website, set up 2FA, and invite my staff with the right role. I can switch someone off and see who signed in."
+- **Manager or Employee:** "I open my company's address, sign in with my own email, password and code, and only see what my role allows."
+- **Anyone:** "If I forget my workspace or password, I can get it by email, and nobody can use those forms to find out who has an account."
+
+## 2. Decisions this spec builds on
+
+- plan.md Open questions 3 and 4 (approved 2026-11-29):
+  - workspace first, then each person's own login
+  - `/c/<workspace>` until subdomains (T64)
+- app.md §5: the identity criteria and the permission matrix (approved).
+- app.md §6: Better Auth with Argon2id via `@node-rs/argon2`, "checked against AUTH and SES rules in this spec" (§3).
+
+**Assumptions** (correct any that are wrong):
+1. **One account per person, many memberships.**
+   - A person's email, password and 2FA belong to them, not to a company.
+   - They can be a member of several companies, with a role in each.
+   - Each session is for one workspace (Open question 2).
+2. **The Owner is the admin.**
+   - ADM-2 and SES-2's admin rules apply to the Owner role.
+   - That means 15 minutes idle, 8 hours total, re-authentication for destructive actions, and MFA required.
+   - Managers and Employees get the user rules: 30 minutes idle, 12 hours total.
+3. **Sign-up asks for the company name, the workspace address and the country.**
+   - It doesn't ask for the postal address, despite the wording in app.md §5.
+   - The postal address, IDs and bank details belong to the `company` module (T27).
+4. **One workspace at a time per browser.** Signing in to company B ends the session for company A.
+
+## 3. Better Auth against the rules
+
+Better Auth 1.7.29 is MIT-licensed. Its docs and source were checked on 2026-11-29.
+
+| Rule | What Better Auth does | How the gap is closed |
+|---|---|---|
+| AUTH-1 | A maintained library, with sessions in the database and replaceable hashing | Used as the auth library |
+| AUTH-2 | `emailAndPassword.password.hash/verify` take our functions | Argon2id with 19 MiB, 2 iterations, parallelism 1, via `@node-rs/argon2` |
+| AUTH-3 | Length limits only (`minPasswordLength` 8, `maxPasswordLength` 128) | Set to 12 and 128. Our check rejects breached passwords (Open question 3) |
+| AUTH-4 | The `twoFactor` plugin: TOTP with 6 digits and 30 seconds, the secret encrypted with the auth secret, 10 backup codes, and a per-account lockout. **2FA is opt-in per user.** **Backup codes can only be stored plain or encrypted, not hashed**, because it decrypts them to compare. | Our session guard won't let anyone without 2FA past the 2FA setup screen. Backup codes are encrypted with a dedicated AES-256-GCM key, under an **AUTH-4 exception** approved on 2026-11-29 (Open question 1). |
+| AUTH-5 | `/request-password-reset` always answers the same. Sign-up hides existing emails only with `requireEmailVerification`. | Sign-up, sign-in, reset and "forgot workspace" are our own routes, with one response each (§6, §8) |
+| AUTH-6 | Reset tokens are 24 characters, single use and optionally hashed. **New requests don't cancel older tokens.** `revokeSessionsOnPasswordReset` exists. | **Our own reset flow** (§9): 32 random bytes, a SHA-256 hash, 30 minutes, single use, older links cancelled, every session ended, a notification email |
+| AUTH-7 | **The email verification token is a signed JWT. It isn't stored and isn't single-use.** | Our own verification token for sign-up (§6), with the AUTH-6 rules and 24 hours |
+| SES-1 | Name `better-auth.session_token`, `SameSite=Lax` by default. **It always adds `__Secure-` when secure cookies are on**, so `__Host-` can't be the name that way. | Its secure prefix is switched off and the attributes are set directly: name `__Host-erp_session`, `Secure`, `HttpOnly`, `SameSite=Strict`, `Path=/`, no `Domain`. A test reads `Set-Cookie` (SES-1 Done when). If it doesn't hold, the fallback is `__Secure-` with no `Domain`, recorded as an exception. |
+| SES-2 | `expiresIn` with a sliding `updateAge`. **No total-lifetime cap and no idle timeout of its own.** | Refresh is off (`disableSessionRefresh`) and `expiresIn` is the 12-hour cap. Our guard checks idle time and the Owner's 8-hour cap against `lastSeenAt` and `createdAt` (§7). |
+| ADM-1…3 | The organization plugin has roles and invitations, but its 48-hour invites, logged-in-only acceptance and own roles don't fit | **Not used.** Companies, memberships, invitations and the permission matrix are our own tables and code (§4, §10, §11), so tenancy stays in one place (TEN-1) |
+| RATE-1 | Its own limiter defaults to memory | Off. Our database limiter from T08 covers every identity route (§13). |
+
+**Also set:**
+- **Telemetry off** (`telemetry: { enabled: false }`), with a test that the app makes no outbound calls. No third-party service is added.
+- **Its HTTP endpoints aren't mounted.** Every flow is one of our routes calling `auth.api.*` on the server. That way CSRF, rate limits, the workspace check, generic errors and security events are in one place.
+- **Its secret** comes from `COOKIE_SECRET` through `deriveKey(…, 'auth')`, so there's no new environment variable.
+
+**Known and accepted:**
+- **Session tokens are stored as they are in the database, not hashed.** No rule requires a hash.
+- The tokens are random, signed in the cookie, short-lived, and the database is locked down (DB-1).
+
+## 4. Tenancy and TEN-1
+
+**The rule** (added to security_Rules.md on 2026-11-29):
+
+> **TEN-1 · Tenant isolation (Critical).** Now in security_Rules.md §3.
+> - Every company-owned row has a `company_id`.
+> - The server takes the company from the session, and the workspace in the URL must match it. It never takes it from the request body or query.
+> - All company-owned data goes through one scoped data layer, which adds `company_id` to every query, including counts, joins, updates and deletes.
+> - IDs are random, not sequential.
+> - A record from another company answers 404, the same as a missing one.
+>
+> *Done when:* a test sweep signs in as a user of company A and, for every route and resource type, tries to read, list, count, change and delete company B's records:
+> - by ID
+> - by filter
+> - by putting B's workspace in the URL
+>
+> Every attempt gets 404 with no B data in the response, and a session from A is refused on B's workspace.
+
+**How it's built:**
+- **Tenant resolver.** One function finds the company from the path: `/c/<workspace>/…` in the browser, `/api/c/<workspace>/…` for the API. From T64 it also reads the subdomain. No other code reads the workspace.
+- **Scoped data layer.**
+  - `forCompany(companyId)` returns the only way to reach company-owned tables.
+  - Each module's `db.ts` gets a scope, never the raw client.
+  - A lint rule stops any import of the raw database client outside `src/server/db/` and identity's own tables.
+- **IDs:** `crypto.randomUUID()` for every row, in `varchar(36)`.
+- **Tests:** the TEN-1 sweep lives in `tests/tenancy.db.test.ts` and grows with every module (T18a). Seed data has two companies, one Swedish and one German.
+
+**The workspace address:**
+- 3–40 characters: lowercase `a–z`, digits and single hyphens. It starts with a letter and doesn't end with a hyphen.
+- **Reserved words** are refused:
+  - `www`, `api`, `admin`, `app`, `c`, `login`, `signup`, `assets`, `static`, `mail`, `smtp`, `support`, `help`, `status`, `billing`, `docs`, `blog`, `security`
+  - and the app's own route names
+- **Look-alikes are refused.** An address whose "skeleton" (0→o, 1→l, 5→s, rn→m, and no hyphens) matches an existing workspace or a reserved word is refused.
+- It's fixed once the company exists. Changing it is deferred (§16).
+
+## 5. Data model
+
+The identity tables, all in Drizzle with migrations. Better Auth's tables are generated into our schema, so our code owns them.
+
+| Table | Key columns | Notes |
+|---|---|---|
+| `user` (Better Auth) | id, name, email (unique), emailVerified, twoFactorEnabled, language, design, theme | One per person. Preferences move here from `localStorage` (SPEC-platform §8.3) |
+| `account` (Better Auth) | userId, providerId `credential`, password (Argon2id) | |
+| `session` (Better Auth) | token, userId, expiresAt, ipAddress, userAgent + **companyId, lastSeenAt, reauthenticatedAt** | One workspace per session |
+| `two_factor` (Better Auth) | userId, secret (encrypted), backupCodes (encrypted) | |
+| `verification` (Better Auth) | identifier, value, expiresAt | Only for Better Auth's 2FA step (10 minutes) |
+| `companies` | id, slug (unique), slugSkeleton (unique), name, country `SE`/`DE`, createdAt | The workspace. The `company` module adds the profile |
+| `memberships` | id, companyId, userId, role `owner`/`manager`/`employee`, status `active`/`disabled`, createdAt, disabledAt | Unique on (companyId, userId). At least one active Owner per company, always |
+| `invitations` | id, companyId, email, role, tokenHash, invitedBy, expiresAt (7 days), acceptedAt, revokedAt | A new invite to the same email cancels the old one |
+| `signup_requests` | id, email, tokenHash, companyName, slug, country, passwordHash, expiresAt (24 h) | Nothing is created until the email is verified (§6) |
+| `password_reset_tokens` | id, userId, tokenHash, expiresAt (30 min), usedAt | |
+| `security_events` | id, companyId (empty before sign-in), event, userId, ip, userAgent, requestId, outcome, details, createdAt | Insert and read only for the app's database user (LOG-4, §12) |
+
+- **Tokens** for sign-up, invitations and resets are 32 bytes from `crypto.randomBytes`, sent in the link, and stored only as a SHA-256 hash.
+- **Retention:**
+
+  | What | Kept for |
+  |---|---|
+  | Expired sessions and tokens | Deleted by the cleanup job |
+  | Sign-up requests | 24 hours |
+  | Used or expired invitations | 30 days |
+  | The security log | 90 days (LOG-4) |
+  | Disabled memberships | Until the `privacy` module deletes the person |
+
+- **COMPLIANCE.md** is created in T18 with every column classified (DB-6):
+  - email, name, IP and user agent: personal
+  - the password hash, TOTP secret and backup codes: credentials, never shown or exported
+
+## 6. Company sign-up (T18)
+
+**Route:** `/signup`, with `POST /api/signup` to start and `POST /api/signup/verify` to finish.
+
+1. **The form:** company name, workspace address, country (SE/DE), the Owner's name, email and password.
+   - The address is checked as it's typed, by `GET /api/workspaces/available?slug=`.
+   - That check is rate limited, and answers only "free", "taken" or "not allowed".
+2. **The answer is always "Check your email".**
+   - **New email:** a sign-up request is stored with the password already hashed, and a verification link goes out. It lasts 24 hours and works once (AUTH-7).
+   - **Email that already has an account:** nothing is stored. That person gets an email saying an account already exists, with links to sign in and to reset the password.
+   - **Either way,** the response and its timing are the same (AUTH-5).
+3. **Following the link:**
+   - The address is checked again (first to verify wins), then the company, the user, their password and an Owner membership are created in one transaction.
+   - The Owner is signed in to the new workspace and sent straight to 2FA setup.
+4. **Bot protection, free:**
+   - a hidden honeypot field
+   - a minimum time to fill the form
+   - 5 sign-ups per hour per IP (RATE-1)
+   - the email verification itself
+
+   There's no CAPTCHA service (Open question 4).
+
+## 7. Sign-in and sessions (T19)
+
+**Routes:**
+- **Website:** `/`.
+- **Workspace step:** `/login`.
+- **Employee login:** `/c/<workspace>/login`.
+- **The app:** under `/c/<workspace>/…`, so the routes the shell has today move there.
+
+**Step 1, the workspace:**
+- The visitor types the workspace address. An unknown address says so, because addresses are public anyway, like a URL. The step is rate limited.
+- **"Forgot your workspace?"** asks for an email and always answers "Check your email". The email lists the workspaces where that address is an active member (AUTH-5, 3 per hour per email).
+
+**Step 2, the person (`POST /api/c/<workspace>/session`):**
+1. Email and password go to `auth.api.signInEmail` on the server.
+2. If the password is right but the person isn't an active member of this workspace, the answer is the same as a wrong password, after the same work (AUTH-5).
+3. **Then 2FA:**
+   - If 2FA is on, the next step asks for the TOTP code or a backup code (`POST /api/c/<workspace>/session/2fa`). The step lasts 10 minutes.
+   - If 2FA isn't set up yet, the session is created but can reach only the 2FA setup routes (§8).
+4. **The session** gets the workspace's `companyId`, and the cookie is set (SES-1). Every login gets a new session ID.
+
+**The session guard** runs on every non-public request. It refuses the request when:
+- there's no valid session (401)
+- the session's company isn't the workspace in the URL (401, so A's session is refused in B)
+- the membership is disabled or gone (401, and the session is deleted)
+- it has been idle too long, or open too long:
+
+  | Role | Idle | Total |
+  |---|---|---|
+  | Owner | 15 minutes | 8 hours |
+  | Manager, Employee | 30 minutes | 12 hours |
+
+- 2FA isn't set up, for anything except the 2FA setup routes
+
+`lastSeenAt` is written at most once a minute.
+
+**Other session events:**
+- **Logout** (`DELETE /api/c/<workspace>/session`) deletes the session on the server.
+- **A role change, an account switched off, or a password reset** deletes that person's sessions. They sign in again and get a new ID (SES-2).
+- **The UI:** sign-in in all four languages, with Arabic mirrored. The session ends with a message, not an error page.
+
+## 8. Two-factor authentication (T20)
+
+- **Required for every role** (AUTH-4).
+  - **First sign-in:** set up 2FA before anything else. That means an Owner after sign-up and an employee after accepting an invite.
+  - **Setup:** a QR code and the secret as text (`otpauth://`), then one code to confirm. Then 10 backup codes, shown once, to save.
+- **Backup codes** work once each. Regenerating them needs re-authentication and replaces the old set.
+- **TOTP settings:**
+  - 6 digits, a 30-second period, one period of leeway
+  - Better Auth's per-account lockout on
+  - the issuer is "ERP System", and the account label is the person's email
+- **Re-authentication** (ADM-2): `POST /api/c/<workspace>/reauth` takes a TOTP or backup code and sets `reauthenticatedAt`.
+  - The destructive Owner actions need it within the last 5 minutes:
+    - changing a role
+    - switching an account off
+    - regenerating backup codes
+  - Later modules add theirs: cancelling an invoice, deleting a person, and the export.
+- **Lost 2FA device:** use a backup code. If those are gone too, another Owner resets that person's 2FA, after re-authenticating, and it's logged. If there's no other Owner, recovery is a manual step for the operator, and it's documented.
+
+## 9. Invitations and password reset (T21, T22)
+
+**Invitations:**
+- **Who and how:** the Owner invites an email with a role (Owner, Manager or Employee). Inviting someone as Owner needs re-authentication and sends an alert (LOG-3).
+- **The link:** lasts 7 days and works once. A new invite to the same email in the same company cancels the old one. The Owner can see, resend and revoke pending invites.
+- **Opening the link** shows the company, the role and the email it was sent to.
+  - **New person:** they set their name and a password (AUTH-3), then set up 2FA.
+  - **Existing account:** they sign in with that account's password and code, then the membership is added.
+  - The email must match the invitation either way.
+- **The Owner can later** change a role or switch an account off. Switching off signs the person out of that company everywhere. They can be switched on again.
+- **The last Owner** can't be demoted or switched off.
+
+**Password reset** (AUTH-6):
+- `POST /api/password-reset` takes an email and always answers "Check your email".
+  - 3 per hour per email and 10 per hour per IP.
+  - The link has a 32-byte token, stored as a SHA-256 hash. It lasts 30 minutes and works once, and a new request cancels older links.
+- `POST /api/password-reset/complete` sets the new password (AUTH-3), deletes every session of that person in every workspace, and emails them that the password changed.
+- **2FA still applies** at the next sign-in.
+
+**Email:**
+- **Sending:** Nodemailer over SMTP: Mailpit in development and the Hostinger mailbox in production. Tests use Nodemailer's JSON transport.
+- **Language:** emails go out in the person's language, or the browser's when the account doesn't exist yet.
+- **No tracking:** no pixels or tracked links.
+
+## 10. Roles and permissions (T23)
+
+- **The matrix** from app.md §5 becomes code in `src/shared/identity/permissions.ts`, so the menu and the server use the same table.
+- **Permission names** follow `area:action`, such as `customers:read` and `invoices:cancel`.
+- **Every route** declares `config.access` (SPEC-platform §5.2): `public`, `authenticated` or a permission. The guard checks the role.
+- **Record-level rules** live in each module's service and are tested there:
+  - an Employee's own tasks and expenses
+  - a Manager's team
+- **Owner routes** (users and roles, the security log, company settings) form the admin area:
+  - one guard checks the Owner role and completed MFA (ADM-2)
+  - they carry `X-Robots-Tag: noindex`
+- **Nobody can change their own role** through the API (ADM-3). Every change is logged and alerts the company's Owners.
+- **The test sweep** walks every registered route and checks:
+  - 401 with no session
+  - 403 for each role without the permission
+  - 404 for another company's records (TEN-1)
+
+## 11. Security log and alerts (T24)
+
+**Events:** every LOG-1 event goes to `security_events` and to the app log. That covers:
+- login success and failure, and MFA failure
+- lockouts and rate-limit hits
+- password reset requested and used
+- invitations, role changes and accounts switched on or off
+- re-authentication
+- CSRF and origin failures, and 403s
+
+**Contents (LOG-2):**
+- emails are masked
+- there are no tokens, passwords, codes or session IDs
+- `details` holds only allowlisted keys
+
+**Who sees it:** the Owner sees their company's events at `/c/<workspace>/settings/security-log`, filtered by person, event and date. Events from before sign-in, which have no company, are only in the app log.
+
+**Protection (LOG-4):**
+- The app's database user can only insert and read `security_events`, so there are no updates or deletes. The SQL grants enforce that.
+- A separate job user deletes events after 90 days.
+- A test proves an update or delete from the app fails.
+
+**Alerts by email (LOG-3):**
+
+| When | Who gets it |
+|---|---|
+| An Owner role is granted or removed | the company's Owners |
+| 5 failed sign-ins on one account | that person (RATE-1) |
+| An Owner signs in from a new device (a long-lived, random device cookie with no personal data) | that Owner |
+| One IP has 20 or more failed logins in 5 minutes | the operator (`OPS_ALERT_EMAIL`) |
+| 5xx errors spike | the operator |
+| An Owner signs in from a new country | depends on Open question 5 |
+
+## 12. Configuration and dependencies
+
+- **New environment variables** (SEC-2 schema): `SMTP_URL`, `MAIL_FROM` and `OPS_ALERT_EMAIL`, added when T21 needs them.
+- **Keys:** from `COOKIE_SECRET` through `deriveKey`, with new purposes `auth` and `backup-codes`.
+- **Database users** (DB-1): the app user gets no `UPDATE` or `DELETE` on `security_events`, and the job user does the retention deletes. `pnpm setup:local` and the CI setup create both.
+- **New dependencies:** each is free, and each is added only with the owner's approval and a licence check (DEP-3), in the task that needs it.
+
+  | Package | Licence | For | Task |
+  |---|---|---|---|
+  | `better-auth` | MIT | passwords, sessions, TOTP | T19 |
+  | `@node-rs/argon2` | MIT | Argon2id | T18 |
+  | `nodemailer` | MIT-0 | email | T21 |
+  | `uqr` or `qrcode` | MIT | the 2FA QR code | T20 |
+  | a breached-password list | to be checked | AUTH-3 | T18 (Open question 3) |
+
+## 13. Rate limits (RATE-1)
+
+All use the database limiter from T08. The general limit of 100 per minute per IP still applies to everything else.
+
+| Route | Limit |
+|---|---|
+| Sign-in and 2FA | 10 per 15 minutes per IP. After 5 failures on one account, each try waits longer, and the person is emailed |
+| Password reset, "forgot workspace" | 3 per hour per email, 10 per hour per IP |
+| Sign-up | 5 per hour per IP |
+| Workspace check (`/available`, step 1) | 30 per minute per IP |
+| Re-authentication | 10 per 15 minutes per session |
+
+Every 429 carries `Retry-After` and is logged.
+
+The RATE-1 exception for built static files is reviewed when T19 adds logins. The stricter limits above cover the API routes, so the plan is to keep it, with its review date of 2027-05-29.
+
+## 14. Threat model (GEN-1)
+
+**Where untrusted data enters:**
+- the sign-up, sign-in, 2FA, reset, invite and workspace forms
+- the links in emails
+- the workspace in the URL
+- cookies
+- every request after sign-in
+
+**Worth protecting:**
+- each company's data
+- accounts, which means passwords, TOTP secrets and backup codes
+- the Owner role
+- the security log
+
+| STRIDE | Abuse case | Defence | Test |
+|---|---|---|---|
+| Spoofing | Password guessing or credential stuffing | Argon2id, the breached list, rate limits, account slowdown, TOTP for everyone | 11th try gets 429; breached and short passwords refused |
+| Spoofing | A stolen session cookie | `HttpOnly`, `Secure`, `SameSite=Strict`, `__Host-`, short idle and total limits, bound to one workspace | Expired, logged-out and other-workspace sessions refused |
+| Spoofing | Someone else's invite or reset link | 32-byte tokens, hashed, single use, short lifetimes, email must match | Used, expired and replaced tokens refused |
+| Tampering | Changing `companyId` or an ID in a request | The company comes from the session; the scoped data layer | TEN-1 sweep |
+| Tampering | Cross-site requests | CSRF token plus Origin check on every write (SES-3) | Missing, wrong and cross-origin all 403 |
+| Repudiation | "I didn't change that role" | Append-only security log with request ID and IP | Update or delete of an event fails |
+| Information disclosure | Finding out who has an account | One response for sign-up, sign-in, reset and "forgot workspace" | Known and unknown emails answer the same |
+| Information disclosure | Secrets in logs | Masking and allowlists (LOG-2) | Log scan finds no test password, token or code |
+| Denial of service | Flooding sign-up or email routes | Rate limits per IP and per email; honeypot; nothing stored before verification | Limits reached return 429 |
+| Elevation of privilege | An Employee calling an Owner route, or promoting themselves | One admin guard, deny by default, no self role change, re-authentication, last-Owner rule | Route sweep; self-promotion refused |
+| Elevation of privilege | Using the app before setting up 2FA | The guard lets only 2FA setup routes through | Every other route refused until 2FA is on |
+
+**Rules touched:** TEN-1, AUTH-1…7, SES-1…3, ADM-1…3, RATE-1, LOG-1…4, INP-1, DB-1, DB-5, DB-6, GEN-2.
+
+## 15. Project structure, code style and tests
+
+```
+src/server/modules/identity/
+  auth.ts            Better Auth instance and its settings (§3)
+  tenant.ts          tenant resolver and session guard
+  scope.ts           forCompany(companyId): the scoped data layer
+  routes/            signup, session, two-factor, invitations, members, password-reset, security-log
+  service.ts         the flows, calling auth.api.* and the tables
+  tokens.ts          32-byte tokens and their SHA-256 hashes
+  mail/              email templates in EN, SV, DE and AR
+src/server/db/schema/identity.ts
+src/shared/identity/  permissions.ts, workspace-address.ts (Zod), shared with the client
+src/client/modules/identity/  login, workspace step, 2FA setup, invite, reset, members, security log
+tests/tenancy.db.test.ts      the TEN-1 sweep
+```
+
+**Code style** (as app.md §9):
+
+```ts
+app.post(
+  '/api/c/:workspace/members/:id/role',
+  { config: { access: 'members:manage' }, schema: { params: MemberParams, body: RoleChange } },
+  async (request) => {
+    const scope = request.company; // set by the tenant resolver and checked against the session
+    requireRecentReauth(request); // ADM-2: within the last 5 minutes
+    return members.changeRole(scope, request.params.id, request.body.role, request.user.id);
+  },
+);
+```
+
+**Tests** (test-driven, written with each slice):
+- **Unit:** the permission matrix, the workspace-address rules and look-alikes, tokens, and the timeout logic.
+- **API** (Fastify `inject` with the test MariaDB):
+  - every route: success, 422, 401, 403, and 404 across companies
+  - every Done when line of the rules above
+- **Browser** (Playwright):
+  - sign-up → email link → 2FA setup → dashboard
+  - workspace step → login → 2FA → dashboard
+  - invite → accept → 2FA
+  - each in EN and AR, at 1440 px and 375 px
+  - TOTP codes are computed in the test from the secret; emails come from the test transport
+- **Coverage:** server-side identity code at least 90% of lines.
+
+**Commands:** `pnpm test`, `pnpm test:coverage`, `pnpm test:e2e`, `pnpm db:generate` and `pnpm db:migrate`, as in app.md §7.
+
+## 16. Boundaries
+
+- **Always:**
+  - every query through the scoped data layer
+  - the company from the session
+  - one response for known and unknown emails
+  - tokens hashed at rest
+  - every security event logged
+- **Ask first:**
+  - each new dependency in §12
+  - a CAPTCHA or any other third-party service
+  - any change to a login flow after approval (GEN-2)
+- **Never:**
+  - read the workspace from the request body
+  - log a token, or store one without hashing it
+  - let a session cross workspaces
+  - mount Better Auth's own HTTP endpoints
+
+**Not in V1:**
+- passkeys
+- "Sign in with Google or Microsoft"
+- magic-link sign-in
+- SMS codes
+- changing a workspace address
+- several workspaces open at once
+- creating a second company from an existing account
+- the operator console (T61)
+- subdomains (T64)
+- account and company deletion (`privacy`, T28)
+- the full field-change history (phase 2)
+
+## 17. Open questions
+
+*Answered 2026-11-29: the owner approved all five recommendations. TEN-1 and the AUTH-4 exception are in security_Rules.md.*
+
+1. **Better Auth with one exception, or our own code?**
+   - Better Auth can't store backup codes hashed.
+   - **Recommended:** keep Better Auth (app.md §6, and AUTH-1 asks for a maintained library). Store backup codes encrypted with a dedicated AES-256-GCM key, and record that as an AUTH-4 exception.
+   - **The alternative** is our own sign-in, sessions and 2FA on `@node-rs/argon2`, `otplib` and Node's crypto. It meets every rule to the letter but needs an AUTH-1 exception instead.
+2. **One account per person, or one per workspace?**
+   - **Recommended:** one per person, with memberships, as in §2. One password and one 2FA device per person, and simpler invites for people in two companies.
+   - **The alternative** is a separate account for each workspace, even with the same email, which keeps companies apart at the account level too.
+3. **Breached-password list (AUTH-3).**
+   - **Recommended:** a list kept in the repo and checked locally, with no network calls. For example, SecLists' top 100,000 (MIT), with the licence confirmed before adding.
+   - **The alternative** is the Have I Been Pwned range API. It's free with better coverage, but it's a third-party service (GEN-2).
+4. **Bot protection on sign-up.**
+   - **Recommended:** honeypot, minimum fill time, rate limit and email verification, so no third party is involved.
+   - **The alternative** is Cloudflare Turnstile, free but a third-party service.
+5. **LOG-3's "new country" alert.**
+   - **Recommended:** look the country up locally in DB-IP's free country database (CC BY 4.0, updated monthly, no network calls), with its credit line on the legal pages.
+   - **The alternative** is new-device alerts only, with an exception for new-country alerts.
+
+## 18. Acceptance criteria (app.md §5, identity)
+
+- [ ] Anyone can create a company from the website. Sign-up creates the workspace (name, workspace address, country) and its Owner, after email verification (T18).
+- [ ] One company never sees or changes another's data, through any route: the TEN-1 sweep passes (T18a, growing with every module).
+- [ ] Sign-in goes workspace first, then the person's own email, password and TOTP code. There are no shared passwords (T19, T20).
+- [ ] Sessions meet SES-1 and SES-2 and are refused in any other workspace (T19).
+- [ ] TOTP is required for every role, with one-time backup codes (T20).
+- [ ] The Owner invites employees by email with a role. Invites last 7 days and work once (T21).
+- [ ] Password reset follows AUTH-6 (T22).
+- [ ] The permission matrix is enforced on the server for every route, and the sweep passes (T23).
+- [ ] The Owner can view the security log. Every LOG-1 event is recorded, protected (LOG-4) and redacted (LOG-2), and the alerts are sent (T24).
+- [ ] Security pass 1 records every AUTH, SES, ADM, RATE, LOG and TEN result in the security_Rules.md Report (Checkpoint C).

@@ -403,7 +403,7 @@ Phase 2 can run alongside Phase 1, and it only touches `src/shared/jurisdiction/
 ## Phase 3: identity and companies
 *These tasks get filled in when `spec/SPEC-identity.md` is approved. The headline criteria come from app.md §5. Many companies share one installation (owner's decision, 29 November 2026), so tenancy is designed in here, before any login exists.*
 
-- [ ] **T17 · Spec: identity and tenancy.**
+- [x] **T17 · Spec: identity and tenancy.** Approved 2026-11-29: `spec/SPEC-identity.md`.
   - Check Better Auth against AUTH-1…7, SES-1…2 and ADM-1…3 using its official docs. Record any gaps.
   - **Tenancy model:** each company is a workspace with a unique, readable address (`nordvik-lund`).
     - Every company-owned table is scoped by `company_id` on the server, never by what the browser sends.

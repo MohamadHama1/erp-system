@@ -154,7 +154,7 @@ These are the headline criteria. Each module's own spec adds detail before it's 
 - [x] **100% branch coverage.** This module is pure functions only.
 
 ### identity
-- [ ] Anyone can create a company from the website. Sign-up creates the company's workspace (name, address, country) and its Owner account.
+- [ ] Anyone can create a company from the website. Sign-up creates the company's workspace (name, workspace address, country) and its Owner account. The postal address is part of the `company` profile.
 - [ ] One company never sees or changes another company's data, through any route (TEN-1, cross-company tests).
 - [ ] Sign-in goes workspace first, then the employee's own email, password and 2FA. There are no shared company passwords.
 - [ ] The Owner gives employees their accounts by email invitation, with a role and its permissions. Invite links expire after 7 days and work once.
