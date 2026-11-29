@@ -41,8 +41,15 @@ const from = (ip: string) => ({
   headers: { 'x-forwarded-for': ip },
 });
 
+/**
+ * The store counts in fixed windows aligned to the clock (a new one every whole minute). A fixed
+ * time 30 seconds into a minute keeps every request of a test in one window. With the real clock,
+ * a test that crossed a minute boundary started counting again and failed now and then (CI, T18).
+ */
+const midWindow = () => new Date('2026-11-30T12:00:30.000Z');
+
 async function appOn(database: DatabaseHandle) {
-  const app = await buildApp(config, { rateLimitStore: databaseStore(database.db) });
+  const app = await buildApp(config, { rateLimitStore: databaseStore(database.db, midWindow) });
   await app.ready();
   return app;
 }

@@ -5,12 +5,32 @@ import type { FastifyRequest } from 'fastify';
 import { pathOnly } from '../logger.ts';
 
 export type SecurityEvent =
-  'rate_limit_exceeded' | 'rate_limit_store_unavailable' | 'csrf_rejected' | 'origin_rejected';
+  | 'rate_limit_exceeded'
+  | 'rate_limit_store_unavailable'
+  | 'csrf_rejected'
+  | 'origin_rejected'
+  // Company sign-up (SPEC-identity §6, T18)
+  | 'signup_requested'
+  | 'signup_blocked'
+  | 'signup_completed'
+  | 'signup_link_invalid';
+
+export type SecurityOutcome = 'succeeded' | 'blocked' | 'failed';
+
+/**
+ * An email address as logs may show it (LOG-2): the first character, then `***`, then the domain.
+ * `anna.berg@example.com` becomes `a***@example.com`. Anything that isn't an address becomes `***`.
+ */
+export function maskEmail(email: string): string {
+  const at = email.lastIndexOf('@');
+  if (at < 1 || at === email.length - 1) return '***';
+  return `${email[0]}***${email.slice(at)}`;
+}
 
 export function logSecurityEvent(
   request: FastifyRequest,
   event: SecurityEvent,
-  outcome: 'blocked' | 'failed',
+  outcome: SecurityOutcome,
   details: Record<string, string | number> = {},
 ): void {
   const path = pathOnly(request.url);

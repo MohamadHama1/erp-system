@@ -9,18 +9,21 @@ import { buildApp } from './app.ts';
 import { ConfigError, loadConfig } from './config/env.ts';
 import { createDatabase } from './db/client.ts';
 import { loggerOptions } from './logger.ts';
+import { smtpMailer } from './mail/mailer.ts';
 import { databaseStore } from './security/rate-limit.ts';
 
 async function main(): Promise<void> {
   // SEC-2: refuse to start on a missing or invalid variable. The message never contains values.
   const config = loadConfig(process.env);
   if (!config.database) throw new ConfigError(['missing DB_NAME']);
+  if (!config.mail) throw new ConfigError(['missing SMTP_URL']);
 
   const database = createDatabase(config.database);
   const app = await buildApp(config, {
     logger: loggerOptions(config.logLevel),
     database,
     rateLimitStore: databaseStore(database.db), // shared by every process (RATE-1)
+    identity: { db: database.db, mailer: smtpMailer(config.mail) },
   });
   app.addHook('onClose', async () => {
     await database.close();

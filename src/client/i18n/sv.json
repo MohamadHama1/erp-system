@@ -101,5 +101,64 @@
       "demoData": "Fiktiv demodata",
       "version": "Version"
     }
+  },
+  "identity": {
+    "signup": {
+      "title": "Skapa ditt företag",
+      "intro": "Skapa en arbetsyta för ditt företag. Du blir dess ägare och kan bjuda in ditt team efteråt.",
+      "companyName": "Företagsnamn",
+      "workspace": "Arbetsytans adress",
+      "workspaceHint": "3–40 små bokstäver, siffror och bindestreck. Den kan inte ändras senare.",
+      "workspaceStatus": {
+        "checking": "Kontrollerar…",
+        "free": "Ledig",
+        "taken": "Upptagen",
+        "look-alike": "För lik en befintlig arbetsyta",
+        "format": "Använd 3–40 små bokstäver, siffror och enkla bindestreck, med en bokstav först",
+        "reserved": "Den här adressen är reserverad"
+      },
+      "country": "Land",
+      "countryHint": "Styr valuta, moms och fakturaregler.",
+      "countries": {
+        "SE": "Sverige",
+        "DE": "Tyskland"
+      },
+      "name": "Ditt namn",
+      "email": "Din e-postadress",
+      "password": "Lösenord",
+      "passwordHint": "Minst 12 tecken. Undvik vanliga lösenord och ditt eget eller företagets namn.",
+      "passwordProblem": {
+        "too-short": "Använd minst 12 tecken.",
+        "too-long": "Använd högst 128 tecken.",
+        "breached": "Det här lösenordet finns i listor över läckta lösenord. Välj ett annat.",
+        "personal": "Bygg inte lösenordet på ditt namn, din e-postadress eller ditt företag."
+      },
+      "honeypot": "Lämna det här fältet tomt",
+      "submit": "Skapa företag",
+      "submitting": "Skickar…",
+      "required": "Fyll i det här fältet.",
+      "invalidEmail": "Ange en giltig e-postadress.",
+      "formExpired": "Formuläret var öppet för länge. Ladda om sidan och försök igen.",
+      "rateLimited": "För många försök från det här nätverket. Försök igen senare.",
+      "failed": "Något gick fel. Försök igen.",
+      "checkEmailTitle": "Kolla din e-post",
+      "checkEmailBody": "Vi har skickat ett mejl till {{email}}. Öppna länken i det för att skapa ditt företag. Länken fungerar en gång och gäller i 24 timmar.",
+      "useAnotherEmail": "Använd en annan e-postadress"
+    },
+    "verify": {
+      "title": "Bekräftar din e-postadress",
+      "working": "Skapar ditt företag…",
+      "readyTitle": "Ditt företag är klart",
+      "readyBody": "{{workspace}} har skapats. Adressen är {{url}}.",
+      "readyNext": "Nästa steg är inloggning och tvåstegsverifiering.",
+      "invalidTitle": "Länken fungerar inte",
+      "invalidBody": "Den har gått ut eller har redan använts. Börja om för att få en ny länk.",
+      "takenTitle": "Arbetsytans adress togs",
+      "takenBody": "Någon annan bekräftade samma adress först. Börja om och välj en annan.",
+      "missingBody": "Det finns ingen länk att bekräfta här. Öppna länken i ditt mejl.",
+      "failedBody": "Något gick fel. Försök igen om en stund.",
+      "startAgain": "Börja om",
+      "retry": "Försök igen"
+    }
   }
 }

@@ -1,0 +1,43 @@
+// The sign-up emails: every language, the link, and nothing the user typed in the subject.
+import { describe, expect, it } from 'vitest';
+import { signupAccountExistsEmail, signupVerificationEmail } from './emails.ts';
+
+const languages = ['en', 'sv', 'de', 'ar'] as const;
+const details = {
+  name: 'Anna Berg',
+  companyName: 'Nordvik Lund AB',
+  workspaceUrl: 'https://erp.example.com/c/nordvik-lund',
+  link: 'https://erp.example.com/signup/verify#token',
+};
+
+describe.each(languages)('in %s', (language) => {
+  it('the verification email has the link, the company and the workspace address', () => {
+    const email = signupVerificationEmail(language, details);
+    expect(email.text).toContain(details.link);
+    expect(email.text).toContain(details.companyName);
+    expect(email.text).toContain(details.workspaceUrl);
+    expect(email.text).toContain(details.name);
+    expect(email.text).toContain('24');
+    expect(email.subject).not.toContain(details.companyName);
+  });
+
+  it('the account-exists email links to sign-in and says nothing was created', () => {
+    const email = signupAccountExistsEmail(language, 'https://erp.example.com/login');
+    expect(email.text).toContain('https://erp.example.com/login');
+    expect(email.subject.length).toBeGreaterThan(10);
+  });
+
+  it('has no line break in a subject', () => {
+    for (const subject of [
+      signupVerificationEmail(language, details).subject,
+      signupAccountExistsEmail(language, 'x').subject,
+    ]) {
+      expect(subject).not.toMatch(/[\r\n]/);
+    }
+  });
+});
+
+it('every language has its own wording', () => {
+  const subjects = new Set(languages.map((l) => signupVerificationEmail(l, details).subject));
+  expect(subjects.size).toBe(4);
+});

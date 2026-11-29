@@ -8,6 +8,13 @@
       "when": 1795903282708,
       "tag": "0000_platform_rate_limits",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "5",
+      "when": 1795984611985,
+      "tag": "0001_identity_signup",
+      "breakpoints": true
     }
   ]
 }

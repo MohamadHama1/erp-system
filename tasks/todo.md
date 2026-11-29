@@ -413,7 +413,7 @@ Phase 2 can run alongside Phase 1, and it only touches `src/shared/jurisdiction/
   - A new Critical security rule, **TEN-1 (tenant isolation)**, with its Done when test, added to `security_Rules.md`.
   - Threat model.
   - Owner approval.
-- [ ] **T18 · Company sign-up** (replaces the one-time setup wizard).
+- [x] **T18 · Company sign-up** (replaces the one-time setup wizard). Built 2026-11-29; it ends at "Your company is ready", and signing in follows in T19.
   - Anyone can create a company from the website.
   - Sign-up creates the company (name, workspace address, country SE/DE) and its Owner account, then sends them to set up 2FA.
   - Argon2id hashing (AUTH-2) and the password policy (AUTH-3).

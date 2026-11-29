@@ -3,6 +3,7 @@ import { existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { defineConfig, devices } from '@playwright/test';
+import { mailpit } from './e2e/mailpit.ts';
 
 const port = 3100;
 const inCi = process.env.CI !== undefined;
@@ -21,7 +22,9 @@ const testDatabase = {
 
 export default defineConfig({
   testDir: 'e2e',
-  // The e2e server writes rate-limit counters to erp_test. Empty it afterwards: no data left behind.
+  // The test database gets the latest migrations first, and is emptied afterwards: the e2e server
+  // writes rate-limit counters and sign-ups to it, and no data is left behind.
+  globalSetup: './e2e/setup.ts',
   globalTeardown: './e2e/teardown.ts',
   fullyParallel: true,
   forbidOnly: inCi,
@@ -35,26 +38,37 @@ export default defineConfig({
       use: { ...devices['Desktop Chrome'], ...(inCi ? {} : { channel: 'msedge' }) },
     },
   ],
-  // Tests run against the production build, loaded the way Hostinger's LiteSpeed lsnode.js loads it:
-  // with require(). That fails if the server code ever uses top-level await.
-  webServer: {
-    command: 'node -e "require(\'./dist/server/index.js\')"',
-    url: `http://127.0.0.1:${port}/api/health`,
-    // Production mode needs these set explicitly (SEC-2). Plain http is accepted for APP_ORIGIN
-    // only because it's a loopback address.
-    env: {
-      NODE_ENV: 'production',
-      PORT: String(port),
-      HOST: '127.0.0.1',
-      APP_ORIGIN: `http://127.0.0.1:${port}`,
-      // One trusted proxy hop, as on Hostinger. e2e/fixtures.ts gives each test its own
-      // X-Forwarded-For address, so tests don't share a rate-limit bucket.
-      TRUST_PROXY_HOPS: '1',
-      STORAGE_DIR: join(tmpdir(), 'erp-e2e-storage'),
-      LOG_LEVEL: 'warn',
-      ...testDatabase,
+  webServer: [
+    {
+      // Locally the Mailpit on PATH (T01). In CI, the container the workflow started, reused here.
+      command: `mailpit --smtp 127.0.0.1:${mailpit.smtp} --listen 127.0.0.1:${mailpit.http}`,
+      url: `http://127.0.0.1:${mailpit.http}/readyz`,
+      reuseExistingServer: true,
+      timeout: 15_000,
     },
-    reuseExistingServer: false,
-    timeout: 30_000,
-  },
+    {
+      // Tests run against the production build, loaded the way Hostinger's LiteSpeed lsnode.js
+      // loads it: with require(). That fails if the server code ever uses top-level await.
+      command: 'node -e "require(\'./dist/server/index.js\')"',
+      url: `http://127.0.0.1:${port}/api/health`,
+      // Production mode needs these set explicitly (SEC-2). Plain http is accepted for APP_ORIGIN
+      // only because it's a loopback address.
+      env: {
+        NODE_ENV: 'production',
+        PORT: String(port),
+        HOST: '127.0.0.1',
+        APP_ORIGIN: `http://127.0.0.1:${port}`,
+        // One trusted proxy hop, as on Hostinger. e2e/fixtures.ts gives each test its own
+        // X-Forwarded-For address, so tests don't share a rate-limit bucket.
+        TRUST_PROXY_HOPS: '1',
+        STORAGE_DIR: join(tmpdir(), 'erp-e2e-storage'),
+        LOG_LEVEL: 'warn',
+        SMTP_URL: `smtp://127.0.0.1:${mailpit.smtp}`,
+        MAIL_FROM: 'ERP System <no-reply@erp.test>',
+        ...testDatabase,
+      },
+      reuseExistingServer: false,
+      timeout: 30_000,
+    },
+  ],
 });

@@ -9,6 +9,7 @@ import type { AppConfig } from './config/env.ts';
 import type { DatabaseHandle } from './db/client.ts';
 import { registerAccessGuard, requireAccessDeclarations } from './http/access.ts';
 import { registerErrorHandling } from './http/errors.ts';
+import { registerIdentity, type IdentityOptions } from './modules/identity/index.ts';
 import { listStaticFiles, registerClient } from './http/static.ts';
 import { registerValidation } from './http/validation.ts';
 import { pathOnly, registerRequestLogging } from './logger.ts';
@@ -39,6 +40,11 @@ export interface AppOptions {
    * Only tests may leave it out and count in memory. Anywhere else buildApp refuses to start.
    */
   rateLimitStore?: FastifyRateLimitStoreCtor;
+  /**
+   * The identity module's database and mailer (SPEC-identity). index.ts always passes them; tests
+   * without a database leave them out, and then the identity routes don't exist.
+   */
+  identity?: IdentityOptions;
 }
 
 /** How long /api/health waits for the database before answering 503. */
@@ -101,6 +107,8 @@ export async function buildApp(
   await registerCsrf(app, config); // Origin check + CSRF token on write requests
   registerAccessGuard(app);
   registerRequestLogging(app);
+
+  if (options.identity !== undefined) registerIdentity(app, config, options.identity);
 
   registerErrorHandling(app, clientDir);
   if (clientDir !== undefined) {

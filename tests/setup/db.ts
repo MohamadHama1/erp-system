@@ -68,6 +68,9 @@ export async function dropAllTables(login: DatabaseConfig): Promise<void> {
   if (!login.name.endsWith('_test'))
     throw new Error('refusing to drop tables outside a _test database');
   await withConnection(login, async (connection) => {
+    // Tables refer to each other (foreign keys), so they're dropped with the checks off, for this
+    // connection only.
+    await connection.query('SET FOREIGN_KEY_CHECKS = 0');
     for (const table of await tableNames(connection, login.name)) {
       await connection.query('DROP TABLE ??', [table]);
     }
@@ -79,6 +82,8 @@ export async function truncateAllTables(login: DatabaseConfig): Promise<void> {
   if (!login.name.endsWith('_test'))
     throw new Error('refusing to truncate outside a _test database');
   await withConnection(login, async (connection) => {
+    // MariaDB won't truncate a table that a foreign key points to, so the checks are off here too.
+    await connection.query('SET FOREIGN_KEY_CHECKS = 0');
     for (const table of await tableNames(connection, login.name)) {
       if (table !== '__drizzle_migrations') await connection.query('TRUNCATE TABLE ??', [table]);
     }

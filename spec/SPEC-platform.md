@@ -396,6 +396,7 @@ On `SIGTERM` or `SIGINT`, the app stops accepting requests, finishes the ones in
 - **Nothing inline:** the app has no inline scripts and no inline `<style>` blocks.
 - **No raw HTML:** `dangerouslySetInnerHTML` is banned by an ESLint rule (`no-restricted-syntax`), alongside the existing `no-eval` rules (INP-2).
 - **Libraries:** any library that would inject `<style>` or `<script>` tags at runtime must be set up to use a normal CSS file instead, or it isn't used.
+- **Zod runs jitless in the browser** (`main.tsx`, from T18). It otherwise checks whether it may compile parsers with `new Function`, and the CSP's block of that is reported as a violation even though Zod catches it.
 - **Check:** Playwright fails a test whenever the browser reports a CSP violation (`securitypolicyviolation`) on any page.
 
 ### T10 threat model (GEN-1)
