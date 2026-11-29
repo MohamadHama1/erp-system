@@ -94,8 +94,8 @@ jobs:
           ERP_ROOT_CNF: ${{ runner.temp }}/root.cnf
         run: pnpm setup:local
 
-      - name: Unit and database tests
-        run: pnpm test
+      - name: Unit and database tests, with the coverage gate (100% in jurisdiction)
+        run: pnpm test:coverage
 
       - name: Build
         run: pnpm build
