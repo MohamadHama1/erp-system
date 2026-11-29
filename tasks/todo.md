@@ -262,12 +262,12 @@ This overwrites Hostinger's placeholder site, so **the owner approves the deploy
 **Size:** M
 
 ### T11 · CI and Git deploy
-**What:** GitHub Actions checks every push, and Hostinger deploys from the main branch.
+**What:** GitHub Actions checks every push. Hostinger deploys from the `production` branch, as approved in SPEC-platform §10: `main` is for everyday work and never deploys.
 
 **Acceptance:**
 - [ ] **CI:** installs from the frozen lockfile with scripts blocked, then runs typecheck, lint, tests (with a MariaDB service), `pnpm audit --prod`, `gitleaks git`, knip and build.
-- [ ] **Blocking:** any failing step blocks merging to `main`. GitHub secret scanning and push protection are turned on.
-- [ ] **Deploy:** Hostinger is connected to the repo. A push to `main` deploys only after the owner has approved the first deploy.
+- [ ] **Blocking:** any failing step blocks merging to `main` and `production`. GitHub secret scanning and push protection are turned on.
+- [ ] **Deploy:** Hostinger is connected to the repo's `production` branch. Nothing moves `production` without the owner's approval of that deploy.
 
 **Verify:**
 - a pull request with a failing test is blocked

@@ -1,0 +1,19 @@
+# Weekly update PRs (SPEC-platform §9, DEP-1). Each runs the same CI and is reviewed before merging.
+# The one-day cooldown matches pnpm's minimumReleaseAge: brand-new releases get time to be pulled
+# if they turn out to be compromised.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 1
+    open-pull-requests-limit: 5
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 1

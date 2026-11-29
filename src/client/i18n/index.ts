@@ -33,5 +33,3 @@ export async function initI18n(language: Language): Promise<void> {
   });
   await switchLanguage(language);
 }
-
-export { i18n };

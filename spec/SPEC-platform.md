@@ -497,6 +497,29 @@ GitHub Actions runs on every push and pull request.
 - **Dependabot:** weekly update PRs for npm packages and GitHub Actions. Each one passes the same CI and is reviewed before merging (DEP-1).
 - **Repo settings:** `main` is protected so CI must pass before merging, and GitHub secret scanning and push protection are on. The owner sets these in GitHub, or approves Claude doing it.
 
+### T11 threat model (GEN-1)
+- **Untrusted input:**
+  - pull requests, including from forks, because the repo is public
+  - Dependabot's update PRs
+  - every third-party action, the gitleaks binary and the MariaDB image
+- **Worth protecting:**
+  - the code on `production`, which Hostinger deploys
+  - the absence of secrets in a public repo
+  - the integrity of what CI says passed
+- **Tampering (supply chain):**
+  - Actions are pinned to full commit SHAs, and the MariaDB image to a digest.
+  - The gitleaks binary's SHA-256 is written in the workflow, not read from the same release it checks.
+  - Packages install from the frozen lockfile with install scripts off (DEP-3), and Dependabot waits a day before proposing a release, like `minimumReleaseAge`.
+- **Elevation of privilege:**
+  - The workflow token is read-only (`contents: read`), and the workflow uses no repository secrets.
+  - `pull_request_target` is never used, so code from a fork never runs with write access or secrets.
+- **Information disclosure:**
+  - The CI database password is generated during the run and masked in the logs.
+  - The build is checked for secret values (SEC-1).
+  - gitleaks scans the full history before the first push and on every push (GIT-1).
+- **Spoofing and repudiation:** only owner-approved moves of `production` deploy. `main` and `production` require CI to pass, and the history shows who moved what.
+- **Rules touched:** DEP-1, DEP-2, DEP-3, GIT-1, SEC-1, REV-2.
+
 ---
 
 ## 10. Hosting and deploy (T05, T11)
