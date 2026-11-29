@@ -44,7 +44,7 @@ interface Jurisdiction {
     smallBusinessExemption: Dated<SmallBusinessExemption>[];
   };
   validators: Validators; // §5
-  holidays(year: number, options: HolidayOptions): Holiday[]; // §6
+  holidays(year: number, options?: HolidayOptions): Holiday[]; // §6
   invoiceRules: InvoiceRules; // §7
   minimumLeaveDays(workdaysPerWeek: number): number; // §8
   retentionYears: Record<RecordType, number>; // §8
@@ -137,17 +137,19 @@ Each pack's `validators` has `taxNumber` (SE organisationsnummer, DE Steuernumme
 
 ## 6. Public holidays (T15)
 
-`holidays(year, options)` returns dated, named days off for any year. Easter-based days are calculated (the Gregorian computus), never hardcoded.
+`holidays(year, options)` returns dated, named days off for any year from 2023 to 9999, in date order. 2023 is the year of the latest rule change (Mecklenburg-Vorpommern's Frauentag). Easter-based days are calculated (the Gregorian computus), never hardcoded.
+
+Each day comes back with a stable `id` (which the app's languages translate), its official `name`, a `scope` (`national`, `state` or `some-municipalities`), a `kind` (`public-holiday` or `de-facto`) and the `source` it comes from. The options are the company's federal state, whether Sweden's de-facto days count, and which town-only days are switched on.
 
 **Sweden** ([Lag 1989:253](https://www.riksdagen.se/sv/dokument-och-lagar/dokument/svensk-forfattningssamling/lag-1989253-om-allmanna-helgdagar_sfs-1989-253/)):
 - **Fixed dates:** nyårsdagen 1 Jan, trettondedag jul 6 Jan, första maj, nationaldagen 6 Jun, juldagen 25 Dec, annandag jul 26 Dec.
 - **Easter-based:** långfredagen, påskdagen, annandag påsk, Kristi himmelsfärdsdag (39 days after Easter), pingstdagen (49 days after).
 - **Moving Saturdays:** midsommardagen is the Saturday from 20 to 26 June; alla helgons dag is the Saturday from 31 Oct to 6 Nov.
-- **De-facto days off:** midsommarafton, julafton and nyårsafton. They aren't public holidays in law; Riksdagen's preparatory works say they're treated like them in some contexts. They're **on by default** and can be switched off per company (app.md §2).
+- **De-facto days off:** midsommarafton, julafton and nyårsafton. They aren't public holidays in law; Riksdagen's preparatory works say they're treated like them in some contexts ([prop. 1988/89:114](https://www.riksdagen.se/sv/dokument-och-lagar/dokument/proposition/om-allmanna-helgdagar_gc03114/)), and [Semesterlag (1977:480) 3 a §](https://www.riksdagen.se/sv/dokument-och-lagar/dokument/svensk-forfattningssamling/semesterlag-1977480_sfs-1977-480/) treats them like Sundays for annual leave. They're **on by default** and can be switched off per company (app.md §2).
 
 **Germany:**
 - **Every state:** Neujahr, Karfreitag, Ostermontag, 1. Mai, Christi Himmelfahrt, Pfingstmontag, Tag der Deutschen Einheit (3 Oct), and both Weihnachtstage.
-- **State-wide extra days** (each checked against its state law in T15; Berlin, Thüringen and Sachsen are already confirmed from [berlin.de](https://www.berlin.de/sen/inneres/buerger-und-staat/verfassungs-und-verwaltungsrecht/artikel.1435639.php), [ThürFGtG](https://landesrecht.thueringen.de/jportal/?aiz=true&max=true&psml=bsthueprod.psml&quelle=jlink&query=FeiertG+TH) and [SächsSFG](https://www.revosax.sachsen.de/vorschrift/3997-SaechsSFG)):
+- **State-wide extra days.** All 16 were checked against the state laws on their official sites on 2026-11-29; `holidays.ts` links each one.
 
 | State | Extra public holidays |
 |---|---|
@@ -163,6 +165,9 @@ Each pack's `validators` has `taxNumber` (SE organisationsnummer, DE Steuernumme
 | Sachsen | Reformationstag, Buß- und Bettag (the Wednesday from 16 to 22 Nov) |
 | Sachsen-Anhalt | Heilige Drei Könige, Reformationstag |
 | Thüringen | Weltkindertag (20 Sep), Reformationstag |
+
+- **One-off days:** Berlin had 8 May 2025 off (the 80th anniversary of the liberation, [berlin.de](https://www.berlin.de/aktuelles/9188766-958090-einmaliger-feiertag-am-8-mai-2025.html)) and has 17 June 2028 (the 75th anniversary of the 1953 uprising, FeiertG BE § 1).
+- **Without a federal state,** Germany gives only the nine days every state has.
 
 - **Days in only some towns:** Mariä Himmelfahrt in Bayern's mainly Catholic municipalities, Fronleichnam in some municipalities of Sachsen and Thüringen, and the Augsburger Friedensfest (8 Aug, Augsburg). These are returned as `scope: 'some-municipalities'` and are **off by default**; a company can switch them on (Open question 3).
 - The company's federal state is a company setting (app.md §4, `company`).
@@ -246,7 +251,7 @@ No other module changes. That's the point of the interface.
 
 - **Coverage:** 100% branch coverage of `src/shared/jurisdiction/`, enforced in CI from T13.
 - **Cases:** the worked examples in §4, plus valid and invalid examples for every validator (Skatteverket's own number 202100-5448, Bankgirot's 991-2346 and 5555-5551, SWIFT's sample IBANs).
-- **Holidays:** 2025–2030 against published calendars.
+- **Holidays:** 2025–2030 for Sweden and all 16 states, with Easter checked against the PTB's table for 1980–2031.
 - **Integers:** a test that no function returns a non-integer amount, and that overflow throws.
 - **Freshness:** the tests in §9.
 - **No other test packages.** Plain table-driven Vitest tests are enough, measured by Vitest's coverage tool (`@vitest/coverage-v8`, MIT, approved by the owner on 2026-11-29).
@@ -284,7 +289,7 @@ No other module changes. That's the point of the interface.
 - [x] One pack per country behind `Jurisdiction`. `getJurisdiction` takes only known codes (T13).
 - [x] VAT rates as dated values, and totals calculated per rate on the net sum with half-away-from-zero rounding, in integer minor units. The worked examples pass (T13).
 - [x] Validators for organisationsnummer, the Swedish VAT number, the USt-IdNr. format, the Steuernummer format, IBAN, BIC and Bankgiro (T14).
-- [ ] Holidays for any year: Sweden with the de-facto days, and Germany per state, tested for 2025–2030 (T15).
+- [x] Holidays for any year: Sweden with the de-facto days, and Germany per state, tested for 2025–2030 (T15).
 - [ ] Required invoice fields per country with their sources, and the exemption notes as worded in §7 (T16).
 - [ ] Minimum leave, retention years and legal pages per country (T16).
 - [ ] Freshness tests on every source and dated value (T13 onwards).

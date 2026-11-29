@@ -361,14 +361,15 @@ Phase 2 can run alongside Phase 1, and it only touches `src/shared/jurisdiction/
 **What:** public holidays for any year: Swedish national days (plus the de-facto days off, which can be switched off) and German days per federal state.
 
 **Acceptance:**
-- [ ] Easter-based dates are calculated, not hardcoded, and tested against published calendars for at least 2025–2030.
-- [ ] All 16 German states are correct, including the state-only days (e.g. Fronleichnam, Reformationstag).
-- [ ] 100% branch coverage.
+- [x] Easter-based dates are calculated, not hardcoded, and tested against published calendars for at least 2025–2030. (Easter against the PTB's table for 1980–2031.)
+- [x] All 16 German states are correct, including the state-only days (e.g. Fronleichnam, Reformationstag). Each was checked against its state law on 2026-11-29.
+- [x] 100% branch coverage.
 
 **Verify:** `pnpm vitest run src/shared/jurisdiction --coverage`
 **Depends on:** T13
 **Files:**
 - `src/shared/jurisdiction/holidays.ts`
+- `types.ts` (`Holiday`, `HolidayOptions`, `GermanState`), and each pack's `holidays`
 - the tests
 
 **Size:** M
