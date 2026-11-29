@@ -565,3 +565,25 @@ The 7 open questions in app.md §16:
   - Coverage is still 100% in jurisdiction.
 - **Not fetched:** SWIFT's site refuses automated downloads (HTTP 403), so the IBAN registry and BIC rules couldn't be read. That's why other countries' IBANs only get the general limits. If the owner downloads the registry PDF, every country's exact length can be added.
 - **Spec updates (no change in scope):** §5 records the reason codes, the `validators` fields in each pack, the sole-trader rule, the IBAN fallback and the BIC pattern. §15's validator line is ticked.
+
+### T15: public holidays (built)
+- **What's built** in `src/shared/jurisdiction/holidays.ts`:
+  - Each pack's `holidays(year, options)` gives a company's days off for 2023–9999, in date order.
+  - Each day has a stable id (for the four languages), its official name, where it applies (`national`, `state` or `some-municipalities`), whether it's a public holiday or de-facto, and the law it comes from.
+  - Easter is calculated with the Gregorian computus, never hardcoded.
+- **Sweden:** the 13 days in Lag 1989:253, plus midsommarafton, julafton and nyårsafton, which are on by default and can be switched off. Semesterlagen 3 a § treats those three like Sundays for annual leave, so it's now their source.
+- **Germany:**
+  - the nine days every state has, plus each state's own days
+  - town-only days (Mariä Himmelfahrt and the Augsburger Friedensfest in Bayern, and Fronleichnam in parts of Sachsen and Thüringen) are off until the company switches them on
+  - without a state, only the nine
+- **Checked against the law:** all 16 state holiday laws were read on their official sites, and each matches the spec's table.
+  - **New from that check:** Berlin's one-off days, 8 May 2025 (80 years since the liberation) and 17 June 2028 (75 years since the 1953 uprising). Both are in the pack, and the spec now lists them.
+  - The BMI site refused an automated read but loaded in the browser, and a few state portals needed their own search, but every state law was read in the end.
+- **Tests:**
+  - Easter for every year in the PTB's table (1980–2031).
+  - Every day for 2025–2030 in Sweden and in all 16 states, with the expected dates worked out from the laws' rules, not from the code.
+  - The options, odd years and states, and date order up to 9999.
+  - Five deliberate bugs were each caught, including Bremen without Reformationstag and Fronleichnam a day late.
+  - Coverage is still 100% in jurisdiction.
+- **Freshness:** the 12-month source check now covers every holiday law, and the list of official sites includes the 16 state law portals.
+- **Spec updates (no change in scope):** §6 records the result fields, the options, the 2023 start, the sources for the de-facto days, the Berlin one-offs and that all 16 states were checked. §15's holidays line is ticked.

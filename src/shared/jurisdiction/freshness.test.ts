@@ -2,8 +2,9 @@
 // fail when a source is due for a re-check, or when a dated value is about to run out with nothing
 // after it, so the law gets reviewed before it changes under the app.
 import { describe, expect, it } from 'vitest';
+import { germanStates } from './holidays.ts';
 import { countryCodes, getJurisdiction } from './index.ts';
-import type { CountryCode, Dated, IsoDate } from './types.ts';
+import type { CountryCode, Dated, HolidayOptions, IsoDate, Source } from './types.ts';
 
 const today = new Date().toISOString().slice(0, 10) as IsoDate;
 
@@ -23,6 +24,30 @@ function datedValues(code: CountryCode): { key: string; entry: Dated<unknown> }[
   ];
 }
 
+/**
+ * Every source a pack cites besides its dated values: today, the holiday laws, read across the
+ * years the one-off days fall in, for every state and with every town-only day switched on.
+ */
+function otherSources(code: CountryCode): { key: string; source: Source }[] {
+  const pack = getJurisdiction(code);
+  const options: HolidayOptions[] = [
+    {},
+    ...germanStates.map((state) => ({
+      state,
+      municipalDays: ['assumption-day', 'peace-festival', 'corpus-christi'] as const,
+    })),
+  ];
+  const years = Array.from({ length: 10 }, (_, index) => 2023 + index);
+  return years.flatMap((year) =>
+    options.flatMap((option) =>
+      pack.holidays(year, option).map((holiday) => ({
+        key: `holiday "${holiday.id}"`,
+        source: holiday.source,
+      })),
+    ),
+  );
+}
+
 /** Government and law sites only. A new kind of source is added here on purpose. */
 const officialHosts = [
   'riksdagen.se',
@@ -31,28 +56,52 @@ const officialHosts = [
   'gesetze-im-internet.de',
   'bundesfinanzministerium.de',
   'bzst.de',
+  'bmi.bund.de',
+  // The 16 states' law portals. NI-VORIS is Niedersachsen's official one, run by Wolters Kluwer.
+  'landesrecht-bw.de',
+  'gesetze-bayern.de',
+  'berlin.de',
+  'brandenburg.de',
+  'bremen.de',
+  'landesrecht-hamburg.de',
+  'hessen.de',
+  'landesrecht-mv.de',
+  'voris.wolterskluwer-online.de',
+  'nrw.de',
+  'rlp.de',
+  'saarland.de',
+  'sachsen.de',
+  'sachsen-anhalt.de',
+  'gesetze-rechtsprechung.sh.juris.de',
+  'thueringen.de',
 ];
 
 describe.each(countryCodes)('%s', (code) => {
   const values = datedValues(code);
+  const sources = [
+    ...values.map(({ key, entry }) => ({ key, source: entry.source })),
+    ...otherSources(code),
+  ];
 
   it('links every value to an official page over HTTPS', () => {
-    const problems = values.flatMap(({ key, entry }) => {
-      const url = new URL(entry.source.url);
+    const problems = sources.flatMap(({ key, source }) => {
+      const url = new URL(source.url);
       const official = officialHosts.some(
         (host) => url.hostname === host || url.hostname.endsWith(`.${host}`),
       );
-      return url.protocol === 'https:' && official ? [] : [`${key}: ${entry.source.url}`];
+      return url.protocol === 'https:' && official ? [] : [`${key}: ${source.url}`];
     });
-    expect(problems).toEqual([]);
+    expect([...new Set(problems)]).toEqual([]);
   });
 
   it('has every source checked within the last 12 months', () => {
     const oldestAllowed = shifted(today, { months: -12 });
-    const problems = values
-      .filter(({ entry }) => entry.source.checked < oldestAllowed || entry.source.checked > today)
-      .map(({ key, entry }) => `${key}: "${entry.source.title}" checked ${entry.source.checked}`);
-    expect(problems, 'Re-check these sources and update their checked date').toEqual([]);
+    const problems = sources
+      .filter(({ source }) => source.checked < oldestAllowed || source.checked > today)
+      .map(({ source }) => `"${source.title}" checked ${source.checked}`);
+    expect([...new Set(problems)], 'Re-check these sources and update their checked date').toEqual(
+      [],
+    );
   });
 
   it('has nothing ending in the next 90 days without a value to follow it', () => {

@@ -1,4 +1,5 @@
 // Germany (SPEC-jurisdiction §3). Every value links to the official page it comes from.
+import { germanHolidays } from './holidays.ts';
 import type { Dated, Jurisdiction, SmallBusinessExemption, Source, VatRate } from './types.ts';
 import { validateBic, validateIban, validateSteuernummer, validateUstIdNr } from './validators.ts';
 import { vatRules } from './vat.ts';
@@ -55,4 +56,5 @@ export const de: Jurisdiction = {
     iban: validateIban,
     bic: validateBic,
   },
+  holidays: germanHolidays,
 };

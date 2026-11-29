@@ -1,7 +1,7 @@
 // The contract every country pack implements (SPEC-jurisdiction §2). Adding a country means adding
 // one pack that satisfies `Jurisdiction`, and TypeScript reports anything it's missing (§10).
-// T13 covers currency, time zone and VAT, and T14 the validators. Holidays, invoice rules, leave,
-// retention and legal pages join the interface in T15–T16.
+// T13 covers currency, time zone and VAT, T14 the validators and T15 the holidays. Invoice rules,
+// leave, retention and legal pages join the interface in T16.
 
 export type CountryCode = 'SE' | 'DE';
 
@@ -87,10 +87,85 @@ export interface Validators {
   readonly bic: Validator;
 }
 
+/** Germany's 16 federal states, by their usual two-letter codes. */
+export type GermanState =
+  | 'BW'
+  | 'BY'
+  | 'BE'
+  | 'BB'
+  | 'HB'
+  | 'HH'
+  | 'HE'
+  | 'MV'
+  | 'NI'
+  | 'NW'
+  | 'RP'
+  | 'SL'
+  | 'SN'
+  | 'ST'
+  | 'SH'
+  | 'TH';
+
+/** A day off, by a stable id that the app's four languages translate. */
+export type HolidayId =
+  | 'new-years-day'
+  | 'epiphany'
+  | 'womens-day'
+  | 'good-friday'
+  | 'easter-sunday'
+  | 'easter-monday'
+  | 'may-day'
+  | 'liberation-day-2025'
+  | 'ascension-day'
+  | 'whit-sunday'
+  | 'whit-monday'
+  | 'national-day'
+  | 'corpus-christi'
+  | 'midsummer-eve'
+  | 'midsummer-day'
+  | 'uprising-anniversary-2028'
+  | 'peace-festival'
+  | 'assumption-day'
+  | 'world-childrens-day'
+  | 'german-unity-day'
+  | 'reformation-day'
+  | 'all-saints-day'
+  | 'day-of-repentance'
+  | 'christmas-eve'
+  | 'christmas-day'
+  | 'boxing-day'
+  | 'new-years-eve';
+
+export interface Holiday {
+  readonly date: IsoDate;
+  readonly id: HolidayId;
+  /** The official name, in the country's language. */
+  readonly name: string;
+  /**
+   * Where it applies: the whole country, the company's federal state, or only some towns in it
+   * (those come back only when the company switches them on, §6).
+   */
+  readonly scope: 'national' | 'state' | 'some-municipalities';
+  /** A public holiday in law, or (in Sweden) a day the law treats like one for annual leave. */
+  readonly kind: 'public-holiday' | 'de-facto';
+  readonly source: Source;
+}
+
+export interface HolidayOptions {
+  /** Germany: the company's federal state. Without one, only the nine days every state has. */
+  readonly state?: GermanState;
+  /** Sweden: count midsommarafton, julafton and nyårsafton as days off. On by default (§6). */
+  readonly deFactoDaysOff?: boolean;
+  /** Germany: the town-only days the company has switched on. Off by default (Open question 3). */
+  readonly municipalDays?: readonly HolidayId[];
+}
+
 export interface Jurisdiction {
   readonly code: CountryCode;
   readonly currency: { readonly code: 'SEK' | 'EUR'; readonly minorUnits: 2 };
   readonly timeZone: 'Europe/Stockholm' | 'Europe/Berlin';
   readonly vat: VatRules;
   readonly validators: Validators;
+  /** The company's days off in a year from 2023 on, in date order (§6). */
+  holidays(year: number, options?: HolidayOptions): Holiday[];
 }

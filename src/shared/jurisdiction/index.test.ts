@@ -68,6 +68,12 @@ describe('Sweden', () => {
     expect(se.validators.vatNumber('SE202100544801')).toMatchObject({ ok: true });
     expect(se.validators.bankgiro?.('9912346')).toEqual({ ok: true, normalized: '991-2346' });
   });
+
+  it('gives the Swedish holidays, midsummer included', () => {
+    expect(se.holidays(2026).find((holiday) => holiday.id === 'midsummer-day')?.date).toBe(
+      '2026-06-20',
+    );
+  });
 });
 
 describe('Germany', () => {
@@ -107,6 +113,12 @@ describe('Germany', () => {
     });
     expect(de.validators.vatNumber('DE123456789')).toMatchObject({ ok: true });
     expect(de.validators.bankgiro).toBeUndefined();
+  });
+
+  it('gives the holidays of the company state', () => {
+    const ids = (state: 'BY' | 'BE') => de.holidays(2026, { state }).map((holiday) => holiday.id);
+    expect(ids('BY')).toContain('corpus-christi');
+    expect(ids('BE')).not.toContain('corpus-christi');
   });
 });
 

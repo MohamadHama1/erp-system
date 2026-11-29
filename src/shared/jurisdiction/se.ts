@@ -1,4 +1,5 @@
 // Sweden (SPEC-jurisdiction §3). Every value links to the official page it comes from.
+import { swedishHolidays } from './holidays.ts';
 import type { Dated, Jurisdiction, SmallBusinessExemption, Source, VatRate } from './types.ts';
 import {
   validateBankgiro,
@@ -85,4 +86,5 @@ export const se: Jurisdiction = {
     iban: validateIban,
     bic: validateBic,
   },
+  holidays: swedishHolidays,
 };
