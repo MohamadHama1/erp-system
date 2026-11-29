@@ -265,13 +265,14 @@ This overwrites Hostinger's placeholder site, so **the owner approves the deploy
 **What:** GitHub Actions checks every push. Hostinger deploys from the `production` branch, as approved in SPEC-platform §10: `main` is for everyday work and never deploys.
 
 **Acceptance:**
-- [ ] **CI:** installs from the frozen lockfile with scripts blocked, then runs typecheck, lint, tests (with a MariaDB service), `pnpm audit --prod`, `gitleaks git`, knip and build.
-- [ ] **Blocking:** any failing step blocks merging to `main` and `production`. GitHub secret scanning and push protection are turned on.
+- [x] **CI:** installs from the frozen lockfile with scripts blocked, then runs typecheck, lint, tests (with a MariaDB service), `pnpm audit --prod`, `gitleaks git`, knip and build.
+- [x] **Blocking:** any failing step blocks merging to `main` and `production`. GitHub secret scanning and push protection are turned on.
 - [ ] **Deploy:** Hostinger is connected to the repo's `production` branch. Nothing moves `production` without the owner's approval of that deploy.
+  - **Waits for the first real deploy:** connecting Hostinger to a branch deploys it straight away, and production can't start until its database (DB-1) and `COOKIE_SECRET` exist.
 
 **Verify:**
-- a pull request with a failing test is blocked
-- a clean pull request passes
+- [x] a pull request with a failing test is blocked (#4: CI failed, merge state BLOCKED, closed unmerged)
+- [x] a clean pull request passes (#3: CI passed, merged)
 
 **Rules:** DEP-1, DEP-2, DEP-3, GIT-1, REV-2
 **Depends on:** T08, plus the owner creating the GitHub repo (see plan.md Open Questions)
