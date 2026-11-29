@@ -140,18 +140,18 @@ These are the headline criteria. Each module's own spec adds detail before it's 
 - [ ] CI checks every push (types, lint, tests, audit, secret scan, build), and the app deploys to the Hostinger target from a Git branch.
 
 ### jurisdiction
-- [ ] One rule pack per country (SE, DE) behind a single interface, so adding a country means adding one pack.
-- [ ] **VAT:** per-country rates and the rounding rule (per rate on the net sum, half-up to the smallest currency unit).
-- [ ] **Validation:**
+- [x] One rule pack per country (SE, DE) behind a single interface, so adding a country means adding one pack.
+- [x] **VAT:** per-country rates and the rounding rule (per rate on the net sum, half-up to the smallest currency unit).
+- [x] **Validation:**
   - Swedish organisationsnummer (Luhn check)
   - Swedish VAT number (`SE` + org. number + `01`)
   - German USt-IdNr. (format check)
   - IBAN (checksum)
   - Bankgiro (check digit)
-- [ ] **Required invoice fields** per country, each linked to its legal source.
-- [ ] **Exemption notes:** the Swedish momsbefrielse and German § 19 UStG notes, with exact wording taken from official sources.
-- [ ] **Public holidays:** Swedish national days, including the de-facto days off, and German days per federal state, for any year. Easter-based dates are calculated, not hardcoded.
-- [ ] **100% branch coverage.** This module is pure functions only.
+- [x] **Required invoice fields** per country, each linked to its legal source.
+- [x] **Exemption notes:** the Swedish momsbefrielse and German § 19 UStG notes, with exact wording taken from official sources.
+- [x] **Public holidays:** Swedish national days, including the de-facto days off, and German days per federal state, for any year. Easter-based dates are calculated, not hardcoded.
+- [x] **100% branch coverage.** This module is pure functions only.
 
 ### identity
 - [ ] Anyone can create a company from the website. Sign-up creates the company's workspace (name, address, country) and its Owner account.

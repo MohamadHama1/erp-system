@@ -613,3 +613,17 @@ The 7 open questions in app.md §16:
   - Coverage is still 100% in jurisdiction, and the freshness tests now cover every new source.
 - **Not in T16:** the notice on German invoices that structured e-invoices are planned (Open question 2). It's app wording, so it comes with the `sales` spec (T37).
 - **Checkpoint B:** 100% coverage and a source for every value are ticked. The owner's review is what's left.
+
+### Checkpoint B: jurisdiction (approved)
+- **Done:** T12–T16, merged as PRs #7–#11. `src/shared/jurisdiction/` holds:
+  - the country packs, with VAT rates as dated values and the money and VAT math
+  - the ID and bank checks
+  - public holidays for Sweden and all 16 German states
+  - invoice fields and notes, minimum leave, retention and legal pages
+- **Checks:** 100% coverage, enforced in CI. Every value links to an official source checked on 2026-11-29, and the freshness tests fail when a source is over a year old or a value runs out with nothing after it.
+- **Changes from the approved spec, all recorded above:**
+  - Sweden's food VAT returns to 12% from 2028
+  - Berlin's one-off holidays (8 May 2025, 17 June 2028)
+  - the German Kleinunternehmer note in § 34a UStDV's words (approved by the owner)
+- **Approved by the owner** ("Approve Checkpoint B"). app.md §5's jurisdiction criteria are ticked.
+- **Next:** Phase 3, identity and companies, starting with the T17 spec.

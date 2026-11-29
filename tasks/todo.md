@@ -396,7 +396,7 @@ Phase 2 can run alongside Phase 1, and it only touches `src/shared/jurisdiction/
 ### Checkpoint B: jurisdiction
 - [x] 100% branch coverage on `src/shared/jurisdiction/`
 - [x] Every value is linked to a source in the spec
-- [ ] The owner reviews
+- [x] The owner reviews (approved 2026-11-29)
 
 ---
 
