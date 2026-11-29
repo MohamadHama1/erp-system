@@ -444,3 +444,12 @@ The 7 open questions in app.md §16:
   - 852 tests and 59 Playwright tests pass
   - `pnpm audit` shows only the moderate drizzle-kit finding deferred to T11
 - **Not committed yet** (T09 and T10).
+
+### T09 and T10 committed, and the static-file rate-limit change
+- **Commit:** `2b6c778` holds T09 and T10, and passed the gitleaks hook.
+- **Approved by the owner (GEN-2):** built static files no longer count toward RATE-1's general limit of 100 a minute per IP.
+  - **Exempt:** only an exact GET or HEAD for a file that exists in the build, which is listed once at startup (`listStaticFiles` in `http/static.ts`).
+  - **Still counted:** the HTML page, the API, missing files, dotfiles, POSTs to a file path, and any other spelling of a path (a doubled slash, different capitals).
+  - **Tests (written first):** 150 requests for a built file all succeed and leave the API's 100-request budget untouched. Each counted case still gets 429 on request 101.
+  - **Records:** the RATE-1 table and the Exceptions table in `security_Rules.md`. The exception is reviewed when `identity` adds logins, or on 29 May 2027.
+- **e2e:** each test keeps its own client address. Even without static files, the 59 tests would share one 100-a-minute bucket.

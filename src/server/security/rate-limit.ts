@@ -93,6 +93,8 @@ export interface RateLimitSetup {
   /** The shared store. Leave it out only in tests, which then count in memory. */
   store?: FastifyRateLimitStoreCtor;
   hashKey: Buffer;
+  /** Requests the general limit doesn't count: app.ts passes exact GETs for built static files. */
+  isExempt?: (request: FastifyRequest) => boolean;
 }
 
 /**
@@ -102,7 +104,7 @@ export interface RateLimitSetup {
  */
 export async function registerRateLimit(
   app: FastifyInstance,
-  { store, hashKey }: RateLimitSetup,
+  { store, hashKey, isExempt }: RateLimitSetup,
 ): Promise<void> {
   await app.register(fastifyRateLimit, {
     global: false, // the general limit is the hook below; routes can add stricter ones
@@ -130,6 +132,7 @@ export async function registerRateLimit(
   const general = app.rateLimit({ ...generalLimit });
   app.addHook('onRequest', async (request, reply) => {
     if (request.routeOptions.config.rateLimit) return;
+    if (isExempt?.(request)) return;
     await general.call(app, request, reply);
   });
 }

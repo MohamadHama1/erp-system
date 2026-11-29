@@ -9,9 +9,9 @@ import type { AppConfig } from './config/env.ts';
 import type { DatabaseHandle } from './db/client.ts';
 import { registerAccessGuard, requireAccessDeclarations } from './http/access.ts';
 import { registerErrorHandling } from './http/errors.ts';
-import { registerClient } from './http/static.ts';
+import { listStaticFiles, registerClient } from './http/static.ts';
 import { registerValidation } from './http/validation.ts';
-import { registerRequestLogging } from './logger.ts';
+import { pathOnly, registerRequestLogging } from './logger.ts';
 import { registerCsrf } from './security/csrf.ts';
 import { registerSecurityHeaders } from './security/headers.ts';
 import { deriveKey } from './security/keys.ts';
@@ -83,17 +83,24 @@ export async function buildApp(
     void reply.header('x-request-id', request.id);
     done();
   });
+  const requestedDir = options.clientDir ?? defaultClientDir;
+  const clientDir = existsSync(requestedDir) ? requestedDir : undefined;
+  // Built static files don't count toward the general limit (owner-approved, chat.md T10): only
+  // an exact GET or HEAD for a file that exists in the build. The page, the API, missing files
+  // and anything else still count.
+  const staticFiles = clientDir ? listStaticFiles(clientDir) : new Set<string>();
+
   await registerSecurityHeaders(app);
   await registerRateLimit(app, {
     hashKey: deriveKey(config.cookieSecret, 'rate-limit-bucket'),
     ...(options.rateLimitStore ? { store: options.rateLimitStore } : {}),
+    isExempt: (request) =>
+      (request.method === 'GET' || request.method === 'HEAD') &&
+      staticFiles.has(pathOnly(request.url)),
   });
   await registerCsrf(app, config); // Origin check + CSRF token on write requests
   registerAccessGuard(app);
   registerRequestLogging(app);
-
-  const requestedDir = options.clientDir ?? defaultClientDir;
-  const clientDir = existsSync(requestedDir) ? requestedDir : undefined;
 
   registerErrorHandling(app, clientDir);
   if (clientDir !== undefined) {

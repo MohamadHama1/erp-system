@@ -224,7 +224,7 @@ Loosen the CSP only for a named, approved third party, and only for that one sou
 | Password reset request | 3 per hour per email, 10 per hour per IP |
 | Signup | 5 per hour per IP |
 | File upload | 20 per hour per user |
-| Everything else | 100 per minute per IP |
+| Everything else | 100 per minute per IP. Built static files aren't counted (see Exceptions). |
 
 Over the limit, the app returns 429 with `Retry-After`. Every limit hit is logged (LOG-1).
 *Done when:* a test shows the 11th login try within 15 minutes gets 429, and the counter survives an app restart.
@@ -426,6 +426,7 @@ Any rule that is deliberately not met goes here, with the owner's approval.
 | Rule | What's different | Why | Approved by | Review date |
 |---|---|---|---|---|
 | RATE-1 | The hello-world site deployed in T05 has no rate limiting | The limiter needs the database store from T07 and T08. The site has only a health check and static files, with no inputs, logins or data. Security headers (HDR-1, HDR-2) were added before the deploy. | Owner, 2026-11-28 | **Closed in code 2026-11-29 (T08).** The live site still runs the T05 build until the next deploy, which brings the limiter. |
+| RATE-1 | The general limit doesn't count an exact GET or HEAD for a file that exists in the built client (`/assets/*`, `/theme-init.js`, `/favicon.svg`). The HTML page, the API, missing files, dotfiles, other methods and any other spelling of a path still count. | One page load is about 8 requests, and each counted request is a database write, so a small office sharing one IP could hit 100 a minute in normal use. Built files are fixed at startup, cheap to serve and cached by the browser, and counting them protects nothing. | Owner, 2026-11-29 | When `identity` adds logins (their own stricter limits still apply), or 2027-05-29 |
 
 ---
 

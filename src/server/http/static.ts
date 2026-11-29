@@ -1,13 +1,33 @@
 // Serves the built React app from dist/client only (SPEC-platform §5.4, SEC-4).
 // The plugin only adds reply.sendFile (`serve: false`). The routes are our own, so they carry
 // an access declaration like every other route (§5.2).
-import { sep } from 'node:path';
+import { readdirSync } from 'node:fs';
+import { join, sep } from 'node:path';
 import fastifyStatic from '@fastify/static';
 import type { FastifyInstance } from 'fastify';
 import { pathOnly } from '../logger.ts';
 import { isAppRoute } from './errors.ts';
 
 const assetsFolder = `${sep}assets${sep}`;
+
+/**
+ * The URL paths of the built files, e.g. `/assets/index-abc123.js` and `/theme-init.js`, read once
+ * at startup (the build doesn't change while the server runs). index.html is the page itself and
+ * dotfiles are never served, so neither is listed.
+ */
+export function listStaticFiles(clientDir: string): ReadonlySet<string> {
+  const files = new Set<string>();
+  const walk = (dir: string, prefix: string) => {
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      if (entry.name.startsWith('.')) continue;
+      const urlPath = `${prefix}/${entry.name}`;
+      if (entry.isDirectory()) walk(join(dir, entry.name), urlPath);
+      else if (urlPath !== '/index.html') files.add(urlPath);
+    }
+  };
+  walk(clientDir, '');
+  return files;
+}
 
 export async function registerClient(app: FastifyInstance, clientDir: string): Promise<void> {
   await app.register(fastifyStatic, {

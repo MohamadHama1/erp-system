@@ -468,6 +468,9 @@ On `SIGTERM` or `SIGINT`, the app stops accepting requests, finishes the ones in
 - **e2e and rate limiting:**
   - The e2e server trusts one proxy hop, as on Hostinger.
   - Each test sends its own `X-Forwarded-For` address, so the suite doesn't share one 100-a-minute bucket. Production behaviour is unchanged.
+- **Static files and RATE-1** (owner-approved exception, `security_Rules.md`):
+  - The general limit skips an exact GET or HEAD for a file in the build, listed once at startup by `listStaticFiles()`.
+  - The HTML page, the API, missing files and everything else still count.
 
 ---
 

@@ -1,7 +1,10 @@
 // RATE-1 behaviour, counted in memory (the database store has its own tests in rate-limit.db.test.ts).
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { Writable } from 'node:stream';
-import type { FastifyInstance } from 'fastify';
-import { afterEach, describe, expect, it } from 'vitest';
+import type { FastifyInstance, InjectOptions } from 'fastify';
+import { afterAll, afterEach, describe, expect, it } from 'vitest';
 import { memoryStore } from '../../../tests/setup/rate-limit.ts';
 import { buildApp } from '../app.ts';
 import { loadConfig } from '../config/env.ts';
@@ -20,7 +23,10 @@ afterEach(async () => {
   logLines.length = 0;
 });
 
-async function start(register?: (a: FastifyInstance) => void): Promise<FastifyInstance> {
+async function start(
+  register?: (a: FastifyInstance) => void,
+  clientDir?: string,
+): Promise<FastifyInstance> {
   const stream = new Writable({
     write(chunk: Buffer, _encoding, callback) {
       logLines.push(chunk.toString('utf8'));
@@ -30,6 +36,7 @@ async function start(register?: (a: FastifyInstance) => void): Promise<FastifyIn
   const built = await buildApp(config, {
     logger: { ...loggerOptions('info'), stream },
     rateLimitStore: memoryStore(),
+    ...(clientDir ? { clientDir } : {}),
   });
   register?.(built);
   await built.ready();
@@ -138,6 +145,57 @@ describe('buckets never contain the IP address (COMPLIANCE.md §1)', () => {
     expect(
       bucketFor('all', '203.0.113.7', deriveKey('another-secret'.repeat(3), 'rate-limit-bucket')),
     ).not.toBe(bucket);
+  });
+});
+
+describe('built static files are not counted (owner-approved, 29 November 2026)', () => {
+  // A built client: content-hashed assets, a root file, and the HTML page.
+  const clientDir = mkdtempSync(join(tmpdir(), 'erp-client-'));
+  mkdirSync(join(clientDir, 'assets'));
+  writeFileSync(join(clientDir, 'assets', 'index-abc123.js'), 'console.log(1);');
+  writeFileSync(join(clientDir, 'theme-init.js'), '(function () {})();');
+  writeFileSync(join(clientDir, 'index.html'), '<!doctype html><title>t</title>');
+  writeFileSync(join(clientDir, '.env'), 'SECRET=never-served');
+  afterAll(() => rmSync(clientDir, { recursive: true, force: true }));
+
+  const hit = async (a: FastifyInstance, times: number, request: InjectOptions) => {
+    let last = 0;
+    for (let i = 0; i < times; i++) last = (await a.inject(request)).statusCode;
+    return last;
+  };
+
+  it('serves built files beyond the limit, and leaves the API budget untouched', async () => {
+    app = await start(undefined, clientDir);
+    expect(await hit(app, 150, from('198.51.100.20', '/assets/index-abc123.js'))).toBe(200);
+    expect(await hit(app, 30, from('198.51.100.20', '/theme-init.js?v=2'))).toBe(200);
+    expect(
+      (await app.inject({ ...from('198.51.100.20', '/theme-init.js'), method: 'HEAD' })).statusCode,
+    ).toBe(200);
+    expect(await hit(app, generalLimit.max, from('198.51.100.20'))).toBe(200);
+    expect((await app.inject(from('198.51.100.20'))).statusCode).toBe(429);
+  });
+
+  it.each([
+    ['the HTML page', '/'],
+    ['an app route served as the HTML page', '/customers/42'],
+    ['a missing file', '/assets/missing-file.js'],
+    ['a dotfile', '/.env'],
+    ['a different spelling of a built file', '/Theme-Init.js'],
+    ['a doubled slash', '/assets//index-abc123.js'],
+  ])('still counts %s', async (_name, url) => {
+    app = await start(undefined, clientDir);
+    expect(await hit(app, generalLimit.max, from('198.51.100.21', url))).not.toBe(429);
+    expect((await app.inject(from('198.51.100.21', url))).statusCode).toBe(429);
+  });
+
+  it('still counts writes aimed at a built file', async () => {
+    app = await start(undefined, clientDir);
+    const post: InjectOptions = {
+      ...from('198.51.100.22', '/assets/index-abc123.js'),
+      method: 'POST',
+    };
+    expect(await hit(app, generalLimit.max, post)).not.toBe(429);
+    expect((await app.inject(post)).statusCode).toBe(429);
   });
 });
 
