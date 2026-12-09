@@ -3,13 +3,27 @@
 // Runs as the app user, which can only read and write data. Refuses to run in production.
 import { ConfigError, loadConfig } from '../src/server/config/env.ts';
 import { createDatabase, type Database } from '../src/server/db/client.ts';
+import { seedDemoCompanies } from '../src/server/modules/identity/seed.ts';
 
 interface Seeder {
   name: string;
-  run(db: Database): Promise<void>;
+  /** Returns a short summary of what it did. */
+  run(db: Database): Promise<string>;
 }
 
-const seeders: Seeder[] = [];
+const seeders: Seeder[] = [
+  {
+    name: 'demo companies (identity, T18a)',
+    async run(db) {
+      const { created, skipped } = await seedDemoCompanies(db);
+      const parts = [
+        created.length > 0 ? `created ${created.join(', ')}` : '',
+        skipped.length > 0 ? `already there: ${skipped.join(', ')}` : '',
+      ];
+      return parts.filter(Boolean).join('; ');
+    },
+  },
+];
 
 async function main(): Promise<void> {
   const config = loadConfig(process.env);
@@ -18,15 +32,11 @@ async function main(): Promise<void> {
   }
   if (!config.database) throw new ConfigError(['missing DB_NAME']);
 
-  if (seeders.length === 0) {
-    console.log('Nothing to seed yet: modules add their demo data as they are built.');
-    return;
-  }
   const handle = createDatabase(config.database);
   try {
     for (const seeder of seeders) {
-      await seeder.run(handle.db);
-      console.log(`Seeded ${seeder.name}.`);
+      const summary = await seeder.run(handle.db);
+      console.log(`Seeded ${seeder.name}: ${summary}.`);
     }
   } finally {
     await handle.close();

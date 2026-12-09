@@ -419,7 +419,7 @@ Phase 2 can run alongside Phase 1, and it only touches `src/shared/jurisdiction/
   - Argon2id hashing (AUTH-2) and the password policy (AUTH-3).
   - Workspace addresses are checked for format, reserved words (`www`, `api`, `admin`, …) and look-alikes.
   - Sign-up is rate limited (RATE-1: 5 per hour per IP) and protected against bots without a paid service.
-- [ ] **T18a · Tenant isolation.**
+- [x] **T18a · Tenant isolation.** Built 2026-12-09 (SPEC-identity §4, "As built in T18a"). The route-level checks start with the first company routes, after T19.
   - Company-owned data is only reached through a scoped data layer that adds `company_id` to every query.
   - **Tests:** a user of company A can't read, change, list, count or guess an ID from company B, through any route. This test sweep grows with every module.
   - Seed data has two demo companies, one Swedish and one German.

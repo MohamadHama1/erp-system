@@ -39,6 +39,33 @@ describe('access declarations', () => {
   );
 });
 
+describe('route inventory', () => {
+  // Route sweeps (TEN-1 now, ADM-1 in T23) go through every route, so the app keeps a list of them.
+  it('lists every route with its methods and access', async () => {
+    await registerAndStart((a) => {
+      a.get('/api/test/listed', { config: { access: 'customers:read' } }, () => ({}));
+      a.route({
+        method: ['PUT', 'PATCH'],
+        url: '/api/test/listed/:id',
+        config: { access: 'customers:write' },
+        handler: () => ({}),
+      });
+    });
+    expect(app!.routeInventory).toEqual(
+      expect.arrayContaining([
+        { methods: ['GET'], url: '/api/health', access: 'public' },
+        { methods: ['GET'], url: '/api/test/listed', access: 'customers:read' },
+        { methods: ['PUT', 'PATCH'], url: '/api/test/listed/:id', access: 'customers:write' },
+      ]),
+    );
+  });
+
+  it('can’t be changed from outside', async () => {
+    await registerAndStart(() => undefined);
+    expect(() => (app!.routeInventory as unknown[]).push({})).toThrow(TypeError);
+  });
+});
+
 describe('deny by default', () => {
   it.each(['authenticated', 'customers:read'] as const)(
     'a route with access %s answers 401 before identity exists',

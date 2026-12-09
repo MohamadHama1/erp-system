@@ -108,6 +108,62 @@ Better Auth 1.7.29 is MIT-licensed. Its docs and source were checked on 2026-11-
 - **IDs:** `crypto.randomUUID()` for every row, in `varchar(36)`.
 - **Tests:** the TEN-1 sweep lives in `tests/tenancy.db.test.ts` and grows with every module (T18a). Seed data has two companies, one Swedish and one German.
 
+### T18a: design and threat model (GEN-1)
+
+**The scope** (`scope.ts`). `forCompany(db, companyId)` returns Drizzle's own query builders, with the company added at every point where a query could reach another company. Modules keep Drizzle's types and syntax.
+
+| Operation | What the scope does |
+|---|---|
+| `select().from(t)` | Only company tables. Adds `t.company_id = ?` to the `WHERE` |
+| `.where(…)` | Combines it with the company condition. Drizzle replaces an earlier `.where()`, so the condition is added again on every call |
+| `.innerJoin(t2, on)`, `.leftJoin(t2, on)` | Only company tables. Adds `t2.company_id = ?` to the `ON` |
+| `rightJoin`, `crossJoin`, lateral joins, joins to tables without `company_id`, `from(sql…)` or a subquery | Refused. People's names come from identity, not from a join to `users` |
+| `union`, `intersect`, `except` (and their `All` forms) | Refused: they run a second query through the scope's connection, and Drizzle's `QueryBuilder` can build one with no company in it |
+| `count(t, where)` | Counts this company's rows only |
+| `insert(t).values(…)` | Sets `company_id`. A row that names a company is refused, even this one. `onDuplicateKeyUpdate` and insert-from-select are refused, because a key from another company could update its row |
+| `update(t).set(…)` | Refuses `company_id` in `set`, so a row can't be moved to another company. The `WHERE` always has the company |
+| `delete(t)` | The `WHERE` always has the company, even with no `.where()` |
+| `transaction(fn)` | `fn` gets a scope on the transaction |
+
+**Threat model:**
+
+| Abuse case | Defence | Test |
+|---|---|---|
+| A module forgets `company_id` in a query | The scope adds it. Outside `src/server/db/`, identity, the rate limiter and the app's start-up files, ESLint refuses imports of the raw client, `mysql2`, Drizzle's driver and its standalone `QueryBuilder` | Scope tests; the lint rule is proven to fire |
+| A query built without the scope, run through it with `union` | Set operators refused; `QueryBuilder` kept out of modules by ESLint | Each set operator is refused |
+| SQL written by hand in a `sql` template, such as a subquery on another table | The scope can't see inside it. Code review checks every `sql` template in module code | Code review (security pass 5) |
+| A second `.where()` drops the company condition | The condition is added on every call | Two `.where()` calls still return one company's rows |
+| An ID or filter from company B | Combined with A's company, so nothing matches | The sweep: read, list, count, change and delete B's rows by ID and by filter |
+| Moving a row to B, or writing one for B | `company_id` refused in `set` and in `values`. Upserts refused | Each is refused, and B's rows are unchanged |
+| A join that reaches B's rows or every user | Joins only to company tables, each with the company in its `ON` | A self-join through a person in both companies returns no B rows |
+| A new company table without a sweep | The sweep finds every table with `company_id` in the schema, and fails if a table has no seed rows for both companies | Schema check |
+| A new table without `company_id` | Allowed only if COMPLIANCE.md §2 lists it | Schema check against COMPLIANCE.md |
+| Guessable IDs | Every `id` key is `varchar(36)` with `crypto.randomUUID()` | Schema check |
+| A company route outside the workspace path | Every route must be public, under `/api/c/:workspace/` with a sweep entry, or listed as account-level with a reason | Route inventory check |
+
+**Rules touched:** TEN-1, ADM-1, INP-3, DB-6 (fictional seed data only).
+
+**Not in T18a:** the tenant resolver and the session check on `/c/<workspace>` come with sign-in (T19). The sweep's per-route checks (404 with no B data, and A's session refused on B's workspace) start with the first company routes.
+
+### As built in T18a
+
+- **The scope:** `src/server/modules/identity/scope.ts`, as in the table above.
+  - Drizzle only allows a second `.where()` in its `$dynamic()` mode, and there it keeps just the last one. The scope adds the company to every call, and its tests use that mode.
+  - The tests run against MariaDB. Three deliberate breakages were each caught before the build was kept: dropping the company from `.where()`, from joins, and the `company_id` checks on writes.
+  - A final review found that `union` could run a query built with Drizzle's `QueryBuilder` (no company in it) through the scope. Set operators are now refused, and ESLint keeps `QueryBuilder` out of modules. Tests were written first and failed before the fix.
+- **The route inventory:** `app.routeInventory` lists every route with its methods and access. It's kept by the startup check in `http/access.ts`. The TEN-1 sweep uses it now, and the ADM-1 sweep will in T23.
+- **The sweep:** `tests/tenancy.db.test.ts` checks:
+  - **the schema:** every table with `company_id` has a sweep entry; every table without one is listed in COMPLIANCE.md §2; there are no auto-increment columns; and every `id` is a `varchar(36)` primary key
+  - **every company table:** run against the seed's two companies
+  - **every route:** each must be public, have a sweep entry, or be listed as account-level
+- **The lint rule:** in `eslint.config.js`. `tests/tenancy-lint.test.ts` proves it fires on value and type imports, and on the client and the drivers.
+- **The seed:** `seed.ts`, wired into `pnpm db:seed`:
+  - **Nordvik & Lund AB** (SE): Owner, Manager and two Employees
+  - **Bergmann Haustechnik GmbH** (DE): the same roles
+  - Elin Sandberg, a bookkeeper, is in both companies.
+  - Emails are under `.example`, and nobody has a password until T19.
+  - It's safe to run again: a workspace that exists, or a look-alike of it, is left alone.
+
 **The workspace address:**
 - 3–40 characters: lowercase `a–z`, digits and single hyphens. It starts with a letter and doesn't end with a hyphen.
 - **Reserved words** are refused:
