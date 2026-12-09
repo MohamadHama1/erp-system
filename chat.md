@@ -682,3 +682,34 @@ The 7 open questions in app.md §16:
   - **Unit tests:** the address rules, passwords, tokens, emails, the API client and the config.
   - **Browser tests:** sign-up to "ready" with the email read from Mailpit, and the Arabic form on a phone. CI now runs Mailpit 1.34.0, pinned by digest, for them.
 - **Next:** T18a, tenant isolation (the scoped data layer and the cross-company test sweep), then T19, sign-in with Better Auth (its package needs the owner's approval).
+
+### Dependency updates #15–#22 (merged 2026-12-09)
+- **The owner asked** to start with #15, then said "review then merge 17 to 21 if there is no problem", and later "Yes, merge #22".
+- **Each was reviewed before merging:**
+  - the changelog
+  - who published it and whether it has provenance
+  - that the lockfile hash matches npm
+  - install scripts and new dependencies
+  - GitHub advisories
+  - the 1-day cooldown
+- **Each was rebased and tested in CI before merging:** `@fastify/helmet` 13.2.1, `mysql2` 3.26.1 (with a batch of security fixes), `i18next` 27.2.11, `nodemailer` 10.6.5, `@vitejs/plugin-react` 6.3.1, `minimatch` 11.0.12, `cross-spawn` 7.1.2, and `actions/setup-node` 7.2.0.
+- **A lesson:** Dependabot moved #19 and #21 to newer versions right after their review, and those versions were reviewed only after merging. Both were fine. Versions are now checked again just before each merge.
+- **`cross-spawn` 7.1.2** fixed three Windows command-injection advisories in ESLint's dependencies.
+  - `pnpm audit --prod` is clean.
+  - The only dev finding left is esbuild's moderate development-server advisory through drizzle-kit, which we don't run.
+- **Next for dependencies:** `mysql2` 3.26.2–3.26.4, released 2026-12-09 with security fixes, once they're past the cooldown.
+
+### T18a: tenant isolation (built)
+- **The scoped data layer:** `forCompany(db, companyId)` in `modules/identity/scope.ts`.
+  - It hands out Drizzle's own query builders, with the company added to every `WHERE`, join, count, update and delete. Drizzle keeps only the last `.where()`, so the company is added on every call.
+  - It refuses anything that could reach past the company: rows that name a company, moving a row to another company, upserts, right, cross and lateral joins, `union` and the other set operators, raw SQL and tables without `company_id`.
+  - Found in the final review: `union` could run an unscoped query, built with Drizzle's `QueryBuilder`, through the scope. That's now refused and tested, and ESLint keeps `QueryBuilder` out of modules.
+  - **Left to code review:** SQL written by hand inside a `sql` template, such as a subquery, which the scope can't see into.
+- **A lint rule** keeps the raw database client, `mysql2`, Drizzle's driver and its `QueryBuilder` out of every module except the database layer, identity, the rate limiter and the start-up files. A test proves it fires.
+- **The TEN-1 sweep** (`tests/tenancy.db.test.ts`) finds every company table in the schema by itself. Company A's scope then tries to read, list, count, change and delete company B's rows, by ID and by filter, and to write rows for B.
+  - It also checks that every table without `company_id` is in COMPLIANCE.md §2, that IDs are random, and that every route is classified.
+  - The app now keeps a list of its routes for this, and T23's permission sweep will use the same list.
+- **Seed data** (`pnpm db:seed`): Nordvik & Lund AB (SE) and Bergmann Haustechnik GmbH (DE), with fictional people under `.example`. One bookkeeper is in both companies. It's safe to run again.
+- **Not yet:** the tenant resolver and the session check on `/c/<workspace>` come with sign-in (T19). The per-route checks start with the first company routes.
+- **Tests:** 1,384 passing. The scope tests caught each of three deliberate breakages.
+- **Next:** T19, sign-in with Better Auth. Its package needs the owner's approval first.

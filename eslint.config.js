@@ -32,6 +32,47 @@ export default defineConfig(
     },
   },
 
+  // TEN-1 (SPEC-identity §4): company-owned data only goes through forCompany(), the company scope.
+  // Only the database layer, identity (which owns the cross-company tables and the scope), the rate
+  // limiter's system table and the app's start-up files may reach the raw database client.
+  {
+    files: ['src/**/*.{ts,tsx,js}'],
+    ignores: [
+      'src/server/db/**',
+      'src/server/modules/identity/**',
+      'src/server/security/rate-limit.ts',
+      'src/server/app.ts',
+      'src/server/index.ts',
+      '**/*.test.ts',
+    ],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          paths: [
+            ...['mysql2', 'mysql2/promise', 'drizzle-orm/mysql2'].map((name) => ({
+              name,
+              message: 'Use the company scope from forCompany() instead (TEN-1).',
+            })),
+            {
+              // It builds queries without the scope, which could then be run through it.
+              name: 'drizzle-orm/mysql-core',
+              importNames: ['QueryBuilder'],
+              message: 'Build queries with the company scope from forCompany() instead (TEN-1).',
+            },
+          ],
+          patterns: [
+            {
+              group: ['**/db/client', '**/db/client.ts'],
+              message:
+                'Modules get the company scope, never the raw database client (TEN-1, SPEC-identity §4).',
+            },
+          ],
+        },
+      ],
+    },
+  },
+
   // security_Rules.md GEN-3 and INP-2: no dynamic code execution.
   // INP-3: no SQL built from strings. Drizzle's sql`` template is fine, because it sends ${values} as parameters.
   {
