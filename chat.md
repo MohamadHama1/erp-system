@@ -752,6 +752,20 @@ The 7 open questions in app.md §16:
 - **Tests:** 1,466 unit and database tests and 75 browser tests pass. Typecheck, lint, formatting and knip are clean.
 - **Not yet:** 2FA (T20), the password reset link (T22), the LOG-3 alert (T24), and a demo password for `pnpm db:seed` (the owner's call).
 
+### Dependabot alert #1: esbuild 0.18.20 removed (2026-12-10)
+- **The alert:** GHSA-67mh-4wv8-2f99, moderate. esbuild 0.24.2 and older let any website read files from esbuild's development server (`serve`). It came in through `drizzle-kit` 0.31.11 → `@esbuild-kit/esm-loader` → `@esbuild-kit/core-utils` → esbuild 0.18.20. This is the DEP-1 deferral recorded at T09.
+- **Why Dependabot called it runtime:** `better-auth` lists drizzle-kit as an optional peer, and pnpm fills it with our dev copy. `pnpm audit --prod` was already clean.
+- **Checked in the code:**
+  - drizzle-kit 0.31.11 lists `@esbuild-kit/esm-loader` but never loads it. It uses its own esbuild 0.25 through tsx.
+  - Its only `serve` call is Drizzle Studio's web server, not esbuild's.
+  - Nothing else in the project loads `@esbuild-kit`. Both of its packages are deprecated on npm.
+- **Upgrading drizzle-kit doesn't help yet:** 0.31.11 is the latest stable release. The 1.0 releases drop `@esbuild-kit`, but 1.0 is still a release candidate and needs drizzle-orm 1.0.
+- **The owner chose** to remove the unused packages ("Remove esbuild-kit (A)"), over forcing a newer esbuild into them or dismissing the alert.
+  - An override in `pnpm-workspace.yaml` drops `@esbuild-kit/esm-loader` from drizzle-kit 0.31.11.
+  - It removes 6 packages, including esbuild 0.18.20, plus 22 platform binaries. It adds nothing, so there's no new licence to check.
+  - It matches 0.31.11 only, so the next drizzle-kit upgrade gets checked again.
+- **Verified:** `pnpm db:generate` (also a scratch migration, then deleted), `pnpm db:migrate` on the app and test databases, `pnpm build`, 1,466 tests, typecheck, lint and knip. The full `pnpm audit` is now clean, dev included.
+
 ### T20: uqr approved (2026-12-10)
 - **The owner approved** adding `uqr` 0.1.3 for the setup QR code ("Yes, add uqr (Recommended)"). It's saved as an exact version.
 - **The checks:** MIT-licensed, from UnJS, with no dependencies and no install script. The lockfile hash matches npm, and `pnpm audit --prod` is clean.

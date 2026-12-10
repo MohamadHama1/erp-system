@@ -20,3 +20,11 @@ engineStrict: true
 # Don't install package versions published less than 24 hours ago,
 # which gives the registry time to pull compromised releases.
 minimumReleaseAge: 1440
+
+# Dependency overrides. Each one is a reviewed decision; see chat.md for the reasoning.
+overrides:
+  # Approved by the owner 2026-12-10 (Dependabot alert #1, GHSA-67mh-4wv8-2f99 in esbuild 0.18.20).
+  # drizzle-kit 0.31.11 lists the deprecated @esbuild-kit/esm-loader, which pulls in esbuild 0.18.20,
+  # but its code never loads it: it uses its own esbuild 0.25 through tsx. This drops that unused chain.
+  # It matches 0.31.11 only, so the next drizzle-kit upgrade gets checked again.
+  'drizzle-kit@0.31.11>@esbuild-kit/esm-loader': '-'
