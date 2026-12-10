@@ -150,7 +150,7 @@
       "title": "E-Mail-Adresse wird bestätigt",
       "working": "Ihr Unternehmen wird erstellt…",
       "readyTitle": "Ihr Unternehmen ist bereit",
-      "readyBody": "{{workspace}} wurde erstellt. Die Adresse lautet {{url}}.",
+      "readyBody": "{{company}} wurde erstellt. Die Adresse lautet {{url}}.",
       "invalidTitle": "Dieser Link funktioniert nicht",
       "invalidBody": "Er ist abgelaufen oder wurde bereits verwendet. Fangen Sie neu an, um einen neuen Link zu erhalten.",
       "takenTitle": "Die Adresse wurde vergeben",

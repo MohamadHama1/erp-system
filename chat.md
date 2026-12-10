@@ -788,5 +788,6 @@ The 7 open questions in app.md §16:
 - **New table** `two_factors` (the key and backup codes, encrypted), plus `users.two_factor_enabled` and `sessions.reauthenticated_at`. Recorded in COMPLIANCE.md.
 - **The sweeps:** the TEN-1 sweep covers the five new routes, and a new ADM-2 sweep checks that every route needing a session refuses one without 2FA.
 - **The browser tests:** every demo person gets the same test 2FA key in the e2e database, and a helper adds a new person without 2FA for the setup tests.
+- **Fixed after the preview (the owner's "Yes, fix it"):** the "Your company is ready" page named the company by its workspace address. `POST /api/signup/verify` now also answers the company's name, and the page shows it as typed.
 - **Tests:** 1,548 unit and database tests and 83 browser tests pass. Typecheck, lint, formatting and knip are clean.
 - **Not yet:** another Owner resetting someone's lost 2FA (T21 and T23), the email when 2FA locks (T24), and a demo password and 2FA key for `pnpm db:seed` (the owner's call).

@@ -46,6 +46,10 @@ test.describe('company sign-up', () => {
     await expect(
       page.getByRole('heading', { level: 1, name: 'Your company is ready' }),
     ).toBeVisible();
+    // The page names the company as it was typed, and gives its address.
+    await expect(
+      page.getByText(`Nordvik Lund AB has been created`, { exact: false }),
+    ).toBeVisible();
     await expect(page.getByText(`/c/${workspace}`)).toBeVisible();
     // The token never stays in the address bar or the history.
     expect(page.url()).toBe('http://127.0.0.1:3100/signup/verify');

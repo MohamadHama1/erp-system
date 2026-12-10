@@ -150,7 +150,7 @@
       "title": "Confirming your email",
       "working": "Creating your company…",
       "readyTitle": "Your company is ready",
-      "readyBody": "{{workspace}} has been created. Its address is {{url}}.",
+      "readyBody": "{{company}} has been created. Its address is {{url}}.",
       "invalidTitle": "This link doesn't work",
       "invalidBody": "It has expired or was already used. Start again to get a new link.",
       "takenTitle": "That workspace address was taken",

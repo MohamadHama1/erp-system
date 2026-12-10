@@ -11,7 +11,7 @@ import { markSignedIn } from './session-marker.ts';
 
 type State =
   | { kind: 'working' }
-  | { kind: 'ready'; workspace: string }
+  | { kind: 'ready'; workspace: string; companyName: string }
   | { kind: 'invalid' }
   | { kind: 'taken' }
   | { kind: 'missing' }
@@ -38,10 +38,10 @@ export default function SignupVerifyPage() {
     }
     setState({ kind: 'working' });
     api
-      .post<{ workspace: string }>('/api/signup/verify', { token: value })
-      .then(({ workspace }) => {
+      .post<{ workspace: string; companyName: string }>('/api/signup/verify', { token: value })
+      .then(({ workspace, companyName }) => {
         markSignedIn(browserStorage(), workspace);
-        setState({ kind: 'ready', workspace });
+        setState({ kind: 'ready', workspace, companyName });
       })
       .catch((error: unknown) => {
         if (error instanceof ApiError && error.status === 410) setState({ kind: 'invalid' });
@@ -79,7 +79,7 @@ export default function SignupVerifyPage() {
         <>
           <p className="auth-intro">
             {t('identity.verify.readyBody', {
-              workspace: state.workspace,
+              company: state.companyName,
               url: `${window.location.host}/c/${state.workspace}`,
             })}
           </p>

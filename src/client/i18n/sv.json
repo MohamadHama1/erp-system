@@ -150,7 +150,7 @@
       "title": "Bekräftar din e-postadress",
       "working": "Skapar ditt företag…",
       "readyTitle": "Ditt företag är klart",
-      "readyBody": "{{workspace}} har skapats. Adressen är {{url}}.",
+      "readyBody": "{{company}} har skapats. Adressen är {{url}}.",
       "invalidTitle": "Länken fungerar inte",
       "invalidBody": "Den har gått ut eller har redan använts. Börja om för att få en ny länk.",
       "takenTitle": "Arbetsytans adress togs",

@@ -238,7 +238,7 @@ The identity tables, all in Drizzle with migrations. Better Auth's tables are ge
   | `GET /api/signup/form` | Hands out the form timer: the time, signed with HMAC | general |
   | `GET /api/workspaces/available?address=` | Answers `free`, `taken`, `look-alike`, `format` or `reserved` | 30 a minute per IP |
   | `POST /api/signup` | Always `202 { status: 'check-email' }`, or 422 with field codes for the workspace address and the password | 5 an hour per IP |
-  | `POST /api/signup/verify` | `201 { workspace }`, `410 LINK_INVALID` or `409 WORKSPACE_TAKEN` | 10 per 15 minutes per IP |
+  | `POST /api/signup/verify` | `201 { workspace, companyName }`, `410 LINK_INVALID` or `409 WORKSPACE_TAKEN` | 10 per 15 minutes per IP |
 
 - **The workspace-address rules** (`src/shared/identity/workspace-address.ts`) are shared with the form.
   - Reserved words include the app's paths and future subdomains.

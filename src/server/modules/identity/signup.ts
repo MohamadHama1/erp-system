@@ -126,7 +126,7 @@ export async function startSignup(
 }
 
 export type VerifySignupResult =
-  | { ok: true; workspace: string; companyId: string; userId: string }
+  | { ok: true; workspace: string; companyName: string; companyId: string; userId: string }
   | { ok: false; reason: 'invalid' | 'workspace-taken' };
 
 /** The database's unique-key message, if this error (or what it wraps) is a duplicate key. */
@@ -217,7 +217,13 @@ export async function verifySignup(
       });
       // Any other link sent to this email is no longer needed.
       await tx.delete(signupRequests).where(eq(signupRequests.email, request.email));
-      return { ok: true, workspace: request.slug, companyId, userId } as const;
+      return {
+        ok: true,
+        workspace: request.slug,
+        companyName: request.companyName,
+        companyId,
+        userId,
+      } as const;
     });
   } catch (error) {
     // Two people verifying the same address at the same moment: the unique keys decide.
