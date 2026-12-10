@@ -150,8 +150,7 @@
       "title": "Bekräftar din e-postadress",
       "working": "Skapar ditt företag…",
       "readyTitle": "Ditt företag är klart",
-      "readyBody": "{{workspace}} har skapats. Adressen är {{url}}.",
-      "open": "Öppna din arbetsyta",
+      "readyBody": "{{company}} har skapats. Adressen är {{url}}.",
       "invalidTitle": "Länken fungerar inte",
       "invalidBody": "Den har gått ut eller har redan använts. Börja om för att få en ny länk.",
       "takenTitle": "Arbetsytans adress togs",
@@ -159,7 +158,8 @@
       "missingBody": "Det finns ingen länk att bekräfta här. Öppna länken i ditt mejl.",
       "failedBody": "Något gick fel. Försök igen om en stund.",
       "startAgain": "Börja om",
-      "retry": "Försök igen"
+      "retry": "Försök igen",
+      "setUpTwoFactor": "Konfigurera inloggning i två steg"
     },
     "login": {
       "workspaceTitle": "Logga in",
@@ -185,12 +185,14 @@
       "throttled": "För många inloggningsförsök. Du kan försöka igen när nedräkningen är slut.",
       "notice": {
         "ended": "Din session har avslutats. Logga in igen för att fortsätta.",
-        "signedOut": "Du har loggat ut."
+        "signedOut": "Du har loggat ut.",
+        "codeExpired": "Inloggningen tog för lång tid eller fick för många felaktiga koder. Ange ditt lösenord igen."
       },
       "notYourWorkspace": "Inte din arbetsyta?",
       "otherWorkspace": "Ange en annan adress",
       "missingTitle": "Ingen arbetsyta på den här adressen",
-      "missingBody": "Kontrollera adressen, eller hitta din arbetsyta via e-post."
+      "missingBody": "Kontrollera adressen, eller hitta din arbetsyta via e-post.",
+      "locked": "För många felaktiga koder, så inloggning i två steg är låst för det här kontot en stund. Du kan försöka igen när nedräkningen är slut."
     },
     "reminder": {
       "title": "Hitta din arbetsyta",
@@ -217,7 +219,71 @@
         "employee": "Anställd"
       },
       "signOut": "Logga ut",
-      "signOutFailed": "Du är fortfarande inloggad: servern svarade inte. Försök logga ut igen innan du lämnar datorn."
+      "signOutFailed": "Du är fortfarande inloggad: servern svarade inte. Försök logga ut igen innan du lämnar datorn.",
+      "twoFactor": "Inloggning i två steg"
+    },
+    "twoFactor": {
+      "code": "Kod från din autentiseringsapp",
+      "codeFormat": "Ange den sexsiffriga koden från appen.",
+      "codeWrong": "Koden fungerade inte. Ange koden som appen visar nu.",
+      "backupCode": "Reservkod",
+      "backupCodeHint": "En av koderna du sparade när du konfigurerade inloggning i två steg, till exempel abcde-12345.",
+      "backupCodeFormat": "Ange en av dina reservkoder.",
+      "backupCodeWrong": "Reservkoden fungerade inte. Varje kod fungerar bara en gång.",
+      "useBackupCode": "Använd en reservkod i stället",
+      "useApp": "Använd koden från appen i stället",
+      "checking": "Kontrollerar…",
+      "failed": "Något gick fel. Försök igen.",
+      "retry": "Försök igen",
+      "copied": "Kopierat",
+      "copyFailed": "Det gick inte att kopiera. Markera texten och kopiera den själv.",
+      "signIn": {
+        "intro": "Öppna din autentiseringsapp och ange den sexsiffriga koden för ERP System.",
+        "introBackup": "Har du inte telefonen till hands? Ange en av dina reservkoder. Varje kod fungerar en gång.",
+        "otherAccount": "Använd ett annat konto"
+      },
+      "setup": {
+        "title": "Konfigurera inloggning i två steg",
+        "intro": "För att skydda {{company}} behöver varje inloggning en kod från en autentiseringsapp i din telefon, utöver ditt lösenord.",
+        "starting": "Förbereder din nyckel…",
+        "restarted": "Konfigureringen startades om i ett annat fönster, så det här är en ny nyckel. Skanna den igen.",
+        "scan": "Skanna QR-koden med en autentiseringsapp.",
+        "qrLabel": "QR-kod för att lägga till ERP System i en autentiseringsapp",
+        "manual": "Går det inte att skanna? Ange den här nyckeln i appen i stället:",
+        "copyKey": "Kopiera nyckeln",
+        "enterCode": "Ange den sexsiffriga koden som appen nu visar för ERP System.",
+        "confirm": "Aktivera inloggning i två steg"
+      },
+      "settings": {
+        "title": "Inloggning i två steg",
+        "status": "Inloggning i två steg är aktiverad. Varje inloggning kräver en kod från din autentiseringsapp.",
+        "backupTitle": "Reservkoder",
+        "backupBody": "Om du tappar bort telefonen loggar en reservkod in dig en gång. Nya koder ersätter alla dina gamla.",
+        "newCodes": "Skapa nya reservkoder",
+        "working": "Skapar nya koder…",
+        "newCodesTitle": "Dina nya reservkoder",
+        "newCodesBody": "Dina gamla koder fungerar inte längre. Spara de här nu: de visas inte igen.",
+        "done": "Klar",
+        "back": "Tillbaka till {{company}}"
+      },
+      "reauth": {
+        "title": "Bekräfta att det är du",
+        "intro": "Ange en kod från din autentiseringsapp innan du skapar nya reservkoder.",
+        "submit": "Bekräfta",
+        "cancel": "Avbryt",
+        "throttled": "För många försök. Du kan försöka igen när nedräkningen är slut."
+      }
+    },
+    "backupCodes": {
+      "title": "Spara dina reservkoder",
+      "intro": "Om du tappar bort telefonen loggar var och en av de här koderna in dig en gång. Förvara dem säkert, till exempel i en lösenordshanterare. De visas inte igen.",
+      "listLabel": "Reservkoder",
+      "copy": "Kopiera koderna",
+      "download": "Ladda ned som text",
+      "fileHeading": "Reservkoder för ERP System för {{email}} på {{company}}. Varje kod fungerar en gång.",
+      "saved": "Jag har sparat koderna på ett säkert ställe",
+      "savedRequired": "Kryssa i rutan när du har sparat koderna.",
+      "continue": "Fortsätt till {{company}}"
     }
   }
 }

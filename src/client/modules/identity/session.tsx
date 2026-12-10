@@ -1,7 +1,7 @@
 // The signed-in session for the workspace in the address (SPEC-identity §7). It's checked when the
 // app opens, on every page change, and when the tab comes back into view. A session the server has
 // ended (idle, open too long, account switched off, another workspace) lands on the login page
-// with a message, not an error page.
+// with a message, not an error page. A session without 2FA goes to set it up first (§8, T20).
 import {
   createContext,
   use,
@@ -17,13 +17,14 @@ import { useLocation, useNavigate, useParams } from 'react-router';
 import type { SessionInfo } from '../../../shared/identity/session.ts';
 import { ApiError, api } from '../../lib/api.ts';
 import { browserStorage } from '../../lib/PreferencesProvider.tsx';
-import { loginHref } from './paths.ts';
+import { loginHref, twoFactorSetupHref } from './paths.ts';
 import { forgetSignedIn, takeSessionEnded } from './session-marker.ts';
 
-/** What the login page is told when the app sends someone there. */
+/** What the login page (and 2FA setup) is told when the app sends someone there. */
 export interface LoginState {
-  notice?: 'ended' | 'signedOut';
-  /** The page to return to after signing in again. */
+  /** `codeExpired`: the 2FA step ended (too many wrong codes or too long). */
+  notice?: 'ended' | 'signedOut' | 'codeExpired';
+  /** The page to return to after signing in again, or after setting up 2FA. */
   from?: string;
   /** The workspace's name, when step 1 already looked it up. */
   company?: { slug: string; name: string };
@@ -48,7 +49,13 @@ export function useSession(): SessionValue {
 /** Switching back to the tab checks again, but not more than once in this long. */
 const recheckAfterMs = 5_000;
 
-export function WorkspaceGate({ children }: { children: ReactNode }) {
+interface WorkspaceGateProps {
+  children: ReactNode;
+  /** True on 2FA setup itself, the one page a session without 2FA may open. */
+  twoFactorSetup?: boolean;
+}
+
+export function WorkspaceGate({ children, twoFactorSetup = false }: WorkspaceGateProps) {
   const { t } = useTranslation();
   const { workspace = '' } = useParams();
   const { pathname } = useLocation();
@@ -72,6 +79,13 @@ export function WorkspaceGate({ children }: { children: ReactNode }) {
       .get<SessionInfo>(sessionPath)
       .then((info) => {
         if (run !== latest.current) return;
+        if (!info.twoFactorEnabled && !twoFactorSetup) {
+          void navigate(twoFactorSetupHref(workspace), {
+            replace: true,
+            state: { from: window.location.pathname } satisfies LoginState,
+          });
+          return;
+        }
         setSession(info);
         setFailed(false);
       })
@@ -87,7 +101,7 @@ export function WorkspaceGate({ children }: { children: ReactNode }) {
           setFailed(true); // shown only while there's no session yet
         }
       });
-  }, [sessionPath, workspace, toLogin]);
+  }, [sessionPath, workspace, toLogin, navigate, twoFactorSetup]);
 
   // On opening the app and on every page change.
   useEffect(check, [check, pathname]);

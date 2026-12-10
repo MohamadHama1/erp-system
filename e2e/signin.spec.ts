@@ -1,10 +1,10 @@
-// Sign-in, sessions and logout in a real browser (SPEC-identity §7, T19): both steps, the account
-// menu, a session ending with a message, the workspace reminder email, a session refused in another
-// workspace, and Arabic on a phone. The server-side rules (AUTH-5, RATE-1, SES-1, SES-2, TEN-1) are
+// Sign-in, sessions and logout in a real browser (SPEC-identity §7, T19): both steps and the 2FA
+// code (T20), the account menu, a session ending with a message, the workspace reminder email, a
+// session refused in another workspace, and Arabic on a phone. two-factor.spec.ts covers 2FA setup. The server-side rules (AUTH-5, RATE-1, SES-1, SES-2, TEN-1) are
 // API-tested in src/server/modules/identity/session.db.test.ts.
 import type { Page } from '@playwright/test';
 import { demoCompanies } from '../src/server/modules/identity/seed.ts';
-import { e2eOwner, e2ePassword, e2eWorkspace } from './accounts.ts';
+import { e2eCode, e2eOwner, e2ePassword, e2eWorkspace } from './accounts.ts';
 import { expect, test, withPreferences } from './fixtures.ts';
 import { latestEmailTo } from './mailpit.ts';
 
@@ -22,6 +22,12 @@ async function signInWithForm(page: Page, email: string, password = e2ePassword)
   await page.getByRole('button', { name: 'Sign in' }).click();
 }
 
+/** The second step: the code from the authenticator app (T20). */
+async function enterCode(page: Page): Promise<void> {
+  await page.getByLabel('Code from your authenticator app').fill(e2eCode());
+  await page.getByRole('button', { name: 'Sign in' }).click();
+}
+
 test.describe('sign-in', () => {
   test('goes through both steps, shows who is signed in, and signs out', async ({ page }) => {
     await page.goto('/');
@@ -36,6 +42,8 @@ test.describe('sign-in', () => {
     ).toBeVisible();
 
     await signInWithForm(page, e2eOwner.email);
+    await expect(page.getByLabel('Code from your authenticator app')).toBeFocused();
+    await enterCode(page);
     await expect(page).toHaveURL(home);
     await expect(page.getByRole('heading', { level: 1, name: 'Dashboard' })).toBeVisible();
 
@@ -44,6 +52,7 @@ test.describe('sign-in', () => {
     await expect(menu.getByText(e2eOwner.name)).toBeVisible();
     await expect(menu.getByText(e2eOwner.email)).toBeVisible();
     await expect(menu.getByText(`Owner at ${e2eWorkspace.name}`)).toBeVisible();
+    await expect(menu.getByRole('menuitem', { name: 'Two-step sign-in' })).toBeVisible();
     await menu.getByRole('menuitem', { name: 'Sign out' }).click();
 
     await expect(page).toHaveURL(login);
@@ -90,6 +99,7 @@ test.describe('sign-in', () => {
   }) => {
     await page.goto(login);
     await signInWithForm(page, e2eOwner.email);
+    await enterCode(page);
     await expect(page).toHaveURL(home);
     await page
       .getByRole('navigation', { name: 'Main navigation' })
@@ -118,6 +128,7 @@ test.describe('sign-in', () => {
     await expect(page.getByText('Your session ended. Sign in again to continue.')).toBeVisible();
 
     await signInWithForm(page, e2eOwner.email);
+    await enterCode(page);
     await expect(page).toHaveURL(`${home}/invoices`);
     await expect(page.getByRole('heading', { level: 1, name: 'Invoices' })).toBeVisible();
   });
@@ -176,6 +187,10 @@ test.describe('sign-in', () => {
     await page.getByLabel('البريد الإلكتروني').fill(e2eOwner.email);
     await page.getByLabel('كلمة المرور').fill(e2ePassword);
     await page.getByRole('button', { name: 'تسجيل الدخول' }).click();
+    const code = page.getByLabel('الرمز من تطبيق المصادقة');
+    await expect(code).toHaveAttribute('dir', 'ltr');
+    await code.fill(e2eCode());
+    await page.getByRole('button', { name: 'تسجيل الدخول' }).click();
     await expect(page.getByRole('heading', { level: 1, name: 'لوحة التحكم' })).toBeVisible();
   });
 });
@@ -200,12 +215,14 @@ test.describe('screenshots for the design review', () => {
         await page.locator('input[name="email"]').fill(e2eOwner.email);
         await page.locator('input[name="password"]').fill(e2ePassword);
         await page.locator('button[type="submit"]').click();
+        await page.locator('input[name="code"]').fill(e2eCode());
+        await page.locator('button[type="submit"]').click();
         await expect(page).toHaveURL(home);
         await page.locator('.topbar-tools button').last().click();
         await expect(page.getByRole('menu')).toBeVisible();
         await page.waitForTimeout(250); // let the 160 ms opening animation settle
         await page.screenshot({ path: `test-results/signin/${size}-account-menu.png` });
-        await page.getByRole('menuitem').click();
+        await page.getByRole('menuitem').last().click();
         await expect(page.locator('.form-notice')).toBeVisible();
         await page.screenshot({ path: `test-results/signin/${size}-signed-out.png` });
       });

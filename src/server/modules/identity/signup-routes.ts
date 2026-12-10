@@ -145,7 +145,7 @@ export function registerSignupRoutes(app: FastifyInstance, options: SignupRouteO
       } catch (error) {
         request.log.error({ err: error }, 'could not sign the new Owner in');
       }
-      return reply.code(201).send({ workspace: result.workspace });
+      return reply.code(201).send({ workspace: result.workspace, companyName: result.companyName });
     },
   );
 }

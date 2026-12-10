@@ -1,24 +1,29 @@
-// Sign-in, step 2 (SPEC-identity §7, T19): the person's own email and password, on the workspace's
-// own login page. Every failed sign-in gets the same message, whatever went wrong (AUTH-5). After
-// too many tries the button counts down the wait the server asked for (RATE-1).
+// Sign-in, step 2 (SPEC-identity §7–8, T19, T20): the person's own email and password, on the
+// workspace's own login page, then the code from their authenticator app or a backup code. Every
+// failed password gets the same message, whatever went wrong (AUTH-5). After too many tries the
+// button counts down the wait the server asked for (RATE-1). Someone without 2FA yet goes to set
+// it up.
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useLocation, useNavigate, useParams } from 'react-router';
-import { signInBody, type WorkspaceInfo } from '../../../shared/identity/session.ts';
+import {
+  signInBody,
+  type SessionInfo,
+  type SignInResult,
+  type TwoFactorCodeBody,
+  type WorkspaceInfo,
+} from '../../../shared/identity/session.ts';
 import { ApiError, api } from '../../lib/api.ts';
 import { browserStorage, usePreferences } from '../../lib/PreferencesProvider.tsx';
-import { returnPath } from './paths.ts';
+import { CodeForm, type CodeMethod, type CodeProblem } from './CodeForm.tsx';
+import { minutesAndSeconds, useCountdown } from './countdown.ts';
+import { returnPath, twoFactorSetupHref } from './paths.ts';
 import type { LoginState } from './session.tsx';
 import { markSignedIn } from './session-marker.ts';
 
 type FieldName = 'email' | 'password';
 type FieldError = 'required' | 'invalid';
-type FormAlert = 'invalidCredentials' | 'throttled' | 'failed';
-
-/** `95` → `1:35`. Western digits in every language (DESIGN.md). */
-function minutesAndSeconds(seconds: number): string {
-  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
-}
+type FormAlert = 'invalidCredentials' | 'throttled' | 'locked' | 'failed';
 
 export default function SignInPage() {
   const { t } = useTranslation();
@@ -38,8 +43,9 @@ export default function SignInPage() {
   const [alert, setAlert] = useState<FormAlert | undefined>();
   const [notice, setNotice] = useState(state.notice);
   const [submitting, setSubmitting] = useState(false);
-  const [waitUntil, setWaitUntil] = useState(0);
-  const [now, setNow] = useState(0);
+  const [step, setStep] = useState<'password' | 'code'>('password');
+  const [method, setMethod] = useState<CodeMethod>('totp');
+  const { secondsLeft, start: wait } = useCountdown();
   const lookedUp = useRef(known !== undefined);
   const fields = useRef<Record<FieldName, HTMLInputElement | null>>({
     email: null,
@@ -67,13 +73,38 @@ export default function SignInPage() {
       });
   }, [apiBase]);
 
-  // The countdown after too many tries: a tick a second until the wait is over.
-  const secondsLeft = Math.max(0, Math.ceil((waitUntil - now) / 1000));
+  // Back on the password step after the code step ended: the password is asked for again.
+  const backFromCode = useRef(false);
   useEffect(() => {
-    if (secondsLeft === 0) return;
-    const timer = setTimeout(() => setNow(Date.now()), 1000);
-    return () => clearTimeout(timer);
-  }, [secondsLeft, now]);
+    if (step === 'password' && backFromCode.current) fields.current.password?.focus();
+    backFromCode.current = step === 'code';
+  }, [step]);
+
+  function tooMany(caught: ApiError): void {
+    wait(caught.retryAfterSeconds ?? 60);
+    setAlert(caught.code === 'TWO_FACTOR_LOCKED' ? 'locked' : 'throttled');
+  }
+
+  /** The session has started: on to the page it ended on, or to 2FA setup first. */
+  function signedIn(info: SessionInfo): void {
+    markSignedIn(browserStorage(), workspace);
+    if (info.twoFactorEnabled) {
+      void navigate(returnPath(workspace, state.from), { replace: true });
+    } else {
+      void navigate(twoFactorSetupHref(workspace), {
+        replace: true,
+        state: { from: state.from } satisfies LoginState,
+      });
+    }
+  }
+
+  function backToPassword(found?: LoginState['notice']): void {
+    setAlert(undefined);
+    setNotice(found);
+    setPassword('');
+    setMethod('totp');
+    setStep('password');
+  }
 
   function refuse(found: Partial<Record<FieldName, FieldError>>): void {
     setErrors(found);
@@ -98,19 +129,20 @@ export default function SignInPage() {
 
     setSubmitting(true);
     try {
-      await api.post(`${apiBase}/session`, parsed.data);
-      markSignedIn(browserStorage(), workspace);
-      void navigate(returnPath(workspace, state.from), { replace: true });
+      const result = await api.post<SignInResult>(`${apiBase}/session`, parsed.data);
+      if ('next' in result) {
+        setPassword('');
+        setStep('code');
+      } else {
+        signedIn(result);
+      }
     } catch (caught) {
       if (caught instanceof ApiError && caught.status === 401) {
         setAlert('invalidCredentials');
         setPassword('');
         fields.current.password?.focus();
       } else if (caught instanceof ApiError && caught.status === 429) {
-        const at = Date.now();
-        setNow(at);
-        setWaitUntil(at + (caught.retryAfterSeconds ?? 60) * 1000);
-        setAlert('throttled');
+        tooMany(caught);
       } else if (caught instanceof ApiError && caught.status === 404) {
         setMissing(true);
       } else if (caught instanceof ApiError && caught.status === 422) {
@@ -123,6 +155,34 @@ export default function SignInPage() {
       }
     } finally {
       setSubmitting(false);
+    }
+  }
+
+  async function sendCode(body: TwoFactorCodeBody): Promise<CodeProblem | undefined> {
+    setAlert(undefined);
+    try {
+      signedIn(await api.post<SessionInfo>(`${apiBase}/session/2fa`, body));
+      return undefined;
+    } catch (caught) {
+      if (caught instanceof ApiError) {
+        if (caught.code === 'INVALID_CODE') return 'wrong';
+        // Too many wrong codes, or too long: the step has ended, and the password comes first.
+        if (caught.status === 401) {
+          backToPassword('codeExpired');
+          return undefined;
+        }
+        if (caught.status === 429) {
+          tooMany(caught);
+          return undefined;
+        }
+        if (caught.status === 422) return 'format';
+        if (caught.status === 404) {
+          setMissing(true);
+          return undefined;
+        }
+      }
+      setAlert('failed');
+      return undefined;
     }
   }
 
@@ -171,10 +231,50 @@ export default function SignInPage() {
   };
 
   const waiting = secondsLeft > 0;
+  const waitLabel = t('identity.login.retryIn', { time: minutesAndSeconds(secondsLeft) });
   let buttonLabel = t('identity.login.submit');
   if (submitting) buttonLabel = t('identity.login.submitting');
-  else if (waiting)
-    buttonLabel = t('identity.login.retryIn', { time: minutesAndSeconds(secondsLeft) });
+  else if (waiting) buttonLabel = waitLabel;
+
+  const formAlert = alert !== undefined && (
+    <p className="form-alert" role="alert">
+      {t(`identity.login.${alert}`)}
+    </p>
+  );
+
+  if (step === 'code') {
+    return (
+      <section className="card auth-card" aria-labelledby={`${id}-title`}>
+        <h1 id={`${id}-title`} className="auth-title">
+          {title}
+        </h1>
+        <p className="auth-address">
+          <bdi dir="ltr">{email.trim()}</bdi>
+        </p>
+        <p className="auth-intro">
+          {method === 'totp'
+            ? t('identity.twoFactor.signIn.intro')
+            : t('identity.twoFactor.signIn.introBackup')}
+        </p>
+        {formAlert}
+        <CodeForm
+          allowBackupCode
+          submitLabel={t('identity.login.submit')}
+          busyLabel={t('identity.login.submitting')}
+          waitLabel={waiting ? waitLabel : undefined}
+          send={sendCode}
+          onMethodChange={setMethod}
+        />
+        <ul className="auth-links">
+          <li>
+            <button type="button" className="text-link" onClick={() => backToPassword()}>
+              {t('identity.twoFactor.signIn.otherAccount')}
+            </button>
+          </li>
+        </ul>
+      </section>
+    );
+  }
 
   return (
     <section className="card auth-card" aria-labelledby={`${id}-title`}>
@@ -191,11 +291,7 @@ export default function SignInPage() {
           {t(`identity.login.notice.${notice}`)}
         </p>
       )}
-      {alert !== undefined && (
-        <p className="form-alert" role="alert">
-          {t(`identity.login.${alert}`)}
-        </p>
-      )}
+      {formAlert}
 
       <form noValidate onSubmit={(event) => void submit(event)}>
         <div className="field">

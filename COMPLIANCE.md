@@ -28,6 +28,7 @@ Update it in the same change as any schema change. A schema change isn't done un
 | `users` | `email` | Personal | Signing in, and every email the app sends. Stored lowercased; unique | As long as the account exists |
 | `users` | `email_verified` | Personal | Whether they followed a link sent to the address | Same row |
 | `users` | `image` | Personal | A profile picture. Not used in V1 (always empty) | Same row |
+| `users` | `two_factor_enabled` | Personal (account security) | Whether the person has confirmed an authenticator app. Until then, only the 2FA setup routes answer (AUTH-4) | Same row |
 | `users` | `created_at`, `updated_at` | Personal | When the account was made and last changed | Same row |
 | `accounts` | `password` | **Credential**: an Argon2id hash (AUTH-2), never shown, logged or exported | Checking the password at sign-in | As long as the account exists |
 | `accounts` | `id`, `account_id`, `provider_id`, `user_id`, `created_at`, `updated_at` | Personal (identifiers) | Which sign-in method belongs to whom | Same row |
@@ -41,9 +42,13 @@ Update it in the same change as any schema change. A schema change isn't done un
 | `sessions` | `token` | **Credential**: the random session token. It's signed in the cookie, never logged (LOG-2) and never returned by the API. It isn't hashed in the database (SPEC-identity §3, "Known and accepted") | Finding the session for a request's cookie | Until logout, expiry (12 hours at most) or the cleanup job |
 | `sessions` | `ip_address`, `user_agent` | Personal | Which device and network a session was opened from, for the person's own security and for investigating abuse. The IP comes from the server's own view of the client, never from a header the client sent | Same row |
 | `sessions` | `id`, `user_id`, `company_id`, `expires_at`, `last_seen_at`, `created_at`, `updated_at` | Personal (identifiers and activity times) | Who is signed in to which workspace, and the idle and total limits (SES-2) | Same row |
+| `sessions` | `reauthenticated_at` | Personal (an activity time) | When the session last confirmed a 2FA code again, for destructive actions within 5 minutes of it (ADM-2) | Same row |
+| `two_factors` | `secret` | **Credential**: the TOTP key, encrypted by Better Auth with the derived auth key (XChaCha20-Poly1305, DB-3). Shown once as a QR code at setup; never shown again, logged or exported | Checking the codes from the person's authenticator app (AUTH-4) | As long as the account has 2FA |
+| `two_factors` | `backup_codes` | **Credential**: the unused backup codes, as one list encrypted with AES-256-GCM and a key of its own (the AUTH-4 exception: Better Auth decrypts them to compare). Shown once when made; never shown again, logged or exported | Signing in or re-authenticating without the phone. A used code is removed | Same row |
+| `two_factors` | `id`, `user_id`, `verified`, `failed_verification_count`, `locked_until` | Personal (account security state) | Whose 2FA it is, whether the first code was confirmed, and the lockout after 10 wrong codes | Same row |
 | `login_throttles` | `key` | **Personal (pseudonymised)**: a keyed HMAC hash of the lowercased email that was typed, whether or not an account has it. The address itself isn't stored | Slowing down repeated failed sign-ins for one email (RATE-1) | 24 hours after the last failure |
 | `login_throttles` | `failures`, `last_failure_at`, `blocked_until` | Personal (activity linked to the key) | How many sign-ins failed and when the next try is allowed | Same row |
-| `verifications` | `identifier`, `value` | **Credential**: Better Auth's short-lived values. Empty in T19; from T20 it holds the step between password and 2FA code | Finishing a sign-in that needs a 2FA code | 10 minutes, then deleted |
+| `verifications` | `identifier`, `value` | **Credential**: Better Auth's short-lived values. From T20 it holds the step between password and 2FA code: a random ID and the person's user ID, plus a count of wrong codes | Finishing a sign-in that needs a 2FA code | Deleted when the code is right or the step ends; Better Auth deletes expired rows (10 minutes) at the next 2FA step, at most once a minute |
 | `verifications` | `id`, `expires_at`, `created_at`, `updated_at` | Non-personal | Housekeeping | Same row |
 
 The breached-password list in `data/` isn't personal data about our users: it's a public list of common passwords, used only to refuse them (AUTH-3, `data/README.md`).
@@ -63,6 +68,7 @@ Every business table has `company_id`. These are the only exceptions:
 | `signup_requests` | No company exists yet: it's created when the link is followed |
 | `login_throttles` | It counts failed sign-ins per email before anyone is known to belong to a company, and the same email can belong to several |
 | `verifications` | Better Auth's own table for a sign-in in progress, before the session (and so the company) exists |
+| `two_factors` | A person's authenticator app belongs to them, like their password, and works in every company they belong to (SPEC-identity §2) |
 
 ---
 

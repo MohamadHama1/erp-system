@@ -27,6 +27,8 @@ export const users = mysqlTable(
     email: varchar('email', { length: 254 }).notNull(),
     emailVerified: boolean('email_verified').notNull().default(false),
     image: varchar('image', { length: 500 }),
+    /** On once the person has confirmed an authenticator app (SPEC-identity §8, T20). */
+    twoFactorEnabled: boolean('two_factor_enabled').notNull().default(false),
     createdAt: timestamp('created_at').notNull(),
     updatedAt: timestamp('updated_at').notNull(),
   },
@@ -160,6 +162,8 @@ export const sessions = mysqlTable(
     /** From Fastify's request.ip, never from a header the client sent (§7). */
     ipAddress: varchar('ip_address', { length: 45 }),
     userAgent: varchar('user_agent', { length: 255 }),
+    /** The last time this session confirmed a 2FA code again (ADM-2, T20). */
+    reauthenticatedAt: timestamp('reauthenticated_at'),
     createdAt: timestamp('created_at').notNull(),
     updatedAt: timestamp('updated_at').notNull(),
   },
@@ -169,6 +173,33 @@ export const sessions = mysqlTable(
     index('sessions_company_id_idx').on(table.companyId),
     index('sessions_expires_at_idx').on(table.expiresAt),
   ],
+);
+
+/**
+ * Each person's authenticator app and backup codes (SPEC-identity §8, T20). Better Auth's 2FA plugin
+ * reads and updates the row; our own code creates it. Both secrets are credentials: never shown
+ * again, logged or exported (DB-3, DB-6).
+ */
+export const twoFactors = mysqlTable(
+  'two_factors',
+  {
+    id: id(),
+    userId: varchar('user_id', { length: 36 })
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    /** The TOTP key, encrypted by Better Auth with the auth key (XChaCha20-Poly1305). */
+    secret: text('secret').notNull(),
+    /** The unused backup codes, as one AES-256-GCM-encrypted list (the AUTH-4 exception). */
+    backupCodes: text('backup_codes').notNull(),
+    /** False until the first code from the app has been checked. */
+    verified: boolean('verified').notNull().default(false),
+    /** Wrong codes in a row at sign-in; 10 lock 2FA for 15 minutes. */
+    failedVerificationCount: int('failed_verification_count', { unsigned: true })
+      .notNull()
+      .default(0),
+    lockedUntil: timestamp('locked_until'),
+  },
+  (table) => [uniqueIndex('two_factors_user_id_unique').on(table.userId)],
 );
 
 /**

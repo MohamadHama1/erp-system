@@ -1,16 +1,25 @@
 // Who the browser tests sign in as (T19): the fictional demo companies from the identity seed,
-// every person with the same test password. It only ever exists in the e2e database, which the
-// global teardown empties.
+// every person with the same test password and, from T20, the same test 2FA key. They only ever
+// exist in the e2e database, which the global teardown empties.
 import { randomUUID } from 'node:crypto';
 import type { Page } from '@playwright/test';
-import { createDatabase } from '../src/server/db/client.ts';
-import { accounts, users } from '../src/server/db/schema/index.ts';
+import { eq } from 'drizzle-orm';
+import { createDatabase, type Database } from '../src/server/db/client.ts';
+import { accounts, companies, memberships, users } from '../src/server/db/schema/index.ts';
 import { hashPassword } from '../src/server/modules/identity/passwords.ts';
 import { demoCompanies, seedDemoCompanies } from '../src/server/modules/identity/seed.ts';
 import { testAppLogin } from '../tests/setup/db.ts';
+import { totpCode } from '../tests/setup/totp.ts';
+import { giveTwoFactor } from '../tests/setup/two-factor.ts';
 
 /** A test password for every demo person, used only against the e2e database. */
 export const e2ePassword = 'e2e-password-for-everyone-1';
+
+/** A test 2FA key (base32) for every demo person, used only against the e2e database. */
+export const e2eTotpSecret = 'JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP';
+
+/** The code every demo person's authenticator app would show now. */
+export const e2eCode = (): string => totpCode(e2eTotpSecret);
 
 const [company] = demoCompanies;
 if (company === undefined) throw new Error('the identity seed has no companies');
@@ -21,33 +30,77 @@ if (owner === undefined) throw new Error('the first demo company has no Owner');
 export const e2eWorkspace = { slug: company.slug, name: company.name };
 export const e2eOwner = { name: owner.name, email: owner.email };
 
-/** Global setup: the demo companies, and a password for everyone in them. */
+/**
+ * Global setup: the demo companies, and a password and 2FA for everyone in them. The 2FA key is
+ * encrypted with the run's cookie secret, which playwright.config.ts keeps in the environment.
+ */
 export async function seedAccounts(): Promise<void> {
+  const cookieSecret = process.env.E2E_COOKIE_SECRET;
+  if (cookieSecret === undefined) throw new Error('E2E_COOKIE_SECRET isn’t set');
   const handle = createDatabase(testAppLogin());
   try {
     const at = new Date();
     await seedDemoCompanies(handle.db, at);
     const hash = await hashPassword(e2ePassword);
-    const rows = await handle.db.select({ id: users.id }).from(users);
+    const rows = await handle.db.select({ id: users.id, email: users.email }).from(users);
     for (const user of rows) {
-      await handle.db.insert(accounts).values({
-        id: randomUUID(),
-        accountId: user.id,
-        providerId: 'credential',
-        userId: user.id,
-        password: hash,
-        createdAt: at,
-        updatedAt: at,
-      });
+      await giveTwoFactor(handle.db, { cookieSecret }, user, e2eTotpSecret);
+      await givePassword(handle.db, user.id, hash, at);
     }
   } finally {
     await handle.close();
   }
 }
 
+async function givePassword(db: Database, userId: string, hash: string, at: Date): Promise<void> {
+  await db.insert(accounts).values({
+    id: randomUUID(),
+    accountId: userId,
+    providerId: 'credential',
+    userId,
+    password: hash,
+    createdAt: at,
+    updatedAt: at,
+  });
+}
+
 /**
- * Signs the page's browser in through the API, the same requests the login page makes, and
- * returns the workspace's home address. Cookies are shared with the page.
+ * A new, fictional employee of the demo workspace with the test password and no 2FA yet, as after
+ * accepting an invitation (T21): their first sign-in goes to 2FA setup. One per test, so tests
+ * don't share a setup.
+ */
+export async function freshPerson(): Promise<{ name: string; email: string }> {
+  const handle = createDatabase(testAppLogin());
+  try {
+    const at = new Date();
+    const id = randomUUID();
+    const person = { name: 'Elin Sandberg', email: `elin.${id.slice(0, 8)}@nordvik-lund.example` };
+    const [company] = await handle.db
+      .select({ id: companies.id })
+      .from(companies)
+      .where(eq(companies.slug, e2eWorkspace.slug));
+    if (company === undefined) throw new Error('the demo workspace isn’t seeded');
+    await handle.db
+      .insert(users)
+      .values({ id, ...person, emailVerified: true, createdAt: at, updatedAt: at });
+    await handle.db.insert(memberships).values({
+      id: randomUUID(),
+      companyId: company.id,
+      userId: id,
+      role: 'employee',
+      createdAt: at,
+    });
+    await givePassword(handle.db, id, await hashPassword(e2ePassword), at);
+    return person;
+  } finally {
+    await handle.close();
+  }
+}
+
+/**
+ * Signs the page's browser in through the API, the same requests the login page makes (the
+ * password, then the code for someone with 2FA), and returns the workspace's home address. Cookies
+ * are shared with the page.
  */
 export async function signIn(
   page: Page,
@@ -62,5 +115,11 @@ export async function signIn(
     data: { email, password: e2ePassword, language: 'en' },
   });
   if (res.status() !== 200) throw new Error(`sign-in answered ${res.status()}`);
+  if (!('next' in ((await res.json()) as object))) return `/c/${workspace}`;
+  const code = await page.request.post(`/api/c/${workspace}/session/2fa`, {
+    headers: { origin, 'x-csrf-token': token },
+    data: { method: 'totp', code: e2eCode() },
+  });
+  if (code.status() !== 200) throw new Error(`the 2FA step answered ${code.status()}`);
   return `/c/${workspace}`;
 }

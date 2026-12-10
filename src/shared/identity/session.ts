@@ -20,6 +20,26 @@ export const signInBody = z
 
 export const workspaceReminderBody = z.object({ email, language }).strict();
 
+/** A code from an authenticator app: 6 digits, which people may type with a space in the middle. */
+export const totpCode = z
+  .string()
+  .max(20)
+  .transform((typed) => typed.replace(/\s/g, ''))
+  .pipe(z.string().regex(/^\d{6}$/));
+
+/** A backup code as typed: the server matches it without case, spaces or the dash. */
+export const backupCode = z.string().trim().min(1).max(32);
+
+/** The second step of sign-in, and re-authentication (SPEC-identity §8): either kind of code. */
+export const twoFactorCodeBody = z.discriminatedUnion('method', [
+  z.object({ method: z.literal('totp'), code: totpCode }).strict(),
+  z.object({ method: z.literal('backup-code'), code: backupCode }).strict(),
+]);
+export type TwoFactorCodeBody = z.input<typeof twoFactorCodeBody>;
+
+/** The first code from the app, which turns 2FA on. */
+export const setupConfirmBody = z.object({ code: totpCode }).strict();
+
 export type SessionRole = 'owner' | 'manager' | 'employee';
 
 /** What the browser learns about its own session: never the token or the session ID. */
@@ -27,6 +47,27 @@ export interface SessionInfo {
   user: { id: string; name: string; email: string };
   role: SessionRole;
   workspace: { slug: string; name: string; country: 'SE' | 'DE' };
+  /** False until 2FA is set up: until then, only the setup routes answer (§8). */
+  twoFactorEnabled: boolean;
+}
+
+/** The password was right and the person has 2FA on: the code comes next. */
+export interface SecondStepNeeded {
+  next: 'two-factor';
+}
+
+/** What signing in with a password answers. */
+export type SignInResult = SessionInfo | SecondStepNeeded;
+
+/** The start of 2FA setup: what the QR code holds, and the key as text. */
+export interface TwoFactorSetupInfo {
+  uri: string;
+  secret: string;
+}
+
+/** New backup codes, shown once. */
+export interface BackupCodesInfo {
+  backupCodes: string[];
 }
 
 /** Step 1: the workspace's name, so the login page can show it. */

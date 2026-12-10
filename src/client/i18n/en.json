@@ -150,8 +150,7 @@
       "title": "Confirming your email",
       "working": "Creating your company…",
       "readyTitle": "Your company is ready",
-      "readyBody": "{{workspace}} has been created. Its address is {{url}}.",
-      "open": "Open your workspace",
+      "readyBody": "{{company}} has been created. Its address is {{url}}.",
       "invalidTitle": "This link doesn't work",
       "invalidBody": "It has expired or was already used. Start again to get a new link.",
       "takenTitle": "That workspace address was taken",
@@ -159,7 +158,8 @@
       "missingBody": "There's no link to confirm here. Open the link from your email.",
       "failedBody": "Something went wrong. Try again in a moment.",
       "startAgain": "Start again",
-      "retry": "Try again"
+      "retry": "Try again",
+      "setUpTwoFactor": "Set up two-step sign-in"
     },
     "login": {
       "workspaceTitle": "Sign in",
@@ -185,12 +185,14 @@
       "throttled": "Too many sign-in attempts. You can try again when the countdown ends.",
       "notice": {
         "ended": "Your session ended. Sign in again to continue.",
-        "signedOut": "You've signed out."
+        "signedOut": "You've signed out.",
+        "codeExpired": "The sign-in took too long or had too many wrong codes. Enter your password again."
       },
       "notYourWorkspace": "Not your workspace?",
       "otherWorkspace": "Enter another address",
       "missingTitle": "No workspace at this address",
-      "missingBody": "Check the address, or find your workspace by email."
+      "missingBody": "Check the address, or find your workspace by email.",
+      "locked": "Too many wrong codes, so two-step sign-in is locked for this account for a while. You can try again when the countdown ends."
     },
     "reminder": {
       "title": "Find your workspace",
@@ -217,7 +219,71 @@
         "employee": "Employee"
       },
       "signOut": "Sign out",
-      "signOutFailed": "You're still signed in: the server didn't answer. Try signing out again before you leave this computer."
+      "signOutFailed": "You're still signed in: the server didn't answer. Try signing out again before you leave this computer.",
+      "twoFactor": "Two-step sign-in"
+    },
+    "twoFactor": {
+      "code": "Code from your authenticator app",
+      "codeFormat": "Enter the 6-digit code from the app.",
+      "codeWrong": "That code didn't work. Enter the code the app shows now.",
+      "backupCode": "Backup code",
+      "backupCodeHint": "One of the codes you saved when you set up two-step sign-in, such as abcde-12345.",
+      "backupCodeFormat": "Enter one of your backup codes.",
+      "backupCodeWrong": "That backup code didn't work. Each code works only once.",
+      "useBackupCode": "Use a backup code instead",
+      "useApp": "Use the code from the app instead",
+      "checking": "Checking…",
+      "failed": "Something went wrong. Try again.",
+      "retry": "Try again",
+      "copied": "Copied",
+      "copyFailed": "Couldn't copy. Select the text and copy it yourself.",
+      "signIn": {
+        "intro": "Open your authenticator app and enter the 6-digit code for ERP System.",
+        "introBackup": "No phone at hand? Enter one of your backup codes. Each one works once.",
+        "otherAccount": "Use a different account"
+      },
+      "setup": {
+        "title": "Set up two-step sign-in",
+        "intro": "To keep {{company}} safe, every sign-in needs a code from an authenticator app on your phone, as well as your password.",
+        "starting": "Preparing your key…",
+        "restarted": "Setup was started again in another window, so this is a new key. Scan it again.",
+        "scan": "Scan this QR code with an authenticator app.",
+        "qrLabel": "QR code for adding ERP System to an authenticator app",
+        "manual": "Can't scan it? Enter this key in the app instead:",
+        "copyKey": "Copy key",
+        "enterCode": "Enter the 6-digit code the app now shows for ERP System.",
+        "confirm": "Turn on two-step sign-in"
+      },
+      "settings": {
+        "title": "Two-step sign-in",
+        "status": "Two-step sign-in is on. Every sign-in asks for a code from your authenticator app.",
+        "backupTitle": "Backup codes",
+        "backupBody": "If you lose your phone, a backup code signs you in once. Getting new codes replaces all your old ones.",
+        "newCodes": "Get new backup codes",
+        "working": "Getting new codes…",
+        "newCodesTitle": "Your new backup codes",
+        "newCodesBody": "Your old codes no longer work. Save these now: they won't be shown again.",
+        "done": "Done",
+        "back": "Back to {{company}}"
+      },
+      "reauth": {
+        "title": "Confirm it's you",
+        "intro": "Enter a code from your authenticator app before getting new backup codes.",
+        "submit": "Confirm",
+        "cancel": "Cancel",
+        "throttled": "Too many attempts. You can try again when the countdown ends."
+      }
+    },
+    "backupCodes": {
+      "title": "Save your backup codes",
+      "intro": "If you lose your phone, each of these codes signs you in once. Keep them somewhere safe, such as a password manager. They won't be shown again.",
+      "listLabel": "Backup codes",
+      "copy": "Copy codes",
+      "download": "Download as text",
+      "fileHeading": "ERP System backup codes for {{email}} at {{company}}. Each code works once.",
+      "saved": "I've saved these codes somewhere safe",
+      "savedRequired": "Tick this once you've saved the codes.",
+      "continue": "Continue to {{company}}"
     }
   }
 }

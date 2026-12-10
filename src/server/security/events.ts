@@ -20,7 +20,16 @@ export type SecurityEvent =
   | 'login_throttled'
   | 'logout'
   | 'session_refused'
-  | 'workspace_reminder_requested';
+  | 'workspace_reminder_requested'
+  // Two-factor authentication and re-authentication (SPEC-identity §8, T20)
+  | 'two_factor_challenged'
+  | 'two_factor_failed'
+  | 'two_factor_locked'
+  | 'two_factor_enabled'
+  | 'reauthenticated'
+  | 'reauth_failed'
+  | 'reauth_required'
+  | 'backup_codes_regenerated';
 
 export type SecurityOutcome = 'succeeded' | 'blocked' | 'failed';
 

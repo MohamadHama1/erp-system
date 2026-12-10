@@ -9,7 +9,14 @@ import { testAppLogin, testMigrateLogin, truncateAllTables } from '../../../../t
 import { loadConfig } from '../../config/env.ts';
 import { createDatabase, type DatabaseHandle } from '../../db/client.ts';
 import { accounts, companies, memberships, sessions, users } from '../../db/schema/index.ts';
-import { createAuth, inWorkspace, sessionCookieName, sessionMaxAgeMs, type Auth } from './auth.ts';
+import {
+  createAuth,
+  inWorkspace,
+  sessionCookieName,
+  sessionMaxAgeMs,
+  twoFactorCookieName,
+  type Auth,
+} from './auth.ts';
 import { hashPassword } from './passwords.ts';
 
 const password = 'violet-harbour-lantern-92';
@@ -141,6 +148,12 @@ describe('signing in', () => {
       attributes: { secure: true, httpOnly: true, sameSite: 'strict', path: '/' },
     });
     expect(options.advanced?.useSecureCookies).toBe(false);
+    // The pending 2FA step's cookie has the same flags (T20).
+    expect(twoFactorCookieName(production)).toBe('__Host-erp_2fa');
+    expect(options.advanced?.cookies?.two_factor).toEqual({
+      name: '__Host-erp_2fa',
+      attributes: { secure: true, httpOnly: true, sameSite: 'strict', path: '/' },
+    });
   });
 
   it('ignores X-Forwarded-For: the IP only comes from our own header', async () => {
@@ -236,5 +249,24 @@ describe('reading the session back', () => {
       headers: headers({ cookie: `${name}=${token}` }),
     });
     expect(unsigned).toBeNull();
+  });
+});
+
+describe('the sign-up link’s passwordless session (T20)', () => {
+  const start = (userId: string) =>
+    inWorkspace(companyA, () =>
+      auth.api.startVerifiedSession({ body: { userId }, headers: headers() }),
+    );
+
+  it('starts a session for someone without 2FA', async () => {
+    await expect(start(member)).resolves.toEqual({ userId: member });
+    expect(await handle.db.select().from(sessions)).toHaveLength(1);
+  });
+
+  it('refuses anyone with 2FA on, so it can never skip the code', async () => {
+    await handle.db.update(users).set({ twoFactorEnabled: true }).where(eq(users.id, member));
+    const error: unknown = await start(member).catch((caught: unknown) => caught);
+    expect(isAPIError(error) && error.statusCode).toBe(401);
+    expect(await handle.db.select().from(sessions)).toEqual([]);
   });
 });

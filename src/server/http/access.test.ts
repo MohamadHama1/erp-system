@@ -72,7 +72,7 @@ describe('route inventory', () => {
 });
 
 describe('deny by default', () => {
-  it.each(['authenticated', 'customers:read'] as const)(
+  it.each(['two-factor-setup', 'authenticated', 'customers:read'] as const)(
     'a route with access %s answers 401 before identity exists',
     async (access) => {
       let handlerRan = false;
@@ -116,12 +116,15 @@ describe('with a session check (identity, T19)', () => {
     return { bare, ran: () => handlerRan };
   }
 
-  it('lets an authenticated route through when the check passes', async () => {
-    const { bare, ran } = await startWith(() => Promise.resolve(true), 'authenticated');
-    expect((await bare.inject({ method: 'GET', url: '/api/test/private' })).statusCode).toBe(200);
-    expect(ran()).toBe(true);
-    await bare.close();
-  });
+  it.each(['authenticated', 'two-factor-setup'] as const)(
+    'lets a %s route through when the check passes',
+    async (access) => {
+      const { bare, ran } = await startWith(() => Promise.resolve(true), access);
+      expect((await bare.inject({ method: 'GET', url: '/api/test/private' })).statusCode).toBe(200);
+      expect(ran()).toBe(true);
+      await bare.close();
+    },
+  );
 
   it('keeps the check’s own answer when it refuses', async () => {
     const { bare, ran } = await startWith(async (_request, reply) => {

@@ -183,6 +183,7 @@ describe('signing in', () => {
       user: { id: ids.employee, name: 'Layla Haddad', email: 'layla@nordvik-lund.example' },
       role: 'employee',
       workspace: { slug: 'nordvik-lund', name: 'Nordvik & Lund AB', country: 'SE' },
+      twoFactorEnabled: false,
     });
     expect(res.headers['cache-control']).toBe('no-store');
     const setCookie = [res.headers['set-cookie'] ?? []]

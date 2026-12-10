@@ -319,7 +319,7 @@ describe('POST /api/signup/verify', () => {
     await signUp();
     const res = await verify(tokenFromLastEmail());
     expect(res.statusCode).toBe(201);
-    expect(res.json()).toEqual({ workspace: 'nordvik-lund' });
+    expect(res.json()).toEqual({ workspace: 'nordvik-lund', companyName: 'Nordvik Lund AB' });
 
     const [company] = await handle.db.select().from(companies);
     expect(company).toMatchObject({
