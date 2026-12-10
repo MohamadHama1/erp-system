@@ -1,6 +1,7 @@
 // The session guard (SPEC-identity §7, T19): runs on every non-public route. It finds the session
 // from its signed cookie, checks the membership, the time limits (SES-2) and that the workspace in
 // the URL is the session's own (TEN-1), then gives the route who is asking and the company scope.
+// From T20 it also needs 2FA to be on, except on the 2FA setup routes (AUTH-4, ADM-2).
 import { and, eq } from 'drizzle-orm';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import type { AppConfig } from '../../config/env.ts';
@@ -23,6 +24,10 @@ export interface RequestIdentity {
   readonly workspace: string;
   readonly companyName: string;
   readonly country: 'SE' | 'DE';
+  /** Always true on routes other than `two-factor-setup`: the guard refuses the rest. */
+  readonly twoFactorEnabled: boolean;
+  /** When this session last confirmed a 2FA code again, for destructive actions (ADM-2). */
+  readonly reauthenticatedAt: Date | null;
 }
 
 declare module 'fastify' {
@@ -75,7 +80,8 @@ export function signedIn(request: FastifyRequest): RequestIdentity & { company: 
   return { ...request.identity, company: request.company };
 }
 
-export type SessionRefusal = 'no-session' | 'membership' | 'expired' | 'idle' | 'other-workspace';
+export type SessionRefusal =
+  'no-session' | 'membership' | 'expired' | 'idle' | 'other-workspace' | 'two-factor-required';
 
 export interface SessionGuardOptions {
   auth: Auth;
@@ -159,6 +165,17 @@ export function createSessionGuard({ auth, config, db, now }: SessionGuardOption
         .where(eq(sessions.id, session.id));
     }
 
+    // Until 2FA is on, the session reaches only the setup routes (AUTH-4, ADM-2).
+    const twoFactorEnabled = user.twoFactorEnabled === true;
+    if (!twoFactorEnabled && request.routeOptions.config.access !== 'two-factor-setup') {
+      logSecurityEvent(request, 'session_refused', 'blocked', {
+        reason: 'two-factor-required' satisfies SessionRefusal,
+        userId: user.id,
+      });
+      await sendError(request, reply, 403, { code: 'TWO_FACTOR_REQUIRED' });
+      return false;
+    }
+
     request.identity = {
       sessionId: session.id,
       userId: user.id,
@@ -169,6 +186,8 @@ export function createSessionGuard({ auth, config, db, now }: SessionGuardOption
       workspace: member.workspace,
       companyName: member.companyName,
       country: member.country,
+      twoFactorEnabled,
+      reauthenticatedAt: session.reauthenticatedAt ?? null,
     };
     request.company = scope;
     return true;

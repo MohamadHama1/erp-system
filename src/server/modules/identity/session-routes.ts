@@ -1,10 +1,16 @@
 // Sign-in, "who am I" and logout (SPEC-identity §7, T19). Sign-in is public and rate limited
-// (RATE-1); the other two pass the session guard. The global CSRF and Origin checks apply to the
-// write routes (SES-3).
+// (RATE-1); the other two pass the session guard, even before 2FA is set up. The global CSRF and
+// Origin checks apply to the write routes (SES-3). From T20, someone with 2FA on gets a pending
+// step instead of a session: the code comes next (two-factor-routes.ts).
 import { isAPIError } from 'better-auth/api';
 import { and, eq } from 'drizzle-orm';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
-import { signInBody, workspaceParams, type SessionInfo } from '../../../shared/identity/session.ts';
+import {
+  signInBody,
+  workspaceParams,
+  type SecondStepNeeded,
+  type SessionInfo,
+} from '../../../shared/identity/session.ts';
 import type { AppConfig } from '../../config/env.ts';
 import type { Database } from '../../db/client.ts';
 import { companies, memberships, sessions, users } from '../../db/schema/index.ts';
@@ -13,7 +19,13 @@ import type { ZodTypeProvider } from '../../http/validation.ts';
 import { logSecurityEvent, maskEmail } from '../../security/events.ts';
 import { deriveKey } from '../../security/keys.ts';
 import { strictLimit } from '../../security/rate-limit.ts';
-import { authHeaders, inWorkspace, sessionCookieName, type Auth } from './auth.ts';
+import {
+  authHeaders,
+  inWorkspace,
+  sessionCookieName,
+  twoFactorCookieName,
+  type Auth,
+} from './auth.ts';
 import { browserSession } from './browser-session.ts';
 import type { Deliver } from './delivery.ts';
 import { loginSlowdownEmail } from './emails.ts';
@@ -50,6 +62,7 @@ export function registerSessionRoutes(app: FastifyInstance, options: SessionRout
   const routes = app.withTypeProvider<ZodTypeProvider>();
   const bucketKey = deriveKey(config.cookieSecret, 'rate-limit-bucket');
   const cookieName = sessionCookieName(config);
+  const stepCookieName = twoFactorCookieName(config);
 
   routes.post(
     '/api/c/:workspace/session',
@@ -122,16 +135,32 @@ export function registerSessionRoutes(app: FastifyInstance, options: SessionRout
       }
       await throttle.reset(email);
 
-      const { user } = outcome.result.response;
-      await browser.replaceWith(outcome.result.headers);
+      const { response, headers } = outcome.result;
+      if ('twoFactorRedirect' in response) {
+        // 2FA is on: the plugin has swapped the session for a pending step. Only its cookie goes
+        // to the browser, so a session the browser already had stays until the code is right.
+        for (const cookie of headers.getSetCookie()) {
+          if (cookie.startsWith(`${stepCookieName}=`)) void reply.header('set-cookie', cookie);
+        }
+        logSecurityEvent(request, 'two_factor_challenged', 'succeeded', {
+          email: maskEmail(email),
+          companyId: company.id,
+        });
+        void reply.header('cache-control', 'no-store');
+        return { next: 'two-factor' } satisfies SecondStepNeeded;
+      }
+
+      const { user } = response;
+      await browser.replaceWith(headers);
       logSecurityEvent(request, 'login_succeeded', 'succeeded', {
         userId: user.id,
         companyId: company.id,
+        method: 'password',
       });
       return sendSession(
         reply,
         db,
-        { userId: user.id, name: user.name, email: user.email },
+        { userId: user.id, name: user.name, email: user.email, twoFactorEnabled: false },
         company,
       );
     },
@@ -139,7 +168,7 @@ export function registerSessionRoutes(app: FastifyInstance, options: SessionRout
 
   routes.get(
     '/api/c/:workspace/session',
-    { config: { access: 'authenticated' }, schema: { params: workspaceParams } },
+    { config: { access: 'two-factor-setup' }, schema: { params: workspaceParams } },
     (request, reply) => {
       const me = signedIn(request);
       void reply.header('cache-control', 'no-store');
@@ -147,6 +176,7 @@ export function registerSessionRoutes(app: FastifyInstance, options: SessionRout
         user: { id: me.userId, name: me.name, email: me.email },
         role: me.role,
         workspace: { slug: me.workspace, name: me.companyName, country: me.country },
+        twoFactorEnabled: me.twoFactorEnabled,
       };
       return info;
     },
@@ -154,7 +184,7 @@ export function registerSessionRoutes(app: FastifyInstance, options: SessionRout
 
   routes.delete(
     '/api/c/:workspace/session',
-    { config: { access: 'authenticated' }, schema: { params: workspaceParams } },
+    { config: { access: 'two-factor-setup' }, schema: { params: workspaceParams } },
     async (request, reply) => {
       const me = signedIn(request);
       await me.company.delete(sessions).where(eq(sessions.id, me.sessionId));
@@ -173,10 +203,11 @@ export function registerSessionRoutes(app: FastifyInstance, options: SessionRout
   );
 }
 
-async function sendSession(
+/** The session the browser now has, as "who am I" would answer it. Shared with the 2FA step. */
+export async function sendSession(
   reply: FastifyReply,
   db: Database,
-  user: { userId: string; name: string; email: string },
+  user: { userId: string; name: string; email: string; twoFactorEnabled: boolean },
   company: { id: string; slug: string; name: string; country: 'SE' | 'DE' },
 ): Promise<SessionInfo> {
   const [membership] = await db
@@ -190,5 +221,6 @@ async function sendSession(
     user: { id: user.userId, name: user.name, email: user.email },
     role: membership.role,
     workspace: { slug: company.slug, name: company.name, country: company.country },
+    twoFactorEnabled: user.twoFactorEnabled,
   };
 }

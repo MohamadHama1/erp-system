@@ -83,6 +83,7 @@ describe('migrations', () => {
       'rate_limit_counters',
       'sessions',
       'signup_requests',
+      'two_factors',
       'users',
       'verifications',
     ]);

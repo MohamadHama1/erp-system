@@ -179,3 +179,25 @@ export function strictLimit(
     keyGenerator: (request: FastifyRequest) => bucketFor(scope, request.ip, hashKey),
   };
 }
+
+/**
+ * A stricter limit per session, e.g. re-authentication (RATE-1, SPEC-identity §13): counted by a
+ * keyed hash of the session cookie, or by IP when there isn't one (the guard then answers 401).
+ */
+export function sessionLimit(
+  scope: string,
+  max: number,
+  timeWindow: number,
+  hashKey: Buffer,
+  cookieName: string,
+): RateLimitOptions {
+  return {
+    max,
+    timeWindow,
+    keyGenerator: (request: FastifyRequest) => {
+      const cookie = request.cookies[cookieName];
+      if (cookie === undefined) return bucketFor(scope, request.ip, hashKey);
+      return `${scope}:session:${keyedHash(hashKey, cookie)}`;
+    },
+  };
+}

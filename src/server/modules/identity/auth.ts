@@ -6,13 +6,22 @@ import { betterAuth, type BetterAuthPlugin } from 'better-auth';
 import { drizzleAdapter } from 'better-auth/adapters/drizzle';
 import { APIError, createAuthEndpoint } from 'better-auth/api';
 import { setSessionCookie } from 'better-auth/cookies';
+import { twoFactor } from 'better-auth/plugins/two-factor';
 import { and, eq } from 'drizzle-orm';
 import type { FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import type { AppConfig } from '../../config/env.ts';
 import type { Database } from '../../db/client.ts';
-import { accounts, memberships, sessions, users, verifications } from '../../db/schema/index.ts';
+import {
+  accounts,
+  memberships,
+  sessions,
+  twoFactors,
+  users,
+  verifications,
+} from '../../db/schema/index.ts';
 import { deriveKey } from '../../security/keys.ts';
+import { backupCodeCount, createBackupCodeCipher } from './backup-codes.ts';
 import { hashPassword, verifyPassword } from './passwords.ts';
 
 /** Better Auth's hard cap on a session, and the users' total limit (SES-2). */
@@ -23,18 +32,41 @@ export function sessionCookieName(config: AppConfig): string {
   return config.nodeEnv === 'production' ? '__Host-erp_session' : 'erp_session';
 }
 
+/**
+ * The cookie that holds the step between password and code (T20): `__Host-erp_2fa` in production.
+ * It's never a session: only the 2FA step reads it.
+ */
+export function twoFactorCookieName(config: AppConfig): string {
+  return config.nodeEnv === 'production' ? '__Host-erp_2fa' : 'erp_2fa';
+}
+
+/** Better Auth's secret: it signs its cookies and encrypts TOTP keys. Derived, never the root. */
+export function authSecret(config: Pick<AppConfig, 'cookieSecret'>): string {
+  return deriveKey(config.cookieSecret, 'auth').toString('hex');
+}
+
+/** The pending 2FA step lasts 10 minutes (SPEC-identity §7). */
+export const twoFactorStepMs = 10 * 60 * 1000;
+
 /** The only header Better Auth reads the client IP from. Our code sets it; a client's never arrives. */
 const clientIpHeader = 'x-erp-client-ip';
 
 /**
- * The headers Better Auth gets for one request: the session cookie, the user agent and the IP as
- * Fastify sees it. Nothing else the client sent is passed on, so a forged `X-Forwarded-For` can't
- * end up in the sessions table.
+ * The headers Better Auth gets for one request: the session cookie (and, for the 2FA step only, the
+ * 2FA cookie), the user agent and the IP as Fastify sees it. Nothing else the client sent is passed
+ * on, so a forged `X-Forwarded-For` can't end up in the sessions table.
  */
-export function authHeaders(request: FastifyRequest, cookieName: string): Headers {
+export function authHeaders(
+  request: FastifyRequest,
+  cookieName: string,
+  stepCookieName?: string,
+): Headers {
   const headers = new Headers();
-  const token = request.cookies[cookieName];
-  if (token !== undefined) headers.set('cookie', `${cookieName}=${encodeURIComponent(token)}`);
+  const cookies = [cookieName, ...(stepCookieName === undefined ? [] : [stepCookieName])]
+    .map((name) => [name, request.cookies[name]] as const)
+    .filter((pair): pair is readonly [string, string] => pair[1] !== undefined)
+    .map(([name, value]) => `${name}=${encodeURIComponent(value)}`);
+  if (cookies.length > 0) headers.set('cookie', cookies.join('; '));
   headers.set('user-agent', (request.headers['user-agent'] ?? '').slice(0, 255));
   headers.set(clientIpHeader, request.ip);
   return headers;
@@ -69,7 +101,8 @@ export async function inWorkspace<T>(
  * Starts a session for someone our own code has just proven, without a password: the new Owner,
  * after following the single-use sign-up link (§6). Better Auth's HTTP handler is never mounted,
  * so this can only be called through auth.api from our routes. It runs inside `inWorkspace`, so
- * the session hook still checks the membership and stamps the company.
+ * the session hook still checks the membership and stamps the company. It refuses anyone who has
+ * 2FA on, so it can never skip the code (T20).
  */
 const verifiedSessions = {
   id: 'erp-verified-sessions',
@@ -79,7 +112,9 @@ const verifiedSessions = {
       { method: 'POST', body: z.object({ userId: z.uuid() }) },
       async (ctx) => {
         const user = await ctx.context.internalAdapter.findUserById(ctx.body.userId);
-        if (user === null) throw new APIError('UNAUTHORIZED');
+        if (user === null || (user as { twoFactorEnabled?: unknown }).twoFactorEnabled !== false) {
+          throw new APIError('UNAUTHORIZED');
+        }
         const session = await ctx.context.internalAdapter.createSession(user.id);
         if (session === null) throw new APIError('UNAUTHORIZED');
         await setSessionCookie(ctx, { session, user });
@@ -97,14 +132,26 @@ export interface AuthOptions {
 
 export function createAuth({ config, db, now }: AuthOptions) {
   const production = config.nodeEnv === 'production';
+  const cookieAttributes = {
+    secure: production,
+    httpOnly: true,
+    sameSite: 'strict',
+    path: '/',
+  } as const;
   return betterAuth({
     appName: 'ERP System',
     baseURL: config.appOrigin,
     trustedOrigins: [config.appOrigin],
-    secret: deriveKey(config.cookieSecret, 'auth').toString('hex'),
+    secret: authSecret(config),
     database: drizzleAdapter(db, {
       provider: 'mysql',
-      schema: { user: users, account: accounts, session: sessions, verification: verifications },
+      schema: {
+        user: users,
+        account: accounts,
+        session: sessions,
+        verification: verifications,
+        twoFactor: twoFactors,
+      },
     }),
     emailAndPassword: {
       enabled: true,
@@ -123,6 +170,7 @@ export function createAuth({ config, db, now }: AuthOptions) {
       additionalFields: {
         companyId: { type: 'string', required: true, input: false },
         lastSeenAt: { type: 'date', required: true, input: false },
+        reauthenticatedAt: { type: 'date', required: false, input: false },
       },
     },
     databaseHooks: {
@@ -162,18 +210,31 @@ export function createAuth({ config, db, now }: AuthOptions) {
         },
       },
     },
-    plugins: [verifiedSessions],
+    plugins: [
+      verifiedSessions,
+      // TOTP for everyone (AUTH-4, §8). Setup and new backup codes are our own (two-factor.ts),
+      // because its endpoints for them ask for the password again; it checks every code.
+      twoFactor({
+        issuer: 'ERP System',
+        totpOptions: { digits: 6, period: 30 },
+        backupCodeOptions: {
+          amount: backupCodeCount,
+          storeBackupCodes: createBackupCodeCipher(deriveKey(config.cookieSecret, 'backup-codes')),
+        },
+        accountLockout: { enabled: true, maxFailedAttempts: 10, durationSeconds: 15 * 60 },
+        twoFactorCookieMaxAge: twoFactorStepMs / 1000,
+      }),
+    ],
     rateLimit: { enabled: false }, // our database limiter covers every route (§13)
     telemetry: { enabled: false },
     logger: { level: 'error' },
     advanced: {
       // Its secure prefix is __Secure-, so it's off and the cookie is named and flagged here (SES-1).
       useSecureCookies: false,
+      defaultCookieAttributes: cookieAttributes,
       cookies: {
-        session_token: {
-          name: sessionCookieName(config),
-          attributes: { secure: production, httpOnly: true, sameSite: 'strict', path: '/' },
-        },
+        session_token: { name: sessionCookieName(config), attributes: cookieAttributes },
+        two_factor: { name: twoFactorCookieName(config), attributes: cookieAttributes },
       },
       database: { generateId: 'uuid' },
       ipAddress: { ipAddressHeaders: [clientIpHeader] },

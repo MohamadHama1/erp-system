@@ -1,13 +1,17 @@
 // Deny by default (SPEC-platform §5.2, groundwork for ADM-1).
 // 1. Every route must declare `config.access`, or the app refuses to start.
 // 2. Every route that isn't public needs a session, checked by identity's session guard (T19).
-//    Without identity (API tests with no database), they all answer 401.
+//    Without identity (API tests with no database), they all answer 401. From T20 the guard also
+//    needs 2FA to be on, except on `two-factor-setup` routes (AUTH-4, ADM-2).
 // 3. Routes that need a permission answer 403 until the permission matrix exists (T23).
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { sendError } from './errors.ts';
 
-/** `'public'`, `'authenticated'`, or a permission such as `'customers:read'` (from identity). */
-export type RouteAccess = 'public' | 'authenticated' | `${string}:${string}`;
+/**
+ * `'public'`; `'two-factor-setup'`, a session that may still be setting up 2FA; `'authenticated'`,
+ * a session with 2FA on; or a permission such as `'customers:read'` (from identity, T23).
+ */
+export type RouteAccess = 'public' | 'two-factor-setup' | 'authenticated' | `${string}:${string}`;
 
 /** One route, as the route sweeps see it (TEN-1 in tests/tenancy.db.test.ts, ADM-1 in T23). */
 export interface RouteEntry {
@@ -26,7 +30,7 @@ declare module 'fastify' {
   }
 }
 
-const accessPattern = /^(public|authenticated|[a-z][a-z-]*:[a-z][a-z-]*)$/;
+const accessPattern = /^(public|two-factor-setup|authenticated|[a-z][a-z-]*:[a-z][a-z-]*)$/;
 
 /** Startup check: call before any route is added. Also keeps the route inventory. */
 export function requireAccessDeclarations(app: FastifyInstance): void {
@@ -40,7 +44,8 @@ export function requireAccessDeclarations(app: FastifyInstance): void {
     if (typeof access !== 'string' || !accessPattern.test(access)) {
       throw new Error(
         `Route ${methods.join(',')} ${route.url} must declare config.access as 'public', ` +
-          `'authenticated' or a permission like 'customers:read' (SPEC-platform §5.2)`,
+          `'two-factor-setup', 'authenticated' or a permission like 'customers:read' ` +
+          `(SPEC-platform §5.2)`,
       );
     }
     inventory.push({ methods, url: route.url, access: access as RouteAccess });
@@ -62,6 +67,8 @@ export function registerAccessGuard(app: FastifyInstance, authenticate?: Authent
     if (authenticate === undefined) return sendError(request, reply, 401);
     if (!(await authenticate(request, reply))) return reply;
     // Deny by default: nothing checks permissions yet, so no permission is granted (T23).
-    if (access !== 'authenticated') return sendError(request, reply, 403);
+    if (access !== 'authenticated' && access !== 'two-factor-setup') {
+      return sendError(request, reply, 403);
+    }
   });
 }

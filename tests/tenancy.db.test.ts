@@ -7,6 +7,8 @@
 // - every route is checked: a route under /api/c/:workspace/ needs a sweep entry below, which signs
 //   in as company A and tries the route on company B, and a non-public route outside it must be
 //   listed as account-level, with the reason
+// - every route that needs a session refuses one without 2FA (ADM-2, AUTH-4), and only the listed
+//   setup routes are open before it (T20)
 import { randomBytes, randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { and, eq, getTableColumns, getTableName, inArray, is, sql } from 'drizzle-orm';
@@ -28,6 +30,8 @@ import { hashPassword } from '../src/server/modules/identity/passwords.ts';
 import { demoCompanies, seedDemoCompanies } from '../src/server/modules/identity/seed.ts';
 import { csrfHeaders } from './setup/csrf.ts';
 import { testAppLogin, testMigrateLogin, truncateAllTables } from './setup/db.ts';
+import { totpCode } from './setup/totp.ts';
+import { giveTwoFactor } from './setup/two-factor.ts';
 
 // The schema also exports value lists (roles, countries…), so only the tables are kept.
 const allTables = Object.values(schema as Record<string, unknown>).filter(
@@ -265,8 +269,13 @@ describe('routes', () => {
       url: string,
       options?: { cookie?: string; payload?: object },
     ): Promise<LightMyRequestResponse>;
-    /** Signs in through the app, as a browser would, and returns the session cookie. */
+    /**
+     * Signs in through the app, as a browser would, and returns the session cookie. For someone
+     * with 2FA on, it sends the code too.
+     */
     signIn(workspace: string, email: string): Promise<string>;
+    /** Gives someone 2FA, once, and returns the key their authenticator app would hold. */
+    withTwoFactor(email: string): Promise<string>;
     /** Fails if the response shows anything of company B's: its name, people or IDs. */
     expectNoDataOfB(res: LightMyRequestResponse): Promise<void>;
     sessionsOf(companyId: string): Promise<unknown[]>;
@@ -318,7 +327,84 @@ describe('routes', () => {
         (await t.request('GET', `/api/c/${t.a.slug}/session`, { cookie: cookieA })).statusCode,
       ).toBe(200);
     },
+    // A's owner, password right on A, sends the right code to B's step: no session for B (T20).
+    'POST /api/c/:workspace/session/2fa': async (t) => {
+      const email = ownerOf(seedA)?.email ?? '';
+      const secret = await t.withTwoFactor(email);
+      const password_ = await t.request('POST', `/api/c/${t.a.slug}/session`, {
+        payload: { email, password, language: 'en' },
+      });
+      const step = [password_.headers['set-cookie'] ?? []]
+        .flat()
+        .find((c) => c.startsWith('erp_2fa='))
+        ?.split(';')[0];
+      expect(step).toBeDefined();
+      const before = await t.sessionsOf(t.b.id);
+      const res = await t.request('POST', `/api/c/${t.b.slug}/session/2fa`, {
+        cookie: step,
+        payload: { method: 'totp', code: totpCode(secret) },
+      });
+      expect(res.statusCode).toBe(401);
+      await t.expectNoDataOfB(res);
+      expect(await t.sessionsOf(t.b.id)).toEqual(before);
+    },
+    // Setting 2FA up on B with a session from A: refused before anything is written.
+    'POST /api/c/:workspace/two-factor/setup': async (t) => {
+      const cookie = await t.signIn(t.a.slug, sharedPerson?.email ?? '');
+      const res = await t.request('POST', `/api/c/${t.b.slug}/two-factor/setup`, { cookie });
+      expect(res.statusCode).toBe(401);
+      await t.expectNoDataOfB(res);
+    },
+    'POST /api/c/:workspace/two-factor/setup/confirm': async (t) => {
+      const cookie = await t.signIn(t.a.slug, sharedPerson?.email ?? '');
+      const res = await t.request('POST', `/api/c/${t.b.slug}/two-factor/setup/confirm`, {
+        cookie,
+        payload: { code: '123456' },
+      });
+      expect(res.statusCode).toBe(401);
+      await t.expectNoDataOfB(res);
+    },
+    // Re-authenticating on B with A's session doesn't count, in B or in A.
+    'POST /api/c/:workspace/reauth': async (t) => {
+      const email = ownerOf(seedA)?.email ?? '';
+      const secret = await t.withTwoFactor(email);
+      const cookie = await t.signIn(t.a.slug, email);
+      const res = await t.request('POST', `/api/c/${t.b.slug}/reauth`, {
+        cookie,
+        payload: { method: 'totp', code: totpCode(secret) },
+      });
+      expect(res.statusCode).toBe(401);
+      await t.expectNoDataOfB(res);
+      expect(
+        (await t.request('POST', `/api/c/${t.a.slug}/two-factor/backup-codes`, { cookie }))
+          .statusCode,
+      ).toBe(403);
+    },
+    'POST /api/c/:workspace/two-factor/backup-codes': async (t) => {
+      const email = ownerOf(seedA)?.email ?? '';
+      const secret = await t.withTwoFactor(email);
+      const cookie = await t.signIn(t.a.slug, email);
+      const reauth = await t.request('POST', `/api/c/${t.a.slug}/reauth`, {
+        cookie,
+        payload: { method: 'totp', code: totpCode(secret) },
+      });
+      expect(reauth.statusCode).toBe(204);
+      const res = await t.request('POST', `/api/c/${t.b.slug}/two-factor/backup-codes`, {
+        cookie,
+      });
+      expect(res.statusCode).toBe(401);
+      await t.expectNoDataOfB(res);
+    },
   };
+
+  /** The only routes a session may use before 2FA is on (SPEC-identity §8). */
+  const openBeforeTwoFactor = [
+    'GET /api/c/:workspace/session',
+    'HEAD /api/c/:workspace/session',
+    'DELETE /api/c/:workspace/session',
+    'POST /api/c/:workspace/two-factor/setup',
+    'POST /api/c/:workspace/two-factor/setup/confirm',
+  ];
 
   /** Non-public routes outside the workspace path, with why they hold no company data. */
   const accountRoutes: Record<string, string> = {};
@@ -383,6 +469,13 @@ describe('routes', () => {
       });
     };
 
+    const secrets = new Map<string, string>();
+    const cookieOf = (res: LightMyRequestResponse, name: string) =>
+      [res.headers['set-cookie'] ?? []]
+        .flat()
+        .find((c) => c.startsWith(`${name}=`))
+        ?.split(';')[0] ?? '';
+
     sweep = {
       a: company(seedA.slug),
       b,
@@ -392,8 +485,26 @@ describe('routes', () => {
           payload: { email, password, language: 'en' },
         });
         expect(res.statusCode, `sign-in as ${email} on ${workspace}`).toBe(200);
-        const setCookie = [res.headers['set-cookie'] ?? []].flat();
-        return setCookie.find((c) => c.startsWith('erp_session='))?.split(';')[0] ?? '';
+        const secret = secrets.get(email);
+        if (secret === undefined) return cookieOf(res, 'erp_session');
+        const second = await request('POST', `/api/c/${workspace}/session/2fa`, {
+          cookie: cookieOf(res, 'erp_2fa'),
+          payload: { method: 'totp', code: totpCode(secret) },
+        });
+        expect(second.statusCode, `2FA as ${email} on ${workspace}`).toBe(200);
+        return cookieOf(second, 'erp_session');
+      },
+      async withTwoFactor(email) {
+        const known = secrets.get(email);
+        if (known !== undefined) return known;
+        const [user] = await handle.db
+          .select({ id: schema.users.id })
+          .from(schema.users)
+          .where(eq(schema.users.email, email));
+        if (user === undefined) throw new Error(`no person ${email}`);
+        const { secret } = await giveTwoFactor(handle.db, config, { id: user.id, email });
+        secrets.set(email, secret);
+        return secret;
       },
       async expectNoDataOfB(res) {
         for (const value of [b.id, b.name, ...onlyInB.flatMap((p) => [p.id, p.email, p.name])]) {
@@ -432,6 +543,32 @@ describe('routes', () => {
 
   it.each(Object.keys(companyRouteSweeps))('%s: company A can’t reach company B', async (route) => {
     await companyRouteSweeps[route]?.(sweep);
+  });
+
+  it('opens only the setup routes, and who am I and logout, before 2FA is on', () => {
+    const open = app.routeInventory.filter((route) => route.access === 'two-factor-setup').map(key);
+    expect(open.sort()).toEqual([...openBeforeTwoFactor].sort());
+  });
+
+  it('refuses a session without 2FA on every other route that needs one (ADM-2)', async () => {
+    const employee = seedA.people.find((p) => p.role === 'employee' && p !== sharedPerson);
+    const cookie = await sweep.signIn(sweep.a.slug, employee?.email ?? '');
+    const guarded = app.routeInventory.filter(
+      (route) => route.access !== 'public' && route.access !== 'two-factor-setup',
+    );
+    expect(guarded.length).toBeGreaterThan(0);
+    for (const route of guarded) {
+      const method = route.methods.find((m) => m !== 'HEAD') as 'GET' | 'POST';
+      const url = route.url
+        .replace(':workspace', sweep.a.slug)
+        .replace(/:[a-zA-Z]+/g, randomUUID());
+      const res = await sweep.request(method, url, { cookie, payload: {} });
+      expect([key(route), res.statusCode, res.json()]).toMatchObject([
+        key(route),
+        403,
+        { error: { code: 'TWO_FACTOR_REQUIRED' } },
+      ]);
+    }
   });
 
   it('puts every other non-public route on the account-level list, with a reason', () => {
