@@ -431,10 +431,10 @@ Phase 2 can run alongside Phase 1, and it only touches `src/shared/jurisdiction/
   - Generic errors (AUTH-5).
   - Login rate limits (RATE-1).
   - Sign-in UI in all four languages.
-- [ ] **T20 · TOTP 2FA.**
+- [x] **T20 · TOTP 2FA.** Built 2026-12-10 (SPEC-identity §8, "As built in T20").
   - Setup is required at first login, for every role.
-  - Hashed backup codes.
-  - Admin pages need MFA (AUTH-4).
+  - Backup codes, encrypted under the approved AUTH-4 exception (Better Auth decrypts them to compare).
+  - Admin pages need MFA (AUTH-4): every route that needs a session refuses one without 2FA.
 - [ ] **T21 · Email and invitations: employee accounts.**
   - The company Owner creates employee accounts by invitation and gives each one a role (Owner, Manager or Employee), with the permissions in app.md §5.
   - The Owner can change a role or switch an account off at any time. Switching an account off signs it out everywhere.

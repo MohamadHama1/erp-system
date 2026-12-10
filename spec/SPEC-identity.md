@@ -418,6 +418,115 @@ Checked against Better Auth 1.7.30's source on 2026-12-09: the cookie settings, 
   - Later modules add theirs: cancelling an invoice, deleting a person, and the export.
 - **Lost 2FA device:** use a backup code. If those are gone too, another Owner resets that person's 2FA, after re-authenticating, and it's logged. If there's no other Owner, recovery is a manual step for the operator, and it's documented.
 
+### T20: design and threat model (GEN-1)
+
+Checked against the source of Better Auth 1.7.30's `twoFactor` plugin on 2026-12-10.
+
+**What the plugin does, and what's our own:**
+- **Used from the plugin:**
+  - the TOTP check: constant-time, with one period of leeway
+  - the backup-code check: a used code is removed with a compare-and-set
+  - the pending sign-in step: a signed cookie plus a `verifications` row, for 10 minutes and 5 tries
+  - the per-account lockout: 10 wrong codes in a row lock 2FA for 15 minutes
+- **Our own code** (`two-factor.ts`): starting setup and making backup codes.
+  - Why: the plugin's own endpoints for both ask for the password again, even a few seconds after sign-in, and the sign-up link has no password to give.
+  - It writes the same row the plugin reads. The secret is 160 random bits, encrypted with Better Auth's own `symmetricEncrypt` and the auth key, as the plugin does.
+  - The first code is still checked by the plugin.
+- **Not used:** "trust this device" (every sign-in asks for a code), and codes by email or SMS.
+
+**How it's built:**
+- **Tables** (migration `0003`):
+  - `two_factors`: one per person, with the encrypted secret and backup codes, `verified`, and the lockout's counter and `locked_until`
+  - `users.two_factor_enabled`
+  - `sessions.reauthenticated_at`
+- **The 2FA cookie:**
+  - named `__Host-erp_2fa` in production and `erp_2fa` locally
+  - `HttpOnly`, `SameSite=Strict`, signed, for 10 minutes
+  - it holds only the ID of the pending step
+- **Backup codes:**
+  - 10 codes of 10 lowercase letters and digits, about 52 bits each, shown as `abcde-12345`
+  - stored as one list, AES-256-GCM-encrypted with a key derived for `backup-codes` (the AUTH-4 exception)
+  - a used code is removed from the list
+  - a typed code is matched without case, spaces or the dash
+- **Access levels:** a new `two-factor-setup` level covers the routes someone may use before 2FA is on: who am I, logout and setup. Every `authenticated` and permission route now also needs 2FA on. Otherwise the guard answers 403 `TWO_FACTOR_REQUIRED` (ADM-2, AUTH-4).
+- **Sign-in:**
+  1. `POST /api/c/:workspace/session`: if the person has 2FA on, the plugin swaps the new session for a pending step. We answer 200 `{ next: 'two-factor' }` and set only the 2FA cookie. The browser's previous session stays until the code is right.
+  2. `POST /api/c/:workspace/session/2fa` takes `{ method: 'totp' | 'backup-code', code }`. It runs in the same sign-in context, so the membership is checked again when the session starts.
+     - Right code: the session starts as in T19.
+     - Wrong code: 401 `INVALID_CODE`.
+     - After 5 wrong codes, or 10 minutes, the step ends: 401 `TWO_FACTOR_EXPIRED`, and the browser asks for the password again.
+     - While the account is locked: 429 with `Retry-After`.
+     - 10 per 15 minutes per IP, as §13 says.
+  3. If 2FA isn't set up yet, the session starts as in T19 but reaches only the setup routes.
+- **Setup** (`two-factor-setup` routes):
+  - `POST /api/c/:workspace/two-factor/setup` answers the `otpauth://` URI and the key as text. The URI has the issuer "ERP System", the email as its label, 6 digits and 30 seconds. Asking again replaces a key that isn't confirmed yet. If 2FA is already on: 409.
+  - `POST /api/c/:workspace/two-factor/setup/confirm` takes one code. 2FA turns on, a new session replaces the old one (a new ID at the change of privilege), and the 10 backup codes are answered, once. Wrong code: 422.
+- **Re-authentication** (ADM-2): `POST /api/c/:workspace/reauth` takes a TOTP or backup code and sets `reauthenticatedAt`. 10 per 15 minutes per session. A wrong code gets 422 and is logged.
+- **New backup codes:** `POST /api/c/:workspace/two-factor/backup-codes` replaces the whole set. It works only within 5 minutes of re-authentication; otherwise 403 `REAUTH_REQUIRED`.
+- **The sign-up link** refuses to start a session for anyone who already has 2FA on, so it can never skip the code.
+- **Security events** (LOG-1):
+  - new: `two_factor_enabled`, `two_factor_failed`, `two_factor_locked`, `reauthenticated`, `reauth_failed` and `backup_codes_regenerated`
+  - `login_succeeded` gains `method`: `password`, `totp` or `backup-code`
+  - no code or secret is ever logged (LOG-2)
+- **The browser:**
+  - The sign-in page gets a second step: the 6-digit code, or a backup code instead.
+  - `/c/<workspace>/two-factor/setup`, outside the shell:
+    - the QR code, drawn as SVG from the dot pattern `uqr` gives, so there's no inline script or style
+    - the key as text
+    - the first code
+    - then the backup codes, to copy or download, with "I've saved them" before continuing
+  - The session gate sends anyone without 2FA to setup.
+  - "Two-step sign-in" in the account menu opens a page for new backup codes. It asks for a code first when re-authentication is due.
+  - All of it in English, Swedish, German and Arabic.
+
+**Not in T20:**
+- **Another Owner resetting someone's lost 2FA:** this needs the members page (T21) and re-authentication on Owner actions (T23).
+- **Refusing a TOTP code that was already used** within its 90 seconds. Better Auth doesn't remember used codes. It's under Deferred in app.md.
+- **An email when 2FA locks:** with the LOG-3 alerts (T24).
+
+| STRIDE | Abuse case | Defence | Test |
+|---|---|---|---|
+| Spoofing | Guessing the code once the password is known | 5 tries per step, then the password again; 10 wrong codes in a row lock 2FA for 15 minutes; 10 tries per 15 minutes per IP | The 6th code on one step gets `TWO_FACTOR_EXPIRED`; once locked, even the right code gets 429 |
+| Spoofing | Skipping the code with the pending step's cookie | The pending step is a separate cookie that the guard never reads | The 2FA cookie alone gets 401 on every session route |
+| Spoofing | Skipping the code with the sign-up link | The passwordless endpoint refuses anyone with 2FA on | No session starts, and nothing is set |
+| Elevation of privilege | Using the app before 2FA is set up | The guard lets only `two-factor-setup` routes through | A session without 2FA gets 403 on every other route (the ADM-2 Done when) |
+| Spoofing | A stolen session adding the attacker's own authenticator | Setup works only while 2FA is off, and turning it on replaces the session | Setup after 2FA is on gets 409 |
+| Tampering | Using one backup code twice | A used code is removed under a compare-and-set | The second use gets 401 |
+| Information disclosure | The TOTP secret or backup codes leaking from the database or the logs | The secret is encrypted with the auth key (XChaCha20-Poly1305); backup codes with their own AES-256-GCM key; neither is ever logged or sent again | The database holds neither in plain text; the log scan finds no code or key |
+| Elevation of privilege | A destructive action from a session left open | Re-authentication within the last 5 minutes; 10 tries per 15 minutes per session | New backup codes without re-authentication get 403, and 5 minutes after it too |
+| Denial of service | Locking someone's 2FA by guessing codes | Only possible with their password; the lock lasts 15 minutes | After the lock, the right code signs in |
+
+**Rules touched:** AUTH-4, ADM-2, SES-1, SES-3, TEN-1, RATE-1, LOG-1, LOG-2, INP-1, INP-2, DB-3, DB-6, DEP-3.
+
+### As built in T20
+
+- **As designed above:** Better Auth's `twoFactor` plugin checks the codes and holds the pending step; our `two-factor.ts` starts setup and makes backup codes.
+- **Routes:**
+
+  | Route | Access | Limit |
+  |---|---|---|
+  | `POST /api/c/:workspace/session/2fa` | public, with the 2FA cookie | 10 per 15 minutes per IP; 5 tries per step; the account lockout |
+  | `POST /api/c/:workspace/two-factor/setup` | session, before 2FA | the general limit |
+  | `POST /api/c/:workspace/two-factor/setup/confirm` | session, before 2FA | the general limit |
+  | `POST /api/c/:workspace/reauth` | session with 2FA | 10 per 15 minutes per session |
+  | `POST /api/c/:workspace/two-factor/backup-codes` | session with 2FA, re-authenticated in the last 5 minutes | the general limit |
+
+  Who am I and logout (`GET`, `HEAD` and `DELETE /api/c/:workspace/session`) are open before 2FA too, so setup can show who is signing in and offer Sign out.
+- **Found while building:** when a browser sends a session cookie with the code, the plugin checks the code against that session's person, not the one signing in. A browser still signed in as someone else could have finished another person's sign-in with its own code. The 2FA step now sends Better Auth only the step cookie, and three tests catch the mistake.
+- **The lockout** answers 429 with `Retry-After` taken from `locked_until`, and the browser counts it down.
+- **The sweeps** (`tests/tenancy.db.test.ts`) cover the five new routes: A's session or A's sign-in step can't act in B. A new ADM-2 sweep signs in without 2FA and gets 403 `TWO_FACTOR_REQUIRED` on every route that needs a session, apart from the four listed as open before 2FA.
+- **The browser app:**
+  - **Sign-in** gets a second step on the same card, with the email shown: the code field (`one-time-code`, numeric keypad) and "Use a backup code instead". When the step ends, it returns to the password with a message.
+  - **Setup** is at `/c/<workspace>/two-factor/setup`, behind the session gate but in the frame of the sign-in pages, not the app shell. It has two numbered steps: the QR code (an SVG path from `uqr`'s module pattern, always dark on white) with the key in groups of four and a copy button, then the first code. Next come the backup codes, with "Download as text" and "Copy codes". Continuing needs "I've saved these codes" ticked.
+  - **The session gate** sends a session without 2FA to setup, and setup sends someone who already has 2FA on to the app.
+  - **"Two-step sign-in"** in the account menu opens `/c/<workspace>/account/two-factor`, in the same frame. "Get new backup codes" asks for a code first when re-authentication is due, then shows the new set once.
+  - **The sign-up link** now leads to setup.
+  - **Languages:** all of it in English, Swedish, German and Arabic. The key, codes and email stay left to right in Arabic.
+- **Found in the final review:** the plugin turns 2FA on for the person first and marks the key confirmed a moment later. A setup started in another tab between the two could have swapped the key that had just been confirmed. Setup now checks both, inside its row lock. The test was written first and failed before the fix.
+- **Browser tests:** every demo person gets the same test 2FA key in the e2e database, so any test can work out the current code. A helper adds a new person without 2FA for the setup tests. If refusing a reused code is built later, these tests need a key per person.
+- **Not in T20:** as listed above, plus a demo 2FA key for `pnpm db:seed` (it has no demo password either).
+- **Tests:** 1,548 unit and database tests and 83 browser tests. Deliberate breakages were each caught: sending the session cookie to the code step, no 2FA guard, no re-authentication window, forwarding every cookie at the password step, and the sign-up link skipping 2FA.
+
 ## 9. Invitations and password reset (T21, T22)
 
 **Invitations:**

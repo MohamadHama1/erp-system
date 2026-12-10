@@ -483,6 +483,7 @@ From the original list unless noted. Each line gets its own delta spec when it's
 - **Added by this spec:**
   - Arabic invoice PDFs
   - a public demo login with data that resets on a schedule (useful for the CV)
+  - refusing a TOTP code that was already used within its 90 seconds (found while designing T20; Better Auth doesn't remember used codes)
 
 **Advanced (🚀)**
 - **Core:** multiple locations

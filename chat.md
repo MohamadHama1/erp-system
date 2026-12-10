@@ -752,3 +752,27 @@ The 7 open questions in app.md §16:
 - **Tests:** 1,466 unit and database tests and 75 browser tests pass. Typecheck, lint, formatting and knip are clean.
 - **Not yet:** 2FA (T20), the password reset link (T22), the LOG-3 alert (T24), and a demo password for `pnpm db:seed` (the owner's call).
 
+### T20: uqr approved (2026-12-10)
+- **The owner approved** adding `uqr` 0.1.3 for the setup QR code ("Yes, add uqr (Recommended)"). It's saved as an exact version.
+- **The checks:** MIT-licensed, from UnJS, with no dependencies and no install script. The lockfile hash matches npm, and `pnpm audit --prod` is clean.
+- **Why this one:** it gives the QR code as a grid of dots, which the page draws as SVG itself. There's no canvas, inline script or inline style, so it works under the strict CSP.
+
+### T20: two-step sign-in (built, 2026-12-10)
+- **Built as specified** (SPEC-identity §8, "T20: design and threat model" and "As built in T20"):
+  - 2FA is required at the first sign-in, for every role. Until it's on, a session reaches only who am I, logout and setup.
+  - setup with a QR code, the key as text and one code to confirm, then 10 backup codes shown once, to download or copy
+  - the sign-in code step, with a backup code instead
+  - re-authentication, and new backup codes only within 5 minutes of it (ADM-2)
+  - "Two-step sign-in" in the account menu
+  - every page in English, Swedish, German and Arabic
+- **Decisions made while building:**
+  - **Setup and backup codes are our own code** (`two-factor.ts`). Better Auth's own endpoints for both ask for the password again, and the sign-up link has none. The plugin still checks every code, including the first.
+  - **The 2FA pages sit outside the app shell**, in the frame of the sign-in pages: setup comes before the app, and new backup codes are a short, focused task.
+  - **Refusing a TOTP code that was already used** within its 90 seconds is deferred (app.md §13). Better Auth doesn't remember used codes.
+- **Found while building:** with a session cookie present, Better Auth checks a code against that session's person. A browser still signed in as someone else could have finished another person's sign-in with its own code. The code step now sends Better Auth only the step's own cookie, and three tests catch the mistake.
+- **Found in the final review:** a setup started in another tab, in the instant between the plugin's two writes that turn 2FA on, could have swapped the key that had just been confirmed. Setup now checks both writes inside its row lock. The test was written first and failed before the fix.
+- **New table** `two_factors` (the key and backup codes, encrypted), plus `users.two_factor_enabled` and `sessions.reauthenticated_at`. Recorded in COMPLIANCE.md.
+- **The sweeps:** the TEN-1 sweep covers the five new routes, and a new ADM-2 sweep checks that every route needing a session refuses one without 2FA.
+- **The browser tests:** every demo person gets the same test 2FA key in the e2e database, and a helper adds a new person without 2FA for the setup tests.
+- **Tests:** 1,548 unit and database tests and 83 browser tests pass. Typecheck, lint, formatting and knip are clean.
+- **Not yet:** another Owner resetting someone's lost 2FA (T21 and T23), the email when 2FA locks (T24), and a demo password and 2FA key for `pnpm db:seed` (the owner's call).
