@@ -3,6 +3,7 @@
 // added through them. Tokens are in the link's #fragment, which browsers never send to a server,
 // so they can't end up in access logs or a Referer header.
 import type { languages } from '../../db/schema/index.ts';
+import { throttleAfterFailures as throttleNotice } from './throttle.ts';
 
 export type EmailLanguage = (typeof languages)[number];
 
@@ -117,4 +118,115 @@ export function signupVerificationEmail(
 
 export function signupAccountExistsEmail(language: EmailLanguage, loginLink: string): Email {
   return accountExists[language](loginLink);
+}
+
+// Sign-in emails (SPEC-identity §7, §13, T19).
+
+const loginSlowdown: Record<EmailLanguage, (name: string) => Email> = {
+  en: (name) => ({
+    subject: 'Several failed sign-ins to your account',
+    text: `Hi ${name},
+
+There have been ${throttleNotice} failed attempts in a row to sign in with your email address on ERP System. To protect your account, each further attempt now has to wait a little longer.
+
+If it was you, wait a minute and try again. If you've forgotten your password, you can reset it from the sign-in page.
+
+If it wasn't you, nobody has signed in: that takes your password. You don't need to do anything.`,
+  }),
+  sv: (name) => ({
+    subject: 'Flera misslyckade inloggningar på ditt konto',
+    text: `Hej ${name},
+
+Det har gjorts ${throttleNotice} misslyckade försök i rad att logga in med din e-postadress i ERP System. För att skydda ditt konto måste varje nytt försök nu vänta lite längre.
+
+Om det var du kan du vänta en minut och försöka igen. Om du har glömt ditt lösenord kan du återställa det från inloggningssidan.
+
+Om det inte var du har ingen loggat in: det kräver ditt lösenord. Du behöver inte göra något.`,
+  }),
+  de: (name) => ({
+    subject: 'Mehrere fehlgeschlagene Anmeldungen bei Ihrem Konto',
+    text: `Hallo ${name},
+
+es gab ${throttleNotice} fehlgeschlagene Versuche in Folge, sich mit Ihrer E-Mail-Adresse bei ERP System anzumelden. Zum Schutz Ihres Kontos muss jeder weitere Versuch jetzt etwas länger warten.
+
+Wenn Sie das waren, warten Sie eine Minute und versuchen Sie es erneut. Falls Sie Ihr Passwort vergessen haben, können Sie es auf der Anmeldeseite zurücksetzen.
+
+Wenn Sie das nicht waren, hat sich niemand angemeldet: Dafür ist Ihr Passwort nötig. Sie müssen nichts tun.`,
+  }),
+  ar: (name) => ({
+    subject: 'عدة محاولات فاشلة لتسجيل الدخول إلى حسابك',
+    text: `مرحبًا ${name}،
+
+جرت ${throttleNotice} محاولات متتالية فاشلة لتسجيل الدخول باستخدام بريدك الإلكتروني على ERP System. لحماية حسابك، يجب على كل محاولة جديدة الآن أن تنتظر وقتًا أطول قليلًا.
+
+إذا كنت أنت، فانتظر دقيقة وحاول مرة أخرى. إذا نسيت كلمة المرور، يمكنك إعادة تعيينها من صفحة تسجيل الدخول.
+
+إذا لم تكن أنت، فلم يسجّل أحد الدخول: فذلك يتطلب كلمة مرورك. لا تحتاج إلى فعل أي شيء.`,
+  }),
+};
+
+export interface WorkspaceLink {
+  readonly name: string;
+  readonly link: string;
+}
+
+const list = (workspaces: readonly WorkspaceLink[]) =>
+  workspaces.map((w) => `${w.name}\n${w.link}`).join('\n\n');
+
+const workspaceReminder: Record<
+  EmailLanguage,
+  (name: string, workspaces: readonly WorkspaceLink[]) => Email
+> = {
+  en: (name, workspaces) => ({
+    subject: 'Your workspaces on ERP System',
+    text: `Hi ${name},
+
+You asked which workspaces you can sign in to with this email address:
+
+${list(workspaces)}
+
+If you didn't ask, you can ignore this email.`,
+  }),
+  sv: (name, workspaces) => ({
+    subject: 'Dina arbetsytor i ERP System',
+    text: `Hej ${name},
+
+Du frågade vilka arbetsytor du kan logga in på med den här e-postadressen:
+
+${list(workspaces)}
+
+Om det inte var du som frågade kan du ignorera det här mejlet.`,
+  }),
+  de: (name, workspaces) => ({
+    subject: 'Ihre Arbeitsbereiche in ERP System',
+    text: `Hallo ${name},
+
+Sie haben gefragt, bei welchen Arbeitsbereichen Sie sich mit dieser E-Mail-Adresse anmelden können:
+
+${list(workspaces)}
+
+Falls Sie nicht gefragt haben, können Sie diese E-Mail ignorieren.`,
+  }),
+  ar: (name, workspaces) => ({
+    subject: 'مساحات عملك على ERP System',
+    text: `مرحبًا ${name}،
+
+طلبت معرفة مساحات العمل التي يمكنك تسجيل الدخول إليها باستخدام عنوان البريد الإلكتروني هذا:
+
+${list(workspaces)}
+
+إذا لم تطلب ذلك، يمكنك تجاهل هذه الرسالة.`,
+  }),
+};
+
+export function loginSlowdownEmail(language: EmailLanguage, name: string): Email {
+  return loginSlowdown[language](name);
+}
+
+export function workspaceReminderEmail(
+  language: EmailLanguage,
+  name: string,
+  workspaces: readonly WorkspaceLink[],
+): Email {
+  return workspaceReminder[language](name, workspaces);
 }

@@ -4,14 +4,14 @@
 //   ID and by filter, and to write rows for B
 // - every table without company_id must be listed in COMPLIANCE.md §2
 // - IDs are random UUIDs, never counters
-// - every route is checked: a route under /api/c/:workspace/ needs a sweep entry below, and a
-//   non-public route outside it must be listed as account-level, with the reason
-// The per-route checks (404 with no B data, and A's session refused on B's workspace) start with the
-// first company routes, after sign-in (T19).
+// - every route is checked: a route under /api/c/:workspace/ needs a sweep entry below, which signs
+//   in as company A and tries the route on company B, and a non-public route outside it must be
+//   listed as account-level, with the reason
+import { randomBytes, randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { and, eq, getTableColumns, getTableName, inArray, is, sql } from 'drizzle-orm';
 import { getTableConfig, MySqlColumn, MySqlTable } from 'drizzle-orm/mysql-core';
-import type { FastifyInstance } from 'fastify';
+import type { FastifyInstance, LightMyRequestResponse } from 'fastify';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { buildApp } from '../src/server/app.ts';
 import { loadConfig } from '../src/server/config/env.ts';
@@ -24,7 +24,9 @@ import {
   type CompanyScope,
   type CompanyTable,
 } from '../src/server/modules/identity/scope.ts';
+import { hashPassword } from '../src/server/modules/identity/passwords.ts';
 import { demoCompanies, seedDemoCompanies } from '../src/server/modules/identity/seed.ts';
+import { csrfHeaders } from './setup/csrf.ts';
 import { testAppLogin, testMigrateLogin, truncateAllTables } from './setup/db.ts';
 
 // The schema also exports value lists (roles, countries…), so only the tables are kept.
@@ -42,7 +44,32 @@ const companyTables = allTables.filter(isCompanyTable);
  */
 const attemptedChanges: Record<string, Record<string, unknown>> = {
   memberships: { status: 'disabled' },
+  sessions: { userAgent: 'changed by the sweep' },
 };
+
+/**
+ * Rows for company tables the seed can't fill, given a company and one of its members. Sessions only
+ * exist once someone signs in, so the sweep makes one per company.
+ */
+const sweepRows: Record<string, (companyId: string, userId: string, at: Date) => object> = {
+  sessions: (companyId, userId, at) => ({
+    id: randomUUID(),
+    token: randomBytes(16).toString('hex'),
+    userId,
+    companyId,
+    expiresAt: new Date(at.getTime() + 60 * 60_000),
+    lastSeenAt: at,
+    createdAt: at,
+    updatedAt: at,
+  }),
+};
+
+/** Company A and B in the sweeps: the seed's Swedish and German companies. */
+const [seedA, seedB] = demoCompanies;
+if (seedA === undefined || seedB === undefined) throw new Error('the seed needs two companies');
+const ownerOf = (company: typeof seedA) => company.people.find((p) => p.role === 'owner');
+/** The person who works for both: the sweeps sign in as them in A and try B. */
+const sharedPerson = seedA.people.find((p) => seedB.people.some((q) => q.email === p.email));
 
 describe('the schema', () => {
   it('has company-owned tables to sweep', () => {
@@ -110,6 +137,20 @@ describe('cross-company sweep (TEN-1)', () => {
     companyA = rows.find((row) => row.slug === slugs[0])?.id ?? '';
     companyB = rows.find((row) => row.slug === slugs[1])?.id ?? '';
     scopeA = forCompany(handle.db, companyA);
+    const at = new Date('2026-12-09T09:00:00.000Z');
+    for (const companyId of [companyA, companyB]) {
+      const [member] = await handle.db
+        .select({ userId: schema.memberships.userId })
+        .from(schema.memberships)
+        .where(eq(schema.memberships.companyId, companyId))
+        .limit(1);
+      for (const [name, row] of Object.entries(sweepRows)) {
+        const table = companyTables.find((t) => getTableName(t) === name);
+        if (table === undefined || member === undefined)
+          throw new Error(`no sweep rows for ${name}`);
+        await handle.db.insert(table).values(row(companyId, member.userId, at) as never);
+      }
+    }
   });
 
   afterAll(async () => {
@@ -207,29 +248,167 @@ describe('cross-company sweep (TEN-1)', () => {
 
 describe('routes', () => {
   const workspacePrefix = '/api/c/:workspace/';
+  const password = 'sweep-password-for-everyone-1';
+
+  interface Company {
+    id: string;
+    slug: string;
+    name: string;
+  }
+
+  /** What a route sweep can do: requests as a browser would make them, and B's rows. */
+  interface Sweep {
+    a: Company;
+    b: Company;
+    request(
+      method: 'GET' | 'HEAD' | 'POST' | 'PATCH' | 'PUT' | 'DELETE',
+      url: string,
+      options?: { cookie?: string; payload?: object },
+    ): Promise<LightMyRequestResponse>;
+    /** Signs in through the app, as a browser would, and returns the session cookie. */
+    signIn(workspace: string, email: string): Promise<string>;
+    /** Fails if the response shows anything of company B's: its name, people or IDs. */
+    expectNoDataOfB(res: LightMyRequestResponse): Promise<void>;
+    sessionsOf(companyId: string): Promise<unknown[]>;
+  }
 
   /**
    * Routes under /api/c/:workspace/, each with the cross-company checks it gets: by ID, by filter
-   * and with B's workspace in the URL. Empty until the first company routes, after sign-in (T19).
+   * and with B's workspace in the URL, signed in as company A.
    */
-  const companyRouteSweeps: Record<string, never> = {};
+  const companyRouteSweeps: Record<string, (t: Sweep) => Promise<void>> = {
+    // A's owner, with her right password, can't sign in to B.
+    'POST /api/c/:workspace/session': async (t) => {
+      const before = await t.sessionsOf(t.b.id);
+      const res = await t.request('POST', `/api/c/${t.b.slug}/session`, {
+        payload: { email: ownerOf(seedA)?.email, password, language: 'en' },
+      });
+      expect(res.statusCode).toBe(401);
+      await t.expectNoDataOfB(res);
+      expect(await t.sessionsOf(t.b.id)).toEqual(before);
+    },
+    // A session from A is refused on B's workspace, even for someone who also works for B.
+    'GET /api/c/:workspace/session': async (t) => {
+      const cookie = await t.signIn(t.a.slug, sharedPerson?.email ?? '');
+      const res = await t.request('GET', `/api/c/${t.b.slug}/session`, { cookie });
+      expect(res.statusCode).toBe(401);
+      await t.expectNoDataOfB(res);
+      expect((await t.request('GET', `/api/c/${t.a.slug}/session`, { cookie })).statusCode).toBe(
+        200,
+      );
+    },
+    // Fastify answers HEAD for every GET: the same check, with no body at all.
+    'HEAD /api/c/:workspace/session': async (t) => {
+      const cookie = await t.signIn(t.a.slug, sharedPerson?.email ?? '');
+      const res = await t.request('HEAD', `/api/c/${t.b.slug}/session`, { cookie });
+      expect(res.statusCode).toBe(401);
+      expect(res.body).toBe('');
+    },
+    // Logging out on B's workspace with A's session ends neither A's session nor B's.
+    'DELETE /api/c/:workspace/session': async (t) => {
+      const cookieB = await t.signIn(t.b.slug, ownerOf(seedB)?.email ?? '');
+      const cookieA = await t.signIn(t.a.slug, ownerOf(seedA)?.email ?? '');
+      const res = await t.request('DELETE', `/api/c/${t.b.slug}/session`, { cookie: cookieA });
+      expect(res.statusCode).toBe(401);
+      await t.expectNoDataOfB(res);
+      expect(
+        (await t.request('GET', `/api/c/${t.b.slug}/session`, { cookie: cookieB })).statusCode,
+      ).toBe(200);
+      expect(
+        (await t.request('GET', `/api/c/${t.a.slug}/session`, { cookie: cookieA })).statusCode,
+      ).toBe(200);
+    },
+  };
 
   /** Non-public routes outside the workspace path, with why they hold no company data. */
   const accountRoutes: Record<string, string> = {};
 
   let handle: DatabaseHandle;
   let app: FastifyInstance;
+  let sweep: Sweep;
+  let nextIp = 1;
+  const config = loadConfig({ NODE_ENV: 'test', APP_ORIGIN: 'https://erp.example.com' });
 
   beforeAll(async () => {
+    await truncateAllTables(testMigrateLogin());
     handle = createDatabase(testAppLogin());
-    app = await buildApp(loadConfig({ NODE_ENV: 'test' }), {
-      identity: { db: handle.db, mailer: memoryMailer() },
-    });
+    const at = new Date();
+    await seedDemoCompanies(handle.db, at);
+    // The seed has no passwords; the sweep gives everyone the same test one.
+    const hash = await hashPassword(password);
+    for (const user of await handle.db.select({ id: schema.users.id }).from(schema.users)) {
+      await handle.db.insert(schema.accounts).values({
+        id: randomUUID(),
+        accountId: user.id,
+        providerId: 'credential',
+        userId: user.id,
+        password: hash,
+        createdAt: at,
+        updatedAt: at,
+      });
+    }
+    app = await buildApp(config, { identity: { db: handle.db, mailer: memoryMailer() } });
     await app.ready();
+
+    const companyRows = await handle.db.select().from(schema.companies);
+    const company = (slug: string): Company => {
+      const row = companyRows.find((r) => r.slug === slug);
+      if (row === undefined) throw new Error(`no company ${slug}`);
+      return { id: row.id, slug: row.slug, name: row.name };
+    };
+    const b = company(seedB.slug);
+    const peopleOfB = await handle.db
+      .select({ id: schema.users.id, email: schema.users.email, name: schema.users.name })
+      .from(schema.users)
+      .innerJoin(schema.memberships, eq(schema.memberships.userId, schema.users.id))
+      .where(eq(schema.memberships.companyId, b.id));
+    const onlyInB = peopleOfB.filter((person) => person.email !== sharedPerson?.email);
+
+    const request: Sweep['request'] = async (method, url, options = {}) => {
+      nextIp += 1;
+      const remoteAddress = `10.20.${Math.floor(nextIp / 250)}.${nextIp % 250}`;
+      const headers: Record<string, string> =
+        method === 'GET' || method === 'HEAD'
+          ? {}
+          : await csrfHeaders(app, config.appOrigin, remoteAddress);
+      if (options.cookie !== undefined) {
+        headers.cookie = [headers.cookie, options.cookie].filter(Boolean).join('; ');
+      }
+      return app.inject({
+        method,
+        url,
+        remoteAddress,
+        headers,
+        ...(options.payload === undefined ? {} : { payload: options.payload }),
+      });
+    };
+
+    sweep = {
+      a: company(seedA.slug),
+      b,
+      request,
+      async signIn(workspace, email) {
+        const res = await request('POST', `/api/c/${workspace}/session`, {
+          payload: { email, password, language: 'en' },
+        });
+        expect(res.statusCode, `sign-in as ${email} on ${workspace}`).toBe(200);
+        const setCookie = [res.headers['set-cookie'] ?? []].flat();
+        return setCookie.find((c) => c.startsWith('erp_session='))?.split(';')[0] ?? '';
+      },
+      async expectNoDataOfB(res) {
+        for (const value of [b.id, b.name, ...onlyInB.flatMap((p) => [p.id, p.email, p.name])]) {
+          expect(res.body).not.toContain(value);
+        }
+        await Promise.resolve();
+      },
+      sessionsOf: (companyId) =>
+        handle.db.select().from(schema.sessions).where(eq(schema.sessions.companyId, companyId)),
+    };
   });
 
   afterAll(async () => {
     await app.close();
+    await truncateAllTables(testMigrateLogin());
     await handle.close();
   });
 
@@ -240,6 +419,7 @@ describe('routes', () => {
     const urls = app.routeInventory.map((route) => route.url);
     expect(urls).toContain('/api/health');
     expect(urls).toContain('/api/signup');
+    expect(urls).toContain('/api/c/:workspace/session');
   });
 
   it('has a sweep entry for every route under the workspace path', () => {
@@ -248,6 +428,10 @@ describe('routes', () => {
       .map(key)
       .filter((route) => !(route in companyRouteSweeps));
     expect(missing).toEqual([]);
+  });
+
+  it.each(Object.keys(companyRouteSweeps))('%s: company A can’t reach company B', async (route) => {
+    await companyRouteSweeps[route]?.(sweep);
   });
 
   it('puts every other non-public route on the account-level list, with a reason', () => {

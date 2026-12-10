@@ -38,6 +38,13 @@ Update it in the same change as any schema change. A schema change isn't done un
 | `signup_requests` | `password_hash` | **Credential**: already Argon2id-hashed (AUTH-2) | Becomes the account's password when the link is followed | Same row |
 | `signup_requests` | `token_hash` | Credential: the SHA-256 hash of the link's token. The token itself is never stored (AUTH-7) | Matching the link when it's followed | Same row |
 | `signup_requests` | `id`, `expires_at`, `created_at` | Non-personal | Housekeeping | Same row |
+| `sessions` | `token` | **Credential**: the random session token. It's signed in the cookie, never logged (LOG-2) and never returned by the API. It isn't hashed in the database (SPEC-identity §3, "Known and accepted") | Finding the session for a request's cookie | Until logout, expiry (12 hours at most) or the cleanup job |
+| `sessions` | `ip_address`, `user_agent` | Personal | Which device and network a session was opened from, for the person's own security and for investigating abuse. The IP comes from the server's own view of the client, never from a header the client sent | Same row |
+| `sessions` | `id`, `user_id`, `company_id`, `expires_at`, `last_seen_at`, `created_at`, `updated_at` | Personal (identifiers and activity times) | Who is signed in to which workspace, and the idle and total limits (SES-2) | Same row |
+| `login_throttles` | `key` | **Personal (pseudonymised)**: a keyed HMAC hash of the lowercased email that was typed, whether or not an account has it. The address itself isn't stored | Slowing down repeated failed sign-ins for one email (RATE-1) | 24 hours after the last failure |
+| `login_throttles` | `failures`, `last_failure_at`, `blocked_until` | Personal (activity linked to the key) | How many sign-ins failed and when the next try is allowed | Same row |
+| `verifications` | `identifier`, `value` | **Credential**: Better Auth's short-lived values. Empty in T19; from T20 it holds the step between password and 2FA code | Finishing a sign-in that needs a 2FA code | 10 minutes, then deleted |
+| `verifications` | `id`, `expires_at`, `created_at`, `updated_at` | Non-personal | Housekeeping | Same row |
 
 The breached-password list in `data/` isn't personal data about our users: it's a public list of common passwords, used only to refuse them (AUTH-3, `data/README.md`).
 
@@ -54,6 +61,8 @@ Every business table has `company_id`. These are the only exceptions:
 | `companies` | It **is** the tenant: every other company-owned row points to it (TEN-1) |
 | `users`, `accounts` | A person can belong to several companies (SPEC-identity §2), so their account isn't owned by one. What they can reach in a company comes from `memberships`, which has `company_id`. |
 | `signup_requests` | No company exists yet: it's created when the link is followed |
+| `login_throttles` | It counts failed sign-ins per email before anyone is known to belong to a company, and the same email can belong to several |
+| `verifications` | Better Auth's own table for a sign-in in progress, before the session (and so the company) exists |
 
 ---
 

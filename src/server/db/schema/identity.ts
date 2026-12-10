@@ -6,8 +6,10 @@ import {
   char,
   datetime,
   index,
+  int,
   mysqlEnum,
   mysqlTable,
+  text,
   uniqueIndex,
   varchar,
 } from 'drizzle-orm/mysql-core';
@@ -132,5 +134,76 @@ export const signupRequests = mysqlTable(
     uniqueIndex('signup_requests_token_hash_unique').on(table.tokenHash),
     index('signup_requests_email_idx').on(table.email),
     index('signup_requests_expires_at_idx').on(table.expiresAt),
+  ],
+);
+
+/**
+ * Sign-in sessions (SPEC-identity §7, T19). Better Auth creates and reads them; each one belongs to
+ * one workspace, stamped when it's created, so a session can't cross companies (TEN-1). The token
+ * is random, signed in the cookie and never logged (LOG-2).
+ */
+export const sessions = mysqlTable(
+  'sessions',
+  {
+    id: id(),
+    token: varchar('token', { length: 64 }).notNull(),
+    userId: varchar('user_id', { length: 36 })
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    companyId: varchar('company_id', { length: 36 })
+      .notNull()
+      .references(() => companies.id),
+    /** Better Auth's 12-hour cap. The guard also checks idle time and the Owner's 8 hours (SES-2). */
+    expiresAt: timestamp('expires_at').notNull(),
+    /** Written by the guard at most once a minute, for the idle timeout. */
+    lastSeenAt: timestamp('last_seen_at').notNull(),
+    /** From Fastify's request.ip, never from a header the client sent (§7). */
+    ipAddress: varchar('ip_address', { length: 45 }),
+    userAgent: varchar('user_agent', { length: 255 }),
+    createdAt: timestamp('created_at').notNull(),
+    updatedAt: timestamp('updated_at').notNull(),
+  },
+  (table) => [
+    uniqueIndex('sessions_token_unique').on(table.token),
+    index('sessions_user_id_idx').on(table.userId),
+    index('sessions_company_id_idx').on(table.companyId),
+    index('sessions_expires_at_idx').on(table.expiresAt),
+  ],
+);
+
+/**
+ * Failed sign-ins per email, for the account slowdown (RATE-1, SPEC-identity §13). The key is a
+ * keyed hash of the lowercased email, so the address isn't stored, and unknown emails are counted
+ * the same way as real ones (AUTH-5). Deleted 24 hours after the last failure.
+ */
+export const loginThrottles = mysqlTable(
+  'login_throttles',
+  {
+    key: varchar('key', { length: 64 }).primaryKey(),
+    failures: int('failures', { unsigned: true }).notNull(),
+    lastFailureAt: timestamp('last_failure_at').notNull(),
+    /** No sign-in for this email is tried before then. */
+    blockedUntil: timestamp('blocked_until'),
+  },
+  (table) => [index('login_throttles_last_failure_at_idx').on(table.lastFailureAt)],
+);
+
+/**
+ * Better Auth's short-lived values (SPEC-identity §5). It checks for this table at startup. From T20
+ * it holds the 2FA step between password and code (10 minutes). Expired rows are deleted.
+ */
+export const verifications = mysqlTable(
+  'verifications',
+  {
+    id: id(),
+    identifier: varchar('identifier', { length: 255 }).notNull(),
+    value: text('value').notNull(),
+    expiresAt: timestamp('expires_at').notNull(),
+    createdAt: timestamp('created_at').notNull(),
+    updatedAt: timestamp('updated_at').notNull(),
+  },
+  (table) => [
+    index('verifications_identifier_idx').on(table.identifier),
+    index('verifications_expires_at_idx').on(table.expiresAt),
   ],
 );

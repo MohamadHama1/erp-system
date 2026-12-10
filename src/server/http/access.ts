@@ -1,8 +1,9 @@
 // Deny by default (SPEC-platform §5.2, groundwork for ADM-1).
 // 1. Every route must declare `config.access`, or the app refuses to start.
-// 2. Until identity exists (T19, T23), any route that isn't public answers 401.
-//    identity replaces this check with real session and permission checks.
-import type { FastifyInstance } from 'fastify';
+// 2. Every route that isn't public needs a session, checked by identity's session guard (T19).
+//    Without identity (API tests with no database), they all answer 401.
+// 3. Routes that need a permission answer 403 until the permission matrix exists (T23).
+import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { sendError } from './errors.ts';
 
 /** `'public'`, `'authenticated'`, or a permission such as `'customers:read'` (from identity). */
@@ -46,12 +47,21 @@ export function requireAccessDeclarations(app: FastifyInstance): void {
   });
 }
 
+/**
+ * Checks the session for a request to a non-public route. True lets it through; false means it has
+ * already answered (401).
+ */
+export type Authenticate = (request: FastifyRequest, reply: FastifyReply) => Promise<boolean>;
+
 /** Request check: call after the security headers, so a 401 carries them too. */
-export function registerAccessGuard(app: FastifyInstance): void {
+export function registerAccessGuard(app: FastifyInstance, authenticate?: Authenticate): void {
   app.addHook('onRequest', async (request, reply) => {
     if (request.is404) return; // no route matched: the 404 handler answers
-    if (request.routeOptions.config.access !== 'public') {
-      return sendError(request, reply, 401);
-    }
+    const access = request.routeOptions.config.access;
+    if (access === 'public') return;
+    if (authenticate === undefined) return sendError(request, reply, 401);
+    if (!(await authenticate(request, reply))) return reply;
+    // Deny by default: nothing checks permissions yet, so no permission is granted (T23).
+    if (access !== 'authenticated') return sendError(request, reply, 403);
   });
 }

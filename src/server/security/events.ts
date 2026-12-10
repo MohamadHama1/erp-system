@@ -13,7 +13,14 @@ export type SecurityEvent =
   | 'signup_requested'
   | 'signup_blocked'
   | 'signup_completed'
-  | 'signup_link_invalid';
+  | 'signup_link_invalid'
+  // Sign-in and sessions (SPEC-identity §7, T19)
+  | 'login_succeeded'
+  | 'login_failed'
+  | 'login_throttled'
+  | 'logout'
+  | 'session_refused'
+  | 'workspace_reminder_requested';
 
 export type SecurityOutcome = 'succeeded' | 'blocked' | 'failed';
 

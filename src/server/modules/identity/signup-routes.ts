@@ -1,6 +1,6 @@
 // Sign-up routes (SPEC-identity §6, §13). All public. Each has its own rate limit (RATE-1), and the
 // global CSRF and Origin checks still apply to the write routes (SES-3).
-import type { FastifyInstance, FastifyRequest } from 'fastify';
+import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import {
   signupRequestBody,
@@ -11,10 +11,13 @@ import type { AppConfig } from '../../config/env.ts';
 import type { Database } from '../../db/client.ts';
 import { sendError } from '../../http/errors.ts';
 import type { ZodTypeProvider } from '../../http/validation.ts';
-import type { Mailer, MailMessage } from '../../mail/mailer.ts';
+import type { Mailer } from '../../mail/mailer.ts';
 import { logSecurityEvent, maskEmail } from '../../security/events.ts';
 import { deriveKey } from '../../security/keys.ts';
 import { strictLimit } from '../../security/rate-limit.ts';
+import { authHeaders, inWorkspace, sessionCookieName, type Auth } from './auth.ts';
+import { browserSession } from './browser-session.ts';
+import { createDelivery } from './delivery.ts';
 import { startSignup, verifySignup, workspaceStatus } from './signup.ts';
 import { formTokenAge, issueFormToken } from './tokens.ts';
 
@@ -27,6 +30,7 @@ const minute = 60_000;
 const hour = 60 * minute;
 
 export interface SignupRouteOptions {
+  auth: Auth;
   config: AppConfig;
   db: Database;
   mailer: Mailer;
@@ -36,24 +40,14 @@ export interface SignupRouteOptions {
 }
 
 export function registerSignupRoutes(app: FastifyInstance, options: SignupRouteOptions): void {
-  const { config, db, mailer, now, pending } = options;
+  const { auth, config, db, mailer, now, pending } = options;
+  const cookieName = sessionCookieName(config);
   const routes = app.withTypeProvider<ZodTypeProvider>();
   const formKey = deriveKey(config.cookieSecret, 'signup-form');
   const bucketKey = deriveKey(config.cookieSecret, 'rate-limit-bucket');
 
   /** Sends without waiting, so the response time doesn't depend on the mail server (AUTH-5). */
-  const delivererFor =
-    (request: FastifyRequest) =>
-    (message: MailMessage): void => {
-      const sending: Promise<void> = mailer
-        .send(message)
-        .catch((error: unknown) => {
-          const code = (error as { code?: string }).code ?? 'unknown';
-          request.log.error({ mailError: code, to: maskEmail(message.to) }, 'mail: not sent');
-        })
-        .finally(() => pending.delete(sending));
-      pending.add(sending);
-    };
+  const delivererFor = createDelivery(mailer, pending);
 
   routes.get('/api/signup/form', { config: { access: 'public' } }, (_request, reply) => {
     void reply.header('cache-control', 'no-store');
@@ -119,6 +113,7 @@ export function registerSignupRoutes(app: FastifyInstance, options: SignupRouteO
       schema: { body: signupVerifyBody },
     },
     async (request, reply) => {
+      const browser = await browserSession(auth, db, request, reply, cookieName);
       const result = await verifySignup(db, request.body.token, now());
       if (!result.ok) {
         logSecurityEvent(request, 'signup_link_invalid', 'failed', { reason: result.reason });
@@ -130,6 +125,26 @@ export function registerSignupRoutes(app: FastifyInstance, options: SignupRouteO
         userId: result.userId,
         companyId: result.companyId,
       });
+
+      // The new Owner is signed in (§6): the single-use link proved the email, and the password
+      // was set with the form. If that fails, the company still exists and the login page works.
+      try {
+        const started = await inWorkspace(result.companyId, () =>
+          auth.api.startVerifiedSession({
+            body: { userId: result.userId },
+            headers: authHeaders(request, cookieName),
+            returnHeaders: true,
+          }),
+        );
+        await browser.replaceWith(started.headers);
+        logSecurityEvent(request, 'login_succeeded', 'succeeded', {
+          userId: result.userId,
+          companyId: result.companyId,
+          method: 'signup-link',
+        });
+      } catch (error) {
+        request.log.error({ err: error }, 'could not sign the new Owner in');
+      }
       return reply.code(201).send({ workspace: result.workspace });
     },
   );

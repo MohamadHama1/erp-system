@@ -9,7 +9,7 @@ import type { AppConfig } from './config/env.ts';
 import type { DatabaseHandle } from './db/client.ts';
 import { registerAccessGuard, requireAccessDeclarations } from './http/access.ts';
 import { registerErrorHandling } from './http/errors.ts';
-import { registerIdentity, type IdentityOptions } from './modules/identity/index.ts';
+import { createIdentity, type IdentityOptions } from './modules/identity/index.ts';
 import { listStaticFiles, registerClient } from './http/static.ts';
 import { registerValidation } from './http/validation.ts';
 import { pathOnly, registerRequestLogging } from './logger.ts';
@@ -105,10 +105,13 @@ export async function buildApp(
       staticFiles.has(pathOnly(request.url)),
   });
   await registerCsrf(app, config); // Origin check + CSRF token on write requests
-  registerAccessGuard(app);
+  // Without identity (API tests with no database), every non-public route answers 401.
+  const identity =
+    options.identity === undefined ? undefined : createIdentity(config, options.identity);
+  registerAccessGuard(app, identity?.authenticate);
   registerRequestLogging(app);
 
-  if (options.identity !== undefined) registerIdentity(app, config, options.identity);
+  identity?.register(app);
 
   registerErrorHandling(app, clientDir);
   if (clientDir !== undefined) {

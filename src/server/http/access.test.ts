@@ -1,10 +1,15 @@
 // Deny by default (SPEC-platform §5.2, ADM-1 groundwork): routes must declare access, and
 // anything that isn't public answers 401 until identity exists.
-import type { FastifyInstance } from 'fastify';
+import Fastify, { type FastifyInstance } from 'fastify';
 import { afterEach, describe, expect, it } from 'vitest';
 import { buildApp } from '../app.ts';
 import { loadConfig } from '../config/env.ts';
-import type { RouteAccess } from './access.ts';
+import {
+  registerAccessGuard,
+  requireAccessDeclarations,
+  type Authenticate,
+  type RouteAccess,
+} from './access.ts';
 
 const config = loadConfig({ NODE_ENV: 'test' });
 let app: FastifyInstance | undefined;
@@ -93,5 +98,59 @@ describe('deny by default', () => {
     expect((await app!.inject({ method: 'GET', url: '/api/health' })).statusCode).toBe(200);
     expect((await app!.inject({ method: 'GET', url: '/api/nope' })).statusCode).toBe(404);
     expect((await app!.inject({ method: 'DELETE', url: '/api/nope' })).statusCode).toBe(404);
+  });
+});
+
+describe('with a session check (identity, T19)', () => {
+  async function startWith(authenticate: Authenticate, access: RouteAccess) {
+    const bare = Fastify();
+    requireAccessDeclarations(bare);
+    registerAccessGuard(bare, authenticate);
+    let handlerRan = false;
+    bare.get('/api/test/private', { config: { access } }, () => {
+      handlerRan = true;
+      return { secret: 'data' };
+    });
+    bare.get('/api/test/open', { config: { access: 'public' } }, () => ({ open: true }));
+    await bare.ready();
+    return { bare, ran: () => handlerRan };
+  }
+
+  it('lets an authenticated route through when the check passes', async () => {
+    const { bare, ran } = await startWith(() => Promise.resolve(true), 'authenticated');
+    expect((await bare.inject({ method: 'GET', url: '/api/test/private' })).statusCode).toBe(200);
+    expect(ran()).toBe(true);
+    await bare.close();
+  });
+
+  it('keeps the check’s own answer when it refuses', async () => {
+    const { bare, ran } = await startWith(async (_request, reply) => {
+      await reply.code(401).send({ refused: true });
+      return false;
+    }, 'authenticated');
+    const res = await bare.inject({ method: 'GET', url: '/api/test/private' });
+    expect([res.statusCode, res.json()]).toEqual([401, { refused: true }]);
+    expect(ran()).toBe(false);
+    await bare.close();
+  });
+
+  it('refuses every permission with 403 until the permission matrix exists (T23)', async () => {
+    const { bare, ran } = await startWith(() => Promise.resolve(true), 'customers:read');
+    const res = await bare.inject({ method: 'GET', url: '/api/test/private' });
+    expect(res.statusCode).toBe(403);
+    expect(res.body).not.toContain('data');
+    expect(ran()).toBe(false);
+    await bare.close();
+  });
+
+  it('never runs the check for public routes', async () => {
+    let checked = 0;
+    const { bare } = await startWith(() => {
+      checked += 1;
+      return Promise.resolve(true);
+    }, 'authenticated');
+    expect((await bare.inject({ method: 'GET', url: '/api/test/open' })).statusCode).toBe(200);
+    expect(checked).toBe(0);
+    await bare.close();
   });
 });

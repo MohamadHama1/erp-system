@@ -40,6 +40,47 @@ export async function deleteExpiredCounters(db: Database, now: Date): Promise<vo
   await db.delete(rateLimitCounters).where(lt(rateLimitCounters.expiresAt, now));
 }
 
+/** Counts one hit in `bucket` for the window `current` falls in, and returns the window's count. */
+async function countHit(db: Database, bucket: string, timeWindow: number, current: Date) {
+  const windowStart = new Date(Math.floor(current.getTime() / timeWindow) * timeWindow);
+  const expiresAt = new Date(windowStart.getTime() + timeWindow);
+
+  // One atomic upsert per hit (§7), then read the count back.
+  await db
+    .insert(rateLimitCounters)
+    .values({ bucket, windowStart, hits: 1, expiresAt })
+    .onDuplicateKeyUpdate({ set: { hits: sql`${rateLimitCounters.hits} + 1` } });
+  const [row] = await db
+    .select({ hits: rateLimitCounters.hits })
+    .from(rateLimitCounters)
+    .where(
+      and(eq(rateLimitCounters.bucket, bucket), eq(rateLimitCounters.windowStart, windowStart)),
+    );
+  return { current: row?.hits ?? 1, ttl: Math.max(0, expiresAt.getTime() - current.getTime()) };
+}
+
+/**
+ * A limit on something other than the client's IP, such as an email address (RATE-1: "3 per hour
+ * per email"). The value is only stored as a keyed hash. Over the limit, it gives the wait in ms.
+ */
+export async function overLimitFor(
+  db: Database,
+  { scope, value, max, timeWindow, hashKey }: PerValueLimit,
+  now: Date,
+): Promise<number | undefined> {
+  const bucket = `${scope}:${keyedHash(hashKey, value)}`;
+  const { current, ttl } = await countHit(db, bucket, timeWindow, now);
+  return current > max ? ttl : undefined;
+}
+
+export interface PerValueLimit {
+  scope: string;
+  value: string;
+  max: number;
+  timeWindow: number;
+  hashKey: Buffer;
+}
+
 /** A store class for @fastify/rate-limit, backed by the database. */
 export function databaseStore(
   db: Database,
@@ -49,25 +90,10 @@ export function databaseStore(
 
   async function increment(bucket: string, timeWindow: number) {
     const current = now();
-    const windowStart = new Date(Math.floor(current.getTime() / timeWindow) * timeWindow);
-    const expiresAt = new Date(windowStart.getTime() + timeWindow);
-
-    // One atomic upsert per hit (§7), then read the count back.
-    await db
-      .insert(rateLimitCounters)
-      .values({ bucket, windowStart, hits: 1, expiresAt })
-      .onDuplicateKeyUpdate({ set: { hits: sql`${rateLimitCounters.hits} + 1` } });
-    const [row] = await db
-      .select({ hits: rateLimitCounters.hits })
-      .from(rateLimitCounters)
-      .where(
-        and(eq(rateLimitCounters.bucket, bucket), eq(rateLimitCounters.windowStart, windowStart)),
-      );
-
+    const result = await countHit(db, bucket, timeWindow, current);
     counted += 1;
     if (counted % 100 === 0) await deleteExpiredCounters(db, current);
-
-    return { current: row?.hits ?? 1, ttl: Math.max(0, expiresAt.getTime() - current.getTime()) };
+    return result;
   }
 
   return class DatabaseRateLimitStore implements FastifyRateLimitStore {

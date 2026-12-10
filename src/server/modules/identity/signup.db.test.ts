@@ -9,7 +9,14 @@ import { testAppLogin, testMigrateLogin, truncateAllTables } from '../../../../t
 import { buildApp } from '../../app.ts';
 import { loadConfig } from '../../config/env.ts';
 import { createDatabase, type DatabaseHandle } from '../../db/client.ts';
-import { accounts, companies, memberships, signupRequests, users } from '../../db/schema/index.ts';
+import {
+  accounts,
+  companies,
+  memberships,
+  sessions,
+  signupRequests,
+  users,
+} from '../../db/schema/index.ts';
 import { loggerOptions } from '../../logger.ts';
 import { memoryMailer } from '../../mail/mailer.ts';
 import { hashLinkToken } from './tokens.ts';
@@ -19,7 +26,8 @@ const mailer = memoryMailer();
 const logLines: string[] = [];
 let handle: DatabaseHandle;
 let app: FastifyInstance;
-let clock = Date.UTC(2026, 10, 29, 9, 0, 0);
+// Reset to the real time before each test: Better Auth checks a session's expiry against it.
+let clock = Date.now();
 let nextIp = 1;
 
 const strongPassword = 'violet-harbour-lantern-92';
@@ -40,6 +48,7 @@ beforeAll(async () => {
 });
 
 beforeEach(async () => {
+  clock = Date.now();
   await truncateAllTables(testMigrateLogin());
   mailer.sent.length = 0;
   logLines.length = 0;
@@ -96,14 +105,26 @@ async function signUp(
   });
 }
 
-async function verify(token: string, ip = freshIp()): Promise<LightMyRequestResponse> {
+async function verify(
+  token: string,
+  ip = freshIp(),
+  cookie?: string,
+): Promise<LightMyRequestResponse> {
+  const headers = await csrfHeaders(app, config.appOrigin, ip);
   return app.inject({
     method: 'POST',
     url: '/api/signup/verify',
     remoteAddress: ip,
-    headers: await csrfHeaders(app, config.appOrigin),
+    headers:
+      cookie === undefined ? headers : { ...headers, cookie: `${headers.cookie}; ${cookie}` },
     payload: { token },
   });
+}
+
+/** The `name=value` part of the session cookie a response set, if any. */
+function sessionCookieFrom(res: LightMyRequestResponse): string | undefined {
+  const all = [res.headers['set-cookie'] ?? []].flat();
+  return all.find((line) => line.startsWith('erp_session='))?.split(';')[0];
 }
 
 /** The token from the newest verification email: it's after the # in the link. */
@@ -400,6 +421,79 @@ describe('POST /api/signup/verify', () => {
       .from(signupRequests)
       .where(eq(signupRequests.slug, 'late-one'));
     expect(left).toHaveLength(0); // used up even though it was refused
+  });
+});
+
+describe('the new Owner is signed in by the link (§6, T19)', () => {
+  it('sets the session cookie, and the session is the Owner in the new workspace', async () => {
+    await signUp();
+    const res = await verify(tokenFromLastEmail());
+    expect(res.statusCode).toBe(201);
+    const setCookie = [res.headers['set-cookie'] ?? []]
+      .flat()
+      .find((line) => line.startsWith('erp_session='));
+    expect(setCookie).toMatch(
+      /^erp_session=[^;]+; Max-Age=43200; Path=\/; HttpOnly; SameSite=Strict$/,
+    );
+
+    const me = await app.inject({
+      method: 'GET',
+      url: '/api/c/nordvik-lund/session',
+      remoteAddress: freshIp(),
+      headers: { cookie: sessionCookieFrom(res) ?? '' },
+    });
+    expect(me.statusCode).toBe(200);
+    expect(me.json()).toMatchObject({
+      user: { name: 'Anna Berg', email: 'anna.berg@example.com' },
+      role: 'owner',
+      workspace: { slug: 'nordvik-lund', name: 'Nordvik Lund AB', country: 'SE' },
+    });
+    const [session] = await handle.db.select().from(sessions);
+    const [company] = await handle.db.select().from(companies);
+    expect(session?.companyId).toBe(company?.id);
+    expect(logLines.join('')).toContain('"method":"signup-link"');
+  });
+
+  it('ends the session the browser already had (one workspace per browser)', async () => {
+    await signUp({ email: 'first@example.com', workspace: 'first-company' });
+    const first = await verify(tokenFromLastEmail());
+    const earlier = sessionCookieFrom(first);
+    await signUp({ email: 'second@example.com', workspace: 'second-company' });
+    const second = await verify(tokenFromLastEmail(), freshIp(), earlier);
+    expect(second.statusCode).toBe(201);
+    expect(await handle.db.select().from(sessions)).toHaveLength(1);
+
+    const stale = await app.inject({
+      method: 'GET',
+      url: '/api/c/first-company/session',
+      remoteAddress: freshIp(),
+      headers: { cookie: earlier ?? '' },
+    });
+    expect(stale.statusCode).toBe(401);
+  });
+
+  it('starts no session for a refused link', async () => {
+    await signUp();
+    const token = tokenFromLastEmail();
+    await verify(token);
+    await handle.db.delete(sessions);
+    const again = await verify(token);
+    expect(again.statusCode).toBe(410);
+    expect(sessionCookieFrom(again)).toBeUndefined();
+    expect(await handle.db.select().from(sessions)).toHaveLength(0);
+  });
+
+  it("can't be reached over HTTP: Better Auth's handler is never mounted", async () => {
+    for (const url of ['/api/auth/erp/verified-session', '/erp/verified-session']) {
+      const res = await app.inject({
+        method: 'POST',
+        url,
+        remoteAddress: freshIp(),
+        headers: await csrfHeaders(app, config.appOrigin, freshIp()),
+        payload: { userId: '00000000-0000-4000-8000-000000000001' },
+      });
+      expect(res.statusCode).toBe(404);
+    }
   });
 });
 
