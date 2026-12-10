@@ -67,7 +67,8 @@
     "notFound": {
       "title": "Sidan hittades inte",
       "body": "Adressen kan vara felstavad, eller så har sidan flyttats.",
-      "back": "Gå till översikten"
+      "back": "Gå till översikten",
+      "toSignIn": "Gå till inloggningen"
     },
     "header": {
       "appearance": "Utseende",
@@ -76,7 +77,7 @@
       "language": "Språk",
       "notifications": "Aviseringar",
       "account": "Konto",
-      "comingLater": "Tillgängligt när inloggningen är byggd"
+      "comingLater": "Kommer senare"
     },
     "designs": {
       "soft": "Mjuk",
@@ -150,7 +151,7 @@
       "working": "Skapar ditt företag…",
       "readyTitle": "Ditt företag är klart",
       "readyBody": "{{workspace}} har skapats. Adressen är {{url}}.",
-      "readyNext": "Nästa steg är inloggning och tvåstegsverifiering.",
+      "open": "Öppna din arbetsyta",
       "invalidTitle": "Länken fungerar inte",
       "invalidBody": "Den har gått ut eller har redan använts. Börja om för att få en ny länk.",
       "takenTitle": "Arbetsytans adress togs",
@@ -159,6 +160,64 @@
       "failedBody": "Något gick fel. Försök igen om en stund.",
       "startAgain": "Börja om",
       "retry": "Försök igen"
+    },
+    "login": {
+      "workspaceTitle": "Logga in",
+      "workspaceIntro": "Ange ditt företags arbetsyteadress.",
+      "workspace": "Arbetsytans adress",
+      "workspaceRequired": "Ange arbetsytans adress.",
+      "workspaceNotFound": "Ingen arbetsyta har den här adressen. Kontrollera stavningen, eller hitta din arbetsyta via e-post.",
+      "continue": "Fortsätt",
+      "checking": "Kontrollerar…",
+      "forgotWorkspace": "Glömt arbetsytans adress?",
+      "newCompany": "Ny här?",
+      "createCompany": "Skapa ett företag",
+      "rateLimited": "För många försök från det här nätverket. Försök igen om en minut.",
+      "failed": "Något gick fel. Försök igen.",
+      "signInTitle": "Logga in på {{company}}",
+      "signInIntro": "Använd din egen e-postadress och ditt eget lösenord.",
+      "email": "E-postadress",
+      "password": "Lösenord",
+      "submit": "Logga in",
+      "submitting": "Loggar in…",
+      "retryIn": "Försök igen om {{time}}",
+      "invalidCredentials": "E-postadressen eller lösenordet är fel. Kontrollera båda och försök igen.",
+      "throttled": "För många inloggningsförsök. Du kan försöka igen när nedräkningen är slut.",
+      "notice": {
+        "ended": "Din session har avslutats. Logga in igen för att fortsätta.",
+        "signedOut": "Du har loggat ut."
+      },
+      "notYourWorkspace": "Inte din arbetsyta?",
+      "otherWorkspace": "Ange en annan adress",
+      "missingTitle": "Ingen arbetsyta på den här adressen",
+      "missingBody": "Kontrollera adressen, eller hitta din arbetsyta via e-post."
+    },
+    "reminder": {
+      "title": "Hitta din arbetsyta",
+      "intro": "Ange din e-postadress. Vi skickar en länk till varje arbetsyta du tillhör.",
+      "email": "Din e-postadress",
+      "submit": "Skicka mina arbetsytor",
+      "submitting": "Skickar…",
+      "sentTitle": "Kolla din e-post",
+      "sentBody": "Om {{email}} tillhör en arbetsyta har vi skickat länkarna dit. Det kan ta en minut innan de kommer fram.",
+      "back": "Tillbaka till inloggningen",
+      "rateLimited": "För många förfrågningar. Försök igen senare.",
+      "failed": "Något gick fel. Försök igen."
+    },
+    "session": {
+      "failedTitle": "Servern svarar inte",
+      "failedBody": "Kontrollera din anslutning och försök sedan igen.",
+      "retry": "Försök igen"
+    },
+    "account": {
+      "roleIn": "{{role}} på {{company}}",
+      "roles": {
+        "owner": "Ägare",
+        "manager": "Chef",
+        "employee": "Anställd"
+      },
+      "signOut": "Logga ut",
+      "signOutFailed": "Du är fortfarande inloggad: servern svarade inte. Försök logga ut igen innan du lämnar datorn."
     }
   }
 }

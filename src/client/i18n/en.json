@@ -67,7 +67,8 @@
     "notFound": {
       "title": "Page not found",
       "body": "The address may be mistyped, or the page has moved.",
-      "back": "Go to the dashboard"
+      "back": "Go to the dashboard",
+      "toSignIn": "Go to sign-in"
     },
     "header": {
       "appearance": "Appearance",
@@ -76,7 +77,7 @@
       "language": "Language",
       "notifications": "Notifications",
       "account": "Account",
-      "comingLater": "Available once sign-in is built"
+      "comingLater": "Coming later"
     },
     "designs": {
       "soft": "Soft",
@@ -150,7 +151,7 @@
       "working": "Creating your company…",
       "readyTitle": "Your company is ready",
       "readyBody": "{{workspace}} has been created. Its address is {{url}}.",
-      "readyNext": "Signing in and setting up two-factor authentication come next.",
+      "open": "Open your workspace",
       "invalidTitle": "This link doesn't work",
       "invalidBody": "It has expired or was already used. Start again to get a new link.",
       "takenTitle": "That workspace address was taken",
@@ -159,6 +160,64 @@
       "failedBody": "Something went wrong. Try again in a moment.",
       "startAgain": "Start again",
       "retry": "Try again"
+    },
+    "login": {
+      "workspaceTitle": "Sign in",
+      "workspaceIntro": "Enter your company's workspace address.",
+      "workspace": "Workspace address",
+      "workspaceRequired": "Enter your workspace address.",
+      "workspaceNotFound": "No workspace has this address. Check the spelling, or find your workspace by email.",
+      "continue": "Continue",
+      "checking": "Checking…",
+      "forgotWorkspace": "Forgot your workspace address?",
+      "newCompany": "New here?",
+      "createCompany": "Create a company",
+      "rateLimited": "Too many attempts from this network. Try again in a minute.",
+      "failed": "Something went wrong. Try again.",
+      "signInTitle": "Sign in to {{company}}",
+      "signInIntro": "Use your own email and password.",
+      "email": "Email",
+      "password": "Password",
+      "submit": "Sign in",
+      "submitting": "Signing in…",
+      "retryIn": "Try again in {{time}}",
+      "invalidCredentials": "The email or password is wrong. Check both and try again.",
+      "throttled": "Too many sign-in attempts. You can try again when the countdown ends.",
+      "notice": {
+        "ended": "Your session ended. Sign in again to continue.",
+        "signedOut": "You've signed out."
+      },
+      "notYourWorkspace": "Not your workspace?",
+      "otherWorkspace": "Enter another address",
+      "missingTitle": "No workspace at this address",
+      "missingBody": "Check the address, or find your workspace by email."
+    },
+    "reminder": {
+      "title": "Find your workspace",
+      "intro": "Enter your email address. We'll send you a link to every workspace you belong to.",
+      "email": "Your email",
+      "submit": "Email me my workspaces",
+      "submitting": "Sending…",
+      "sentTitle": "Check your email",
+      "sentBody": "If {{email}} belongs to a workspace, we've sent the links there. It can take a minute to arrive.",
+      "back": "Back to sign-in",
+      "rateLimited": "Too many requests. Try again later.",
+      "failed": "Something went wrong. Try again."
+    },
+    "session": {
+      "failedTitle": "Can't reach the server",
+      "failedBody": "Check your connection, then try again.",
+      "retry": "Try again"
+    },
+    "account": {
+      "roleIn": "{{role}} at {{company}}",
+      "roles": {
+        "owner": "Owner",
+        "manager": "Manager",
+        "employee": "Employee"
+      },
+      "signOut": "Sign out",
+      "signOutFailed": "You're still signed in: the server didn't answer. Try signing out again before you leave this computer."
     }
   }
 }

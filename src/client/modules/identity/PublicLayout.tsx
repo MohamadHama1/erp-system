@@ -1,5 +1,5 @@
-// The frame for pages outside a workspace: the brand, appearance and language, and the page.
-// Sign-up uses it now; sign-in (T19) and the website (T24a) join it later.
+// The frame for pages outside the app: the brand, appearance and language, and the page. Sign-up
+// and sign-in use it; the website (T24a) joins it later.
 import { Suspense } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, Outlet } from 'react-router';

@@ -67,7 +67,8 @@
     "notFound": {
       "title": "Seite nicht gefunden",
       "body": "Die Adresse ist möglicherweise falsch geschrieben, oder die Seite wurde verschoben.",
-      "back": "Zur Übersicht"
+      "back": "Zur Übersicht",
+      "toSignIn": "Zur Anmeldung"
     },
     "header": {
       "appearance": "Darstellung",
@@ -76,7 +77,7 @@
       "language": "Sprache",
       "notifications": "Benachrichtigungen",
       "account": "Konto",
-      "comingLater": "Verfügbar, sobald die Anmeldung gebaut ist"
+      "comingLater": "Folgt später"
     },
     "designs": {
       "soft": "Sanft",
@@ -150,7 +151,7 @@
       "working": "Ihr Unternehmen wird erstellt…",
       "readyTitle": "Ihr Unternehmen ist bereit",
       "readyBody": "{{workspace}} wurde erstellt. Die Adresse lautet {{url}}.",
-      "readyNext": "Als Nächstes folgen die Anmeldung und die Einrichtung der Zwei-Faktor-Authentifizierung.",
+      "open": "Arbeitsbereich öffnen",
       "invalidTitle": "Dieser Link funktioniert nicht",
       "invalidBody": "Er ist abgelaufen oder wurde bereits verwendet. Fangen Sie neu an, um einen neuen Link zu erhalten.",
       "takenTitle": "Die Adresse wurde vergeben",
@@ -159,6 +160,64 @@
       "failedBody": "Etwas ist schiefgelaufen. Versuchen Sie es gleich noch einmal.",
       "startAgain": "Neu anfangen",
       "retry": "Erneut versuchen"
+    },
+    "login": {
+      "workspaceTitle": "Anmelden",
+      "workspaceIntro": "Geben Sie die Adresse des Arbeitsbereichs Ihres Unternehmens ein.",
+      "workspace": "Adresse des Arbeitsbereichs",
+      "workspaceRequired": "Geben Sie die Adresse Ihres Arbeitsbereichs ein.",
+      "workspaceNotFound": "Kein Arbeitsbereich hat diese Adresse. Prüfen Sie die Schreibweise, oder finden Sie Ihren Arbeitsbereich per E-Mail.",
+      "continue": "Weiter",
+      "checking": "Wird geprüft…",
+      "forgotWorkspace": "Adresse des Arbeitsbereichs vergessen?",
+      "newCompany": "Neu hier?",
+      "createCompany": "Unternehmen erstellen",
+      "rateLimited": "Zu viele Versuche aus diesem Netzwerk. Versuchen Sie es in einer Minute erneut.",
+      "failed": "Etwas ist schiefgelaufen. Versuchen Sie es erneut.",
+      "signInTitle": "Bei {{company}} anmelden",
+      "signInIntro": "Verwenden Sie Ihre eigene E-Mail-Adresse und Ihr eigenes Passwort.",
+      "email": "E-Mail-Adresse",
+      "password": "Passwort",
+      "submit": "Anmelden",
+      "submitting": "Anmeldung läuft…",
+      "retryIn": "Erneut versuchen in {{time}}",
+      "invalidCredentials": "E-Mail-Adresse oder Passwort ist falsch. Prüfen Sie beides und versuchen Sie es erneut.",
+      "throttled": "Zu viele Anmeldeversuche. Sie können es erneut versuchen, sobald der Countdown abgelaufen ist.",
+      "notice": {
+        "ended": "Ihre Sitzung ist abgelaufen. Melden Sie sich erneut an, um fortzufahren.",
+        "signedOut": "Sie haben sich abgemeldet."
+      },
+      "notYourWorkspace": "Nicht Ihr Arbeitsbereich?",
+      "otherWorkspace": "Andere Adresse eingeben",
+      "missingTitle": "Kein Arbeitsbereich unter dieser Adresse",
+      "missingBody": "Prüfen Sie die Adresse, oder finden Sie Ihren Arbeitsbereich per E-Mail."
+    },
+    "reminder": {
+      "title": "Arbeitsbereich finden",
+      "intro": "Geben Sie Ihre E-Mail-Adresse ein. Wir senden Ihnen einen Link zu jedem Arbeitsbereich, dem Sie angehören.",
+      "email": "Ihre E-Mail-Adresse",
+      "submit": "Meine Arbeitsbereiche senden",
+      "submitting": "Wird gesendet…",
+      "sentTitle": "Prüfen Sie Ihre E-Mails",
+      "sentBody": "Wenn {{email}} zu einem Arbeitsbereich gehört, haben wir die Links dorthin gesendet. Es kann eine Minute dauern, bis sie ankommen.",
+      "back": "Zurück zur Anmeldung",
+      "rateLimited": "Zu viele Anfragen. Versuchen Sie es später erneut.",
+      "failed": "Etwas ist schiefgelaufen. Versuchen Sie es erneut."
+    },
+    "session": {
+      "failedTitle": "Der Server ist nicht erreichbar",
+      "failedBody": "Prüfen Sie Ihre Verbindung und versuchen Sie es dann erneut.",
+      "retry": "Erneut versuchen"
+    },
+    "account": {
+      "roleIn": "{{role}} bei {{company}}",
+      "roles": {
+        "owner": "Inhaber",
+        "manager": "Manager",
+        "employee": "Mitarbeiter"
+      },
+      "signOut": "Abmelden",
+      "signOutFailed": "Sie sind noch angemeldet: Der Server hat nicht geantwortet. Melden Sie sich erneut ab, bevor Sie diesen Computer verlassen."
     }
   }
 }

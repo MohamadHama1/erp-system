@@ -1,6 +1,7 @@
 // Navigation for the desktop sidebar (or Workspace's icon rail) and the phone drawer.
 import { useTranslation } from 'react-i18next';
-import { NavLink } from 'react-router';
+import { NavLink, useParams } from 'react-router';
+import { workspaceHref } from '../../modules/identity/paths.ts';
 import { BrandMark } from './BrandMark.tsx';
 import { navItems } from './nav.ts';
 
@@ -14,6 +15,7 @@ export function Sidebar({
   onNavigate?: () => void;
 }) {
   const { t } = useTranslation();
+  const { workspace = '' } = useParams();
 
   return (
     <div className="sidebar" data-variant={variant}>
@@ -35,7 +37,7 @@ export function Sidebar({
                   return (
                     <li key={item.key}>
                       <NavLink
-                        to={item.path}
+                        to={workspaceHref(workspace, item.path)}
                         end={item.path === '/'}
                         className="nav-link"
                         data-label={label}

@@ -234,7 +234,8 @@ export default function SignupPage() {
           </label>
           <div className="input-group" dir="ltr">
             <span className="input-prefix" aria-hidden="true">
-              {`${window.location.host}/c/`}
+              <span className="input-prefix-host">{window.location.host}</span>
+              {'/c/'}
             </span>
             <input
               {...fieldProps('workspace')}
