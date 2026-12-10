@@ -1,8 +1,9 @@
-// Routes (T10, T19). Outside a workspace: sign-in step 1, the workspace reminder and sign-up. Inside
-// one, under /c/<workspace>/: its login page, and the app behind the session gate, one route group
-// per page, each owned by the module noted in nav.ts. Pages are lazy-loaded, so the first load only
-// includes the frame (SPEC-platform §8.1, SPEC-identity §7).
-import { lazy } from 'react';
+// Routes (T10, T19, T20). Outside a workspace: sign-in step 1, the workspace reminder and sign-up.
+// Inside one, under /c/<workspace>/: its login page, the 2FA pages (behind the session gate but
+// outside the shell), and the app behind the session gate, one route group per page, each owned by
+// the module noted in nav.ts. Pages are lazy-loaded, so the first load only includes the frame
+// (SPEC-platform §8.1, SPEC-identity §7–8).
+import { lazy, type ReactNode } from 'react';
 import { Navigate, Route, Routes, useParams } from 'react-router';
 import { AppShell } from './components/layout/AppShell.tsx';
 import { navItems } from './components/layout/nav.ts';
@@ -16,6 +17,8 @@ const SignupVerifyPage = lazy(() => import('./modules/identity/SignupVerifyPage.
 const WorkspaceStepPage = lazy(() => import('./modules/identity/WorkspaceStepPage.tsx'));
 const WorkspaceReminderPage = lazy(() => import('./modules/identity/WorkspaceReminderPage.tsx'));
 const SignInPage = lazy(() => import('./modules/identity/SignInPage.tsx'));
+const TwoFactorSetupPage = lazy(() => import('./modules/identity/TwoFactorSetupPage.tsx'));
+const TwoFactorSettingsPage = lazy(() => import('./modules/identity/TwoFactorSettingsPage.tsx'));
 
 /** A fresh gate for each workspace, so nothing of one workspace's session carries into another. */
 function WorkspaceApp() {
@@ -23,6 +26,16 @@ function WorkspaceApp() {
   return (
     <WorkspaceGate key={workspace}>
       <AppShell />
+    </WorkspaceGate>
+  );
+}
+
+/** The 2FA pages: signed in, in the frame of the sign-in pages rather than the app shell. */
+function SecurityPage({ setup, children }: { setup: boolean; children: ReactNode }) {
+  const { workspace } = useParams();
+  return (
+    <WorkspaceGate key={workspace} twoFactorSetup={setup}>
+      <PublicLayout>{children}</PublicLayout>
     </WorkspaceGate>
   );
 }
@@ -40,6 +53,22 @@ export function App() {
         <Route path="signup/verify" element={<SignupVerifyPage />} />
         <Route path="*" element={<NotFoundPage />} />
       </Route>
+      <Route
+        path="c/:workspace/two-factor/setup"
+        element={
+          <SecurityPage setup>
+            <TwoFactorSetupPage />
+          </SecurityPage>
+        }
+      />
+      <Route
+        path="c/:workspace/account/two-factor"
+        element={
+          <SecurityPage setup={false}>
+            <TwoFactorSettingsPage />
+          </SecurityPage>
+        }
+      />
       <Route path="c/:workspace" element={<WorkspaceApp />}>
         {navItems.map((item) =>
           item.path === '/' ? (

@@ -838,3 +838,16 @@
   --status-open: #8ed3fa;
   --status-open-soft: #0f2d42;
 }
+
+/* ===== Shared by every design, light and dark ===== */
+/* The 2FA setup QR code (T20): always near-black on white, because not every authenticator app reads
+   a light-on-dark code. Not a brand colour, so no design or dark mode overrides it. */
+:root:not([data-design]),
+:root[data-design='soft'],
+:root[data-design='classic'],
+:root[data-design='violet'],
+:root[data-design='workspace'],
+:root[data-design='sky'] {
+  --qr-ink: #16171b;
+  --qr-plate: #ffffff;
+}

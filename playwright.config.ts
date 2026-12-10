@@ -16,8 +16,9 @@ const testDatabase = {
   DB_NAME: process.env.DB_TEST_NAME ?? '',
   DB_USER: process.env.DB_USER ?? '',
   DB_PASSWORD: process.env.DB_PASSWORD ?? '',
-  // A fresh secret per run is fine: nothing signed outlives the run.
-  COOKIE_SECRET: randomBytes(32).toString('base64url'),
+  // A fresh secret per run is fine: nothing signed outlives the run. It's kept in the environment
+  // so the global setup, which encrypts the test 2FA keys with it, gets the same one.
+  COOKIE_SECRET: (process.env.E2E_COOKIE_SECRET ??= randomBytes(32).toString('base64url')),
 };
 
 export default defineConfig({

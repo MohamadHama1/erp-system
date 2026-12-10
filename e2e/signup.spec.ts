@@ -1,5 +1,5 @@
 // Company sign-up in a real browser (SPEC-identity §6, T18): the form, the email, the link, the
-// company being created, and the new Owner signed in to it (T19). The failure paths (reused links, bots, AUTH-5) are API-tested in
+// company being created, and the new Owner signed in to it (T19), where 2FA setup comes first (T20). The failure paths (reused links, bots, AUTH-5) are API-tested in
 // src/server/modules/identity/signup.db.test.ts.
 import { randomBytes } from 'node:crypto';
 import { expect, test, withPreferences } from './fixtures.ts';
@@ -50,12 +50,15 @@ test.describe('company sign-up', () => {
     // The token never stays in the address bar or the history.
     expect(page.url()).toBe('http://127.0.0.1:3100/signup/verify');
 
-    // The link signed the new Owner in.
-    await page.getByRole('link', { name: 'Open your workspace' }).click();
-    await expect(page).toHaveURL(`/c/${workspace}`);
-    await expect(page.getByRole('heading', { level: 1, name: 'Dashboard' })).toBeVisible();
-    await page.getByRole('button', { name: 'Account' }).click();
-    await expect(page.getByRole('menu').getByText('Owner at Nordvik Lund AB')).toBeVisible();
+    // The link signed the new Owner in, and two-step sign-in comes before anything else (T20).
+    await page.getByRole('link', { name: 'Set up two-step sign-in' }).click();
+    await expect(page).toHaveURL(`/c/${workspace}/two-factor/setup`);
+    await expect(
+      page.getByRole('heading', { level: 1, name: 'Set up two-step sign-in' }),
+    ).toBeVisible();
+    await expect(page.getByText('To keep Nordvik Lund AB safe', { exact: false })).toBeVisible();
+    await page.goto(`/c/${workspace}`);
+    await expect(page).toHaveURL(`/c/${workspace}/two-factor/setup`);
   });
 
   test('in Arabic on a phone, the form mirrors and the address stays left to right', async ({

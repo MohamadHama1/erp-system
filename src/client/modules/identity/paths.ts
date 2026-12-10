@@ -1,5 +1,5 @@
-// Addresses inside a workspace (SPEC-identity §7): the app lives under /c/<workspace>/, and each
-// workspace has its own login page at /c/<workspace>/login.
+// Addresses inside a workspace (SPEC-identity §7–8): the app lives under /c/<workspace>/, and each
+// workspace has its own login page at /c/<workspace>/login and its 2FA pages outside the app.
 
 /** The workspace's dashboard: `/c/nordvik-lund`. */
 export function workspaceHome(workspace: string): string {
@@ -15,6 +15,16 @@ export function loginHref(workspace: string): string {
   return `${workspaceHome(workspace)}/login`;
 }
 
+/** Setting up 2FA, which comes before anything else in the app (T20). */
+export function twoFactorSetupHref(workspace: string): string {
+  return `${workspaceHome(workspace)}/two-factor/setup`;
+}
+
+/** "Two-step sign-in" in the account menu: new backup codes (T20). */
+export function twoFactorSettingsHref(workspace: string): string {
+  return `${workspaceHome(workspace)}/account/two-factor`;
+}
+
 /** The page inside the workspace: `/c/nordvik-lund/customers/42` → `/customers/42`. */
 export function pathInWorkspace(pathname: string): string {
   const match = /^\/c\/[^/]+(\/.*)?$/.exec(pathname);
@@ -24,15 +34,16 @@ export function pathInWorkspace(pathname: string): string {
 
 /**
  * Where to go after signing in: back to the page the session ended on, but only a page of this
- * workspace's app, and never the login page itself.
+ * workspace's app, and never the login page or 2FA setup.
  */
 export function returnPath(workspace: string, from: unknown): string {
   const home = workspaceHome(workspace);
   if (typeof from !== 'string') return home;
   const inApp = from === home || from.startsWith(`${home}/`);
-  const login = loginHref(workspace);
-  const isLogin = from === login || from.startsWith(`${login}/`);
-  return inApp && !isLogin ? from : home;
+  const under = (path: string) => from === path || from.startsWith(`${path}/`);
+  return inApp && !under(loginHref(workspace)) && !under(twoFactorSetupHref(workspace))
+    ? from
+    : home;
 }
 
 /**

@@ -1,7 +1,8 @@
-// The account menu in the top bar (SPEC-identity §7, T19): who is signed in, to which workspace and
-// with which role, and Sign out.
-import { CircleUser, LogOut } from 'lucide-react';
+// The account menu in the top bar (SPEC-identity §7–8, T19, T20): who is signed in, to which
+// workspace and with which role, "Two-step sign-in", and Sign out.
+import { CircleUser, LogOut, ShieldCheck } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { useNavigate } from 'react-router';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -11,11 +12,13 @@ import {
   DropdownMenuTrigger,
 } from '../../components/ui/dropdown-menu.tsx';
 import { IconButton } from '../../components/ui/icon-button.tsx';
+import { twoFactorSettingsHref } from './paths.ts';
 import { useSession } from './session.tsx';
 
 export function AccountMenu() {
   const { t } = useTranslation();
   const { session, signOut } = useSession();
+  const navigate = useNavigate();
 
   return (
     <DropdownMenu>
@@ -38,6 +41,12 @@ export function AccountMenu() {
           </span>
         </DropdownMenuLabel>
         <DropdownMenuSeparator />
+        <DropdownMenuItem
+          onSelect={() => void navigate(twoFactorSettingsHref(session.workspace.slug))}
+        >
+          <ShieldCheck className="menu-item-icon" aria-hidden="true" />
+          {t('identity.account.twoFactor')}
+        </DropdownMenuItem>
         <DropdownMenuItem onSelect={() => void signOut()}>
           <LogOut className="menu-item-icon menu-item-icon-directional" aria-hidden="true" />
           {t('identity.account.signOut')}

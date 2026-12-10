@@ -1,12 +1,12 @@
 // Following the email link (SPEC-identity §6, T18). The token is in the #fragment, which is never
 // sent to the server or a Referer; it's removed from the address bar at once and posted instead.
-// The server signs the new Owner in (T19); 2FA setup follows here with T20.
+// The server signs the new Owner in (T19), and 2FA setup comes next (T20).
 import { useEffect, useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import { ApiError, api } from '../../lib/api.ts';
 import { browserStorage } from '../../lib/PreferencesProvider.tsx';
-import { workspaceHome } from './paths.ts';
+import { twoFactorSetupHref } from './paths.ts';
 import { markSignedIn } from './session-marker.ts';
 
 type State =
@@ -83,8 +83,8 @@ export default function SignupVerifyPage() {
               url: `${window.location.host}/c/${state.workspace}`,
             })}
           </p>
-          <Link to={workspaceHome(state.workspace)} className="button-primary">
-            {t('identity.verify.open')}
+          <Link to={twoFactorSetupHref(state.workspace)} className="button-primary">
+            {t('identity.verify.setUpTwoFactor')}
           </Link>
         </>
       );

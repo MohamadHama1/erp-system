@@ -3,6 +3,8 @@ import {
   loginHref,
   pathInWorkspace,
   returnPath,
+  twoFactorSettingsHref,
+  twoFactorSetupHref,
   workspaceFromInput,
   workspaceHome,
   workspaceHref,
@@ -15,6 +17,15 @@ describe('workspace addresses', () => {
     expect(workspaceHref('nordvik-lund', '/')).toBe('/c/nordvik-lund');
     expect(workspaceHref('nordvik-lund', '/customers')).toBe('/c/nordvik-lund/customers');
     expect(loginHref('nordvik-lund')).toBe('/c/nordvik-lund/login');
+    expect(twoFactorSetupHref('nordvik-lund')).toBe('/c/nordvik-lund/two-factor/setup');
+    expect(twoFactorSettingsHref('nordvik-lund')).toBe('/c/nordvik-lund/account/two-factor');
+  });
+
+  it('never returns to 2FA setup after signing in', () => {
+    expect(returnPath('nordvik-lund', '/c/nordvik-lund/two-factor/setup')).toBe('/c/nordvik-lund');
+    expect(returnPath('nordvik-lund', '/c/nordvik-lund/account/two-factor')).toBe(
+      '/c/nordvik-lund/account/two-factor',
+    );
   });
 
   it('finds the page inside the workspace', () => {

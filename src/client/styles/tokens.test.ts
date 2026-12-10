@@ -123,6 +123,8 @@ const pairs: [foreground: string, background: string, minimum: number][] = [
   ['input', 'card', graphic],
   ['input', 'background', graphic],
   ['brand-mark-foreground', 'brand-mark', graphic],
+  // The 2FA QR code: far above the minimum, since a camera reads it, not a person.
+  ['qr-ink', 'qr-plate', 15],
   ...['chart-1', 'chart-2', 'chart-3', 'chart-4', 'chart-5'].map(
     (chart): [string, string, number] => [chart, 'card', graphic],
   ),

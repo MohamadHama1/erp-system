@@ -151,7 +151,6 @@
       "working": "Ihr Unternehmen wird erstellt…",
       "readyTitle": "Ihr Unternehmen ist bereit",
       "readyBody": "{{workspace}} wurde erstellt. Die Adresse lautet {{url}}.",
-      "open": "Arbeitsbereich öffnen",
       "invalidTitle": "Dieser Link funktioniert nicht",
       "invalidBody": "Er ist abgelaufen oder wurde bereits verwendet. Fangen Sie neu an, um einen neuen Link zu erhalten.",
       "takenTitle": "Die Adresse wurde vergeben",
@@ -159,7 +158,8 @@
       "missingBody": "Hier gibt es keinen Link zu bestätigen. Öffnen Sie den Link aus Ihrer E-Mail.",
       "failedBody": "Etwas ist schiefgelaufen. Versuchen Sie es gleich noch einmal.",
       "startAgain": "Neu anfangen",
-      "retry": "Erneut versuchen"
+      "retry": "Erneut versuchen",
+      "setUpTwoFactor": "Anmeldung in zwei Schritten einrichten"
     },
     "login": {
       "workspaceTitle": "Anmelden",
@@ -185,12 +185,14 @@
       "throttled": "Zu viele Anmeldeversuche. Sie können es erneut versuchen, sobald der Countdown abgelaufen ist.",
       "notice": {
         "ended": "Ihre Sitzung ist abgelaufen. Melden Sie sich erneut an, um fortzufahren.",
-        "signedOut": "Sie haben sich abgemeldet."
+        "signedOut": "Sie haben sich abgemeldet.",
+        "codeExpired": "Die Anmeldung hat zu lange gedauert oder es gab zu viele falsche Codes. Geben Sie Ihr Passwort erneut ein."
       },
       "notYourWorkspace": "Nicht Ihr Arbeitsbereich?",
       "otherWorkspace": "Andere Adresse eingeben",
       "missingTitle": "Kein Arbeitsbereich unter dieser Adresse",
-      "missingBody": "Prüfen Sie die Adresse, oder finden Sie Ihren Arbeitsbereich per E-Mail."
+      "missingBody": "Prüfen Sie die Adresse, oder finden Sie Ihren Arbeitsbereich per E-Mail.",
+      "locked": "Zu viele falsche Codes: Die Anmeldung in zwei Schritten ist für dieses Konto eine Weile gesperrt. Sie können es erneut versuchen, sobald der Countdown abgelaufen ist."
     },
     "reminder": {
       "title": "Arbeitsbereich finden",
@@ -217,7 +219,71 @@
         "employee": "Mitarbeiter"
       },
       "signOut": "Abmelden",
-      "signOutFailed": "Sie sind noch angemeldet: Der Server hat nicht geantwortet. Melden Sie sich erneut ab, bevor Sie diesen Computer verlassen."
+      "signOutFailed": "Sie sind noch angemeldet: Der Server hat nicht geantwortet. Melden Sie sich erneut ab, bevor Sie diesen Computer verlassen.",
+      "twoFactor": "Anmeldung in zwei Schritten"
+    },
+    "twoFactor": {
+      "code": "Code aus Ihrer Authenticator-App",
+      "codeFormat": "Geben Sie den 6-stelligen Code aus der App ein.",
+      "codeWrong": "Dieser Code hat nicht funktioniert. Geben Sie den Code ein, den die App jetzt anzeigt.",
+      "backupCode": "Backup-Code",
+      "backupCodeHint": "Einer der Codes, die Sie beim Einrichten der Anmeldung in zwei Schritten gespeichert haben, z. B. abcde-12345.",
+      "backupCodeFormat": "Geben Sie einen Ihrer Backup-Codes ein.",
+      "backupCodeWrong": "Dieser Backup-Code hat nicht funktioniert. Jeder Code funktioniert nur einmal.",
+      "useBackupCode": "Stattdessen einen Backup-Code verwenden",
+      "useApp": "Stattdessen den Code aus der App verwenden",
+      "checking": "Wird geprüft…",
+      "failed": "Etwas ist schiefgelaufen. Versuchen Sie es erneut.",
+      "retry": "Erneut versuchen",
+      "copied": "Kopiert",
+      "copyFailed": "Kopieren nicht möglich. Markieren Sie den Text und kopieren Sie ihn selbst.",
+      "signIn": {
+        "intro": "Öffnen Sie Ihre Authenticator-App und geben Sie den 6-stelligen Code für ERP System ein.",
+        "introBackup": "Kein Handy zur Hand? Geben Sie einen Ihrer Backup-Codes ein. Jeder funktioniert einmal.",
+        "otherAccount": "Anderes Konto verwenden"
+      },
+      "setup": {
+        "title": "Anmeldung in zwei Schritten einrichten",
+        "intro": "Zum Schutz von {{company}} braucht jede Anmeldung neben Ihrem Passwort einen Code aus einer Authenticator-App auf Ihrem Handy.",
+        "starting": "Ihr Schlüssel wird vorbereitet…",
+        "restarted": "Die Einrichtung wurde in einem anderen Fenster neu gestartet, daher ist dies ein neuer Schlüssel. Scannen Sie ihn erneut.",
+        "scan": "Scannen Sie diesen QR-Code mit einer Authenticator-App.",
+        "qrLabel": "QR-Code, um ERP System zu einer Authenticator-App hinzuzufügen",
+        "manual": "Scannen nicht möglich? Geben Sie stattdessen diesen Schlüssel in der App ein:",
+        "copyKey": "Schlüssel kopieren",
+        "enterCode": "Geben Sie den 6-stelligen Code ein, den die App jetzt für ERP System anzeigt.",
+        "confirm": "Anmeldung in zwei Schritten aktivieren"
+      },
+      "settings": {
+        "title": "Anmeldung in zwei Schritten",
+        "status": "Die Anmeldung in zwei Schritten ist aktiv. Jede Anmeldung fragt nach einem Code aus Ihrer Authenticator-App.",
+        "backupTitle": "Backup-Codes",
+        "backupBody": "Wenn Sie Ihr Handy verlieren, meldet Sie ein Backup-Code einmal an. Neue Codes ersetzen alle bisherigen.",
+        "newCodes": "Neue Backup-Codes erstellen",
+        "working": "Neue Codes werden erstellt…",
+        "newCodesTitle": "Ihre neuen Backup-Codes",
+        "newCodesBody": "Ihre alten Codes funktionieren nicht mehr. Speichern Sie diese jetzt: Sie werden nicht noch einmal angezeigt.",
+        "done": "Fertig",
+        "back": "Zurück zu {{company}}"
+      },
+      "reauth": {
+        "title": "Bestätigen Sie, dass Sie es sind",
+        "intro": "Geben Sie einen Code aus Ihrer Authenticator-App ein, bevor Sie neue Backup-Codes erstellen.",
+        "submit": "Bestätigen",
+        "cancel": "Abbrechen",
+        "throttled": "Zu viele Versuche. Sie können es erneut versuchen, sobald der Countdown abgelaufen ist."
+      }
+    },
+    "backupCodes": {
+      "title": "Speichern Sie Ihre Backup-Codes",
+      "intro": "Wenn Sie Ihr Handy verlieren, meldet Sie jeder dieser Codes einmal an. Bewahren Sie sie sicher auf, etwa in einem Passwort-Manager. Sie werden nicht noch einmal angezeigt.",
+      "listLabel": "Backup-Codes",
+      "copy": "Codes kopieren",
+      "download": "Als Text herunterladen",
+      "fileHeading": "ERP-System-Backup-Codes für {{email}} bei {{company}}. Jeder Code funktioniert einmal.",
+      "saved": "Ich habe diese Codes sicher gespeichert",
+      "savedRequired": "Setzen Sie das Häkchen, sobald Sie die Codes gespeichert haben.",
+      "continue": "Weiter zu {{company}}"
     }
   }
 }
