@@ -78,10 +78,13 @@ describe('migrations', () => {
       '__drizzle_migrations',
       'accounts',
       'companies',
+      'login_throttles',
       'memberships',
       'rate_limit_counters',
+      'sessions',
       'signup_requests',
       'users',
+      'verifications',
     ]);
   });
 });

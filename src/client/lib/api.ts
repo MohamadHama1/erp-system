@@ -100,6 +100,7 @@ export function createApiClient(fetchImpl: FetchLike = (url, init) => fetch(url,
   return {
     get: <T>(path: string) => request<T>('GET', path),
     post: <T>(path: string, body: unknown) => request<T>('POST', path, body),
+    delete: <T = void>(path: string) => request<T>('DELETE', path),
   };
 }
 

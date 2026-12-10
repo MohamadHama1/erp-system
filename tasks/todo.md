@@ -423,7 +423,7 @@ Phase 2 can run alongside Phase 1, and it only touches `src/shared/jurisdiction/
   - Company-owned data is only reached through a scoped data layer that adds `company_id` to every query.
   - **Tests:** a user of company A can't read, change, list, count or guess an ID from company B, through any route. This test sweep grows with every module.
   - Seed data has two demo companies, one Swedish and one German.
-- [ ] **T19 · Sign-in, logout and sessions.**
+- [x] **T19 · Sign-in, logout and sessions.** Built 2026-12-10 (SPEC-identity §7, "As built in T19"). The 2FA step follows in T20.
   - **Step 1:** enter the workspace address. "Forgot it?" emails every workspace for that address, and answers the same whether the email is known or not (AUTH-5).
   - **Step 2:** the employee's own email, password and 2FA, on `/c/<workspace>/login`. There's no shared company password: every person has their own login.
   - Sessions belong to one workspace. A session from company A is refused in company B.

@@ -1,0 +1,153 @@
+// The signed-in session for the workspace in the address (SPEC-identity §7). It's checked when the
+// app opens, on every page change, and when the tab comes back into view. A session the server has
+// ended (idle, open too long, account switched off, another workspace) lands on the login page
+// with a message, not an error page.
+import {
+  createContext,
+  use,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
+import { useTranslation } from 'react-i18next';
+import { useLocation, useNavigate, useParams } from 'react-router';
+import type { SessionInfo } from '../../../shared/identity/session.ts';
+import { ApiError, api } from '../../lib/api.ts';
+import { browserStorage } from '../../lib/PreferencesProvider.tsx';
+import { loginHref } from './paths.ts';
+import { forgetSignedIn, takeSessionEnded } from './session-marker.ts';
+
+/** What the login page is told when the app sends someone there. */
+export interface LoginState {
+  notice?: 'ended' | 'signedOut';
+  /** The page to return to after signing in again. */
+  from?: string;
+  /** The workspace's name, when step 1 already looked it up. */
+  company?: { slug: string; name: string };
+}
+
+interface SessionValue {
+  session: SessionInfo;
+  /** Ends the session on the server, then goes to the login page. */
+  signOut: () => Promise<void>;
+  /** The server couldn't be reached to sign out, so the session may still be open. */
+  signOutFailed: boolean;
+}
+
+const SessionContext = createContext<SessionValue | null>(null);
+
+export function useSession(): SessionValue {
+  const value = use(SessionContext);
+  if (value === null) throw new Error('useSession() is only available inside WorkspaceGate');
+  return value;
+}
+
+/** Switching back to the tab checks again, but not more than once in this long. */
+const recheckAfterMs = 5_000;
+
+export function WorkspaceGate({ children }: { children: ReactNode }) {
+  const { t } = useTranslation();
+  const { workspace = '' } = useParams();
+  const { pathname } = useLocation();
+  const navigate = useNavigate();
+  const [session, setSession] = useState<SessionInfo | undefined>();
+  const [failed, setFailed] = useState(false);
+  const [signOutFailed, setSignOutFailed] = useState(false);
+  const latest = useRef(0);
+  const lastCheck = useRef(0);
+  const sessionPath = `/api/c/${encodeURIComponent(workspace)}/session`;
+
+  const toLogin = useCallback(
+    (state: LoginState) => void navigate(loginHref(workspace), { replace: true, state }),
+    [navigate, workspace],
+  );
+
+  const check = useCallback(() => {
+    const run = ++latest.current;
+    lastCheck.current = Date.now();
+    api
+      .get<SessionInfo>(sessionPath)
+      .then((info) => {
+        if (run !== latest.current) return;
+        setSession(info);
+        setFailed(false);
+      })
+      .catch((error: unknown) => {
+        if (run !== latest.current) return;
+        if (error instanceof ApiError && error.status === 401) {
+          const ended = takeSessionEnded(browserStorage(), workspace);
+          toLogin({
+            ...(ended ? { notice: 'ended' as const } : {}),
+            from: window.location.pathname,
+          });
+        } else {
+          setFailed(true); // shown only while there's no session yet
+        }
+      });
+  }, [sessionPath, workspace, toLogin]);
+
+  // On opening the app and on every page change.
+  useEffect(check, [check, pathname]);
+
+  // When the tab or window comes back into view, after someone may have been away a while.
+  useEffect(() => {
+    const onReturn = () => {
+      if (document.visibilityState !== 'visible') return;
+      if (Date.now() - lastCheck.current >= recheckAfterMs) check();
+    };
+    document.addEventListener('visibilitychange', onReturn);
+    window.addEventListener('focus', onReturn);
+    return () => {
+      document.removeEventListener('visibilitychange', onReturn);
+      window.removeEventListener('focus', onReturn);
+    };
+  }, [check]);
+
+  const signOut = useCallback(async () => {
+    setSignOutFailed(false);
+    latest.current += 1; // a check still on its way no longer counts
+    try {
+      await api.delete(sessionPath);
+    } catch (error) {
+      // Already ended on the server: signed out all the same. Anything else, and the session may
+      // still be open, so the page must say so rather than pretend.
+      if (!(error instanceof ApiError && error.status === 401)) {
+        setSignOutFailed(true);
+        return;
+      }
+    }
+    forgetSignedIn(browserStorage());
+    toLogin({ notice: 'signedOut' });
+  }, [sessionPath, toLogin]);
+
+  const value = useMemo(
+    () => (session === undefined ? null : { session, signOut, signOutFailed }),
+    [session, signOut, signOutFailed],
+  );
+
+  if (value === null) {
+    return (
+      <div className="gate">
+        {failed ? (
+          <section className="card auth-card" aria-labelledby="gate-failed-title">
+            <h1 id="gate-failed-title" className="auth-title">
+              {t('identity.session.failedTitle')}
+            </h1>
+            <p className="auth-intro">{t('identity.session.failedBody')}</p>
+            <button type="button" className="button-primary" onClick={check}>
+              {t('identity.session.retry')}
+            </button>
+          </section>
+        ) : (
+          <p className="page-loading gate-loading" role="status">
+            {t('platform.app.loading')}
+          </p>
+        )}
+      </div>
+    );
+  }
+  return <SessionContext value={value}>{children}</SessionContext>;
+}

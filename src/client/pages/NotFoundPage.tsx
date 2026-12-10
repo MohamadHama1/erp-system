@@ -1,10 +1,20 @@
-// Shown inside the shell for any address the app doesn't know.
+// Shown for any address the app doesn't know: inside the shell within a workspace, and on the public
+// frame outside one.
 import { SearchX } from 'lucide-react';
+import { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link } from 'react-router';
+import { Link, useParams } from 'react-router';
+import { workspaceHome } from '../modules/identity/paths.ts';
 
 export default function NotFoundPage() {
   const { t } = useTranslation();
+  const { workspace } = useParams();
+  const inShell = workspace !== undefined;
+  // The shell's top bar has the page's h1 and sets the title; outside a workspace this page does.
+  const Heading = inShell ? 'h2' : 'h1';
+  useEffect(() => {
+    if (!inShell) document.title = `${t('platform.notFound.title')} · ${t('platform.app.name')}`;
+  }, [inShell, t]);
 
   return (
     <section className="card placeholder" aria-labelledby="not-found-title">
@@ -12,13 +22,19 @@ export default function NotFoundPage() {
         <SearchX className="size-6" />
       </span>
       <div>
-        <h2 id="not-found-title" className="placeholder-title">
+        <Heading id="not-found-title" className="placeholder-title">
           {t('platform.notFound.title')}
-        </h2>
+        </Heading>
         <p className="placeholder-body">{t('platform.notFound.body')}</p>
-        <Link to="/" className="text-link">
-          {t('platform.notFound.back')}
-        </Link>
+        {!inShell ? (
+          <Link to="/login" className="text-link">
+            {t('platform.notFound.toSignIn')}
+          </Link>
+        ) : (
+          <Link to={workspaceHome(workspace)} className="text-link">
+            {t('platform.notFound.back')}
+          </Link>
+        )}
       </div>
     </section>
   );

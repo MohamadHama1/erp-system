@@ -428,6 +428,47 @@
     background: var(--border);
   }
 
+  .menu-item-icon {
+    inline-size: 16px;
+    block-size: 16px;
+    margin-inline: 1px;
+    color: var(--muted-foreground);
+  }
+
+  .menu-item[data-highlighted] .menu-item-icon {
+    color: inherit;
+  }
+
+  /* An icon that points somewhere, like Sign out's arrow, points the other way in Arabic. */
+  [dir='rtl'] .menu-item-icon-directional {
+    scale: -1 1;
+  }
+
+  /* The account menu: who is signed in, then Sign out. */
+  .account-menu {
+    max-inline-size: min(320px, calc(100vw - 16px));
+  }
+
+  .account-summary {
+    display: grid;
+    gap: 2px;
+    padding: 8px 10px 10px;
+    color: var(--popover-foreground);
+    font-size: 0.875rem;
+    font-weight: 400;
+  }
+
+  .account-name {
+    font-weight: 600;
+  }
+
+  .account-email,
+  .account-workspace {
+    color: var(--muted-foreground);
+    font-size: 0.8125rem;
+    overflow-wrap: anywhere;
+  }
+
   /* ---------- Hover, only where a pointer can hover ---------- */
   @media (hover: hover) {
     .nav-link:not([aria-current='page']):hover {

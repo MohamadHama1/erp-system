@@ -15,6 +15,13 @@
       "when": 1795984611985,
       "tag": "0001_identity_signup",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "5",
+      "when": 1796857621450,
+      "tag": "0002_identity_sessions",
+      "breakpoints": true
     }
   ]
 }

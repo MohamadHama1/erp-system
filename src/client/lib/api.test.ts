@@ -102,4 +102,16 @@ describe('createApiClient', () => {
       code: 'UNKNOWN',
     });
   });
+
+  it('sends DELETE with the CSRF token and returns nothing for a 204', async () => {
+    const { calls, fetchImpl } = fakeFetch([
+      csrf('t-1'),
+      () => new Response(null, { status: 204 }),
+    ]);
+    const api = createApiClient(fetchImpl);
+    expect(await api.delete('/api/c/nordvik-lund/session')).toBeUndefined();
+    expect(calls[1]?.init.method).toBe('DELETE');
+    expect(header(calls[1], 'x-csrf-token')).toBe('t-1');
+    expect(header(calls[1], 'content-type')).toBeNull();
+  });
 });

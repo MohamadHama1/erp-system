@@ -2,7 +2,7 @@
 
 - **Module:** `identity` (app.md §4). Tasks T17–T24 in `tasks/todo.md`.
 - **Status:** approved by the owner on 2026-11-29, with the recommendations for Open questions 1–5. This is the GEN-2 approval for the login flows it describes.
-- **Checked:** 2026-11-29, against Better Auth 1.7.29's docs and source (§3).
+- **Checked:** 2026-11-29, against Better Auth 1.7.29's docs and source (§3). Rechecked for 1.7.30, the version installed in T19, on 2026-12-09.
 
 ## 1. Objective
 
@@ -56,7 +56,7 @@ Many companies use one installation. Each company is a **workspace** with its ow
 
 ## 3. Better Auth against the rules
 
-Better Auth 1.7.29 is MIT-licensed. Its docs and source were checked on 2026-11-29.
+Better Auth 1.7.29 is MIT-licensed. Its docs and source were checked on 2026-11-29. T19 installs 1.7.30 (approved 2026-12-09), which changes nothing in this table.
 
 | Rule | What Better Auth does | How the gap is closed |
 |---|---|---|
@@ -300,6 +300,105 @@ The identity tables, all in Drizzle with migrations. Better Auth's tables are ge
 - **Logout** (`DELETE /api/c/<workspace>/session`) deletes the session on the server.
 - **A role change, an account switched off, or a password reset** deletes that person's sessions. They sign in again and get a new ID (SES-2).
 - **The UI:** sign-in in all four languages, with Arabic mirrored. The session ends with a message, not an error page.
+
+### T19: design and threat model (GEN-1)
+
+Checked against Better Auth 1.7.30's source on 2026-12-09: the cookie settings, `disableSessionRefresh`, the dummy hash for unknown emails, and the `session.create.before` hook all work as §3 says.
+
+**How it's built:**
+- **`auth.ts`:**
+  - Better Auth over the Drizzle adapter, on `users`, `accounts` and a new `sessions` table. IDs are `crypto.randomUUID()`.
+  - Passwords: Argon2id through `passwords.ts`, 12 to 128 characters.
+  - Sessions: `expiresIn` 12 hours, `disableSessionRefresh`, no cookie cache, and its rate limiter and telemetry off.
+  - The cookie:
+    - name `__Host-erp_session` in production, `erp_session` over plain HTTP locally (as `__Host-csrf` and `csrf`)
+    - `HttpOnly`, `Secure` (production), `SameSite=Strict`, `Path=/`, no `Domain`
+  - Its HTTP handler is never mounted.
+- **Only headers we build ourselves reach Better Auth:**
+  - the session cookie and the user agent
+  - `x-erp-client-ip`, set from Fastify's `request.ip`, which honours `TRUST_PROXY_HOPS`. Better Auth is told to read the IP only from that header.
+
+  A client's own `X-Forwarded-For` never reaches it.
+- **Sign-in** (`POST /api/c/:workspace/session`):
+  - The route runs `auth.api.signInEmail` inside a sign-in context that holds the workspace's company.
+  - Better Auth's `session.create.before` hook checks for an active membership, and stamps `companyId` and `lastSeenAt` on the new session.
+  - With no sign-in context, or no active membership, the hook refuses, so a session without a company can't exist.
+  - A refused membership gets the same 401 as a wrong password, after the same Argon2id work (AUTH-5). An unknown workspace gets 404, because step 1 shows that anyway.
+  - A sign-in from a browser that already has a session deletes the old one once the new one has started, so a failed sign-in leaves it alone (one workspace per browser, assumption 4).
+- **The sign-up link signs the new Owner in** (§6). `POST /api/signup/verify` creates the company, then starts the Owner's session through a small server-only Better Auth endpoint (`startVerifiedSession`), inside the same sign-in context, so the membership check and the company stamp still apply. The single-use link has proved the email, and the password was set with the form. If starting the session fails, the company still exists and the login page works.
+- **The session guard** (`tenant.ts`) replaces the "401 for everything" placeholder for every non-public route. It:
+  - reads the session with `auth.api.getSession`
+  - loads the membership, then checks the workspace in the URL, the timeouts and the membership's status, as §7 lists
+  - writes `lastSeenAt` at most once a minute
+  - gives the route `request.identity` (user, role, workspace) and `request.company`, the company scope (`forCompany`)
+
+  A session that fails a check is deleted when it's expired, idle or its membership is gone. A session for another workspace is refused but kept, because it's still valid in its own.
+- **Account slowdown** (RATE-1, §13):
+  - The `login_throttles` table counts failed sign-ins per email, by a keyed hash of the lowercased address, so unknown emails slow down the same way and nothing shows whether an account exists.
+  - From the 5th failure, each further try is refused with 429 and `Retry-After` for 30 seconds, doubling each time, up to 15 minutes. A correct sign-in resets the count.
+  - The 5th failure emails the account's owner, if the account exists. Rows are deleted 24 hours after the last failure.
+  - Each try is counted as a failure when it starts, inside one locked transaction, and a correct password resets the count. So tries sent at the same moment, from many addresses, can't all get past it.
+- **Step 1** (`GET /api/c/:workspace`) answers the workspace's name, or 404 for an unknown address. 30 per minute per IP.
+- **"Forgot your workspace?"** (`POST /api/workspace-reminder`):
+  - It always answers 202. If the address has active memberships, the email lists those workspaces.
+  - 3 per hour per email and 10 per hour per IP.
+- **The browser app** moves under `/c/<workspace>/`. `/` opens sign-in until the website exists (T24a).
+  - A session gate checks the session when the app opens, on every page change and when the tab comes back into view.
+  - A refused session goes to the login page. If this browser was signed in to that workspace, it says "Your session ended", and signing in again returns to the same page.
+  - The browser keeps only the workspace address it last signed in to (`localStorage`), to know when to say that. The session cookie stays `HttpOnly`.
+
+**Not in T19:** the 2FA step and the 2FA-setup-only gate come with T20, before any company route other than the session itself exists. The LOG-3 alert for 20 failed logins from one IP comes with T24.
+
+| STRIDE | Abuse case | Defence | Test |
+|---|---|---|---|
+| Spoofing | Guessing passwords for one account | Argon2id; 10 tries per 15 minutes per IP; the account slowdown, counted before the password check; the owner is emailed | 11th try gets 429; 6th failure on one email gets 429 with `Retry-After`; 8 tries at once from 8 addresses get five 401s and three 429s; the email arrives |
+| Spoofing | Stealing or reusing a session | Cookie flags (SES-1); idle and total limits by role (SES-2); logout deletes the session; one workspace per session | `Set-Cookie` flags; idle, total, logged-out and other-workspace sessions refused; a new session ID at every sign-in |
+| Spoofing | A member of company A signing in to company B | The membership check inside session creation | A's correct password on B's workspace gets the wrong-password 401, and no session row exists |
+| Spoofing | Someone else using the sign-up link to get the new Owner's session | The link works once, for 24 hours, and has 256 random bits. It's in the `#fragment`, so it's never in a log or a Referer. Posting it needs the CSRF token and the right Origin | A reused link gets 410 and starts no session |
+| Elevation of privilege | Calling the passwordless session endpoint over HTTP | Better Auth's HTTP handler is never mounted, so only our verify route can call it | `POST /api/auth/erp/verified-session` gets 404 |
+| Tampering | Forging the client IP Better Auth stores | Better Auth reads the IP only from a header the server sets | A sent `X-Forwarded-For` isn't stored |
+| Tampering | Using a session after the membership is disabled | The guard checks the membership on every request | The next request gets 401, and the session is deleted |
+| Information disclosure | Finding out whether an email has an account, or belongs to a workspace | One 401 for every failed sign-in; the reminder always answers 202; the slowdown counts unknown emails too | Known, unknown and non-member emails get identical answers |
+| Information disclosure | Session IDs or passwords in logs | Security events carry the user ID and a masked email only (LOG-2) | Log scan finds no test password or session token |
+| Denial of service | Locking someone out by failing on their email | A slowdown, not a lockout: a correct password still works after each wait | After the wait, the right password signs in |
+| Elevation of privilege | A non-public route reached without a session | The guard covers every non-public route, from the route inventory | Every non-public route answers 401 without a session (AUTH-1) |
+
+**Rules touched:** AUTH-1, AUTH-2, AUTH-3, AUTH-5, SES-1, SES-2, SES-3, TEN-1, RATE-1, LOG-1, LOG-2, INP-1, DB-6.
+
+### As built in T19
+
+- **Better Auth 1.7.30** (`auth.ts`) as designed above. Its HTTP handler isn't mounted: our routes call `auth.api`. A small server-only plugin adds `startVerifiedSession`, which only the sign-up link uses.
+- **Tables** (migration `0002`):
+  - `sessions`, with `company_id` and `last_seen_at`
+  - `login_throttles`, keyed by an HMAC of the email
+  - `verifications`. Better Auth's schema check needs it at startup, but nothing writes to it yet; password reset (T22) will.
+- **Routes:**
+
+  | Route | Access | Limit |
+  |---|---|---|
+  | `GET /api/c/:workspace` (step 1) | public | 30 a minute per IP |
+  | `POST /api/workspace-reminder` | public | 10 an hour per IP, 3 an hour per email |
+  | `POST /api/c/:workspace/session` (sign-in) | public | 10 per 15 minutes per IP, then the account slowdown |
+  | `GET /api/c/:workspace/session` (who am I) | session | the general limit |
+  | `DELETE /api/c/:workspace/session` (logout) | session | the general limit |
+
+  `POST /api/signup/verify` now also starts the new Owner's session.
+- **Found in the final review:** the first version checked the slowdown, verified the password, and only then counted the failure. Tries sent at the same moment from many addresses all passed the check, and two first failures at once could deadlock into a 500. Each try is now counted when it starts, under a row lock taken by an upsert. The test was written first and failed before the fix.
+- **The per-email limit** on the reminder is `overLimitFor` in `security/rate-limit.ts`. `@fastify/rate-limit` runs only one limiter per request, so a second key needs its own counter. It uses the same `rate_limit_counters` table.
+- **The session guard** (`tenant.ts`) uses the app's clock for every check, so tests can move time forward. Better Auth checks `expiresAt` against the real time as well, so tests start their clock at the real time.
+- **The browser app:**
+  - `/login` (step 1, which also takes a pasted link), `/login/forgot`, and `/c/<workspace>/login`
+  - the shell under `/c/<workspace>/…`, behind the session gate
+  - the account menu: name, email, role and company, and Sign out. If the server can't be reached to sign out, the page says the session may still be open.
+  - after too many tries, the sign-in button counts down the server's `Retry-After`
+  - `/` opens sign-in until the website (T24a); unknown addresses outside a workspace get a not-found page
+  - all of it in English, Swedish, German and Arabic, with Arabic mirrored and addresses and emails kept left to right
+- **Not in T19:**
+  - the 2FA step and setup gate (T20)
+  - the "Forgot your password?" link (T22). The account-exists and slowdown emails already point to the login page for it.
+  - the LOG-3 alert (T24)
+  - a password for `pnpm db:seed`'s demo people. The browser tests give them a test password in their own database.
+- **Tests:** 1,466 unit and database tests and 75 browser tests. Deliberate breakages of the guard (workspace, idle, membership checks), the throttle (blocking, doubling, forgetting, and counting only after the password check) and the previous-session cleanup were each caught.
 
 ## 8. Two-factor authentication (T20)
 

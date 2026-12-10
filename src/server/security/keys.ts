@@ -2,7 +2,8 @@
 // secret is never used directly. HMAC-SHA256 as a simple key-derivation function.
 import { createHmac } from 'node:crypto';
 
-export type KeyPurpose = 'cookie-signing' | 'rate-limit-bucket' | 'signup-form';
+export type KeyPurpose =
+  'auth' | 'cookie-signing' | 'login-throttle' | 'rate-limit-bucket' | 'signup-form';
 
 export function deriveKey(rootSecret: string, purpose: KeyPurpose): Buffer {
   return createHmac('sha256', rootSecret).update(`erp-system:${purpose}:v1`).digest();

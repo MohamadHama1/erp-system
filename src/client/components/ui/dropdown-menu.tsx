@@ -44,6 +44,11 @@ export function DropdownMenuSeparator({
   return <Menu.Separator className={cn('menu-separator', className)} {...props} />;
 }
 
+/** An action, such as Sign out. */
+export function DropdownMenuItem({ className, ...props }: ComponentProps<typeof Menu.Item>) {
+  return <Menu.Item className={cn('menu-item', className)} {...props} />;
+}
+
 export function DropdownMenuRadioItem({
   className,
   children,

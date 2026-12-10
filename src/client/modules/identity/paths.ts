@@ -1,0 +1,46 @@
+// Addresses inside a workspace (SPEC-identity §7): the app lives under /c/<workspace>/, and each
+// workspace has its own login page at /c/<workspace>/login.
+
+/** The workspace's dashboard: `/c/nordvik-lund`. */
+export function workspaceHome(workspace: string): string {
+  return `/c/${workspace}`;
+}
+
+/** A page of the app, from its path in nav.ts: `/customers` → `/c/nordvik-lund/customers`. */
+export function workspaceHref(workspace: string, path: string): string {
+  return path === '/' ? workspaceHome(workspace) : `${workspaceHome(workspace)}${path}`;
+}
+
+export function loginHref(workspace: string): string {
+  return `${workspaceHome(workspace)}/login`;
+}
+
+/** The page inside the workspace: `/c/nordvik-lund/customers/42` → `/customers/42`. */
+export function pathInWorkspace(pathname: string): string {
+  const match = /^\/c\/[^/]+(\/.*)?$/.exec(pathname);
+  if (match === null) return pathname;
+  return match[1] ?? '/';
+}
+
+/**
+ * Where to go after signing in: back to the page the session ended on, but only a page of this
+ * workspace's app, and never the login page itself.
+ */
+export function returnPath(workspace: string, from: unknown): string {
+  const home = workspaceHome(workspace);
+  if (typeof from !== 'string') return home;
+  const inApp = from === home || from.startsWith(`${home}/`);
+  const login = loginHref(workspace);
+  const isLogin = from === login || from.startsWith(`${login}/`);
+  return inApp && !isLogin ? from : home;
+}
+
+/**
+ * The workspace address someone typed or pasted on step 1: the address itself, or a whole link
+ * such as `erp.example.com/c/nordvik-lund/login`, from which the address is taken.
+ */
+export function workspaceFromInput(input: string): string {
+  const typed = input.trim().toLowerCase();
+  const fromLink = /(?:^|\/)c\/([^/?#\s]+)/.exec(typed);
+  return fromLink?.[1] ?? typed;
+}

@@ -1,8 +1,11 @@
 // The frame every module plugs into (T10): skip link, sidebar or rail on desktop, drawer on phones,
-// top bar, the page, and the status bar.
+// top bar, the page, and the status bar. It lives under /c/<workspace>/, inside the session gate
+// (SPEC-identity §7).
 import { Suspense, useCallback, useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Outlet, useLocation } from 'react-router';
+import { pathInWorkspace } from '../../modules/identity/paths.ts';
+import { useSession } from '../../modules/identity/session.tsx';
 import { MobileNav } from './MobileNav.tsx';
 import { navItemFor } from './nav.ts';
 import { Sidebar } from './Sidebar.tsx';
@@ -14,7 +17,8 @@ const desktop = '(min-width: 1024px)';
 export function AppShell() {
   const { t } = useTranslation();
   const { pathname } = useLocation();
-  const page = navItemFor(pathname);
+  const { signOutFailed } = useSession();
+  const page = navItemFor(pathInWorkspace(pathname));
   const drawer = useRef<HTMLDialogElement>(null);
   const closeDrawer = useCallback(() => drawer.current?.close(), []);
 
@@ -43,6 +47,11 @@ export function AppShell() {
         <div className="shell-body">
           <TopBar page={page} onOpenMenu={() => drawer.current?.showModal()} />
           <main id="main" tabIndex={-1} className="shell-main">
+            {signOutFailed && (
+              <p className="form-alert" role="alert">
+                {t('identity.account.signOutFailed')}
+              </p>
+            )}
             <Suspense fallback={<p className="page-loading">{t('platform.app.loading')}</p>}>
               <Outlet />
             </Suspense>

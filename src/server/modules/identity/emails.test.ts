@@ -1,6 +1,11 @@
 // The sign-up emails: every language, the link, and nothing the user typed in the subject.
 import { describe, expect, it } from 'vitest';
-import { signupAccountExistsEmail, signupVerificationEmail } from './emails.ts';
+import {
+  loginSlowdownEmail,
+  signupAccountExistsEmail,
+  signupVerificationEmail,
+  workspaceReminderEmail,
+} from './emails.ts';
 
 const languages = ['en', 'sv', 'de', 'ar'] as const;
 const details = {
@@ -40,4 +45,32 @@ describe.each(languages)('in %s', (language) => {
 it('every language has its own wording', () => {
   const subjects = new Set(languages.map((l) => signupVerificationEmail(l, details).subject));
   expect(subjects.size).toBe(4);
+});
+
+describe.each(languages)('sign-in emails in %s (T19)', (language) => {
+  it('the slowdown email names the person and the number of failures', () => {
+    const email = loginSlowdownEmail(language, 'Layla Haddad');
+    expect(email.text).toContain('Layla Haddad');
+    expect(email.text).toContain('5');
+    expect(email.subject).not.toMatch(/[\r\n]/);
+    expect(email.subject).not.toContain('Layla');
+  });
+
+  it('the reminder lists every workspace with its sign-in link', () => {
+    const workspaces = [
+      { name: 'Nordvik & Lund AB', link: 'https://erp.example.com/c/nordvik-lund/login' },
+      { name: 'Bergmann Haustechnik GmbH', link: 'https://erp.example.com/c/bergmann/login' },
+    ];
+    const email = workspaceReminderEmail(language, 'Elin Sandberg', workspaces);
+    for (const workspace of workspaces) {
+      expect(email.text).toContain(`${workspace.name}\n${workspace.link}`);
+    }
+    expect(email.subject).not.toMatch(/[\r\n]/);
+    expect(email.subject).not.toContain('Nordvik');
+  });
+});
+
+it('the sign-in emails have their own wording in every language', () => {
+  expect(new Set(languages.map((l) => loginSlowdownEmail(l, 'x').subject)).size).toBe(4);
+  expect(new Set(languages.map((l) => workspaceReminderEmail(l, 'x', []).subject)).size).toBe(4);
 });

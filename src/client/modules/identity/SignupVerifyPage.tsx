@@ -1,10 +1,13 @@
 // Following the email link (SPEC-identity §6, T18). The token is in the #fragment, which is never
 // sent to the server or a Referer; it's removed from the address bar at once and posted instead.
-// From T19 this page signs the new Owner in and goes to 2FA setup.
+// The server signs the new Owner in (T19); 2FA setup follows here with T20.
 import { useEffect, useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import { ApiError, api } from '../../lib/api.ts';
+import { browserStorage } from '../../lib/PreferencesProvider.tsx';
+import { workspaceHome } from './paths.ts';
+import { markSignedIn } from './session-marker.ts';
 
 type State =
   | { kind: 'working' }
@@ -36,7 +39,10 @@ export default function SignupVerifyPage() {
     setState({ kind: 'working' });
     api
       .post<{ workspace: string }>('/api/signup/verify', { token: value })
-      .then(({ workspace }) => setState({ kind: 'ready', workspace }))
+      .then(({ workspace }) => {
+        markSignedIn(browserStorage(), workspace);
+        setState({ kind: 'ready', workspace });
+      })
       .catch((error: unknown) => {
         if (error instanceof ApiError && error.status === 410) setState({ kind: 'invalid' });
         else if (error instanceof ApiError && error.status === 409) setState({ kind: 'taken' });
@@ -77,7 +83,9 @@ export default function SignupVerifyPage() {
               url: `${window.location.host}/c/${state.workspace}`,
             })}
           </p>
-          <p className="field-hint">{t('identity.verify.readyNext')}</p>
+          <Link to={workspaceHome(state.workspace)} className="button-primary">
+            {t('identity.verify.open')}
+          </Link>
         </>
       );
       break;
