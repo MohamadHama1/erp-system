@@ -713,3 +713,42 @@ The 7 open questions in app.md §16:
 - **Not yet:** the tenant resolver and the session check on `/c/<workspace>` come with sign-in (T19). The per-route checks start with the first company routes.
 - **Tests:** 1,384 passing. The scope tests caught each of three deliberate breakages.
 - **Next:** T19, sign-in with Better Auth. Its package needs the owner's approval first.
+
+### T19: Better Auth approved (2026-12-09)
+- **The owner approved** adding `better-auth` 1.7.30 ("Yes, add Better Auth"), after reviewing the package and what it pulls in. It's saved as an exact version.
+- **The version:** the spec was checked against 1.7.29. The one release since then only fixed plugins we don't use (JWT, passkeys, OAuth, admin).
+- **What it adds:** 17 packages:
+  - Better Auth's own core, utilities, telemetry, five database adapters, `better-call` and `@better-fetch/fetch`
+  - `@noble/hashes` and `@noble/ciphers`, `jose`, `kysely`, `nanostores`, `defu` and `rou3`
+- **The checks:**
+  - All 18 are MIT-licensed, none runs an install script, and none has a known advisory.
+  - 16 have provenance. `defu` and `rou3` are older releases from a long-standing UnJS maintainer.
+  - The lockfile hashes match npm, and `pnpm audit --prod` is clean.
+- **Telemetry:** the source shows it sends nothing unless it's switched on in code or through an environment variable, and given an address to send to. The config sets it off anyway, and a test checks that the app makes no outbound calls.
+- **Past advisories:** most were in features we don't use (OAuth, magic links, the organisation plugin, its rate limiter). Two matter for our design:
+  - **A 2FA bypass through its session cookie cache** (fixed in 1.4.9). Our config keeps that cache off.
+  - **IPv6 addresses getting around its rate limiter.** We use our own limiter instead.
+
+### T19: sign-in, logout and sessions (built, 2026-12-10)
+- **Built as specified** (SPEC-identity §7, "As built in T19"):
+  - step 1, the workspace address, at `/login`, with "Forgot your workspace?", which emails a link to every workspace for that address and always answers the same (AUTH-5)
+  - step 2, the person's own email and password, at `/c/<workspace>/login`
+  - sessions tied to one workspace: A's session is refused in B (TEN-1)
+  - the session guard on every non-public route, with the idle and total limits by role (SES-2), and the cookie flags (SES-1)
+  - logout, and the account menu in the top bar
+  - the login rate limit and the account slowdown, with an email to the account's owner (RATE-1)
+  - every page in English, Swedish, German and Arabic
+- **Decisions made while building:**
+  - An unknown workspace on the sign-in step gets 404, because step 1 already shows whether an address exists.
+  - A session for another workspace is refused but kept, because it's still valid in its own workspace.
+  - Signing in ends the browser's previous session only once the new one has started, so a failed sign-in signs nobody out.
+  - The slowdown counts unknown emails too, so it can't show whether an account exists.
+  - The sign-up link now signs the new Owner in, as §6 planned for T19. It goes through a small server-only endpoint inside the same membership check.
+  - `/` opens sign-in until the website is built (T24a).
+  - The browser keeps the workspace address it last signed in to, so an ended session can say "Your session ended". The session itself stays in an `HttpOnly` cookie.
+- **Found in the final review:** a burst of sign-in tries sent at the same moment from many addresses could get past the account slowdown, and could fail with a 500. Each try is now counted as it starts, and a correct password resets the count. A test of 8 tries at once was written first and failed before the fix.
+- **New table** `login_throttles`, keyed by a keyed hash of the email (pseudonymised), as planned in §13. Recorded in COMPLIANCE.md.
+- **The browser tests** now sign in first: the e2e setup seeds the two demo companies with a test password, in the test database only.
+- **Tests:** 1,466 unit and database tests and 75 browser tests pass. Typecheck, lint, formatting and knip are clean.
+- **Not yet:** 2FA (T20), the password reset link (T22), the LOG-3 alert (T24), and a demo password for `pnpm db:seed` (the owner's call).
+
