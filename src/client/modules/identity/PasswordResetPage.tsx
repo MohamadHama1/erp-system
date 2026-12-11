@@ -1,8 +1,9 @@
 // Following a password reset link (SPEC-identity §9, "T22: design and threat model"). The token is
 // in the #fragment, which never reaches the server's logs or a Referer; it's removed from the
 // address bar at once and posted instead. The page shows whose password changes, takes the new one
-// (AUTH-3 is checked on the server), then says every session has ended and offers sign-in to each
-// of the person's workspaces. Nobody is signed in by a reset: 2FA still applies at sign-in.
+// (AUTH-3 is checked on the server), then says every session has ended and offers sign-in to the
+// person's workspace: an account belongs to one company (T23a). Nobody is signed in by a reset: 2FA
+// still applies at sign-in.
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
@@ -19,7 +20,7 @@ import { forgetSignedIn } from './session-marker.ts';
 type Stage =
   | { kind: 'working' }
   | { kind: 'form'; info: PasswordResetInfo }
-  | { kind: 'done'; workspaces: PasswordResetDone['workspaces'] }
+  | { kind: 'done'; workspace: PasswordResetDone['workspace'] }
   | { kind: 'invalid' }
   | { kind: 'missing' }
   | { kind: 'failed' };
@@ -112,7 +113,7 @@ export default function PasswordResetPage() {
       setPassword('');
       // Every session of this person has ended, this browser's too.
       forgetSignedIn(browserStorage());
-      setStage({ kind: 'done', workspaces: done.workspaces });
+      setStage({ kind: 'done', workspace: done.workspace });
     } catch (caught) {
       if (caught instanceof ApiError && caught.status === 410) {
         setStage({ kind: 'invalid' });
@@ -178,33 +179,21 @@ export default function PasswordResetPage() {
   }
 
   if (stage.kind === 'done') {
-    const [only] = stage.workspaces;
+    const { workspace } = stage;
     return (
       <section className="card auth-card" aria-labelledby={`${id}-title`}>
         {headingElement}
         <p className="auth-intro" role="status">
           {t('identity.reset.doneBody')}
         </p>
-        {stage.workspaces.length === 0 && (
+        {workspace === null ? (
           <Link to="/login" className="button-primary">
             {t('identity.reset.signIn')}
           </Link>
-        )}
-        {stage.workspaces.length === 1 && only !== undefined && (
-          <Link to={loginHref(only.slug)} className="button-primary">
-            {t('identity.reset.signInTo', { company: only.name })}
+        ) : (
+          <Link to={loginHref(workspace.slug)} className="button-primary">
+            {t('identity.reset.signInTo', { company: workspace.name })}
           </Link>
-        )}
-        {stage.workspaces.length > 1 && (
-          <ul className="auth-links">
-            {stage.workspaces.map((workspace) => (
-              <li key={workspace.slug}>
-                <Link to={loginHref(workspace.slug)} className="text-link">
-                  {t('identity.reset.signInTo', { company: workspace.name })}
-                </Link>
-              </li>
-            ))}
-          </ul>
         )}
       </section>
     );

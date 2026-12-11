@@ -92,7 +92,7 @@ test.describe('members and invitations', () => {
     ).toBeVisible();
   });
 
-  test('someone with an account in another company joins with their password and code', async ({
+  test('an address with an account in another company is told why it can’t join (T23a)', async ({
     page,
     signedIn,
   }) => {
@@ -101,25 +101,21 @@ test.describe('members and invitations', () => {
     const link = await invite(page, person.email, 'Employee');
 
     await page.goto(link);
+    const heading = page.getByRole('heading', {
+      level: 1,
+      name: 'This email already has an account',
+    });
+    await expect(heading).toBeFocused();
     await expect(
-      page.getByText('You already have an account with this email.', { exact: false }),
+      page.getByText(
+        `An account belongs to one company only, so this address can’t join ${e2eWorkspace.name}. Ask ${e2eOwner.name} to invite another email address.`,
+      ),
     ).toBeVisible();
-    await expect(page.getByLabel('Your name')).toHaveCount(0);
-    await page.getByLabel('Password').fill('not-the-password-at-all');
-    await page.getByRole('button', { name: `Join ${e2eWorkspace.name}` }).click();
-    await expect(page.getByRole('alert')).toHaveText('That password is wrong. Try again.');
-
-    await page.getByLabel('Password').fill(e2ePassword);
-    await page.getByRole('button', { name: `Join ${e2eWorkspace.name}` }).click();
-    const code = page.getByLabel('Code from your authenticator app');
-    await expect(code).toBeFocused();
-    await code.fill(e2eCode());
-    await page.getByRole('button', { name: `Join ${e2eWorkspace.name}` }).click();
-
-    await expect(page).toHaveURL(home);
-    await expect(page.getByRole('heading', { level: 1, name: 'Dashboard' })).toBeVisible();
-    await page.getByRole('button', { name: 'Account' }).click();
-    await expect(page.getByText(`Employee at ${e2eWorkspace.name}`)).toBeVisible();
+    // Nothing to fill in or accept, and nothing about the company the account belongs to.
+    const card = page.getByRole('region', { name: 'This email already has an account' });
+    await expect(card.getByRole('textbox')).toHaveCount(0);
+    await expect(card.getByRole('button')).toHaveCount(0);
+    await expect(page.getByText(e2eOtherWorkspace.name)).toHaveCount(0);
   });
 
   test('switching an account off ends its session, after a fresh code (ADM-2)', async ({

@@ -53,8 +53,7 @@ type EmailError = 'required' | 'invalid' | 'alreadyMember';
 type Message =
   | { tone: 'notice'; done: Action }
   | { tone: 'alert'; problem: 'failed' | 'changedMeanwhile' | 'throttled' }
-  | { tone: 'alert'; problem: 'limit'; retryAfterSeconds: number }
-  | { tone: 'alert'; problem: 'otherWorkspaces'; name: string };
+  | { tone: 'alert'; problem: 'limit'; retryAfterSeconds: number };
 
 /** What's being sent, so only that row or form shows it's busy. */
 function actionKey(action: Action): string {
@@ -212,10 +211,6 @@ export default function MembersPage() {
         setPending(undefined);
         setEmailError('alreadyMember');
         emailInput.current?.focus();
-      } else if (error.code === 'OTHER_WORKSPACES' && action.kind === 'twoFactor') {
-        setPending(undefined);
-        setMessage({ tone: 'alert', problem: 'otherWorkspaces', name: action.member.name });
-        setFocusMessage((count) => count + 1);
       } else if (error.code === 'TWO_FACTOR_OFF') {
         // Another Owner reset it meanwhile.
         setPending(undefined);
@@ -340,8 +335,6 @@ export default function MembersPage() {
     });
   } else if (message?.problem === 'throttled') {
     messageText = t('identity.twoFactor.reauth.throttled');
-  } else if (message?.problem === 'otherWorkspaces') {
-    messageText = t('identity.members.otherWorkspaces', { name: message.name });
   } else if (message !== undefined) messageText = t(`identity.members.${message.problem}`);
 
   let emailErrorText: string | undefined;

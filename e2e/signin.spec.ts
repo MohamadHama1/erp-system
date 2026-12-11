@@ -3,18 +3,20 @@
 // session refused in another workspace, and Arabic on a phone. two-factor.spec.ts covers 2FA setup. The server-side rules (AUTH-5, RATE-1, SES-1, SES-2, TEN-1) are
 // API-tested in src/server/modules/identity/session.db.test.ts.
 import type { Page } from '@playwright/test';
-import { demoCompanies } from '../src/server/modules/identity/seed.ts';
-import { e2eCode, e2eOwner, e2ePassword, e2eWorkspace } from './accounts.ts';
+import {
+  e2eCode,
+  e2eOtherWorkspace,
+  e2eOwner,
+  e2ePassword,
+  e2eWorkspace,
+  freshPerson,
+} from './accounts.ts';
 import { expect, test, withPreferences } from './fixtures.ts';
 import { latestEmailTo } from './mailpit.ts';
 
 const html = (page: Page) => page.locator('html');
 const home = `/c/${e2eWorkspace.slug}`;
 const login = `${home}/login`;
-const [, otherCompany] = demoCompanies;
-const sharedPerson = demoCompanies[0]?.people.find((person) =>
-  otherCompany?.people.some((other) => other.email === person.email),
-);
 
 async function signInWithForm(page: Page, email: string, password = e2ePassword): Promise<void> {
   await page.getByLabel('Email').fill(email);
@@ -134,20 +136,22 @@ test.describe('sign-in', () => {
   });
 
   test("a session for one workspace doesn't open another (TEN-1)", async ({ page, signedIn }) => {
-    expect(sharedPerson, 'someone who works for both demo companies').toBeDefined();
-    await signedIn(sharedPerson?.email);
-    await page.goto(`/c/${otherCompany?.slug ?? ''}`);
-    await expect(page).toHaveURL(`/c/${otherCompany?.slug ?? ''}/login`);
+    await signedIn();
+    await page.goto(`/c/${e2eOtherWorkspace.slug}`);
+    await expect(page).toHaveURL(`/c/${e2eOtherWorkspace.slug}/login`);
     await expect(
-      page.getByRole('heading', { level: 1, name: `Sign in to ${otherCompany?.name ?? ''}` }),
+      page.getByRole('heading', { level: 1, name: `Sign in to ${e2eOtherWorkspace.name}` }),
     ).toBeVisible();
     // Still signed in where the session belongs.
     await page.goto(home);
     await expect(page.getByRole('heading', { level: 1, name: 'Dashboard' })).toBeVisible();
   });
 
-  test('"Forgot your workspace?" emails a link to every workspace', async ({ page, request }) => {
-    const email = sharedPerson?.email ?? '';
+  test('"Forgot your workspace?" emails a link to the person’s workspace', async ({
+    page,
+    request,
+  }) => {
+    const { email } = await freshPerson();
     await page.goto('/login');
     await page.getByRole('link', { name: 'Forgot your workspace address?' }).click();
     await expect(page).toHaveURL('/login/forgot');
@@ -157,7 +161,7 @@ test.describe('sign-in', () => {
 
     const text = await latestEmailTo(request, email);
     expect(text).toContain(`http://127.0.0.1:3100/c/${e2eWorkspace.slug}/login`);
-    expect(text).toContain(`http://127.0.0.1:3100/c/${otherCompany?.slug ?? ''}/login`);
+    expect(text).not.toContain(e2eOtherWorkspace.slug); // an account has one company (T23a)
   });
 
   test('an unknown address outside a workspace shows a page, not the app', async ({ page }) => {
