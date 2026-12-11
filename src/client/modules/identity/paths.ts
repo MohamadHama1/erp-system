@@ -25,6 +25,11 @@ export function twoFactorSettingsHref(workspace: string): string {
   return `${workspaceHome(workspace)}/account/two-factor`;
 }
 
+/** The Owner's members page (T21): invitations, roles, and switching accounts off and on. */
+export function membersHref(workspace: string): string {
+  return `${workspaceHome(workspace)}/settings/members`;
+}
+
 /** The page inside the workspace: `/c/nordvik-lund/customers/42` → `/customers/42`. */
 export function pathInWorkspace(pathname: string): string {
   const match = /^\/c\/[^/]+(\/.*)?$/.exec(pathname);

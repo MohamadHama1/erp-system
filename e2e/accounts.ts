@@ -21,14 +21,19 @@ export const e2eTotpSecret = 'JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP';
 /** The code every demo person's authenticator app would show now. */
 export const e2eCode = (): string => totpCode(e2eTotpSecret);
 
-const [company] = demoCompanies;
-if (company === undefined) throw new Error('the identity seed has no companies');
+const [company, otherCompany] = demoCompanies;
+if (company === undefined || otherCompany === undefined) {
+  throw new Error('the identity seed needs two companies');
+}
 const owner = company.people.find((person) => person.role === 'owner');
 if (owner === undefined) throw new Error('the first demo company has no Owner');
 
 /** The workspace most tests sign in to, and its Owner. */
 export const e2eWorkspace = { slug: company.slug, name: company.name };
 export const e2eOwner = { name: owner.name, email: owner.email };
+
+/** The other demo workspace, for someone who has an account but isn't in the first one. */
+export const e2eOtherWorkspace = { slug: otherCompany.slug, name: otherCompany.name };
 
 /**
  * Global setup: the demo companies, and a password and 2FA for everyone in them. The 2FA key is
@@ -65,11 +70,13 @@ async function givePassword(db: Database, userId: string, hash: string, at: Date
 }
 
 /**
- * A new, fictional employee of the demo workspace with the test password and no 2FA yet, as after
- * accepting an invitation (T21): their first sign-in goes to 2FA setup. One per test, so tests
- * don't share a setup.
+ * A new, fictional employee of a demo workspace (the first one unless another is named) with the
+ * test password. Without 2FA, their first sign-in goes to 2FA setup; with it, they use the test
+ * key like everyone else. One per test, so tests don't share a person.
  */
-export async function freshPerson(): Promise<{ name: string; email: string }> {
+export async function freshPerson(
+  options: { workspace?: string; twoFactor?: boolean } = {},
+): Promise<{ name: string; email: string }> {
   const handle = createDatabase(testAppLogin());
   try {
     const at = new Date();
@@ -78,7 +85,7 @@ export async function freshPerson(): Promise<{ name: string; email: string }> {
     const [company] = await handle.db
       .select({ id: companies.id })
       .from(companies)
-      .where(eq(companies.slug, e2eWorkspace.slug));
+      .where(eq(companies.slug, options.workspace ?? e2eWorkspace.slug));
     if (company === undefined) throw new Error('the demo workspace isn’t seeded');
     await handle.db
       .insert(users)
@@ -91,6 +98,11 @@ export async function freshPerson(): Promise<{ name: string; email: string }> {
       createdAt: at,
     });
     await givePassword(handle.db, id, await hashPassword(e2ePassword), at);
+    if (options.twoFactor === true) {
+      const cookieSecret = process.env.E2E_COOKIE_SECRET;
+      if (cookieSecret === undefined) throw new Error('E2E_COOKIE_SECRET isn’t set');
+      await giveTwoFactor(handle.db, { cookieSecret }, { id, email: person.email }, e2eTotpSecret);
+    }
     return person;
   } finally {
     await handle.close();
