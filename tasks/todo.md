@@ -445,11 +445,16 @@ Phase 2 can run alongside Phase 1, and it only touches `src/shared/jurisdiction/
   - 30-minute single-use tokens.
   - Other sessions are signed out.
   - A notification email is sent (AUTH-6).
-- [ ] **T23 · Permissions guard.**
+- [x] **T23 · Permissions guard.** Built 2026-12-11 (SPEC-identity §10, "As built in T23").
   - The permission matrix as code, with `requireAuth` and `requirePermission`.
   - A test sweeps every route for 401/403 (ADM-1…3).
   - Re-authentication for destructive actions.
   - Another Owner resets someone's lost 2FA (moved here from T21).
+- [ ] **T23a · One company per account.** Approved 2026-12-11 (SPEC-identity §2, "T23a"; a login change, GEN-2).
+  - A unique key on `memberships.user_id`.
+  - An invitation to an address that already has an account explains it and can't be accepted.
+  - Joining with an existing account is removed.
+  - The seed, the password reset page and T23's reset follow the new model.
 - [ ] **T24 · Security log.**
   - Every LOG-1 event, with redaction (LOG-2).
   - A view for the Owner.
