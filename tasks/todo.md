@@ -450,7 +450,7 @@ Phase 2 can run alongside Phase 1, and it only touches `src/shared/jurisdiction/
   - A test sweeps every route for 401/403 (ADM-1…3).
   - Re-authentication for destructive actions.
   - Another Owner resets someone's lost 2FA (moved here from T21).
-- [ ] **T23a · One company per account.** Approved 2026-12-11 (SPEC-identity §2, "T23a"; a login change, GEN-2).
+- [x] **T23a · One company per account.** Approved and built 2026-12-11 (SPEC-identity §2, "T23a" and "As built in T23a"; a login change, GEN-2).
   - A unique key on `memberships.user_id`.
   - An invitation to an address that already has an account explains it and can't be accepted.
   - Joining with an existing account is removed.

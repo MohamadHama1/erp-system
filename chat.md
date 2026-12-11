@@ -861,3 +861,14 @@ The 7 open questions in app.md §16:
   - an address stays unique across ERP System, so someone in two companies uses two addresses
   - the seed's shared bookkeeper splits into one per company, and the password reset page and T23's reset follow the new model
 - **Approval:** it changes sign-in and invitations, a GEN-2 login change, so the owner approved the details first: "Approve T23a" (2026-12-11). It's built as T23a, after T23 is merged and before T24.
+
+### T23a: one company per account (built, 2026-12-11)
+- **The request:** "Approve T23a". Built as approved (SPEC-identity §2, "T23a" and "As built in T23a").
+- **What changed:**
+  - MariaDB refuses a second membership for an account: a unique key on `memberships.user_id` (migration 0006).
+  - An invitation to an address that already has an account says so, in four languages, and can't be accepted. The inviting Owner learns nothing about other companies.
+  - Joining with an existing account's password is gone from the server and the invitation page.
+  - The password reset page offers the person's one workspace. T23's "also opens another workspace" check and message are gone.
+  - The seed gives each company its own bookkeeper.
+- **Built on top of T23**, which is still uncommitted. The two can still be committed as separate pull requests.
+- **Tests:** 1,757 unit and database tests and 92 browser tests pass. Static checks are clean, and all eight deliberate breakages were caught. The local database took migration 0006 with nothing to remove.

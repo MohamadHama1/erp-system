@@ -41,11 +41,11 @@ Many companies use one installation. Each company is a **workspace** with its ow
 - app.md §6: Better Auth with Argon2id via `@node-rs/argon2`, "checked against AUTH and SES rules in this spec" (§3).
 
 **Assumptions** (correct any that are wrong):
-1. **One account per person, many memberships.**
-   - A person's email, password and 2FA belong to them, not to a company.
-   - They can be a member of several companies, with a role in each.
+1. **One account per person, in one company** (changed 2026-12-11, see "T23a" below).
+   - A person's email, password and 2FA belong to their account, and the account belongs to one company, through one membership.
+   - Someone who works for two companies uses a different email address for each.
    - Each session is for one workspace (Open question 2).
-   - **Being replaced:** the owner decided on 2026-12-11 that an account belongs to one company only. See "T23a: one company per account" below, whose details the owner approved the same day.
+   - Until 2026-12-11 this read "One account per person, many memberships": one account could be a member of several companies.
 2. **The Owner is the admin.**
    - ADM-2 and SES-2's admin rules apply to the Owner role.
    - That means 15 minutes idle, 8 hours total, re-authentication for destructive actions, and MFA required.
@@ -55,7 +55,7 @@ Many companies use one installation. Each company is a **workspace** with its ow
    - The postal address, IDs and bank details belong to the `company` module (T27).
 4. **One workspace at a time per browser.** Signing in to company B ends the session for company A.
 
-### T23a: one company per account (approved 2026-12-11)
+### T23a: one company per account (approved and built 2026-12-11)
 
 **The owner's decision (2026-12-11):** "each company, will have it is own members and these members accounts only belong to this company and can not belong to any other company". This replaces assumption 1 and the answer to open question 2 (§17). The owner approved this section on 2026-12-11 ("Approve T23a"). Until T23a is built, the app works as before.
 
@@ -103,7 +103,44 @@ Many companies use one installation. Each company is a **workspace** with its ow
 
 **Not changed:** sign-in, 2FA, roles, switching off and on, and the rate limits. No new dependency, service or data.
 
-**Building it:** once approved, as T23a on its own branch, after T23 is merged and before T24. It updates assumption 1, open question 2, §4's seed and threat table, and §9's invitation text to match.
+**Building it:** as T23a, on top of T23 and before T24. It updates assumption 1, open question 2, §4's seed and threat table, and §9's invitation text to match.
+
+### As built in T23a
+
+- **As designed above.** The unique key, the invitation card, the removed join path, the reset page, the T23 reset and the seed are the ones listed there.
+- **Files:**
+  - `migrations/0006_identity_one_company.sql`: the unique key on `memberships.user_id`
+  - `auth.ts`, `session-routes.ts` and `two-factor-routes.ts`: the join path is gone. Only an active member gets a session.
+  - `invitations.ts`: `invitationForSignIn` and `claimInvitation` are gone
+  - `InvitationPage.tsx`: the form for someone new, or a card that says the address already has an account. Its heading takes focus, and it has nothing to fill in.
+  - `PasswordResetPage.tsx`: sign-in to the person's workspace, or the general sign-in if they're switched off
+  - `seed.ts`: a bookkeeper for each company
+- **Found while building:**
+  - **Drizzle wrote the migration in the wrong order.** It dropped the old index on `user_id` before adding the unique key, but the foreign key on `user_id` needs an index, so MariaDB would refuse the drop. The migration adds the key first.
+  - **The code step's body** had become the same as re-authentication's, so both routes now use one schema (`twoFactorCodeBody`).
+  - **The seed** used to reuse an existing account for a person. It now makes a new account for each person, and an email that already has one stops the seed, keeping nothing of that company.
+  - **The local database** had no account in two companies, so migration 0006 applied with nothing removed.
+  - **"Forgot your workspace?"** is unchanged, as planned. Its email lists the person's one workspace.
+- **The tests:**
+  - `members.db.test.ts`:
+    - the link says the address has an account and names no other company
+    - accepting is refused and the account stays where it was
+    - both sign-in steps refuse an invitation field (422)
+    - two companies' invitations to the same new address, accepted at once, give one account and one membership
+    - the database refuses a second membership
+  - **The scope tests** check joins with invitations to the same address in both companies, and that even company A's own scope can't give B's Owner a membership.
+  - **The TEN-1 sweep** checks the unique key in the schema, and signs in as an A-only Employee.
+  - **The session, 2FA, password reset, seed and T23 reset tests** no longer have anyone in both companies. A step started in one workspace and sent to another is refused (`TWO_FACTOR_EXPIRED`).
+  - **Browser tests:** an address with an account in the other workspace sees why it can't join. The TEN-1 and "forgot your workspace" tests use people from one company.
+- **Checks:** 1,757 unit and database tests and 92 browser tests pass. Typecheck, lint, formatting, knip and `drizzle-kit check` are clean. Eight deliberate breakages were each caught:
+  - a non-unique key in the migration
+  - no unique key in the schema
+  - the link hiding an existing account
+  - sign-in taking an invitation field again
+  - the code step taking one again
+  - the reset page offering a switched-off workspace
+  - the seed sharing a person again
+  - the invitation page showing the form for an existing account (a browser test)
 
 ## 3. Better Auth against the rules
 
@@ -186,7 +223,7 @@ Better Auth 1.7.29 is MIT-licensed. Its docs and source were checked on 2026-11-
 | A second `.where()` drops the company condition | The condition is added on every call | Two `.where()` calls still return one company's rows |
 | An ID or filter from company B | Combined with A's company, so nothing matches | The sweep: read, list, count, change and delete B's rows by ID and by filter |
 | Moving a row to B, or writing one for B | `company_id` refused in `set` and in `values`. Upserts refused | Each is refused, and B's rows are unchanged |
-| A join that reaches B's rows or every user | Joins only to company tables, each with the company in its `ON` | A self-join through a person in both companies returns no B rows |
+| A join that reaches B's rows or every user | Joins only to company tables, each with the company in its `ON` | A self-join through a value both companies have (an invitation to the same address) returns no B rows |
 | A new company table without a sweep | The sweep finds every table with `company_id` in the schema, and fails if a table has no seed rows for both companies | Schema check |
 | A new table without `company_id` | Allowed only if COMPLIANCE.md §2 lists it | Schema check against COMPLIANCE.md |
 | Guessable IDs | Every `id` key is `varchar(36)` with `crypto.randomUUID()` | Schema check |
@@ -211,7 +248,7 @@ Better Auth 1.7.29 is MIT-licensed. Its docs and source were checked on 2026-11-
 - **The seed:** `seed.ts`, wired into `pnpm db:seed`:
   - **Nordvik & Lund AB** (SE): Owner, Manager and two Employees
   - **Bergmann Haustechnik GmbH** (DE): the same roles
-  - Elin Sandberg, a bookkeeper, is in both companies.
+  - Each company has its own bookkeeper: Elin Sandberg at Nordvik & Lund, and Sabine Krüger at Bergmann Haustechnik. Nobody is in both, because an account belongs to one company (T23a).
   - Emails are under `.example`, and nobody has a password until T19.
   - It's safe to run again: a workspace that exists, or a look-alike of it, is left alone.
 
@@ -585,7 +622,7 @@ Checked against the source of Better Auth 1.7.30's `twoFactor` plugin on 2026-12
 - **The link:** lasts 7 days and works once. A new invite to the same email in the same company cancels the old one. The Owner can see, resend and revoke pending invites.
 - **Opening the link** shows the company, the role and the email it was sent to.
   - **New person:** they set their name and a password (AUTH-3), then set up 2FA.
-  - **Existing account:** they sign in with that account's password and code, then the membership is added.
+  - **An address that already has an account** can't join, because an account belongs to one company (T23a). The page says so and asks for an invitation to another address, naming no other company.
   - The email must match the invitation either way.
 - **The Owner can later** change a role or switch an account off. Switching off signs the person out of that company everywhere. They can be switched on again.
 - **The last Owner** can't be demoted or switched off.
@@ -649,7 +686,7 @@ Written 2026-12-10, before any T21 code, against the code T18–T20 built.
   - One transaction creates the person, their password and the membership, and uses up the invitation. The email counts as verified: the link was sent to it.
   - They're signed in (as after sign-up) and go straight to 2FA setup.
   - If the email has gained an account since the lookup: 409 `ACCOUNT_EXISTS`, and the page asks them to sign in instead.
-- **An existing account:** they sign in to the inviting workspace with their own password, then their code, on the invitation page. The sign-in and code routes take the invitation token as an extra field.
+- **An existing account:** they sign in to the inviting workspace with their own password, then their code, on the invitation page. The sign-in and code routes take the invitation token as an extra field. *Removed in T23a: an account belongs to one company.*
   - The token is checked first: an invalid one gets 410 `LINK_INVALID`.
   - Better Auth's session hook lets the session start without a membership only when the invitation is valid, for this company, for this person's email, and they have no membership there yet (a switched-off member stays switched off).
   - Once the real session has started (after the code, when 2FA is on), the route uses up the invitation and adds the membership in one transaction. If that fails, the new session is deleted and the answer is 410.
@@ -768,7 +805,7 @@ Written 2026-12-11, before any T22 code, against the code T18–T21 built.
 - **Emails:** in English, Swedish, German and Arabic, with nothing anyone typed in the subject. No tracking.
 - **The browser:**
   - **"Forgot your password?"** on `/c/<workspace>/login` opens `/login/reset`, beside "Forgot your workspace?" at `/login/forgot`. It asks for the email, then says "Check your email", and its back link returns to that workspace's sign-in.
-  - **`/password-reset#<token>`**, in the frame of the sign-in pages. The token leaves the address bar at once. The page shows the email and asks for the new password. Afterwards it says every session has ended, and offers sign-in for each of the person's workspaces.
+  - **`/password-reset#<token>`**, in the frame of the sign-in pages. The token leaves the address bar at once. The page shows the email and asks for the new password. Afterwards it says every session has ended, and offers sign-in for each of the person's workspaces. *From T23a, that's their one workspace.*
   - A used, expired or replaced link says so and offers a new one.
   - All of it in English, Swedish, German and Arabic.
 
@@ -874,7 +911,7 @@ Written 2026-12-11, before any T22 code, against the code T18–T21 built.
 3. **One transaction**, with the company's active Owners and the member's row locked:
    - the person acting must still be an active Owner (403)
    - not their own (403 `CANNOT_CHANGE_OWN`): they can make new backup codes themselves
-   - the account must belong to no other company (409 `OTHER_WORKSPACES`). The owner's decision: an Owner resets only their own company's members.
+   - the account must belong to no other company (409 `OTHER_WORKSPACES`). The owner's decision: an Owner resets only their own company's members. *Removed in T23a: the unique key on `memberships.user_id` guarantees it.*
    - 2FA must be on (409 `TWO_FACTOR_OFF`)
    - Then it deletes the key and backup codes, turns 2FA off, and ends all of the person's sessions and any sign-in waiting for its code.
 4. **The person is emailed** in the language sent: who reset it, that they'll set it up again at their next sign-in, and a password reset link in case it wasn't them.
@@ -891,7 +928,7 @@ At their next sign-in, the person sets up 2FA again, as on their first sign-in (
 | Elevation of privilege | Changing one's own role | The admin routes need `members:manage`, and an Owner can't change their own membership | Each role tries its own role change: 403 |
 | Elevation of privilege | Trusting the hidden menu | The server checks every request on its own | The sweep calls the routes directly |
 | Spoofing | Someone with a member's password talks an Owner into resetting that member's 2FA | A code first; the page tells the Owner to confirm who's asking in person or by phone; the person is emailed; every session ends | Reset needs a recent code; the email arrives; the sessions end |
-| Spoofing | An Owner weakens the sign-in of an account that also opens another company | Only accounts in this company alone (409) | A member who's in two companies is refused, and their 2FA stays |
+| Spoofing | An Owner weakens the sign-in of an account that also opens another company | Only accounts in this company alone (409); from T23a, the database allows no other kind | From T23a: the database refuses a second membership (`members.db.test.ts`) |
 | Tampering | Company B's member ID on company A's workspace | The company scope | The TEN-1 sweep: 404, B's member keeps 2FA |
 | Repudiation | "I didn't reset that" | `two_factor_reset` logged with the Owner and the member | The event is logged |
 | Information disclosure | Admin pages or answers in search results | `X-Robots-Tag: noindex` | Every API route and a `/c/` page carry it |
@@ -925,7 +962,7 @@ At their next sign-in, the person sets up 2FA again, as on their first sign-in (
   - the reset in `e2e/members.spec.ts`: the question, Cancel back to the menu, a fresh code, the email, and the person's next sign-in going to setup
 - **Checks:** 1,759 unit and database tests and 92 browser tests pass. Seventeen deliberate breakages were tried, and sixteen were caught. The one that survived is the lock on the two people's rows: the Owners' lock already makes resets take turns. It stays so the person's row is changed after a locking read, as MariaDB's snapshot check needs.
 
-**Operator recovery (until the operator console, T61).** For an Owner with no other Owner, or an account that also opens another company:
+**Operator recovery (until the operator console, T61).** For an Owner with no other Owner:
 1. **Check it's really them.** The request must come from the account's own email address. For a company with other people, also confirm with someone else in it, by phone.
 2. **Reset it in one transaction** on the database, for that user's ID:
    - delete their row in `two_factors`
@@ -1119,7 +1156,7 @@ app.post(
    - Better Auth can't store backup codes hashed.
    - **Recommended:** keep Better Auth (app.md §6, and AUTH-1 asks for a maintained library). Store backup codes encrypted with a dedicated AES-256-GCM key, and record that as an AUTH-4 exception.
    - **The alternative** is our own sign-in, sessions and 2FA on `@node-rs/argon2`, `otplib` and Node's crypto. It meets every rule to the letter but needs an AUTH-1 exception instead.
-2. **One account per person, or one per workspace?**
+2. **One account per person, or one per workspace?** *Changed 2026-12-11: the owner chose one company per account (§2, "T23a"). An address is still unique across ERP System.*
    - **Recommended:** one per person, with memberships, as in §2. One password and one 2FA device per person, and simpler invites for people in two companies.
    - **The alternative** is a separate account for each workspace, even with the same email, which keeps companies apart at the account level too.
 3. **Breached-password list (AUTH-3).**
