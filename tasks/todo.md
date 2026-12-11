@@ -441,7 +441,7 @@ Phase 2 can run alongside Phase 1, and it only touches `src/shared/jurisdiction/
   - Nodemailer, with Mailpit in development.
   - Invites expire after 7 days and work once.
   - Accepting an invite sets a password and 2FA.
-- [ ] **T22 · Password reset.**
+- [x] **T22 · Password reset.** Built 2026-12-11 (SPEC-identity §9, "As built in T22").
   - 30-minute single-use tokens.
   - Other sessions are signed out.
   - A notification email is sent (AUTH-6).

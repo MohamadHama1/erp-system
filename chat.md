@@ -811,3 +811,24 @@ The 7 open questions in app.md §16:
 - **Found while building:** two accepts of one link at the same moment gave one success and one 500 (MariaDB's snapshot check). Using up the link is now the first statement in its transaction, and the second accept gets a clean 410.
 - **New table** `invitations` (migration 0004). Recorded in COMPLIANCE.md.
 - **Tests:** 1,622 unit and database tests and 87 browser tests pass. Typecheck, lint, formatting, knip and `drizzle-kit check` are clean. Twelve deliberate breakages of the security checks were each caught.
+
+### T22: password reset (built, 2026-12-11)
+- **The request:** "Yes, start T22".
+- **Built as specified** (SPEC-identity §9, "T22: design and threat model" and "As built in T22"):
+  - "Forgot your password?" on the sign-in page, an email with a link that works once for 30 minutes, and a page to choose the new password
+  - a new request cancels older links; the change ends every session in every workspace, and any sign-in waiting for its code
+  - an email saying the password changed, with a link to reset again if it wasn't them
+  - all of it in English, Swedish, German and Arabic
+- **Decisions made while building:**
+  - **The reset is for the account,** not a workspace, because a password belongs to the person. The pages live outside the workspaces: `/login/reset` and `/password-reset`.
+  - **Nobody is signed in by a reset.** 2FA still applies at the next sign-in, so access to the mailbox alone doesn't open the account.
+  - **The link is made after the answer** for an email with an account. So every email gets the same answer, after the same work (AUTH-5).
+  - **A lookup route** shows whose password is changing, and gives password managers the email.
+  - **A link is deleted when it's used,** so the planned `usedAt` column isn't needed.
+  - **The sign-in slowdown for that email is cleared** by a reset.
+  - **New rate limits (GEN-2), approved by the owner ("Approve the limits"):** opening a reset link (lookup) and setting the new password, 10 per 15 minutes per IP each, as for the invitation and sign-up links. Asking for a link uses the approved 3 per hour per email and 10 per hour per IP.
+- **Found while building:**
+  - Links made for one person at the same moment could deadlock without a lock on the person's row. A test now makes five at once.
+  - Long company names wrapped the sign-in pages' main button with no room. The button now has room, and centres the text.
+- **New table** `password_reset_tokens` (migration 0005). Recorded in COMPLIANCE.md.
+- **Tests:** 1,667 unit and database tests and 88 browser tests pass. Typecheck, lint, formatting, knip and `drizzle-kit check` are clean. Twelve of thirteen deliberate breakages were caught; the thirteenth is a backstop check that can't fail on its own.

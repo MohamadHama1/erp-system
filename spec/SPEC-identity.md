@@ -187,7 +187,7 @@ The identity tables, all in Drizzle with migrations. Better Auth's tables are ge
 | `memberships` | id, companyId, userId, role `owner`/`manager`/`employee`, status `active`/`disabled`, createdAt, disabledAt | Unique on (companyId, userId). At least one active Owner per company, always |
 | `invitations` | id, companyId, email, role, tokenHash, invitedBy, expiresAt (7 days), acceptedAt, revokedAt | A new invite to the same email cancels the old one |
 | `signup_requests` | id, email, tokenHash, companyName, slug, country, passwordHash, expiresAt (24 h) | Nothing is created until the email is verified (§6) |
-| `password_reset_tokens` | id, userId, tokenHash, expiresAt (30 min), usedAt | |
+| `password_reset_tokens` | id, userId, tokenHash, expiresAt (30 min), createdAt | A link is deleted when used, so there's no `usedAt` (T22) |
 | `security_events` | id, companyId (empty before sign-in), event, userId, ip, userAgent, requestId, outcome, details, createdAt | Insert and read only for the app's database user (LOG-4, §12) |
 
 - **Tokens** for sign-up, invitations and resets are 32 bytes from `crypto.randomBytes`, sent in the link, and stored only as a SHA-256 hash.
@@ -675,6 +675,93 @@ Written 2026-12-10, before any T21 code, against the code T18–T20 built.
 
   Two of them (the claim's own checks) first survived, because sign-in checks the link before the claim. Direct tests of the claim now cover them.
 
+### T22: design and threat model (GEN-1)
+
+Written 2026-12-11, before any T22 code, against the code T18–T21 built.
+
+**What T22 builds:** "Forgot your password?" on the sign-in page, the email with the link, the page that sets the new password, and the email saying it changed. The rules are AUTH-6's: 32 random bytes, a SHA-256 hash, 30 minutes, single use, a new request cancels older links, every session ends, and a notification.
+
+**Accounts, not workspaces:** a person's password belongs to them, not to a company (§2, assumption 1). So the reset is for the account, and it ends their sessions in every workspace.
+
+**How it's built:**
+- **Table** (migration `0005`): `password_reset_tokens` with `id`, `userId`, `tokenHash` (unique), `expiresAt` and `createdAt`.
+  - A link is deleted when it's used, which is what makes it single use. So §5's `usedAt` isn't needed, and nothing is kept once it's done its job (DB-5).
+  - Each new request deletes that person's older links and every expired link.
+- **Routes**, all public and outside the workspace path. The global CSRF and Origin checks apply (SES-3).
+
+  | Route | Does | Limit |
+  |---|---|---|
+  | `POST /api/password-reset` | Takes an email and the page's language. Always `202 { status: 'check-email' }` | 10 an hour per IP, 3 an hour per email (§13) |
+  | `POST /api/password-reset/lookup` | Takes the token. Answers the account's email, or 410 `LINK_INVALID` | 10 per 15 minutes per IP |
+  | `POST /api/password-reset/complete` | Takes the token, the new password and the page's language. Sets the password and answers the person's active workspaces, or 410 or 422 | 10 per 15 minutes per IP |
+
+  The lookup lets the page show whose password is being changed, and give password managers the email, so they update the right entry. Only the email's owner has the link, so it tells nobody else anything (as for invitations, AUTH-5).
+- **Asking for a link:**
+  - The answer is always the same, and the response does the same work for every email: the rate limits and one read of `users`.
+  - For an email with an account, the link is made and the email sent after the answer, as an email already is. So neither the answer nor its timing shows whether the account exists (AUTH-5).
+  - Making a link locks the person's row first, so two requests at once leave one working link.
+  - An email without an account gets nothing, as with "Forgot your workspace?".
+- **Setting the new password:**
+  - The password follows AUTH-3, checked against the person's name and email.
+  - It's hashed with Argon2id before the transaction starts, so no lock waits for it.
+  - One transaction deletes the link first (a compare-and-set: still there and not expired), then sets the password, and deletes:
+    - every session of the person, in every workspace (SES-2)
+    - any sign-in waiting for its 2FA code
+    - their other reset links
+  - Two tabs using the link at once get one change and one 410.
+- **After the change:**
+  - The login slowdown for that email is cleared. The person who reset their password is often the one who was slowed down, and the new password is unknown to anyone else.
+  - An email in the page's language says the password was changed and every session ended, and what to do if it wasn't them (AUTH-6).
+  - Nobody is signed in by the reset: 2FA still applies at the next sign-in, so a reset with only access to the mailbox doesn't open the account.
+- **Security events** (LOG-1): `password_reset_requested`, `password_reset_completed` (with how many sessions ended) and `password_reset_link_invalid`. Emails are masked, and no token or password is logged (LOG-2).
+- **Emails:** in English, Swedish, German and Arabic, with nothing anyone typed in the subject. No tracking.
+- **The browser:**
+  - **"Forgot your password?"** on `/c/<workspace>/login` opens `/login/reset`, beside "Forgot your workspace?" at `/login/forgot`. It asks for the email, then says "Check your email", and its back link returns to that workspace's sign-in.
+  - **`/password-reset#<token>`**, in the frame of the sign-in pages. The token leaves the address bar at once. The page shows the email and asks for the new password. Afterwards it says every session has ended, and offers sign-in for each of the person's workspaces.
+  - A used, expired or replaced link says so and offers a new one.
+  - All of it in English, Swedish, German and Arabic.
+
+| STRIDE | Abuse case | Defence | Test |
+|---|---|---|---|
+| Spoofing | Using someone else's reset link | 32 random bytes, stored hashed, 30 minutes, single use; a new request cancels older links; the token is in the `#fragment`, never in a URL or log | A used link, one older than 30 minutes and one replaced by a newer request all get 410 |
+| Spoofing | Taking over an account with only its mailbox | 2FA still applies at sign-in; the reset signs nobody in; the person is told by email | After a reset, sign-in asks for the code |
+| Spoofing | Staying in with a session or code step opened with the old password | Every session in every workspace and every waiting code step are deleted | Old sessions in two workspaces get 401; the old step gets `TWO_FACTOR_EXPIRED` |
+| Tampering | Using one link twice, or in two tabs | Delete-first compare-and-set | Two at once: one 200, one 410, one password change |
+| Elevation of privilege | A weak new password | AUTH-3: length, the breached list, the person's name and email | 422 for each |
+| Information disclosure | Finding out who has an account through the form | One answer and the same work for every email; the link is made after the answer | Known and unknown emails get identical answers, and only the known one gets an email |
+| Information disclosure | The token or password in logs | Token in the request body only; events carry the user ID and a masked email | Log scan finds neither |
+| Denial of service | Flooding someone's inbox, or guessing tokens | 3 an hour per email and 10 an hour per IP; lookup and complete 10 per 15 minutes per IP; 256-bit tokens | The 4th request for one email gets 429 with `Retry-After` |
+| Repudiation | "I didn't change my password" | Every request and change is logged; the person is emailed | Each step writes its event |
+
+**Rules touched:** AUTH-2, AUTH-3, AUTH-5, AUTH-6, SES-2, SES-3, RATE-1, LOG-1, LOG-2, INP-1, INP-2, DB-5, DB-6.
+
+### As built in T22
+
+- **As designed above.** The routes, limits, events and pages are the ones listed there.
+- **Files:**
+  - `password-reset.ts`: making a link, looking it up, and setting the new password
+  - `password-reset-routes.ts`
+  - `delivery.ts`: work after the answer, tracked like the emails
+  - `shared/identity/password-reset.ts`: the request shapes
+  - pages: `PasswordResetRequestPage` (`/login/reset`) and `PasswordResetPage` (`/password-reset`)
+- **Found while building:**
+  - **Links made at the same moment:** without the lock on the person's row, overlapping requests deadlocked, and some never sent their email. A test makes five links at once and needs all five to succeed and one to remain. The API test alone hadn't overlapped closely enough to notice.
+  - **Clearing the slowdown is a convenience,** so a failure there is logged and doesn't turn a finished reset into an error.
+  - **Long company names wrapped** the "Sign in to …" button on the finished page, with no room above and below. The sign-in pages' primary button now keeps room and centres a wrapped label. A one-line button stays 44px tall. The invitation page's "Join …" button gets the same fix.
+- **The browser app:**
+  - "Forgot your password?" sits first under the sign-in form.
+  - The request page uses the workspace reminder's messages for too many requests and failures.
+  - The finished page offers one "Sign in to …" button for one workspace, a list for several, and "Go to sign-in" for none. It also forgets that this browser was signed in, so the login page doesn't say the session ended.
+- **Browser test** (`e2e/password-reset.spec.ts`): from "Forgot your password?", through the email and a refused short password, to the new password. Then a second browser's session has ended, and signing in takes the new password and the code. The used link then says it doesn't work.
+- **Tests:** 1,667 unit and database tests and 88 browser tests. Thirteen deliberate breakages were tried, and twelve were caught:
+  - the lookup ignoring expiry, and the link used twice at once
+  - a new request keeping older links, and no lock on the person
+  - sessions, the waiting code step or other links kept
+  - no password policy, or one ignoring the person
+  - the slowdown not cleared, no email that the password changed, and a per-email limit too high
+
+  The one that survived is the expiry check inside the change. The lookup a moment before uses the same time, so it can't fail on its own; it stays as a backstop.
+
 ## 10. Roles and permissions (T23)
 
 - **The matrix** from app.md §5 becomes code in `src/shared/identity/permissions.ts`, so the menu and the server use the same table.
@@ -753,6 +840,7 @@ All use the database limiter from T08. The general limit of 100 per minute per I
 | Re-authentication | 10 per 15 minutes per session |
 | Invitations and resends (T21) | 20 per hour per company |
 | Invitation lookup and accept (T21) | 10 per 15 minutes per IP, each |
+| Reset link lookup and change (T22) | 10 per 15 minutes per IP, each |
 
 Every 429 carries `Retry-After` and is logged.
 
