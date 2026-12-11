@@ -50,6 +50,20 @@
       "when": 1796994018067,
       "tag": "0006_identity_one_company",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "5",
+      "when": 1797010307651,
+      "tag": "0007_security_log",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "5",
+      "when": 1797012051365,
+      "tag": "0008_sign_in_places",
+      "breakpoints": true
     }
   ]
 }

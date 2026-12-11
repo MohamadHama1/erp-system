@@ -25,7 +25,8 @@
     "setup:local": "node scripts/setup-local.ts",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "node --env-file-if-exists=.env scripts/db-migrate.ts",
-    "db:seed": "node --env-file-if-exists=.env scripts/db-seed.ts"
+    "db:seed": "node --env-file-if-exists=.env scripts/db-seed.ts",
+    "geo:update": "node scripts/geo-update.ts"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",

@@ -98,6 +98,8 @@ beforeAll(async () => {
   app = await buildApp(config, {
     logger: { ...loggerOptions('info'), stream },
     identity: { db: handle.db, mailer, now: () => new Date(clock) },
+    // As in production: every security event is stored too (T24).
+    securityLog: { db: handle.db, now: () => new Date(clock) },
   });
   await app.ready();
 });
@@ -276,7 +278,7 @@ describe('asking for a link (AUTH-5, AUTH-6)', () => {
       expect(Number(fourth.headers['retry-after'])).toBeGreaterThan(0);
     }
     expect((await requestReset(astrid)).statusCode).toBe(202);
-    expect(events('rate_limit_exceeded').join()).toContain('"scope":"password-reset-email"');
+    expect(events('rate_limit_exceeded').join()).toContain('"limit":"password-reset-email"');
     await emailsArrive(4); // Elin's three and Astrid's one
   });
 

@@ -709,6 +709,140 @@
     }
   }
 
+  /* ---------- Security log (T24): the Owner's read-only list of security events ---------- */
+  /* Filters: who and what, then the two dates. One column on a phone, two on a tablet, and all four
+     on one line where there's room; the date error and "Clear filters" take a line of their own. */
+  .log-filters {
+    display: grid;
+    align-items: start;
+    gap: 12px 16px;
+  }
+
+  .log-filters .field {
+    margin-block-end: 0;
+  }
+
+  .log-filters-error,
+  .log-filters-clear {
+    grid-column: 1 / -1;
+  }
+
+  .log-filters-clear {
+    justify-self: start;
+    margin-top: 0;
+  }
+
+  @media (min-width: 560px) {
+    .log-filters {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+
+  @media (min-width: 1040px) {
+    .log-filters {
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr) minmax(0, 0.8fr) minmax(0, 0.8fr);
+    }
+  }
+
+  /* The list's heading, with how many events are shown at the end of the same line. */
+  .log-heading {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 4px 16px;
+  }
+
+  .log-summary {
+    color: var(--muted-foreground);
+    font-size: 0.875rem;
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* One event per row: what happened, who and how on the start side, when at the end. */
+  .log-list {
+    margin-block-start: 8px;
+    transition: opacity 150ms ease;
+  }
+
+  .log-list[data-busy='true'] {
+    opacity: 0.6;
+  }
+
+  .log-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 4px 16px;
+    padding-block: 14px;
+  }
+
+  .log-row + .log-row {
+    border-block-start: 1px solid var(--border);
+  }
+
+  .log-row:last-child {
+    padding-block-end: 0;
+  }
+
+  /* The first of the older events takes focus when they're shown (keyboard users only see it). */
+  .log-row:focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 4px;
+    border-radius: 4px;
+  }
+
+  .log-main {
+    min-inline-size: 0;
+    flex: 1 1 320px;
+  }
+
+  .log-what {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 8px;
+    font-weight: 600;
+  }
+
+  .log-source {
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* The address and the browser are short, so they stay on one line even on a phone. */
+  @media (max-width: 639px) {
+    .log-source {
+      flex-direction: row;
+    }
+
+    .log-source > :not(:first-child)::before {
+      content: '·';
+    }
+  }
+
+  .log-when {
+    color: var(--muted-foreground);
+    font-size: 0.875rem;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+
+  .log-older,
+  .log-retry {
+    margin-block-start: 16px;
+  }
+
+  .log-older-failed {
+    margin-block: 16px 0;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .log-list {
+      transition: none;
+    }
+  }
+
   /* ---------- Hover, only where a pointer can hover ---------- */
   @media (hover: hover) {
     .nav-link:not([aria-current='page']):hover {

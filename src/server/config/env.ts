@@ -41,6 +41,11 @@ export interface AppConfig {
    * Mailpit on this machine in development. Tests without it inject their own mailer.
    */
   mail?: MailConfig;
+  /**
+   * Where the operator's alerts go (LOG-3, T24): many refused sign-ins from one IP, or a burst of
+   * server errors. Required in production. Without it, they go to the app log only.
+   */
+  opsAlertEmail?: string;
 }
 
 export interface MailConfig {
@@ -87,6 +92,8 @@ function isSmtpUrl(value: string): boolean {
 }
 
 /** An address, alone or with a display name. No line breaks, so no header can be added (INP-1). */
+/** One plain address: no name, no list, no line break (header injection). */
+const addressPattern = /^[^\s<>@,;"]+@[^\s<>@,;"]+$/;
 const mailFromPattern = /^(?:[^<>\r\n@]{1,100} <[^\s<>@]+@[^\s<>@]+>|[^\s<>@]+@[^\s<>@]+)$/;
 
 /** https, or plain http on a loopback address (local production builds, e2e tests). */
@@ -130,6 +137,7 @@ const schema = z.object({
     .optional(),
   SMTP_URL: z.string().refine(isSmtpUrl).optional(),
   MAIL_FROM: z.string().max(200).regex(mailFromPattern).optional(),
+  OPS_ALERT_EMAIL: z.string().max(254).regex(addressPattern).optional(),
 });
 
 function port() {
@@ -159,6 +167,7 @@ const expected: Record<Key, string> = {
   COOKIE_SECRET: 'at least 32 random characters with no spaces',
   SMTP_URL: 'an smtp:// or smtps:// URL',
   MAIL_FROM: 'an email address, optionally as "Name <address>"',
+  OPS_ALERT_EMAIL: 'one email address, with no name',
 };
 
 const keys = Object.keys(expected) as Key[];
@@ -170,6 +179,7 @@ const requiredInProduction: readonly Key[] = [
   'STORAGE_DIR',
   'SMTP_URL',
   'MAIL_FROM',
+  'OPS_ALERT_EMAIL',
 ];
 
 /** The app's database login: required everywhere except tests, which bring their own. */
@@ -251,6 +261,7 @@ export function loadConfig(env: Readonly<Record<string, string | undefined>>): A
     storageDir: values.STORAGE_DIR ?? resolve(projectRoot, 'storage'),
     ...(database ? { database } : {}),
     ...(mail ? { mail } : {}),
+    ...(values.OPS_ALERT_EMAIL === undefined ? {} : { opsAlertEmail: values.OPS_ALERT_EMAIL }),
     // Tests without a secret get a fresh random one, so nothing secret ever lives in test code.
     cookieSecret: values.COOKIE_SECRET ?? randomBytes(32).toString('base64url'),
   };

@@ -1,11 +1,14 @@
 // INP-1: every route validates its input with a Zod schema, bad input gets 422 with field codes,
 // bodies are capped at 1 MB, and submitted values are never echoed back.
+import { Writable } from 'node:stream';
 import type { FastifyInstance } from 'fastify';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import { csrfHeaders } from '../../../tests/setup/csrf.ts';
 import { buildApp } from '../app.ts';
 import { loadConfig } from '../config/env.ts';
+import { loggerOptions } from '../logger.ts';
+import { repeatedInput } from './errors.ts';
 import type { ZodTypeProvider } from './validation.ts';
 
 const config = loadConfig({ NODE_ENV: 'test' });
@@ -116,5 +119,43 @@ describe('body limits and malformed bodies', () => {
     expect(res.statusCode).toBe(400);
     expect(res.json()).toMatchObject({ error: { code: 'BAD_REQUEST', message: 'Bad request' } });
     expect(res.body).not.toContain('SENTINEL');
+  });
+});
+
+describe('repeated validation failures from one IP (LOG-1, T24)', () => {
+  it('logs one event when an IP reaches 20 rejected inputs within 5 minutes', async () => {
+    const lines: string[] = [];
+    const stream = new Writable({
+      write(chunk: Buffer, _encoding, callback) {
+        lines.push(chunk.toString('utf8'));
+        callback();
+      },
+    });
+    const own = await buildApp(config, { logger: { ...loggerOptions('info'), stream } });
+    own.withTypeProvider<ZodTypeProvider>().get(
+      '/api/test/number',
+      {
+        config: { access: 'public' },
+        schema: { querystring: z.strictObject({ n: z.coerce.number().int() }) },
+      },
+      () => ({ ok: true }),
+    );
+    await own.ready();
+    const bad = (ip: string) =>
+      own.inject({ method: 'GET', url: '/api/test/number?n=x', remoteAddress: ip });
+    const events = () =>
+      lines.filter((l) => l.includes('"securityEvent":"validation_failed_repeatedly"'));
+
+    for (let i = 1; i < repeatedInput.max; i += 1)
+      expect((await bad('203.0.113.50')).statusCode).toBe(422);
+    expect(events()).toHaveLength(0);
+    await bad('203.0.113.50');
+    expect(events()).toHaveLength(1);
+    expect(events()[0]).toContain('"ip":"203.0.113.50"');
+    // More from the same IP in the same window, and fewer from another, add nothing.
+    for (let i = 0; i < 10; i += 1) await bad('203.0.113.50');
+    for (let i = 1; i < repeatedInput.max; i += 1) await bad('203.0.113.51');
+    await own.close();
+    expect(events()).toHaveLength(1);
   });
 });

@@ -215,6 +215,7 @@ async function findByToken(db: Database, token: string, now: Date) {
       email: invitations.email,
       role: invitations.role,
       invitedBy: invitations.invitedBy,
+      language: invitations.language,
       companyId: companies.id,
       workspace: companies.slug,
       companyName: companies.name,
@@ -317,6 +318,8 @@ export async function acceptAsNewPerson(
         name: input.name,
         email: found.email,
         emailVerified: true,
+        // The invitation's language, until they sign in with their own (T24).
+        emailLanguage: found.language,
         createdAt: now,
         updatedAt: now,
       });

@@ -19,6 +19,7 @@ import { strictLimit } from '../../security/rate-limit.ts';
 import { authHeaders, inWorkspace, sessionCookieName, type Auth } from './auth.ts';
 import { browserSession } from './browser-session.ts';
 import { acceptAsNewPerson, lookUpInvitation } from './invitations.ts';
+import type { RecordSignInPlace } from './sign-in-places.ts';
 
 const minute = 60_000;
 
@@ -27,13 +28,15 @@ export interface InvitationRouteOptions {
   config: AppConfig;
   db: Database;
   now: () => Date;
+  /** Notes an Owner's device and country, and alerts them to a new one (LOG-3, T24). */
+  signInPlace: RecordSignInPlace;
 }
 
 export function registerInvitationRoutes(
   app: FastifyInstance,
   options: InvitationRouteOptions,
 ): void {
-  const { auth, config, db, now } = options;
+  const { auth, config, db, now, signInPlace } = options;
   const routes = app.withTypeProvider<ZodTypeProvider>();
   const bucketKey = deriveKey(config.cookieSecret, 'rate-limit-bucket');
   const cookieName = sessionCookieName(config);
@@ -102,6 +105,10 @@ export function registerInvitationRoutes(
           userId: result.userId,
           companyId: result.companyId,
           method: 'invitation-link',
+        });
+        await signInPlace(request, reply, {
+          userId: result.userId,
+          company: { id: result.companyId, slug: result.workspace, name: result.companyName },
         });
       } catch (error) {
         request.log.error({ err: error }, 'could not sign the new member in');

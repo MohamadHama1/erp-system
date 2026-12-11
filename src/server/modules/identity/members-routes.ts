@@ -22,6 +22,7 @@ import type { ZodTypeProvider } from '../../http/validation.ts';
 import { logSecurityEvent, maskEmail } from '../../security/events.ts';
 import { deriveKey } from '../../security/keys.ts';
 import { overLimitFor } from '../../security/rate-limit.ts';
+import type { Alerts } from './alerts.ts';
 import type { Deliver } from './delivery.ts';
 import { invitationEmail, twoFactorResetEmail, type EmailLanguage } from './emails.ts';
 import {
@@ -39,6 +40,7 @@ import {
   type MemberChange,
 } from './members.ts';
 import { requireRecentReauth } from './reauth.ts';
+import { forgetSignInPlaces } from './sign-in-places.ts';
 import { signedIn, type RequestIdentity } from './tenant.ts';
 
 const hour = 60 * 60_000;
@@ -50,10 +52,12 @@ export interface MemberRouteOptions {
   db: Database;
   now: () => Date;
   delivererFor: (request: FastifyRequest) => Deliver;
+  /** Every Owner hears when someone becomes or stops being an Owner (LOG-3, T24). */
+  alerts: Alerts;
 }
 
 export function registerMemberRoutes(app: FastifyInstance, options: MemberRouteOptions): void {
-  const { config, db, now, delivererFor } = options;
+  const { config, db, now, delivererFor, alerts } = options;
   const routes = app.withTypeProvider<ZodTypeProvider>();
   const bucketKey = deriveKey(config.cookieSecret, 'rate-limit-bucket');
   const access = 'members:manage';
@@ -147,6 +151,12 @@ export function registerMemberRoutes(app: FastifyInstance, options: MemberRouteO
         email: maskEmail(email),
         role,
       });
+      if (role === 'owner') {
+        await alerts.ownerChange(request, {
+          ...ownerAlertOf(me),
+          change: { kind: 'invited', email },
+        });
+      }
       return reply.code(201).send(result.invitation);
     },
   );
@@ -182,6 +192,13 @@ export function registerMemberRoutes(app: FastifyInstance, options: MemberRouteO
         invitationId: open.id,
         email: maskEmail(open.email),
       });
+      // A new link to become an Owner went out: the Owners hear about it as they did the first.
+      if (open.role === 'owner') {
+        await alerts.ownerChange(request, {
+          ...ownerAlertOf(me),
+          change: { kind: 'invited', email: resent.row.email },
+        });
+      }
       return resent.invitation;
     },
   );
@@ -202,6 +219,16 @@ export function registerMemberRoutes(app: FastifyInstance, options: MemberRouteO
       return reply.code(204).send();
     },
   );
+
+  /** What every Owner alert says about the company and who acted. */
+  function ownerAlertOf(me: RequestIdentity) {
+    return {
+      companyId: me.companyId,
+      companyName: me.companyName,
+      workspace: me.workspace,
+      actorName: me.name,
+    };
+  }
 
   /** A role or status change: 404 for no such member here, then a code, then the change. */
   async function change(
@@ -243,12 +270,25 @@ export function registerMemberRoutes(app: FastifyInstance, options: MemberRouteO
     const { member, before, changed } = result;
     if (changed) {
       const who = { userId: me.userId, companyId: me.companyId, memberId: member.userId };
+      const alert = { ...ownerAlertOf(me), personId: member.userId };
       if ('role' in wanted) {
         logSecurityEvent(request, 'role_changed', 'succeeded', {
           ...who,
           from: before.role,
           to: member.role,
         });
+        if (member.role === 'owner') {
+          await alerts.ownerChange(request, {
+            ...alert,
+            change: { kind: 'promoted', person: member.name },
+          });
+        } else if (before.role === 'owner') {
+          await forgetSignInPlaces(db, member.userId);
+          await alerts.ownerChange(request, {
+            ...alert,
+            change: { kind: 'demoted', person: member.name, role: member.role },
+          });
+        }
       } else {
         logSecurityEvent(
           request,
@@ -256,6 +296,10 @@ export function registerMemberRoutes(app: FastifyInstance, options: MemberRouteO
           'succeeded',
           who,
         );
+        if (member.role === 'owner') {
+          const kind = member.status === 'disabled' ? 'switched-off' : 'switched-on';
+          await alerts.ownerChange(request, { ...alert, change: { kind, person: member.name } });
+        }
       }
     }
     return member;

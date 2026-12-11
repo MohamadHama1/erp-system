@@ -17,6 +17,8 @@ import { registerCsrf } from './security/csrf.ts';
 import { registerSecurityHeaders } from './security/headers.ts';
 import { deriveKey } from './security/keys.ts';
 import { registerRateLimit } from './security/rate-limit.ts';
+import { registerOpsAlerts } from './security/ops-alerts.ts';
+import { registerSecurityLog, type SecurityLogOptions } from './security/security-log.ts';
 
 /** dist/client, the same path from src/server (development) and dist/server (production). */
 export const defaultClientDir = fileURLToPath(new URL('../../dist/client', import.meta.url));
@@ -40,6 +42,11 @@ export interface AppOptions {
    * Only tests may leave it out and count in memory. Anywhere else buildApp refuses to start.
    */
   rateLimitStore?: FastifyRateLimitStoreCtor;
+  /**
+   * Where security events are stored (LOG-1, LOG-4): security/security-log.ts. index.ts always
+   * passes it. Only tests may leave it out, and then events go to the app log only.
+   */
+  securityLog?: SecurityLogOptions;
   /**
    * The identity module's database and mailer (SPEC-identity). index.ts always passes them; tests
    * without a database leave them out, and then the identity routes don't exist.
@@ -65,6 +72,9 @@ export async function buildApp(
   if (options.rateLimitStore === undefined && config.nodeEnv !== 'test') {
     throw new Error('A shared rate-limit store is required outside tests (RATE-1)');
   }
+  if (options.securityLog === undefined && config.nodeEnv !== 'test') {
+    throw new Error('The security log is required outside tests (LOG-1, LOG-4)');
+  }
 
   const app = Fastify({
     logger: options.logger ?? false,
@@ -82,6 +92,14 @@ export async function buildApp(
   // Must come before any route is added, so no route can skip it.
   requireAccessDeclarations(app);
   registerValidation(app);
+  // Before every other hook, so every security event a request logs is also stored.
+  if (options.securityLog !== undefined) registerSecurityLog(app, options.securityLog);
+  // Counts refused sign-ins and server errors for the operator (LOG-3). The mailer is identity's.
+  registerOpsAlerts(app, {
+    to: config.opsAlertEmail,
+    mailer: options.identity?.mailer,
+    ...(options.identity?.now === undefined ? {} : { now: options.identity.now }),
+  });
 
   // onRequest hooks run in this order (§5). The ID and headers come first, so every answer
   // carries them, including 429, 503, 403 and 401.

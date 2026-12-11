@@ -7,6 +7,7 @@ import { memoryStore } from '../../../tests/setup/rate-limit.ts';
 import { buildApp } from '../app.ts';
 import { loadConfig, type AppConfig } from '../config/env.ts';
 import { loggerOptions } from '../logger.ts';
+import type { Database } from '../db/client.ts';
 
 const config = loadConfig({ NODE_ENV: 'test' });
 const logLines: string[] = [];
@@ -68,7 +69,8 @@ describe('GET /api/csrf-token', () => {
   it('in production uses the __Host- prefix and Secure', async () => {
     const prod = await buildApp(
       { ...config, nodeEnv: 'production' },
-      { rateLimitStore: memoryStore() },
+      // Production needs a security log; this request logs no event, so it's never written to.
+      { rateLimitStore: memoryStore(), securityLog: { db: {} as Database } },
     );
     const res = await prod.inject({ method: 'GET', url: '/api/csrf-token' });
     await prod.close();

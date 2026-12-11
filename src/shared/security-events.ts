@@ -1,0 +1,57 @@
+// Every security event's name (LOG-1), shared by the server, which logs and stores them, and the
+// Owner's security log page, which names them (SPEC-identity §11, T24).
+
+/** Every security event, in the order the modules added them. */
+export const securityEventNames = [
+  'rate_limit_exceeded',
+  'rate_limit_store_unavailable',
+  'csrf_rejected',
+  'origin_rejected',
+  // Repeated rejected input from one IP (LOG-1, T24)
+  'validation_failed_repeatedly',
+  // Company sign-up (SPEC-identity §6, T18)
+  'signup_requested',
+  'signup_blocked',
+  'signup_completed',
+  'signup_link_invalid',
+  // Sign-in and sessions (SPEC-identity §7, T19)
+  'login_succeeded',
+  'login_failed',
+  'login_throttled',
+  'logout',
+  'session_refused',
+  'workspace_reminder_requested',
+  // Two-factor authentication and re-authentication (SPEC-identity §8, T20)
+  'two_factor_challenged',
+  'two_factor_failed',
+  'two_factor_locked',
+  'two_factor_enabled',
+  'reauthenticated',
+  'reauth_failed',
+  'reauth_required',
+  'backup_codes_regenerated',
+  // Permissions (SPEC-identity §10, from T21)
+  'access_denied',
+  // Invitations and members (SPEC-identity §9, T21)
+  'invitation_sent',
+  'invitation_resent',
+  'invitation_revoked',
+  'invitation_accepted',
+  'invitation_link_invalid',
+  'role_changed',
+  'member_disabled',
+  'member_enabled',
+  // Resetting a member's lost 2FA (SPEC-identity "T23: design")
+  'two_factor_reset',
+  // Password reset (SPEC-identity §9, T22)
+  'password_reset_requested',
+  'password_reset_completed',
+  'password_reset_link_invalid',
+  // Security alerts sent by email (LOG-3, SPEC-identity "T24: design")
+  'alert_sent',
+] as const;
+
+export type SecurityEvent = (typeof securityEventNames)[number];
+
+/** How an event ended. */
+export type SecurityOutcome = 'succeeded' | 'blocked' | 'failed';

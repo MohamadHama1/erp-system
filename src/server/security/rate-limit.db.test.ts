@@ -1,5 +1,6 @@
 // The database-backed rate-limit store against real MariaDB (RATE-1, §7): counts in the database,
 // survives a restart, fails closed, never stores IPs, and cleans up expired windows.
+import { Writable } from 'node:stream';
 import { lt } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { testAppLogin, testMigrateLogin, truncateAllTables } from '../../../tests/setup/db.ts';
@@ -7,6 +8,7 @@ import { buildApp } from '../app.ts';
 import { loadConfig, type DatabaseConfig } from '../config/env.ts';
 import { createDatabase, type DatabaseHandle } from '../db/client.ts';
 import { rateLimitCounters } from '../db/schema/index.ts';
+import { loggerOptions } from '../logger.ts';
 import { databaseStore, deleteExpiredCounters, generalLimit } from './rate-limit.ts';
 
 // Production mode, so nothing falls back to the in-memory store.
@@ -48,8 +50,18 @@ const from = (ip: string) => ({
  */
 const midWindow = () => new Date('2026-11-30T12:00:30.000Z');
 
-async function appOn(database: DatabaseHandle) {
-  const app = await buildApp(config, { rateLimitStore: databaseStore(database.db, midWindow) });
+async function appOn(database: DatabaseHandle, logLines?: string[]) {
+  const stream = new Writable({
+    write(chunk: Buffer, _encoding, callback) {
+      logLines?.push(chunk.toString('utf8'));
+      callback();
+    },
+  });
+  const app = await buildApp(config, {
+    rateLimitStore: databaseStore(database.db, midWindow),
+    securityLog: { db: database.db },
+    ...(logLines === undefined ? {} : { logger: { ...loggerOptions('info'), stream } }),
+  });
   await app.ready();
   return app;
 }
@@ -84,7 +96,8 @@ describe('database rate-limit store', () => {
 
   it('fails closed: when the database is unreachable, requests get 503', async () => {
     const broken = createDatabase({ ...appLogin, password: 'z'.repeat(32) }); // wrong password
-    const app = await appOn(broken);
+    const logLines: string[] = [];
+    const app = await appOn(broken, logLines);
     const res = await app.inject(from('203.0.113.7'));
     await app.close();
     await broken.close();
@@ -93,6 +106,10 @@ describe('database rate-limit store', () => {
       error: { code: 'SERVICE_UNAVAILABLE', message: 'Temporarily unavailable' },
     });
     expect(res.body).not.toMatch(/erp_|denied|password|mariadb|mysql/i);
+    // LOG-1: logged, though the same broken database can't store it.
+    expect(logLines.some((l) => l.includes('"securityEvent":"rate_limit_store_unavailable"'))).toBe(
+      true,
+    );
   });
 
   it('deletes windows that have ended, and keeps current ones', async () => {

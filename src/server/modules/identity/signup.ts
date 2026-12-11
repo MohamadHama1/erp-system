@@ -195,6 +195,7 @@ export async function verifySignup(
         name: request.ownerName,
         email: request.email,
         emailVerified: true, // they just followed the link sent to it
+        emailLanguage: request.language, // the sign-up form's, until they sign in (T24)
         createdAt: now,
         updatedAt: now,
       });

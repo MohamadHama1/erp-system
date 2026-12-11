@@ -66,6 +66,8 @@ export default defineConfig({
         LOG_LEVEL: 'warn',
         SMTP_URL: `smtp://127.0.0.1:${mailpit.smtp}`,
         MAIL_FROM: 'ERP System <no-reply@erp.test>',
+        // The operator's alerts (T24), caught by Mailpit like every other email.
+        OPS_ALERT_EMAIL: 'ops@erp.test',
         ...testDatabase,
       },
       reuseExistingServer: false,

@@ -69,7 +69,7 @@ export function registerPasswordResetRoutes(
       );
       if (waitMs !== undefined) {
         logSecurityEvent(request, 'rate_limit_exceeded', 'blocked', {
-          scope: 'password-reset-email',
+          limit: 'password-reset-email',
         });
         void reply.header('retry-after', Math.ceil(waitMs / 1000));
         return sendError(request, reply, 429);

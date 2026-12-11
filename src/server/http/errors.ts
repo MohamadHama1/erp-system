@@ -2,6 +2,7 @@
 // Details such as stack traces and library messages go to the log, never to the client.
 import type { FastifyError, FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { logSecurityEvent } from '../security/events.ts';
+import { createRepeatCounter } from '../security/repeat-counter.ts';
 import { ZodError, fieldErrors } from './validation.ts';
 
 const codeByStatus: Readonly<Record<number, string>> = {
@@ -94,12 +95,22 @@ export function isAppRoute(rawPath: string): boolean {
   return path.split('/').every((segment) => !segment.includes('.'));
 }
 
+/** LOG-1's "repeated validation failures from one IP": 20 rejected inputs within 5 minutes. */
+export const repeatedInput = { max: 20, windowMs: 5 * 60_000 } as const;
+
 export function registerErrorHandling(app: FastifyInstance, clientDir: string | undefined): void {
+  const rejectedInput = createRepeatCounter(repeatedInput.windowMs);
   app.setErrorHandler((error: FastifyError, request, reply) => {
     // Schema validation failed (INP-1): 422 with field codes, never the submitted values.
     if (error instanceof ZodError) {
       const context = (error as FastifyError).validationContext;
       request.log.info({ status: 422 }, 'request rejected: validation failed');
+      // LOG-1: repeated validation failures from one IP, logged once when they reach the threshold.
+      if (rejectedInput.hit(request.ip, Date.now()) === repeatedInput.max) {
+        logSecurityEvent(request, 'validation_failed_repeatedly', 'blocked', {
+          failures: repeatedInput.max,
+        });
+      }
       return sendError(request, reply, 422, { fields: fieldErrors(error, context) });
     }
 

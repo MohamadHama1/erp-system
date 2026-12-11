@@ -239,7 +239,7 @@ export interface InvitationDetails {
 }
 
 /** The role names, as the app shows them in each language. */
-const roleNames: Record<EmailLanguage, Record<Role, string>> = {
+export const roleNames: Record<EmailLanguage, Record<Role, string>> = {
   en: { owner: 'Owner', manager: 'Manager', employee: 'Employee' },
   sv: { owner: 'Ägare', manager: 'Chef', employee: 'Anställd' },
   de: { owner: 'Inhaber', manager: 'Manager', employee: 'Mitarbeiter' },

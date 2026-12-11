@@ -1,7 +1,8 @@
 // `pnpm setup:local`, local development only (SPEC-platform §6, DB-1, DB-2).
 // Creates the erp_dev and erp_test databases and two least-privilege users:
 //   erp_app      SELECT, INSERT, UPDATE, DELETE only: what the running app uses
-//   erp_migrate  schema rights too: used only by `pnpm db:migrate` and the test setup
+//   erp_migrate  schema rights too: used only by `pnpm db:migrate` and the test setup. TRIGGER is
+//                for the security log's lock (LOG-4, T24), which erp_app can't remove.
 // Also generates the local COOKIE_SECRET (T08) if .env doesn't have one.
 // Secrets are random, written to the gitignored .env and never printed.
 // Safe to run again: existing values in .env are kept and re-applied.
@@ -17,7 +18,7 @@ const hosts = ['localhost', '127.0.0.1'] as const;
 // Fixed SQL strings (INP-3): database, user and host go in as ?? / ? parameters.
 const appGrant = 'GRANT SELECT, INSERT, UPDATE, DELETE ON ??.* TO ?@?';
 const migrateGrant =
-  'GRANT SELECT, INSERT, UPDATE, DELETE, CREATE, ALTER, DROP, INDEX, REFERENCES ON ??.* TO ?@?';
+  'GRANT SELECT, INSERT, UPDATE, DELETE, CREATE, ALTER, DROP, INDEX, REFERENCES, TRIGGER ON ??.* TO ?@?';
 
 function readOptionFile(path: string): Record<string, string> {
   const values: Record<string, string> = {};
@@ -137,7 +138,7 @@ async function main(): Promise<void> {
   console.log('Databases: erp_dev, erp_test');
   console.log('erp_app:     SELECT, INSERT, UPDATE, DELETE');
   console.log(
-    'erp_migrate: SELECT, INSERT, UPDATE, DELETE, CREATE, ALTER, DROP, INDEX, REFERENCES',
+    'erp_migrate: SELECT, INSERT, UPDATE, DELETE, CREATE, ALTER, DROP, INDEX, REFERENCES, TRIGGER',
   );
   console.log('Passwords and COOKIE_SECRET written to .env (not printed).');
 }

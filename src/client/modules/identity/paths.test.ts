@@ -4,6 +4,7 @@ import {
   membersHref,
   pathInWorkspace,
   returnPath,
+  securityLogHref,
   twoFactorSettingsHref,
   twoFactorSetupHref,
   workspaceFromInput,
@@ -20,6 +21,7 @@ describe('workspace addresses', () => {
     expect(loginHref('nordvik-lund')).toBe('/c/nordvik-lund/login');
     expect(twoFactorSetupHref('nordvik-lund')).toBe('/c/nordvik-lund/two-factor/setup');
     expect(twoFactorSettingsHref('nordvik-lund')).toBe('/c/nordvik-lund/account/two-factor');
+    expect(securityLogHref('nordvik-lund')).toBe('/c/nordvik-lund/settings/security-log');
   });
 
   it('never returns to 2FA setup after signing in', () => {

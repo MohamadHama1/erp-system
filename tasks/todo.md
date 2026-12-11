@@ -455,7 +455,7 @@ Phase 2 can run alongside Phase 1, and it only touches `src/shared/jurisdiction/
   - An invitation to an address that already has an account explains it and can't be accepted.
   - Joining with an existing account is removed.
   - The seed, the password reset page and T23's reset follow the new model.
-- [ ] **T24 · Security log.**
+- [x] **T24 · Security log.** Built 2026-12-11 (SPEC-identity §11, "T24: design" and "As built in T24").
   - Every LOG-1 event, with redaction (LOG-2).
   - A view for the Owner.
   - Alerts by email (LOG-3).
@@ -515,6 +515,7 @@ Phase 2 can run alongside Phase 1, and it only touches `src/shared/jurisdiction/
   - SE: integritetspolicy
   - DE: Datenschutzerklärung and Impressum
   - each in its own language and English
+  - the credit "IP Geolocation by DB-IP", linked to db-ip.com: its CC BY 4.0 licence asks for it wherever a country is used (T24, `data/README.md`)
 - [ ] **T30 · Backups and retention.**
   - Nightly database dump and uploads copy, kept for 30 days.
   - Retention cleanup job.

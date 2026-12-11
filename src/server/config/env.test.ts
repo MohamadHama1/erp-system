@@ -19,6 +19,7 @@ const production = {
   STORAGE_DIR: '/home/app/erp-storage',
   SMTP_URL: `smtps://mailer:${placeholderPassword}@smtp.example.com:465`,
   MAIL_FROM: 'ERP System <no-reply@erp.example.com>',
+  OPS_ALERT_EMAIL: 'ops@erp.example.com',
   ...database,
 };
 
@@ -73,8 +74,25 @@ describe('loadConfig', () => {
       expect(loadConfig({ NODE_ENV: 'test' }).mail).toBeUndefined();
     });
 
+    it('sends the operator alerts to OPS_ALERT_EMAIL, which is optional outside production (LOG-3)', () => {
+      expect(loadConfig(production).opsAlertEmail).toBe('ops@erp.example.com');
+      expect(loadConfig({ NODE_ENV: 'development', ...database }).opsAlertEmail).toBeUndefined();
+      expect(loadConfig({ NODE_ENV: 'test' }).opsAlertEmail).toBeUndefined();
+    });
+
     it.each([
       ['an http URL', { SMTP_URL: 'http://smtp.example.com' }, 'invalid SMTP_URL'],
+      [
+        'an alert address with a name',
+        { OPS_ALERT_EMAIL: 'Ops <ops@x.se>' },
+        'invalid OPS_ALERT_EMAIL',
+      ],
+      [
+        'an alert address with a line break',
+        { OPS_ALERT_EMAIL: 'ops@x.se\r\nBcc: y@z.se' },
+        'invalid OPS_ALERT_EMAIL',
+      ],
+      ['two alert addresses', { OPS_ALERT_EMAIL: 'a@x.se,b@x.se' }, 'invalid OPS_ALERT_EMAIL'],
       ['a From with a line break', { MAIL_FROM: 'a@b.se\r\nBcc: x@y.se' }, 'invalid MAIL_FROM'],
       ['a From without an address', { MAIL_FROM: 'ERP System' }, 'invalid MAIL_FROM'],
     ])('refuses %s', (_, overrides, problem) => {
@@ -93,6 +111,7 @@ describe('loadConfig', () => {
       'missing STORAGE_DIR (required in production)',
       'missing SMTP_URL (required in production)',
       'missing MAIL_FROM (required in production)',
+      'missing OPS_ALERT_EMAIL (required in production)',
       'missing DB_NAME',
       'missing DB_USER',
       'missing DB_PASSWORD',

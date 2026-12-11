@@ -1,9 +1,12 @@
 // Test helper: the app with identity on the test database, and what a test needs to act as people
 // in it: companies, people with or without 2FA, memberships, requests as a browser makes them,
-// signing in with the code, re-authenticating, and the security events logged. Each test file
-// makes one, and calls `reset()` before each test.
+// signing in with the code, re-authenticating, and the security events logged and stored (T24).
+// Each test file makes one, and calls `reset()` before each test.
+// Each person signs in from their own browser, which keeps the device cookie an Owner gets (T24),
+// so only a test that asks for a new device or country gets the new-sign-in alert.
 import { randomBytes, randomUUID } from 'node:crypto';
 import { Writable } from 'node:stream';
+import { asc, eq } from 'drizzle-orm';
 import type { FastifyInstance, LightMyRequestResponse } from 'fastify';
 import { expect } from 'vitest';
 import { buildApp } from '../../src/server/app.ts';
@@ -13,12 +16,14 @@ import {
   accounts,
   companies,
   memberships,
+  securityEvents,
   users,
   type Role,
 } from '../../src/server/db/schema/index.ts';
 import { loggerOptions } from '../../src/server/logger.ts';
 import { memoryMailer } from '../../src/server/mail/mailer.ts';
 import { hashPassword } from '../../src/server/modules/identity/passwords.ts';
+import type { CountryLookup } from '../../src/server/security/geo.ts';
 import { csrfHeaders } from './csrf.ts';
 import { testAppLogin, testMigrateLogin, truncateAllTables } from './db.ts';
 import { totpCode } from './totp.ts';
@@ -32,6 +37,17 @@ interface RequestOptions {
   /** `name=value` cookies, such as a session. */
   cookies?: string[];
   payload?: object;
+  /** The client's address. Each request gets a fresh private one if not given. */
+  ip?: string;
+}
+
+interface SignInOptions {
+  /** The client's address. A fresh private one, which has no country, if not given. */
+  ip?: string;
+  /** Sign in from another browser: without the device cookie this person's browser holds. */
+  newDevice?: boolean;
+  /** Sign in from a browser holding this device cookie (`erp_device=...`) instead. */
+  device?: string;
 }
 
 export interface Person {
@@ -57,11 +73,17 @@ export interface IdentityApp {
   /** A request as a browser makes it: a write carries the CSRF token and Origin (SES-3). */
   request(method: Method, url: string, options?: RequestOptions): Promise<LightMyRequestResponse>;
   /** Signs in with the password, then the code for someone with 2FA: the session cookie. */
-  signIn(workspace: string, person: Person): Promise<string>;
+  signIn(workspace: string, person: Person, options?: SignInOptions): Promise<string>;
+  /** The device cookie this person's browser holds (`erp_device=...`), if they've been given one. */
+  deviceOf(person: Person): string | undefined;
   /** Confirms a code again on this session, for the actions that need it (ADM-2). */
   reauthenticate(workspace: string, session: string, person: Person): Promise<void>;
   /** The security events of this name logged since the last reset, as JSON lines. */
   events(name: string): string[];
+  /** Everything the app logged since the last reset, for LOG-2's scans. */
+  logText(): string;
+  /** The security events of this name stored in the security log since the last reset, oldest first. */
+  stored(name: string): Promise<(typeof securityEvents.$inferSelect)[]>;
 }
 
 function cookieFrom(res: LightMyRequestResponse, name: string): string | undefined {
@@ -69,7 +91,12 @@ function cookieFrom(res: LightMyRequestResponse, name: string): string | undefin
   return header?.split(';')[0];
 }
 
-export async function createIdentityApp(): Promise<IdentityApp> {
+export interface IdentityAppOptions {
+  /** The country of an IP address. DB-IP's committed data if not given. */
+  countryOf?: CountryLookup;
+}
+
+export async function createIdentityApp(options: IdentityAppOptions = {}): Promise<IdentityApp> {
   const config = loadConfig({ NODE_ENV: 'test', APP_ORIGIN: 'https://erp.example.com' });
   const handle = createDatabase(testAppLogin());
   const mailer = memoryMailer();
@@ -83,11 +110,18 @@ export async function createIdentityApp(): Promise<IdentityApp> {
   });
   const app = await buildApp(config, {
     logger: { ...loggerOptions('info'), stream },
-    identity: { db: handle.db, mailer, now: () => new Date(clock.now) },
+    identity: {
+      db: handle.db,
+      mailer,
+      now: () => new Date(clock.now),
+      ...(options.countryOf === undefined ? {} : { countryOf: options.countryOf }),
+    },
+    securityLog: { db: handle.db, now: () => new Date(clock.now) },
   });
   await app.ready();
   const passwordHash = await hashPassword(testPassword);
   let nextIp = 1;
+  const devices = new Map<string, string>();
 
   // Each request comes from its own address, so the per-IP limits never get in the way.
   const freshIp = () => {
@@ -95,8 +129,11 @@ export async function createIdentityApp(): Promise<IdentityApp> {
     return `10.40.${Math.floor(nextIp / 250)}.${nextIp % 250}`;
   };
 
-  const request: IdentityApp['request'] = async (method, url, { cookies = [], payload } = {}) => {
-    const ip = freshIp();
+  const request: IdentityApp['request'] = async (
+    method,
+    url,
+    { cookies = [], payload, ip = freshIp() } = {},
+  ) => {
     const headers: Record<string, string> =
       method === 'GET' || method === 'HEAD' ? {} : await csrfHeaders(app, config.appOrigin, ip);
     const cookie = [headers.cookie, ...cookies].filter(Boolean).join('; ');
@@ -121,6 +158,7 @@ export async function createIdentityApp(): Promise<IdentityApp> {
       clock.now = Date.now();
       logLines.length = 0;
       mailer.sent.length = 0;
+      devices.clear();
     },
     async close() {
       await app.close();
@@ -166,19 +204,29 @@ export async function createIdentityApp(): Promise<IdentityApp> {
       return id;
     },
     request,
-    async signIn(workspace, person) {
+    async signIn(workspace, person, { ip, newDevice = false, device: given } = {}) {
+      const device = newDevice ? undefined : (given ?? devices.get(person.id));
+      const withDevice = device === undefined ? [] : [device];
       const first = await request('POST', `/api/c/${workspace}/session`, {
+        cookies: withDevice,
         payload: { email: person.email, password: testPassword, language: 'en' },
+        ...(ip === undefined ? {} : { ip }),
       });
       expect(first.statusCode, `sign-in as ${person.email}`).toBe(200);
-      if (person.secret === undefined) return cookieFrom(first, 'erp_session') ?? '';
-      const second = await request('POST', `/api/c/${workspace}/session/2fa`, {
-        cookies: [cookieFrom(first, 'erp_2fa') ?? ''],
-        payload: { method: 'totp', code: totpCode(person.secret) },
-      });
-      expect(second.statusCode, `code as ${person.email}`).toBe(200);
-      return cookieFrom(second, 'erp_session') ?? '';
+      let last = first;
+      if (person.secret !== undefined) {
+        last = await request('POST', `/api/c/${workspace}/session/2fa`, {
+          cookies: [cookieFrom(first, 'erp_2fa') ?? '', ...withDevice],
+          payload: { method: 'totp', code: totpCode(person.secret) },
+          ...(ip === undefined ? {} : { ip }),
+        });
+        expect(last.statusCode, `code as ${person.email}`).toBe(200);
+      }
+      const handed = cookieFrom(last, 'erp_device');
+      if (handed !== undefined) devices.set(person.id, handed);
+      return cookieFrom(last, 'erp_session') ?? '';
     },
+    deviceOf: (person) => devices.get(person.id),
     async reauthenticate(workspace, session, person) {
       if (person.secret === undefined) throw new Error(`${person.email} has no 2FA`);
       const res = await request('POST', `/api/c/${workspace}/reauth`, {
@@ -188,5 +236,12 @@ export async function createIdentityApp(): Promise<IdentityApp> {
       expect(res.statusCode, `re-authentication as ${person.email}`).toBe(204);
     },
     events: (name) => logLines.filter((line) => line.includes(`"securityEvent":"${name}"`)),
+    logText: () => logLines.join(''),
+    stored: (name) =>
+      handle.db
+        .select()
+        .from(securityEvents)
+        .where(eq(securityEvents.event, name))
+        .orderBy(asc(securityEvents.createdAt), asc(securityEvents.id)),
   };
 }

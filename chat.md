@@ -872,3 +872,29 @@ The 7 open questions in app.md §16:
   - The seed gives each company its own bookkeeper.
 - **Built on top of T23**, which is still uncommitted. The two can still be committed as separate pull requests.
 - **Tests:** 1,757 unit and database tests and 92 browser tests pass. Static checks are clean, and all eight deliberate breakages were caught. The local database took migration 0006 with nothing to remove.
+
+### T24: the security log's lock and its country data (decided 2026-12-11)
+- **The request:** "Yes, start T24" (the security log, SPEC-identity §11).
+- **The lock (LOG-4):** the approved spec had the app's database user unable to edit the log, through SQL grants, with a separate job user for the 90-day cleanup. Hostinger gives each database one user with full rights, so that can't work there.
+  - **The owner's choice:** "Database triggers". The database refuses any edit, and any delete of an event younger than 90 days, whoever asks. The app does the cleanup itself.
+- **The new-country alert:** Open question 5 chose DB-IP's free country database (2026-11-29). How it reaches the server was still open.
+  - **The owner's choice:** "Commit a compact copy". Our own script shrinks DB-IP's CSV, and the result is committed and refreshed every three months. There's no new npm package, and the server never calls db-ip.com.
+  - This approves downloading `dbip-country-lite-2026-12.csv.gz` (about 30 MB) from download.db-ip.com and its CC BY 4.0 terms: "IP Geolocation by DB-IP", with a link, wherever a country is used.
+- **The design** is SPEC-identity §11, "T24: design and threat model". It's built in three parts: the stored log, the Owner's page, and the alerts.
+
+### T24: the security log (built, 2026-12-11)
+- **The request:** "Yes, start T24". Built as designed, in three parts (SPEC-identity §11, "T24: design" and "As built in T24"), with the owner's choices of "Database triggers" and "Commit a compact copy".
+- **1. The stored log:** every security event is stored in `security_events` as well as the app log, with masked emails and allowlisted details. Database triggers refuse any edit, and any delete before 90 days; the app deletes older ones itself.
+- **2. The Owner's page:** "Security log" in the account menu, Owners only. Newest first, 50 at a time, filtered by person, event and dates, in four languages.
+- **3. The alerts (LOG-3):**
+  - every active Owner, and the person concerned, hear when someone is invited as Owner (also when that invitation is resent), becomes or stops being an Owner, or an Owner's account is switched off or on
+  - a person hears when 10 wrong codes at sign-in lock their 2FA
+  - an Owner hears when they sign in on a new device or from a new country; their first device and country don't alert
+  - the operator (`OPS_ALERT_EMAIL`, required in production) hears about 20 refused sign-ins from one IP in 5 minutes, or 10 server errors in 5 minutes, at most once an hour
+- **Decided while building:**
+  - Each person's emails go in the language they last signed in with, or joined in (`users.email_language`), because alerts are often caused by someone else.
+  - `security_events.id` is a random UUID, like every other table's (TEN-1).
+- **The country data:** DB-IP's December 2026 file (4.5 MB download, 711,243 ranges) became `data/dbip-country-lite.bin.gz` (2.2 MB). 28,418 lookups checked against the original all matched. Its credit goes on the legal pages too, added to T29.
+- **No new dependency.** Migrations 0007 and 0008. New environment variable `OPS_ALERT_EMAIL`.
+- **Before the next deploy:** `OPS_ALERT_EMAIL` must be set in hPanel, or the app won't start.
+- **Tests:** 1,951 unit and database tests and 100 browser tests pass. Static checks are clean. Eleven of twelve deliberate breakages of the alerts were caught; the twelfth is a guard Better Auth's own behaviour makes unreachable today.

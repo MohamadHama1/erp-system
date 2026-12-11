@@ -17,6 +17,8 @@ import {
 const id = () => varchar('id', { length: 36 }).primaryKey();
 const timestamp = (name: string) => datetime(name, { mode: 'date', fsp: 3 });
 
+export const languages = ['en', 'sv', 'de', 'ar'] as const;
+
 /** One row per person, whatever companies they belong to (SPEC-identity §2, assumption 1). */
 export const users = mysqlTable(
   'users',
@@ -29,6 +31,11 @@ export const users = mysqlTable(
     image: varchar('image', { length: 500 }),
     /** On once the person has confirmed an authenticator app (SPEC-identity §8, T20). */
     twoFactorEnabled: boolean('two_factor_enabled').notNull().default(false),
+    /**
+     * The language of the security alerts others' actions send this person (LOG-3, T24): the one
+     * they last signed in, signed up or joined in.
+     */
+    emailLanguage: mysqlEnum('email_language', languages).notNull().default('en'),
     createdAt: timestamp('created_at').notNull(),
     updatedAt: timestamp('updated_at').notNull(),
   },
@@ -112,8 +119,6 @@ export const memberships = mysqlTable(
     uniqueIndex('memberships_user_unique').on(table.userId),
   ],
 );
-
-export const languages = ['en', 'sv', 'de', 'ar'] as const;
 
 /**
  * An invitation to join a company with a role (SPEC-identity §9, T21). The link works once and for
