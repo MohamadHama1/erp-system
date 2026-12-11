@@ -22,3 +22,24 @@ export function createDelivery(
     pending.add(sending);
   };
 }
+
+export type AfterAnswer = (task: () => Promise<void>) => void;
+
+/**
+ * Work that mustn't hold up the answer, such as making a link only some emails get, so the answer
+ * takes the same time for every email (AUTH-5). It starts once the answer is on its way, and is
+ * tracked like an email, so the app waits for it when it closes. A failure is logged.
+ */
+export function createAfterAnswer(
+  pending: Set<Promise<void>>,
+): (request: FastifyRequest) => AfterAnswer {
+  return (request) => (task) => {
+    const running: Promise<void> = new Promise<void>((resolve) => setImmediate(resolve))
+      .then(task)
+      .catch((error: unknown) => {
+        request.log.error({ err: error }, 'work after the answer failed');
+      })
+      .finally(() => pending.delete(running));
+    pending.add(running);
+  };
+}

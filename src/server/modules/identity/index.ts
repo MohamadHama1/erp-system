@@ -1,7 +1,7 @@
 // The identity module (spec/SPEC-identity.md). T18 added company sign-up, T19 sign-in, sessions
-// and the session guard, T20 two-factor authentication, and T21 invitations and members, with the
-// first permission; password reset, the full permission matrix and the security log follow in
-// T22–T24.
+// and the session guard, T20 two-factor authentication, T21 invitations and members, with the
+// first permission, and T22 password reset; the full permission matrix and the security log follow
+// in T23–T24.
 import type { FastifyInstance } from 'fastify';
 import type { AppConfig } from '../../config/env.ts';
 import type { Database } from '../../db/client.ts';
@@ -11,9 +11,10 @@ import type { Mailer } from '../../mail/mailer.ts';
 import { deriveKey } from '../../security/keys.ts';
 import { authSecret, createAuth } from './auth.ts';
 import { createBackupCodeCipher } from './backup-codes.ts';
-import { createDelivery } from './delivery.ts';
+import { createAfterAnswer, createDelivery } from './delivery.ts';
 import { registerInvitationRoutes } from './invitation-routes.ts';
 import { registerMemberRoutes } from './members-routes.ts';
+import { registerPasswordResetRoutes } from './password-reset-routes.ts';
 import { loadBreachedPasswords } from './passwords.ts';
 import { registerSessionRoutes } from './session-routes.ts';
 import { registerSignupRoutes } from './signup-routes.ts';
@@ -55,6 +56,12 @@ export function createIdentity(config: AppConfig, options: IdentityOptions): Ide
       app.decorateRequest('company', null);
       const pending = new Set<Promise<void>>();
       const delivererFor = createDelivery(mailer, pending);
+      const afterAnswerFor = createAfterAnswer(pending);
+      const throttle = createLoginThrottle(
+        db,
+        deriveKey(config.cookieSecret, 'login-throttle'),
+        now,
+      );
       registerSignupRoutes(app, { auth, config, db, mailer, now, pending });
       registerWorkspaceRoutes(app, { config, db, now, delivererFor });
       registerSessionRoutes(app, {
@@ -62,7 +69,7 @@ export function createIdentity(config: AppConfig, options: IdentityOptions): Ide
         config,
         db,
         now,
-        throttle: createLoginThrottle(db, deriveKey(config.cookieSecret, 'login-throttle'), now),
+        throttle,
         delivererFor,
       });
       registerTwoFactorRoutes(app, {
@@ -78,6 +85,7 @@ export function createIdentity(config: AppConfig, options: IdentityOptions): Ide
       });
       registerMemberRoutes(app, { config, db, now, delivererFor });
       registerInvitationRoutes(app, { auth, config, db, now });
+      registerPasswordResetRoutes(app, { config, db, now, throttle, delivererFor, afterAnswerFor });
       app.addHook('onClose', async () => {
         await Promise.allSettled(pending); // emails already handed over still go out
         mailer.close();
