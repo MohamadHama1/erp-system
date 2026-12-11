@@ -276,7 +276,9 @@ The identity tables, all in Drizzle with migrations. Better Auth's tables are ge
 | `invitations` | id, companyId, email, role, tokenHash, invitedBy, expiresAt (7 days), acceptedAt, revokedAt | A new invite to the same email cancels the old one |
 | `signup_requests` | id, email, tokenHash, companyName, slug, country, passwordHash, expiresAt (24 h) | Nothing is created until the email is verified (§6) |
 | `password_reset_tokens` | id, userId, tokenHash, expiresAt (30 min), createdAt | A link is deleted when used, so there's no `usedAt` (T22) |
-| `security_events` | id, companyId (empty before sign-in), event, userId, ip, userAgent, requestId, outcome, details, createdAt | Insert and read only for the app's database user (LOG-4, §12) |
+| `security_events` | id, createdAt, event, outcome, companyId (empty before sign-in), userId, targetUserId, ip, userAgent, requestId, method, path, details | Append-only: database triggers refuse any update, and any delete younger than 90 days (LOG-4, T24) |
+| `known_devices` | id, userId, tokenHash, createdAt, lastSeenAt | An Owner's devices, for the new-device alert (LOG-3, T24) |
+| `owner_countries` | userId, country, lastSeenAt | The countries an Owner has signed in from, for the new-country alert (LOG-3, T24) |
 
 - **Tokens** for sign-up, invitations and resets are 32 bytes from `crypto.randomBytes`, sent in the link, and stored only as a SHA-256 hash.
 - **Retention:**
@@ -988,12 +990,14 @@ At their next sign-in, the person sets up 2FA again, as on their first sign-in (
 - there are no tokens, passwords, codes or session IDs
 - `details` holds only allowlisted keys
 
-**Who sees it:** the Owner sees their company's events at `/c/<workspace>/settings/security-log`, filtered by person, event and date. Events from before sign-in, which have no company, are only in the app log.
+**Who sees it:** the Owner sees their company's events at `/c/<workspace>/settings/security-log`, filtered by person, event and date. Events from before sign-in, which have no company, are stored too, and only the operator reads them, through the database, until the operator console (T61).
+- *Until 2026-12-11 this read: events from before sign-in are only in the app log. Hostinger's app log is wiped by every deploy, so they couldn't be kept for 90 days there ("T24: design").*
 
 **Protection (LOG-4):**
-- The app's database user can only insert and read `security_events`, so there are no updates or deletes. The SQL grants enforce that.
-- A separate job user deletes events after 90 days.
+- Database triggers refuse every update of `security_events`, and every delete of an event younger than 90 days, whichever user asks (the owner's decision, 2026-12-11).
+- The app deletes events older than 90 days itself, which the trigger allows, so no separate job user is needed.
 - A test proves an update or delete from the app fails.
+- *Until 2026-12-11 this read: the app's database user can only insert and read `security_events`, enforced by SQL grants, and a separate job user deletes events after 90 days. Hostinger gives each database one user with full rights, so that couldn't work there.*
 
 **Alerts by email (LOG-3):**
 
@@ -1006,11 +1010,124 @@ At their next sign-in, the person sets up 2FA again, as on their first sign-in (
 | 5xx errors spike | the operator |
 | An Owner signs in from a new country | depends on Open question 5 |
 
+### T24: design and threat model (GEN-1)
+
+**The owner's decisions (2026-12-11):**
+- **The lock (LOG-4):** database triggers, not grants and a job user, because Hostinger gives each database one user with full rights.
+- **The country data (Open question 5):** DB-IP's free country database, downloaded once a quarter and committed as a compact file made by our own script. The owner approved the download and its CC BY 4.0 terms.
+
+**Built in three parts,** each with its tests and its own commits:
+1. the stored log: the table, redaction, the lock, the 90-day cleanup, and the LOG-1 events still missing
+2. the Owner's page
+3. the alerts, with new-device and new-country sign-ins
+
+**1. The stored log**
+- **Every security event is stored,** as well as written to the app log. That includes events before sign-in, which have no company, because Hostinger's app log is wiped by every deploy and can't keep them for 90 days. Only the operator can read those, through the database, until the operator console (T61). Owners see only their company's events.
+- **The table** (migration 0007): `id` (a random UUID like every other table's, so no ID can be guessed (TEN-1); newest first is by `created_at`, then `id`), `created_at` (UTC), `event`, `outcome`, `company_id`, `user_id` (who acted), `target_user_id` (whom it was about, such as the member whose role changed), `ip`, `user_agent` (200 characters at most), `request_id`, `method`, `path` (no query string) and `details`.
+  - **No foreign keys.** An event outlives the company, person or session it names, and InnoDB's cascading deletes skip triggers, so they would get round the lock.
+- **Stored before the answer.** The answer waits for its events to be written, so a client never sees an outcome whose event is missing. If the database refuses, the app log keeps the line with an error, and the answer still goes out.
+- **Floods:** `rate_limit_exceeded`, `csrf_rejected`, `origin_rejected`, `access_denied`, `session_refused` and `reauth_required` store at most one event per IP, person and minute. The app log keeps every line.
+- **Redaction (LOG-2):**
+  - `details` keys come from one allowlist in code. The type refuses other keys, and the writer drops any that get through.
+  - `email` is masked again, whatever it held. Text is cut at 100 characters.
+  - User and company IDs go to their own columns, never to `details`.
+  - The same filter applies to the app log line.
+- **The lock (LOG-4):**
+  - A trigger refuses every `UPDATE`.
+  - A second trigger refuses every `DELETE` of an event younger than 90 days.
+  - The app's database user has no `TRIGGER` or `DROP` right locally and in CI, so it can't remove them or `TRUNCATE` the table. The migration user gets `TRIGGER`.
+  - **On Hostinger** the one user could drop the triggers. So there the lock stops the app's own code and injected SQL (one statement per query, INP-3), but not someone with the hosting account. That goes with DB-1's open Hostinger decision. Creating triggers there may also need a right Hostinger doesn't give when binary logging is on, which is checked when the production database is created.
+- **The 90-day cleanup** runs when the app starts and every 6 hours.
+- **New LOG-1 events:**
+  - `validation_failed_repeatedly`: 20 rejected inputs (422) from one IP within 5 minutes, logged once per IP and window
+  - `rate_limit_exceeded` now says which limit was hit
+  - rejected uploads and webhook signature failures come with the modules that add uploads and webhooks
+
+**2. The Owner's page**
+- **The route:** `GET /api/c/:workspace/security-log`, with the permission `security-log:read` (Owners, who have 2FA). The company comes from the session, and rows are read through the company scope (TEN-1).
+- **Filters:** a person (who acted, or whom it was about), an event, and a date range. Newest first, 50 at a time, with "Show older".
+- **Each row:** when, what happened, the outcome, who, about whom, the IP, the device (browser and system, from the user agent), and the details allowed for that event, such as a role's old and new value.
+  - A failed sign-in shows only the masked email typed, never its reason. The reason can say the password was right for an account in another company (TEN-1).
+- **Read only:** no editing, deleting or export.
+- **The page** is `/c/<workspace>/settings/security-log`, in the account menu beside Members for Owners. In English, Swedish, German and Arabic.
+
+**3. The alerts (LOG-3)**
+- **Plain-text emails,** in each recipient's language. Each one sent is also logged as `alert_sent`.
+
+  | When | Who gets it | At most |
+  |---|---|---|
+  | An Owner invitation is sent, a role changes to or from Owner, or an Owner's account is switched off or on | every active Owner of the company, and the person concerned | each time |
+  | 2FA locks after 10 wrong codes | that person | each time |
+  | 5 failed sign-ins on one account | that person | already sent since T19 |
+  | An Owner signs in on a device not seen before | that Owner. Not for their first device | each time |
+  | An Owner signs in from a country not seen before | that Owner, in the same email as a new device | each time |
+  | 20 or more refused sign-ins from one IP in 5 minutes (a wrong password or code, or the sign-in limit) | the operator (`OPS_ALERT_EMAIL`) | once an hour per IP |
+  | 10 or more 5xx answers in 5 minutes | the operator | once an hour |
+
+- **Devices:**
+  - The cookie is `__Host-erp_device` (`erp_device` over plain HTTP locally). It holds 32 random bytes. It's `HttpOnly`, `SameSite=Strict`, `Secure` in production, and lasts 400 days.
+  - It's set only for Owners, when a sign-in succeeds. The table `known_devices` keeps only its SHA-256 hash, and at most 10 devices per Owner.
+  - The cookie signs nobody in: the password and 2FA code are still needed.
+- **Countries:**
+  - The country comes from DB-IP's data, looked up in memory: no network calls.
+  - `owner_countries` keeps the countries each Owner has signed in from.
+  - Private and unknown addresses have no country, so they never alert.
+- **Clean-up:** devices and countries unused for 400 days are deleted, and a person's are deleted when they stop being an Owner.
+- **The country data:**
+  - `pnpm geo:update <file>` turns DB-IP's monthly CSV into `data/dbip-country-lite.bin.gz`: IPv4 ranges and IPv6 ranges by their first 64 bits, with neighbouring ranges of one country merged.
+  - It's refreshed by a pull request every three months, with its date, size and hash in `data/README.md`.
+  - "IP Geolocation by DB-IP", linked to db-ip.com, appears in the new-country email, on the legal pages and in `data/README.md` (CC BY 4.0).
+- **`OPS_ALERT_EMAIL`** is required in production. Elsewhere it's optional, and without it the operator's alerts go to the app log only.
+
+**Threat model:**
+
+| STRIDE | Abuse case | Defence | Test |
+|---|---|---|---|
+| Tampering | The app's code, or injected SQL, edits or deletes events | Triggers; the app user can't drop triggers or truncate | Update, delete, truncate and drop trigger as the app user all fail; the cleanup deletes only events over 90 days old |
+| Repudiation | An Owner denies changing a role or switching someone off | Each admin action is stored with who, whom, IP and request ID | Each action's event is in the table after it |
+| Information disclosure | Secrets in the stored log | The detail allowlist, masked emails, IDs in columns | Secrets under unknown keys are stored nowhere; the log scan finds no test password, token or code |
+| Information disclosure | An Owner reads another company's events, or learns about accounts elsewhere | The company from the session, the company scope, the TEN-1 sweep; a failed sign-in's reason isn't shown | The sweep covers `security_events`; B's events never appear in A's page |
+| Information disclosure | A Manager or Employee reads the log | `security-log:read` is for Owners only | The route sweep: 403 for both |
+| Denial of service | Refused requests flood the table | One stored event per IP, person and minute for the noisy events | 50 refused requests store one event |
+| Denial of service | Alerts used to flood an inbox | Operator alerts once an hour; Owner alerts only follow actions that need an Owner and a fresh code | Repeated triggers send one email |
+| Spoofing | A copied device cookie hides a new device | The cookie is `HttpOnly` and works only with the right person's password and code; another person's cookie counts as new | A wrong or someone else's device cookie alerts |
+| Spoofing | A forged `X-Forwarded-For` fakes the IP or country | Only the configured proxy hop is trusted (T08) | A forged header changes neither |
+
+**Rules touched:** LOG-1, LOG-2, LOG-3, LOG-4, TEN-1, ADM-1, ADM-3, SES-1, DB-1, DB-5, DB-6, INP-1, INP-3, GEN-2 (approved), DEP-3 (approved).
+
+### As built in T24
+
+- **As designed above,** in three parts, with the changes below.
+- **Changed while building:**
+  - **`security_events.id` is a random UUID,** not a growing number. TEN-1's sweep needs IDs nobody can guess. Newest first is by `created_at`, then `id`, and "Show older" passes both (`<ms>.<uuid>`).
+  - **Each person has an email language** (`users.email_language`, migration 0008). Alerts are often caused by someone else, so the request's language is the sender's, not the recipient's. It's the language a person joined in, then the one they last signed in with (the right password is enough). English until then.
+  - **Resending an Owner invitation alerts the Owners too:** a new link to become an Owner went out, and it needs a fresh code like the first.
+  - **The 2FA-lock email comes only from sign-in.** Wrong codes when confirming an action don't count toward Better Auth's lock. That route has its own limit, 10 tries per session in 15 minutes, so it can't lock. A test shows both.
+  - **The operator's alerts** count in 5-minute windows (the counter behind `validation_failed_repeatedly`). Once an hour has passed since the last alert, the next refused sign-in or error over the limit alerts, without waiting for a new window. Their `alert_sent` has no company, even when the request came from someone signed in, so no Owner sees them.
+  - **A failed alert or device record is logged, and never fails the action or the sign-in** that caused it.
+  - **Device cookies:** a cookie that isn't 43 base64url characters, or isn't this Owner's, counts as a new device, and the browser gets a cookie of its own.
+- **The country data:** `dbip-country-lite-2026-12.csv.gz` (4.5 MB, 711,243 ranges) became a 2.2 MB file: 366,769 IPv4 and 344,531 IPv6 ranges, 251 countries. Checked against the CSV: the first and last address of every 50th range, 28,418 lookups, all equal. Its date, size, hash and credit are in `data/README.md`.
+- **Files:**
+  - the stored log: `security/security-log.ts`, `db/schema/security-log.ts`, migration 0007 with the triggers
+  - the page: `security-log-routes.ts`, `shared/identity/security-log.ts`, `shared/user-agent.ts`, `SecurityLogPage.tsx`, `security-log-format.ts`, "Security log" in the account menu
+  - the alerts: `alerts.ts`, `alert-emails.ts`, `sign-in-places.ts`, `security/ops-alerts.ts`, `security/geo.ts`, `scripts/geo-update.ts`, migration 0008 (`known_devices`, `owner_countries`, `users.email_language`), `OPS_ALERT_EMAIL`
+- **The tests:**
+  - `security-log.db.test.ts`: storing, the flood guard, redaction, the triggers as the app user, and the cleanup
+  - `security-log-routes.db.test.ts` (14): order, names, details shown, other companies, filters and paging
+  - `alerts.db.test.ts` (12): who hears about each Owner change, in which language, and the lock email
+  - `sign-in-places.db.test.ts` (14): devices, countries, the cookie (never logged, stored or emailed: LOG-2), limits, other ways in, and the clean-up
+  - `alert-emails.test.ts` (45): every alert email in four languages, the DB-IP credit, and nothing typed in a subject
+  - `ops-alerts.test.ts` (10) and `geo.test.ts` (7)
+  - the TEN-1 sweep covers the new route and table, and the ADM sweep the new permission
+  - `e2e/security-log.spec.ts` (8): the page for an Owner, its filters, an alert's row, a Manager refused, and screenshots in English and Arabic, light and dark, at 375 and 1440 pixels
+- **Checks:** 1,951 unit and database tests and 100 browser tests pass. Typecheck, lint, formatting, knip and `drizzle-kit check` are clean. Of twelve deliberate breakages of part 3, eleven were caught. The twelfth makes the 2FA-lock email ignore whether the lock has already ended; Better Auth clears an ended lock at the next wrong code, so the check is a guard that no test can reach today. Part 2's five were all caught.
+- **Before the next deploy:** `OPS_ALERT_EMAIL` must be set on Hostinger, or the app refuses to start (SEC-2). The triggers are created there when the production database is (DB-1).
+
 ## 12. Configuration and dependencies
 
 - **New environment variables** (SEC-2 schema): `SMTP_URL`, `MAIL_FROM` and `OPS_ALERT_EMAIL`, added when T21 needs them.
 - **Keys:** from `COOKIE_SECRET` through `deriveKey`, with new purposes `auth` and `backup-codes`.
-- **Database users** (DB-1): the app user gets no `UPDATE` or `DELETE` on `security_events`, and the job user does the retention deletes. `pnpm setup:local` and the CI setup create both.
+- **Database users** (DB-1): the migration user also gets `TRIGGER`, to create the security log's lock. The app user's rights don't change, and no job user is needed (T24, the owner's decision of 2026-12-11).
 - **New dependencies:** each is free, and each is added only with the owner's approval and a licence check (DEP-3), in the task that needs it.
 
   | Package | Licence | For | Task |
@@ -1020,6 +1137,7 @@ At their next sign-in, the person sets up 2FA again, as on their first sign-in (
   | `nodemailer` | MIT-0 | email | T21 |
   | `uqr` or `qrcode` | MIT | the 2FA QR code | T20 |
   | a breached-password list | to be checked | AUTH-3 | T18 (Open question 3) |
+  | DB-IP's country data | CC BY 4.0, with a credit line | LOG-3's new-country alert | T24 (Open question 5) |
 
 ## 13. Rate limits (RATE-1)
 
@@ -1167,6 +1285,7 @@ app.post(
    - **The alternative** is Cloudflare Turnstile, free but a third-party service.
 5. **LOG-3's "new country" alert.**
    - **Recommended:** look the country up locally in DB-IP's free country database (CC BY 4.0, updated monthly, no network calls), with its credit line on the legal pages.
+   - *2026-12-11: a compact copy is committed and refreshed every three months (§11, "T24: design").*
    - **The alternative** is new-device alerts only, with an exception for new-country alerts.
 
 ## 18. Acceptance criteria (app.md §5, identity)

@@ -4,7 +4,7 @@ This file is the evidence side of [security_Rules.md](security_Rules.md). It lis
 
 Update it in the same change as any schema change. A schema change isn't done until every new column is listed here.
 
-**Last updated:** 2026-11-29 (T18: the identity tables)
+**Last updated:** 2026-12-11 (T24: the security log)
 
 ---
 
@@ -28,6 +28,7 @@ Update it in the same change as any schema change. A schema change isn't done un
 | `users` | `email` | Personal | Signing in, and every email the app sends. Stored lowercased; unique | As long as the account exists |
 | `users` | `email_verified` | Personal | Whether they followed a link sent to the address | Same row |
 | `users` | `image` | Personal | A profile picture. Not used in V1 (always empty) | Same row |
+| `users` | `email_language` | Personal (a preference) | The language of the emails the app sends this person: the one they last signed in with, or joined in (T24) | Same row |
 | `users` | `two_factor_enabled` | Personal (account security) | Whether the person has confirmed an authenticator app. Until then, only the 2FA setup routes answer (AUTH-4) | Same row |
 | `users` | `created_at`, `updated_at` | Personal | When the account was made and last changed | Same row |
 | `accounts` | `password` | **Credential**: an Argon2id hash (AUTH-2), never shown, logged or exported | Checking the password at sign-in | As long as the account exists |
@@ -56,8 +57,20 @@ Update it in the same change as any schema change. A schema change isn't done un
 | `login_throttles` | `failures`, `last_failure_at`, `blocked_until` | Personal (activity linked to the key) | How many sign-ins failed and when the next try is allowed | Same row |
 | `verifications` | `identifier`, `value` | **Credential**: Better Auth's short-lived values. From T20 it holds the step between password and 2FA code: a random ID and the person's user ID, plus a count of wrong codes | Finishing a sign-in that needs a 2FA code | Deleted when the code is right or the step ends; Better Auth deletes expired rows (10 minutes) at the next 2FA step, at most once a minute |
 | `verifications` | `id`, `expires_at`, `created_at`, `updated_at` | Non-personal | Housekeeping | Same row |
+| `security_events` | `user_id`, `target_user_id` | Personal (identifiers) | Who acted, and whom the event was about, for investigating abuse and for "I didn't do that" (LOG-1, ISO 27001 8.15). Legal basis: legitimate interest in keeping the service and its companies secure | **90 days**, then deleted by the app (LOG-4). Database triggers refuse any edit, and any earlier delete. No foreign keys, so it outlives the account it names until then |
+| `security_events` | `ip`, `user_agent` | Personal | Where a request came from. The IP is the server's own view of the client, never a header the client sent (T08). The user agent is cut at 200 characters | Same row |
+| `security_events` | `details` | Personal (pseudonymised) | What the event says, as allowlisted keys only (LOG-2): a **masked** email such as `a***@example.com`, a role, a reason code, a count. Never a password, token, code, session ID or full email, and text is cut at 100 characters | Same row |
+| `security_events` | `id`, `created_at`, `event`, `outcome`, `company_id`, `request_id`, `method`, `path` | Non-personal on their own (activity times once linked to a person) | What happened, when, in which company, and which request; the path has no query string (LOG-2) | Same row |
+| `known_devices` | `user_id`, `token_hash` | Personal (pseudonymised): an Owner's ID and the SHA-256 hash of the random device cookie their browser holds. The cookie itself is never stored or logged, and it signs nobody in | Telling an Owner when they sign in on a device not seen before (LOG-3, T24). Legal basis: legitimate interest in the account's security | Unused for 400 days, then deleted (the cookie lasts 400 days too). At most 10 per Owner. All deleted when the person stops being an Owner, or their account goes |
+| `known_devices` | `id`, `created_at`, `last_seen_at` | Personal (activity times) | When the device was first and last used to sign in | Same row |
+| `owner_countries` | `user_id`, `country` | Personal: the countries an Owner has signed in from, as two-letter codes from DB-IP's data, looked up in memory (`data/README.md`). The IP isn't kept here | Telling an Owner when they sign in from a new country (LOG-3, T24). Legal basis: legitimate interest in the account's security | Same as `known_devices` |
+| `owner_countries` | `id`, `created_at`, `last_seen_at` | Personal (activity times) | When the country was first and last seen | Same row |
 
-The breached-password list in `data/` isn't personal data about our users: it's a public list of common passwords, used only to refuse them (AUTH-3, `data/README.md`).
+Only the company's Owners see its events, on the security log page, and only the operator sees events before sign-in, which have no company (T24). That includes the operator's own alerts (`alert_sent` with no company).
+
+Managers' and Employees' devices and countries are never recorded.
+
+The country data in `data/` (DB-IP, CC BY 4.0) lists IP ranges, not people. The breached-password list in `data/` isn't personal data about our users: it's a public list of common passwords, used only to refuse them (AUTH-3, `data/README.md`).
 
 ---
 
@@ -70,12 +83,13 @@ Every business table has `company_id`. These are the only exceptions:
 | `rate_limit_counters` | Limits apply before anyone has logged in or is known to belong to a company |
 | `__drizzle_migrations` | The migration history belongs to the database, not to a company |
 | `companies` | It **is** the tenant: every other company-owned row points to it (TEN-1) |
-| `users`, `accounts` | A person can belong to several companies (SPEC-identity §2), so their account isn't owned by one. What they can reach in a company comes from `memberships`, which has `company_id`. |
+| `users`, `accounts` | An account belongs to one company (T23a), through its membership. What it can reach comes from `memberships`, which has `company_id`. The email stays unique across ERP System, so the account itself isn't kept in a company's rows. |
 | `signup_requests` | No company exists yet: it's created when the link is followed |
-| `login_throttles` | It counts failed sign-ins per email before anyone is known to belong to a company, and the same email can belong to several |
+| `login_throttles` | It counts failed sign-ins per email before anyone is known to belong to a company, whether or not the email has an account |
 | `verifications` | Better Auth's own table for a sign-in in progress, before the session (and so the company) exists |
-| `two_factors` | A person's authenticator app belongs to them, like their password, and works in every company they belong to (SPEC-identity §2) |
-| `password_reset_tokens` | A password belongs to the person, not to a company, so a reset is for the account and ends its sessions in every company (SPEC-identity §9, T22) |
+| `two_factors` | A person's authenticator app belongs to their account, like their password (SPEC-identity §2) |
+| `password_reset_tokens` | A password belongs to the account, so a reset is for the account and ends all its sessions (SPEC-identity §9, T22) |
+| `known_devices`, `owner_countries` | Where a person signs in from belongs to their account, like their 2FA. Only Owners have rows, and they're deleted when the person stops being an Owner (T24) |
 
 ---
 
@@ -84,8 +98,9 @@ Every business table has `company_id`. These are the only exceptions:
 | Control | Local development | Hostinger (production) |
 |---|---|---|
 | No remote connections | MariaDB listens on `127.0.0.1` only (T01) | The remote connection list is **empty** (checked 2026-11-28). No database exists yet. |
-| The app can only read and write data | `erp_app`: SELECT, INSERT, UPDATE, DELETE only. Tested: DROP, TRUNCATE, CREATE, ALTER, CREATE INDEX, GRANT, CREATE USER and other databases are all refused. | **Open.** Hostinger creates one user per database, and the API has no way to restrict its rights. Proposed as an exception, with the owner's approval, when the production database is created. |
-| Schema changes only through migrations | `erp_migrate` has schema rights and is used only by `pnpm db:migrate` and the test setup. The app never gets its credentials. | Depends on the decision above. |
+| The app can only read and write data | `erp_app`: SELECT, INSERT, UPDATE, DELETE only. Tested: DROP, TRUNCATE, CREATE, ALTER, CREATE INDEX, GRANT, CREATE USER, CREATE and DROP TRIGGER and other databases are all refused. | **Open.** Hostinger creates one user per database, and the API has no way to restrict its rights. Proposed as an exception, with the owner's approval, when the production database is created. |
+| Schema changes only through migrations | `erp_migrate` has schema rights and is used only by `pnpm db:migrate` and the test setup. The app never gets its credentials. It also has TRIGGER, for the security log's lock (T24). | Depends on the decision above. |
+| The security log can't be edited (LOG-4) | Triggers refuse every update of `security_events`, and every delete of an event younger than 90 days. `erp_app` can't drop them or empty the table. Tested. | The triggers apply to Hostinger's one user too, but it could drop them. Creating them there is checked when the production database is created (T24). |
 | Strong credentials | 40-character random passwords from `pnpm setup:local`, only in the gitignored `.env`. The app refuses passwords under 32 characters. | Set by the owner in hPanel (SEC-1). |
 | One statement per query | `multipleStatements: false`, tested | Same code |
 | Parameterized queries (INP-3) | ESLint blocks `sql.raw()` and SQL built with `${}` or `+`. A test proves the rule fires, and another stores injection payloads as plain text. | Same code |
