@@ -1,6 +1,7 @@
 // Sign-in, the session guard, logout and the workspace step against the test database (T19):
 // AUTH-1, AUTH-5, SES-1, SES-2, SES-3, TEN-1 (sessions), RATE-1 (per IP) and LOG-1/LOG-2.
 import { randomUUID } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { Writable } from 'node:stream';
 import { eq } from 'drizzle-orm';
 import type { FastifyInstance, LightMyRequestResponse } from 'fastify';
@@ -236,6 +237,42 @@ describe('signing in', () => {
       'not-a-member',
     ]);
     expect(failed.join('')).toContain('k***@bergmann.example');
+  });
+
+  it('takes about as long for an unknown email and a non-member as for a wrong password (AUTH-5)', async () => {
+    // Each path checks a password with Argon2id, about 30 ms here. A path that skipped it (as a
+    // library update could) would answer an unknown email in a few ms. The bounds are wide so
+    // the test isn't flaky; they still catch the missing hash.
+    const timed = async (email: string, secret: string) => {
+      const at = performance.now();
+      const res = await signIn('nordvik-lund', email, { secret });
+      expect(res.statusCode).toBe(401);
+      return performance.now() - at;
+    };
+    const median = (times: number[]) => [...times].sort((a, b) => a - b)[2] ?? 0;
+    await timed('warm-up@nordvik-lund.example', 'not-the-password-1');
+    const known = ['layla', 'astrid', 'elin', 'layla', 'astrid'];
+    const emails = { layla: 'layla@nordvik-lund.example', astrid: 'astrid@nordvik-lund.example' };
+    const times = {
+      wrongPassword: [] as number[],
+      unknown: [] as number[],
+      nonMember: [] as number[],
+    };
+    for (const [i, name] of known.entries()) {
+      const email = name === 'elin' ? 'elin@sandberg.example' : emails[name as 'layla' | 'astrid'];
+      times.wrongPassword.push(await timed(email, 'not-the-password-1'));
+      times.unknown.push(await timed(`nobody${i}@nordvik-lund.example`, 'not-the-password-1'));
+      times.nonMember.push(await timed('katrin@bergmann.example', password));
+    }
+    const base = median(times.wrongPassword);
+    for (const kind of ['unknown', 'nonMember'] as const) {
+      const ratio = median(times[kind]) / base;
+      expect(
+        ratio,
+        `${kind}: ${median(times[kind]).toFixed(1)} ms vs ${base.toFixed(1)} ms`,
+      ).toBeGreaterThan(0.5);
+      expect(ratio, kind).toBeLessThan(2);
+    }
   });
 
   it('answers 404 for an unknown workspace', async () => {
@@ -493,6 +530,41 @@ describe('logging out', () => {
 });
 
 describe('every non-public route needs a session (AUTH-1)', () => {
+  /** `METHOD /path` for each route in SPEC-platform §5.2's table of public routes. */
+  function listedPublicRoutes(): Set<string> {
+    const spec = readFileSync(
+      new URL('../../../../spec/SPEC-platform.md', import.meta.url),
+      'utf8',
+    );
+    const section = spec.slice(
+      spec.indexOf('**The public routes (AUTH-1).**'),
+      spec.indexOf('### 5.3'),
+    );
+    const listed = new Set<string>();
+    for (const row of section.split('\n').filter((line) => line.startsWith('| `'))) {
+      const firstCell = row.split('|')[1] ?? '';
+      for (const [, route] of firstCell.matchAll(/`([A-Z]+ \/[^`]*)`/g)) listed.add(route ?? '');
+    }
+    return listed;
+  }
+
+  it('has exactly the public routes SPEC-platform §5.2 lists', () => {
+    const listed = listedPublicRoutes();
+    expect(listed.size).toBeGreaterThan(10);
+    const publicRoutes = new Set(
+      app.routeInventory
+        .filter((route) => route.access === 'public')
+        .flatMap((route) =>
+          route.methods.filter((m) => m !== 'HEAD').map((m) => `${m} ${route.url}`),
+        ),
+    );
+    // Every public route the app has is on the list...
+    expect([...publicRoutes].filter((route) => !listed.has(route))).toEqual([]);
+    // ...and every API route on the list exists. The page routes exist only once the client is built.
+    const listedApi = [...listed].filter((route) => route.includes(' /api/'));
+    expect(listedApi.filter((route) => !publicRoutes.has(route))).toEqual([]);
+  });
+
   it('answers 401 without one', async () => {
     const privateRoutes = app.routeInventory.filter((route) => route.access !== 'public');
     expect(privateRoutes.length).toBeGreaterThan(0);

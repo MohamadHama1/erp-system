@@ -59,9 +59,14 @@ describe('route inventory', () => {
     });
     expect(app!.routeInventory).toEqual(
       expect.arrayContaining([
-        { methods: ['GET'], url: '/api/health', access: 'public' },
-        { methods: ['GET'], url: '/api/test/listed', access: 'customers:read' },
-        { methods: ['PUT', 'PATCH'], url: '/api/test/listed/:id', access: 'customers:write' },
+        { methods: ['GET'], url: '/api/health', access: 'public', inputs: {} },
+        { methods: ['GET'], url: '/api/test/listed', access: 'customers:read', inputs: {} },
+        {
+          methods: ['PUT', 'PATCH'],
+          url: '/api/test/listed/:id',
+          access: 'customers:write',
+          inputs: {},
+        },
       ]),
     );
   });

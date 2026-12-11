@@ -9,7 +9,7 @@ import { buildApp } from '../app.ts';
 import { loadConfig } from '../config/env.ts';
 import { loggerOptions } from '../logger.ts';
 import { repeatedInput } from './errors.ts';
-import type { ZodTypeProvider } from './validation.ts';
+import { noBody, type ZodTypeProvider } from './validation.ts';
 
 const config = loadConfig({ NODE_ENV: 'test' });
 const sentinel = 'SENTINEL-<script>-4c1d';
@@ -38,6 +38,9 @@ beforeAll(async () => {
       quantity: request.body.quantity,
     }),
   );
+  typed.post('/api/test/ping', { config: { access: 'public' }, schema: { body: noBody } }, () => ({
+    ok: true,
+  }));
   await app.ready();
   browser = await csrfHeaders(app, config.appOrigin);
 });
@@ -56,6 +59,16 @@ function post(body: unknown, url = '/api/test/items/7') {
 }
 
 describe('validation (INP-1)', () => {
+  it('a route that reads no body refuses one sent anyway (security pass 1)', async () => {
+    const none = await app.inject({ method: 'POST', url: '/api/test/ping', headers: browser });
+    expect(none.statusCode).toBe(200);
+    for (const body of [{}, { role: 'owner' }]) {
+      const sent = await post(body, '/api/test/ping');
+      expect(sent.statusCode, JSON.stringify(body)).toBe(422);
+      expect(sent.json()).toMatchObject({ error: { code: 'VALIDATION_FAILED' } });
+    }
+  });
+
   it('passes valid input to the handler as parsed values', async () => {
     const res = await post({ name: 'Bolts', quantity: 3 });
     expect(res.statusCode).toBe(200);

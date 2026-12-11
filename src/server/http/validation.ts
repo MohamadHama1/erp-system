@@ -2,7 +2,7 @@
 // Our own few lines instead of fastify-type-provider-zod, which pulls in @fastify/swagger and
 // openapi-types as required peers we'd never use (DEP-3).
 import type { FastifyInstance, FastifyTypeProvider } from 'fastify';
-import { ZodError, type z } from 'zod';
+import { ZodError, z } from 'zod';
 
 /** Lets `app.withTypeProvider<ZodTypeProvider>()` type `request.body` etc. from the Zod schemas. */
 export interface ZodTypeProvider extends FastifyTypeProvider {
@@ -13,6 +13,12 @@ export interface ZodTypeProvider extends FastifyTypeProvider {
 function isZodSchema(value: unknown): value is z.ZodType {
   return typeof value === 'object' && value !== null && 'safeParse' in value;
 }
+
+/**
+ * The body schema of a write route that reads no body: one sent anyway gets 422 (INP-1). Fastify
+ * hands the validator `null` when a request has no body.
+ */
+export const noBody = z.null();
 
 export function registerValidation(app: FastifyInstance): void {
   app.setValidatorCompiler(({ schema }) => {

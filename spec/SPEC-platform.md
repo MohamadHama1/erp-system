@@ -168,6 +168,27 @@ A startup hook (`onRoute`) **refuses to start the app** if any route is missing 
 
 In V1 the only public routes are `GET /api/health`, `GET /api/csrf-token` and the login and setup routes from `identity`.
 
+**The public routes (AUTH-1).** This is the full list. A test reads it and fails if the app's public routes differ from it in either direction, so a new public route has to be added here first (security pass 1, 2026-12-11). Every other route answers 401 without a session.
+
+| Route | What it's for |
+|---|---|
+| `GET /` and `GET /*` | The built page files and the page shell. They hold no company data: everything a page shows comes from the API. |
+| `GET /api/health` | The health check |
+| `GET /api/csrf-token` | The CSRF token the forms send back (SES-3) |
+| `GET /api/signup/form` | The signed time stamp of the sign-up form |
+| `GET /api/workspaces/available` | Whether a workspace address is free, while signing up |
+| `POST /api/signup` | Sign-up |
+| `POST /api/signup/verify` | The sign-up email's link |
+| `GET /api/c/:workspace` | A workspace's name, for its sign-in page |
+| `POST /api/c/:workspace/session` | Sign-in: email and password |
+| `POST /api/c/:workspace/session/2fa` | Sign-in: the code |
+| `POST /api/workspace-reminder` | "Forgot your workspace?" |
+| `POST /api/password-reset` | Asking for a reset link |
+| `POST /api/password-reset/lookup` | Opening a reset link |
+| `POST /api/password-reset/complete` | Setting the new password |
+| `POST /api/invitations/lookup` | Opening an invitation |
+| `POST /api/invitations/accept` | Accepting an invitation |
+
 ### 5.3 Errors and 404s
 
 - **Error format:** every error is JSON: `{ "error": { "code": "…", "message": "…", "requestId": "…", "fields"?: {…} } }`.

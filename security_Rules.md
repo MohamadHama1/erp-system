@@ -5,7 +5,7 @@ These rules apply to every change in this project: code, configuration, dependen
 - **Project:** Business (full web app, Node.js on Hostinger shared hosting)
 - **Live target:** `upright-darksalmon-hummingbird-32.hostingersite.com`
 - **Compliance goals:** GDPR, ISO 27001, SOC 2, HIPAA (see [Compliance mapping](#compliance-mapping))
-- **Last updated:** 2026-11-29 (TEN-1 added with the identity spec)
+- **Last updated:** 2026-12-11 (security pass 1, at Checkpoint C)
 
 The stack isn't chosen yet, so the rules are written to work with any framework. Once it is, each rule gets its library or setting filled in (for example "validation: Zod").
 
@@ -444,7 +444,74 @@ Any rule that is deliberately not met goes here, with the owner's approval.
 
 ## Report
 
-Testing hasn't started, because no code exists yet. Every rule's status is **Not started** until the matching feature is built.
+The newest pass comes first. A rule's status here is its status at that pass.
+
+### Security pass 1: Checkpoint C, after `identity` (2026-12-11)
+
+**Scope:** every rule, checked against `main` at `ce9fbc2` (T18 to T24) plus this pass's fixes. Each Done when line was matched to the test that proves it, and each test named below was run. Where a test was missing, one was written, then checked by breaking the code on purpose and seeing it fail. The live checks (HTTPS, headers, exposed files, debug mode) belong to pass 2, before the next deploy.
+
+**Found and fixed in this pass** (each with a test that failed against a deliberate breakage):
+
+| # | Rule | Gap | Fix |
+|---|---|---|---|
+| 1 | AUTH-1 | No written list of public routes, so a new public route would pass unnoticed | SPEC-platform §5.2 lists the 16 public routes. `session.db.test.ts` fails if the app's public routes differ from it. |
+| 2 | AUTH-5 | Same answers were tested, but not the same time. Sign-in relies on Better Auth hashing a password for unknown emails. | A timing test: an unknown email and a non-member must take 0.5 to 2 times as long as a wrong password. Measured: 28.4 ms and 32.5 ms against 29.6 ms. Skipping the hash made it a third, and the test failed. |
+| 3 | INP-1 | Each module tests its own 422s, but nothing checked that every route has a schema | The route inventory keeps each route's schemas. `access.db.test.ts` checks that every route's address, query and body schema refuses unknown fields. Only five routes that read nothing go without one. It found three write routes with no body schema (2FA setup, new backup codes, resending an invitation), which ignored a body sent to them. They now refuse one with 422 (`noBody` in `validation.ts`). |
+| 4 | INP-2 | No test saved script text in a text field, and nothing banned raw HTML in the pages | `e2e/xss.spec.ts` types `<script>` and `<img onerror>` into the company name, the Owner's name and a new member's name. Every page that shows them (sign-up, 2FA setup, the account menu, the invitation, members, the security log and the workspace's sign-in page) shows plain text, with no dialog, element or CSP violation. Lint now bans `dangerouslySetInnerHTML`, `innerHTML`, `insertAdjacentHTML` and `document.write`. |
+| 5 | DB-6 | Nothing checked that every column is classified | `tests/compliance.test.ts` fails if a column isn't in COMPLIANCE.md §1, or the table names one that doesn't exist |
+
+No vulnerability was found. Four gaps were missing proofs, and their checks passed once written. The INP-1 sweep found three routes that ignored a body instead of refusing it, which exposed nothing, since they never read it; they now refuse it. The INP-2 breakage was also caught by the CSP, which blocked the injected handler. After the fixes, 1,959 unit and database tests and 101 browser tests pass, with the coverage gate.
+
+| Rule | Status | Evidence |
+|---|---|---|
+| GEN-1 | Pass | Threat models in SPEC-identity §14 (sign-up) and each "T18a" to "T24: design and threat model". Their abuse cases are tests in each module's `*.db.test.ts`. |
+| GEN-2 | Pass | Each approval is in chat.md (the login changes in T19 to T23a, the limits in T08 and T19, DB-IP's data in T24) and in the Exceptions table |
+| GEN-3 | Pass | gitleaks before each commit and in CI. LOG-2's log scans. Raw HTML and `eval` banned by lint. Sessions only in HttpOnly cookies. Generic errors (`app.test.ts`). |
+| GEN-4 | Pass | COMPLIANCE.md §1 lists no health data |
+| AUTH-1 | Pass (fixed, #1) | Better Auth. The app refuses to start if a route doesn't declare its access. Every non-public route answers 401 without a session (`session.db.test.ts`). |
+| AUTH-2 | Pass | `$argon2id$` (19 MiB, 2 iterations, parallelism 1) read back from stored rows (`passwords.test.ts`, `signup.db.test.ts`). The log scans find no password. |
+| AUTH-3 | Pass | Under 12 characters and `password1234` refused at sign-up, joining and reset (`passwords.test.ts`, the three route tests, and in the browser) |
+| AUTH-4 | Pass, with the backup-code exception | 2FA for every role. Only the setup routes answer before it (`two-factor.db.test.ts`). An Owner without 2FA is refused on every admin route (`access.db.test.ts`). |
+| AUTH-5 | Pass (strengthened, #2) | The same answers for known and unknown emails at sign-in, sign-up, reset and the workspace reminder (`session`, `signup`, `password-reset` tests) |
+| AUTH-6 | Pass | `password-reset.db.test.ts`: used, 30-minute-old and replaced links refused. Every session ended. The email sent. |
+| AUTH-7 | Pass | `signup.db.test.ts`: a reused link and a 24-hour-old link refused |
+| SES-1 | Pass | `Set-Cookie` read in `auth.db.test.ts`: `HttpOnly`, `SameSite=Strict` for everyone (stricter than the rule), `Path=/`, no `Domain`, and `__Host-` and `Secure` in production |
+| SES-2 | Pass | `session.db.test.ts`: idle (15 minutes for an Owner, 30 for others) and total (8 and 12 hours) limits, a new session ID at sign-in, and logout deleting the server's row. A role change or switch-off ends sessions (`members.db.test.ts`). |
+| SES-3 | Pass | `csrf.test.ts`: a missing token, a wrong token and another site's `Origin` all get 403 |
+| ADM-1 | Pass | `access.db.test.ts` walks every permission route with every role. `tenancy.db.test.ts` covers other companies' records. |
+| ADM-2 | Pass | `access.db.test.ts`: logged out, a Manager, an Employee and an Owner without 2FA are refused on every admin route. `X-Robots-Tag: noindex`. Destructive actions need a fresh code. |
+| ADM-3 | Pass | `access.db.test.ts`: nobody changes their own role, status or 2FA. Every role change is logged. |
+| TEN-1 | Pass | `tenancy.db.test.ts`: reading, listing, counting, changing and deleting another company's records by ID, filter and workspace address all get 404. Scoped data layer enforced by lint. Random UUIDs. |
+| INP-1 | Pass (strengthened, #3) | Zod on every route. Missing, too long, wrong-type and extra fields get 422 in each module's tests (`validation.test.ts` for the format). |
+| INP-2 | Pass (fixed, #4) | React escapes text. Emails are plain text. |
+| INP-3 | Pass | Lint bans SQL built from strings. `db.db.test.ts` stores `' OR 1=1 --` as text. |
+| INP-4 | Not yet | No prices before `sales` (pass 3). `money.test.ts` covers the maths. |
+| INP-5 | Not yet | No uploads before T27 (pass 3) |
+| INP-6, INP-7, INP-8 | Not applicable | The server fetches no URL a user gives, and emails load no files or URLs. No webhooks or AI features in V1. |
+| HDR-1, HDR-2, HDR-3 | Pass locally | `headers.test.ts`: every header on every response, and no CORS headers. The live check (`probe-live.sh`) is pass 2. The live site still runs T05's build, which passed on 2026-11-28. |
+| RATE-1 | Pass | `session.db.test.ts`: the 11th sign-in in 15 minutes gets 429 with `Retry-After`. `rate-limit.db.test.ts`: the count survives a restart and fails closed. Every limit hit is logged. |
+| SEC-1 | Pass | `pnpm check:bundle` in CI finds no secret values in the build. `repo-hygiene.test.ts`: no `.env` file tracked. |
+| SEC-2 | Pass | `env.test.ts`: a missing or invalid variable stops the start, naming it and never its value. `OPS_ALERT_EMAIL` is now required in production. |
+| SEC-3, SEC-4 | Pass locally | `app.test.ts`: generic errors. `check:bundle` finds no source maps. The live probe is pass 2. |
+| DB-1 | Pass locally. Open for production. | `db.db.test.ts`: `erp_app` can't drop, truncate, alter, grant or create users. Hostinger gives each database one user with full rights: decided with the owner when the production database is created (app.md risks). |
+| DB-2 | Pass | Database passwords are 40 random characters, only in `.env` and hPanel. `.env.example` holds placeholders (`repo-hygiene.test.ts`). |
+| DB-3 | Pass | The TOTP key and backup codes are ciphertext in the raw row (`two-factor.db.test.ts`). No other sensitive data yet. |
+| DB-4 | Not yet | No production data yet. Daily backups and a restore test come before real data. |
+| DB-5 | Not yet | Export and deletion come in T28 (`privacy`) |
+| DB-6 | Pass (strengthened, #5) | COMPLIANCE.md §1 |
+| LOG-1 to LOG-4 | Pass | T24: each event has a test that finds its log line (`events.test.ts` and each module). Stored events, and triggers that refuse edits and early deletes (`security-log.db.test.ts`). Each alert sent to a test inbox (`alerts`, `sign-in-places` and `ops-alerts` tests). The log scans (LOG-2). |
+| DEP-1 | Pass | `pnpm audit`, production and all dependencies: no known vulnerabilities. CI runs it on every change. |
+| DEP-2 | Pass | knip reports nothing unused |
+| DEP-3 | Pass | CI installs from the frozen lockfile with install scripts off. Every version is pinned (`repo-hygiene.test.ts`). |
+| GIT-1 | Pass | gitleaks over all 80 commits on every branch: no leaks. Also before each commit and in CI. GitHub secret scanning and push protection are on. |
+| GIT-2 | Not needed | No leak found |
+| REV-1 | Not yet | The full review is pass 4, before V1 is called done |
+| REV-2 | Pass | CI runs every test on every change. Every fix in this pass has a test that failed against a deliberate breakage. |
+| REV-3 | Pass | This entry |
+
+**Before the next deploy (pass 2):** set `OPS_ALERT_EMAIL` in hPanel; decide DB-1's production exception, and check that Hostinger allows the security log's triggers; then run `probe-live.sh` against the deployed site.
+
+### Earlier checks
 
 **Notes from the first look at the live placeholder site (2026-11-28).** These are not test results. Fix them in the first deploy:
 
