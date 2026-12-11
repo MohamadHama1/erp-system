@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   loginHref,
+  membersHref,
   pathInWorkspace,
   returnPath,
   twoFactorSettingsHref,
@@ -102,4 +103,8 @@ describe('the signed-in marker', () => {
     expect(takeSessionEnded(blocked, 'nordvik-lund')).toBe(false);
     expect(takeSessionEnded(undefined, 'nordvik-lund')).toBe(false);
   });
+});
+
+it('puts the members page under the workspace’s settings (T21)', () => {
+  expect(membersHref('nordvik-lund')).toBe('/c/nordvik-lund/settings/members');
 });

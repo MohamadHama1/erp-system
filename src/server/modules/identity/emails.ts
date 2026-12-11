@@ -2,7 +2,7 @@
 // or person's name can't add markup. Subjects contain nothing the user typed, so no header can be
 // added through them. Tokens are in the link's #fragment, which browsers never send to a server,
 // so they can't end up in access logs or a Referer header.
-import type { languages } from '../../db/schema/index.ts';
+import type { languages, Role } from '../../db/schema/index.ts';
 import { throttleAfterFailures as throttleNotice } from './throttle.ts';
 
 export type EmailLanguage = (typeof languages)[number];
@@ -229,4 +229,71 @@ export function workspaceReminderEmail(
   workspaces: readonly WorkspaceLink[],
 ): Email {
   return workspaceReminder[language](name, workspaces);
+}
+
+export interface InvitationDetails {
+  readonly inviterName: string;
+  readonly companyName: string;
+  readonly role: Role;
+  readonly link: string;
+}
+
+/** The role names, as the app shows them in each language. */
+const roleNames: Record<EmailLanguage, Record<Role, string>> = {
+  en: { owner: 'Owner', manager: 'Manager', employee: 'Employee' },
+  sv: { owner: 'Ägare', manager: 'Chef', employee: 'Anställd' },
+  de: { owner: 'Inhaber', manager: 'Manager', employee: 'Mitarbeiter' },
+  ar: { owner: 'المالك', manager: 'المدير', employee: 'الموظف' },
+};
+
+const invitation: Record<EmailLanguage, (d: InvitationDetails, role: string) => Email> = {
+  en: (d, role) => ({
+    subject: 'You’re invited to join a workspace on ERP System',
+    text: `Hi,
+
+${d.inviterName} has invited you to join ${d.companyName} on ERP System, as ${role}.
+
+Accept the invitation here:
+${d.link}
+
+The link works once and expires in 7 days. If you weren't expecting this, you can ignore this email: nothing happens unless the link is opened and accepted.`,
+  }),
+  sv: (d, role) => ({
+    subject: 'Du har bjudits in till en arbetsyta i ERP System',
+    text: `Hej,
+
+${d.inviterName} har bjudit in dig till ${d.companyName} i ERP System, med rollen ${role}.
+
+Tacka ja till inbjudan här:
+${d.link}
+
+Länken fungerar en gång och gäller i 7 dagar. Om du inte väntade dig det här kan du ignorera mejlet: ingenting händer om länken inte öppnas och inbjudan accepteras.`,
+  }),
+  de: (d, role) => ({
+    subject: 'Sie wurden zu einem Arbeitsbereich in ERP System eingeladen',
+    text: `Hallo,
+
+${d.inviterName} hat Sie zu ${d.companyName} in ERP System eingeladen, mit der Rolle ${role}.
+
+Hier nehmen Sie die Einladung an:
+${d.link}
+
+Der Link funktioniert einmal und ist 7 Tage gültig. Falls Sie damit nicht gerechnet haben, können Sie diese E-Mail ignorieren: Es passiert nichts, solange der Link nicht geöffnet und die Einladung angenommen wird.`,
+  }),
+  ar: (d, role) => ({
+    subject: 'تمت دعوتك للانضمام إلى مساحة عمل على ERP System',
+    text: `مرحبًا،
+
+دعاك ${d.inviterName} للانضمام إلى ${d.companyName} على ERP System بدور ${role}.
+
+اقبل الدعوة من هنا:
+${d.link}
+
+يعمل الرابط مرة واحدة وتنتهي صلاحيته بعد 7 أيام. إذا لم تكن تتوقع هذه الرسالة، يمكنك تجاهلها: لن يحدث شيء ما لم يُفتح الرابط وتُقبل الدعوة.`,
+  }),
+};
+
+/** The invitation to join a company (SPEC-identity §9, T21), in the Owner's language. */
+export function invitationEmail(language: EmailLanguage, details: InvitationDetails): Email {
+  return invitation[language](details, roleNames[language][details.role]);
 }

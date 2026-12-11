@@ -435,7 +435,7 @@ Phase 2 can run alongside Phase 1, and it only touches `src/shared/jurisdiction/
   - Setup is required at first login, for every role.
   - Backup codes, encrypted under the approved AUTH-4 exception (Better Auth decrypts them to compare).
   - Admin pages need MFA (AUTH-4): every route that needs a session refuses one without 2FA.
-- [ ] **T21 · Email and invitations: employee accounts.**
+- [x] **T21 · Email and invitations: employee accounts.** Built 2026-12-11 (SPEC-identity §9, "As built in T21").
   - The company Owner creates employee accounts by invitation and gives each one a role (Owner, Manager or Employee), with the permissions in app.md §5.
   - The Owner can change a role or switch an account off at any time. Switching an account off signs it out everywhere.
   - Nodemailer, with Mailpit in development.
@@ -449,6 +449,7 @@ Phase 2 can run alongside Phase 1, and it only touches `src/shared/jurisdiction/
   - The permission matrix as code, with `requireAuth` and `requirePermission`.
   - A test sweeps every route for 401/403 (ADM-1…3).
   - Re-authentication for destructive actions.
+  - Another Owner resets someone's lost 2FA (moved here from T21).
 - [ ] **T24 · Security log.**
   - Every LOG-1 event, with redaction (LOG-2).
   - A view for the Owner.

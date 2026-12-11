@@ -108,7 +108,7 @@ export async function buildApp(
   // Without identity (API tests with no database), every non-public route answers 401.
   const identity =
     options.identity === undefined ? undefined : createIdentity(config, options.identity);
-  registerAccessGuard(app, identity?.authenticate);
+  registerAccessGuard(app, identity?.authenticate, identity?.authorize);
   registerRequestLogging(app);
 
   identity?.register(app);

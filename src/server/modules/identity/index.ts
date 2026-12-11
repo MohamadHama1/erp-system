@@ -1,15 +1,19 @@
 // The identity module (spec/SPEC-identity.md). T18 added company sign-up, T19 sign-in, sessions
-// and the session guard, and T20 two-factor authentication; invitations, password reset,
-// permissions and the security log follow in T21–T24.
+// and the session guard, T20 two-factor authentication, and T21 invitations and members, with the
+// first permission; password reset, the full permission matrix and the security log follow in
+// T22–T24.
 import type { FastifyInstance } from 'fastify';
 import type { AppConfig } from '../../config/env.ts';
 import type { Database } from '../../db/client.ts';
-import type { Authenticate } from '../../http/access.ts';
+import { can } from '../../../shared/identity/permissions.ts';
+import type { Authenticate, Authorize } from '../../http/access.ts';
 import type { Mailer } from '../../mail/mailer.ts';
 import { deriveKey } from '../../security/keys.ts';
 import { authSecret, createAuth } from './auth.ts';
 import { createBackupCodeCipher } from './backup-codes.ts';
 import { createDelivery } from './delivery.ts';
+import { registerInvitationRoutes } from './invitation-routes.ts';
+import { registerMemberRoutes } from './members-routes.ts';
 import { loadBreachedPasswords } from './passwords.ts';
 import { registerSessionRoutes } from './session-routes.ts';
 import { registerSignupRoutes } from './signup-routes.ts';
@@ -29,6 +33,8 @@ export interface IdentityOptions {
 export interface Identity {
   /** The session guard, for the access check on every non-public route (app.ts). */
   readonly authenticate: Authenticate;
+  /** Whether the signed-in role holds a permission (the matrix in shared/identity/permissions). */
+  readonly authorize: Authorize;
   /** Adds identity's routes. */
   register(app: FastifyInstance): void;
 }
@@ -42,6 +48,8 @@ export function createIdentity(config: AppConfig, options: IdentityOptions): Ide
 
   return {
     authenticate: createSessionGuard({ auth, config, db, now }),
+    authorize: (request, permission) =>
+      request.identity !== null && can(request.identity.role, permission),
     register(app) {
       app.decorateRequest('identity', null);
       app.decorateRequest('company', null);
@@ -53,6 +61,7 @@ export function createIdentity(config: AppConfig, options: IdentityOptions): Ide
         auth,
         config,
         db,
+        now,
         throttle: createLoginThrottle(db, deriveKey(config.cookieSecret, 'login-throttle'), now),
         delivererFor,
       });
@@ -67,6 +76,8 @@ export function createIdentity(config: AppConfig, options: IdentityOptions): Ide
           createBackupCodeCipher(deriveKey(config.cookieSecret, 'backup-codes')),
         ),
       });
+      registerMemberRoutes(app, { config, db, now, delivererFor });
+      registerInvitationRoutes(app, { auth, config, db, now });
       app.addHook('onClose', async () => {
         await Promise.allSettled(pending); // emails already handed over still go out
         mailer.close();

@@ -1,6 +1,7 @@
 // The sign-up emails: every language, the link, and nothing the user typed in the subject.
 import { describe, expect, it } from 'vitest';
 import {
+  invitationEmail,
   loginSlowdownEmail,
   signupAccountExistsEmail,
   signupVerificationEmail,
@@ -73,4 +74,36 @@ describe.each(languages)('sign-in emails in %s (T19)', (language) => {
 it('the sign-in emails have their own wording in every language', () => {
   expect(new Set(languages.map((l) => loginSlowdownEmail(l, 'x').subject)).size).toBe(4);
   expect(new Set(languages.map((l) => workspaceReminderEmail(l, 'x', []).subject)).size).toBe(4);
+});
+
+describe.each(languages)('the invitation email in %s (T21)', (language) => {
+  const invite = {
+    inviterName: 'Astrid Lindqvist',
+    companyName: 'Nordvik & Lund AB',
+    role: 'manager' as const,
+    link: 'https://erp.example.com/invite#token',
+  };
+
+  it('names who invited them, the company and the role, with the link and its 7 days', () => {
+    const email = invitationEmail(language, invite);
+    expect(email.text).toContain(invite.inviterName);
+    expect(email.text).toContain(invite.companyName);
+    expect(email.text).toContain(invite.link);
+    expect(email.text).toContain('7');
+    expect(email.text).toContain(
+      { en: 'Manager', sv: 'Chef', de: 'Manager', ar: 'المدير' }[language],
+    );
+  });
+
+  it('has nothing anyone typed in the subject, and no line break', () => {
+    const { subject } = invitationEmail(language, invite);
+    expect(subject).not.toContain('Nordvik');
+    expect(subject).not.toContain('Astrid');
+    expect(subject).not.toMatch(/[\r\n]/);
+  });
+});
+
+it('the invitation email has its own wording in every language', () => {
+  const invite = { inviterName: 'x', companyName: 'y', role: 'owner' as const, link: 'z' };
+  expect(new Set(languages.map((l) => invitationEmail(l, invite).subject)).size).toBe(4);
 });

@@ -1,6 +1,6 @@
-// The account menu in the top bar (SPEC-identity §7–8, T19, T20): who is signed in, to which
-// workspace and with which role, "Two-step sign-in", and Sign out.
-import { CircleUser, LogOut, ShieldCheck } from 'lucide-react';
+// The account menu in the top bar (SPEC-identity §7–9, T19–T21): who is signed in, to which
+// workspace and with which role, "Members" for the Owner, "Two-step sign-in", and Sign out.
+import { CircleUser, LogOut, ShieldCheck, Users } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router';
 import {
@@ -12,7 +12,7 @@ import {
   DropdownMenuTrigger,
 } from '../../components/ui/dropdown-menu.tsx';
 import { IconButton } from '../../components/ui/icon-button.tsx';
-import { twoFactorSettingsHref } from './paths.ts';
+import { membersHref, twoFactorSettingsHref } from './paths.ts';
 import { useSession } from './session.tsx';
 
 export function AccountMenu() {
@@ -41,6 +41,12 @@ export function AccountMenu() {
           </span>
         </DropdownMenuLabel>
         <DropdownMenuSeparator />
+        {session.role === 'owner' && (
+          <DropdownMenuItem onSelect={() => void navigate(membersHref(session.workspace.slug))}>
+            <Users className="menu-item-icon" aria-hidden="true" />
+            {t('identity.account.members')}
+          </DropdownMenuItem>
+        )}
         <DropdownMenuItem
           onSelect={() => void navigate(twoFactorSettingsHref(session.workspace.slug))}
         >

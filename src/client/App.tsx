@@ -1,8 +1,9 @@
-// Routes (T10, T19, T20). Outside a workspace: sign-in step 1, the workspace reminder and sign-up.
-// Inside one, under /c/<workspace>/: its login page, the 2FA pages (behind the session gate but
-// outside the shell), and the app behind the session gate, one route group per page, each owned by
-// the module noted in nav.ts. Pages are lazy-loaded, so the first load only includes the frame
-// (SPEC-platform §8.1, SPEC-identity §7–8).
+// Routes (T10, T19–T21). Outside a workspace: sign-in step 1, the workspace reminder, sign-up and
+// invitation links. Inside one, under /c/<workspace>/: its login page, the 2FA pages (behind the
+// session gate but outside the shell), and the app behind the session gate, one route group per
+// page, each owned by the module noted in nav.ts; the Owner's members page sits under Settings.
+// Pages are lazy-loaded, so the first load only includes the frame (SPEC-platform §8.1,
+// SPEC-identity §7–9).
 import { lazy, type ReactNode } from 'react';
 import { Navigate, Route, Routes, useParams } from 'react-router';
 import { AppShell } from './components/layout/AppShell.tsx';
@@ -19,6 +20,8 @@ const WorkspaceReminderPage = lazy(() => import('./modules/identity/WorkspaceRem
 const SignInPage = lazy(() => import('./modules/identity/SignInPage.tsx'));
 const TwoFactorSetupPage = lazy(() => import('./modules/identity/TwoFactorSetupPage.tsx'));
 const TwoFactorSettingsPage = lazy(() => import('./modules/identity/TwoFactorSettingsPage.tsx'));
+const InvitationPage = lazy(() => import('./modules/identity/InvitationPage.tsx'));
+const MembersPage = lazy(() => import('./modules/identity/MembersPage.tsx'));
 
 /** A fresh gate for each workspace, so nothing of one workspace's session carries into another. */
 function WorkspaceApp() {
@@ -51,6 +54,7 @@ export function App() {
         <Route path="c/:workspace/login" element={<SignInPage />} />
         <Route path="signup" element={<SignupPage />} />
         <Route path="signup/verify" element={<SignupVerifyPage />} />
+        <Route path="invite" element={<InvitationPage />} />
         <Route path="*" element={<NotFoundPage />} />
       </Route>
       <Route
@@ -70,6 +74,7 @@ export function App() {
         }
       />
       <Route path="c/:workspace" element={<WorkspaceApp />}>
+        <Route path="settings/members" element={<MembersPage />} />
         {navItems.map((item) =>
           item.path === '/' ? (
             <Route key={item.key} index element={<ModulePage page={item.key} />} />

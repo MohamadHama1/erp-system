@@ -551,6 +551,130 @@ Checked against the source of Better Auth 1.7.30's `twoFactor` plugin on 2026-12
 - **Language:** emails go out in the person's language, or the browser's when the account doesn't exist yet.
 - **No tracking:** no pixels or tracked links.
 
+### T21: design and threat model (GEN-1)
+
+Written 2026-12-10, before any T21 code, against the code T18–T20 built.
+
+**What T21 builds, and what waits:**
+- **Built:** inviting by email with a role, the invitation link for new and existing accounts, the members page, changing a role, and switching an account off and on again.
+- **Waits:**
+  - another Owner resetting someone's lost 2FA, and the full permission matrix and route sweep (T23)
+  - the LOG-3 email when an Owner role is granted or removed (T24). T21 logs the event now.
+
+**Who may do it:**
+- A new permission, `members:manage`, held only by the Owner. It's the first entry of the matrix in `src/shared/identity/permissions.ts` (§10). T23 adds the rest.
+- The access guard now grants a permission the role holds, instead of answering 403 to every permission. A refused permission is logged as `access_denied` (LOG-1).
+- Every members route needs a session with 2FA on (ADM-2). That's already true of every permission route since T20.
+- **Re-authentication within the last 5 minutes** (ADM-2, §8) is needed to:
+  - invite someone as Owner, or resend an Owner's invitation
+  - change a role
+  - switch an account off or on
+
+  Switching on is added to §8's list: it gives access back, so it's treated like granting a role.
+
+**How it's built:**
+- **Table** (migration `0004`): `invitations`, as §5 lists, plus `language` (the email's language, for resends) and `createdAt`. The token is stored only as its SHA-256 hash.
+- **The Owner's routes** (`members:manage`):
+
+  | Route | Does |
+  |---|---|
+  | `GET /api/c/:workspace/members` | The members (name, email, role, status, whether 2FA is on) and the invitations not yet used or revoked, expired ones included |
+  | `POST /api/c/:workspace/invitations` | Invites an email with a role. 409 `ALREADY_MEMBER` if that person is already a member, active or switched off. A pending invitation to the same email is revoked |
+  | `POST /api/c/:workspace/invitations/:id/resend` | A new link and 7 more days. The old link stops working |
+  | `DELETE /api/c/:workspace/invitations/:id` | Revokes it |
+  | `POST /api/c/:workspace/members/:id/role` | Changes the role |
+  | `POST /api/c/:workspace/members/:id/status` | Switches the account off or on |
+
+  - Invitations and resends: 20 per hour per company, so a company can't use the app to send bulk email (RATE-1, `overLimitFor`).
+  - Nobody can change their own role or switch themselves off: 403 `CANNOT_CHANGE_OWN` (ADM-3).
+  - **The last active Owner** can't be demoted or switched off. The person acting must be an active Owner, and can't change their own membership, so another active Owner always remains. The change re-checks the person acting under a lock on the company's Owner rows, so two Owners demoting each other at the same moment can't leave none: the second is refused.
+  - A role change or switching off deletes that person's sessions in this company (SES-2). The guard also reads the membership on every request, so the change applies at once either way.
+  - A member or invitation of another company answers 404 (TEN-1). All of it goes through the company scope.
+- **The link** is `/invite#<token>`: the token is in the fragment, as for sign-up.
+  - `POST /api/invitations/lookup` takes the token and answers the company, the role, the email, who sent it, and whether that email already has an account. Otherwise 410 `LINK_INVALID`.
+  - Only the email's owner has the link, so saying whether the email has an account tells nobody else anything (AUTH-5).
+- **A new person:** `POST /api/invitations/accept` takes the token, their name and a password.
+  - The password follows AUTH-3, as at sign-up.
+  - One transaction creates the person, their password and the membership, and uses up the invitation. The email counts as verified: the link was sent to it.
+  - They're signed in (as after sign-up) and go straight to 2FA setup.
+  - If the email has gained an account since the lookup: 409 `ACCOUNT_EXISTS`, and the page asks them to sign in instead.
+- **An existing account:** they sign in to the inviting workspace with their own password, then their code, on the invitation page. The sign-in and code routes take the invitation token as an extra field.
+  - The token is checked first: an invalid one gets 410 `LINK_INVALID`.
+  - Better Auth's session hook lets the session start without a membership only when the invitation is valid, for this company, for this person's email, and they have no membership there yet (a switched-off member stays switched off).
+  - Once the real session has started (after the code, when 2FA is on), the route uses up the invitation and adds the membership in one transaction. If that fails, the new session is deleted and the answer is 410.
+  - A session that started without a membership is refused by the guard anyway, so nothing can use the gap.
+  - Everything else about sign-in stays: the rate limits, the account slowdown, the generic 401, the 2FA step and its lockout.
+- **Using up an invitation** is a compare-and-set: it must still be unused, not revoked and not expired. Two tabs accepting at once get one membership.
+- **Lookup and accept:** 10 per 15 minutes per IP each, like the sign-up link.
+- **The email** goes out in the language the Owner was using. It names the company, who invited them and the role. The subject has nothing anyone typed in it.
+- **Retention:** creating an invitation deletes that company's invitations used, revoked or expired more than 30 days ago (§5).
+- **Security events** (LOG-1): `invitation_sent`, `invitation_resent`, `invitation_revoked`, `invitation_accepted`, `invitation_link_invalid`, `role_changed`, `member_disabled`, `member_enabled` and `access_denied`. Emails are masked, and no token is logged (LOG-2).
+- **The browser:**
+  - `/invite`: the invitation, then either name and password, or the person's own password and code. Outside the shell, in the frame of the sign-in pages.
+  - `/c/<workspace>/settings/members`, in the shell: invite someone, the members with their role and status, and the pending invitations. Destructive actions ask for a code first when re-authentication is due.
+  - "Members" in the account menu, for the Owner.
+  - All of it in English, Swedish, German and Arabic.
+
+| STRIDE | Abuse case | Defence | Test |
+|---|---|---|---|
+| Spoofing | Using someone else's invitation link | 32 random bytes, stored hashed, 7 days, single use; a new invite or a resend cancels the old link; the account's email must match | Used, expired, revoked and replaced links get 410; another account's password with a valid link gets the generic 401 |
+| Spoofing | Joining with only the password of an account that has 2FA | The membership is added only once the real session starts, after the code | After the password step alone, no membership exists |
+| Tampering | Accepting one invitation twice, or in two tabs | Compare-and-set on the invitation, unique membership per company and person | Two accepts at once give one membership and one 410 |
+| Elevation of privilege | A Manager or Employee managing members | `members:manage` is the Owner's only; deny by default | Every members route answers 403 to a Manager and an Employee, and 401 with no session |
+| Elevation of privilege | An Owner's session left open used to add an Owner or change roles | Re-authentication within 5 minutes for Owner invites, role changes and switching on or off | Without it: 403 `REAUTH_REQUIRED`, and nothing changes |
+| Elevation of privilege | Promoting yourself, or a company left with no Owner | No change to your own membership; the person acting is re-checked as an active Owner under a lock | 403 `CANNOT_CHANGE_OWN`; two Owners demoting each other at once leave exactly one |
+| Elevation of privilege | A switched-off or demoted person still using their session | Their sessions in this company are deleted; the guard reads the membership on every request | Their next request gets 401 |
+| Elevation of privilege | A switched-off member rejoining through an old or new invitation | Inviting a member, active or not, is refused; the session hook refuses an invitation where a membership exists | 409 `ALREADY_MEMBER`; a link sent before switching off gets the generic 401 |
+| Tampering | Acting on another company's members or invitations | The company scope; the workspace comes from the session | TEN-1 sweep: 404 by ID, and A's session refused in B |
+| Information disclosure | Learning who has an account through invitations | Only the link holder sees whether the email has an account; the Owner sees only "already a member" of their own company | Lookup needs a valid token; inviting a stranger with an account answers like any new invitation |
+| Repudiation | "I didn't change that role" | Every invite, revoke, role change and switch is logged with who did it (T24 makes the log tamper-proof) | Each action writes its event, with a masked email |
+| Denial of service | Sending bulk email through invitations | 20 invitations and resends per hour per company; the general limit | The 21st gets 429 with `Retry-After` |
+
+**Rules touched:** ADM-1, ADM-2, ADM-3, AUTH-3, AUTH-5, AUTH-6 (single-use tokens), SES-2, SES-3, TEN-1, RATE-1, LOG-1, LOG-2, INP-1, INP-2, DB-5, DB-6.
+
+### As built in T21
+
+- **As designed above.** The routes, limits, events and pages are the ones listed there.
+- **Files:**
+  - `invitations.ts` (create, resend, revoke, look up, accept, claim)
+  - `members.ts` (the list, and role and status changes)
+  - `members-routes.ts` and `invitation-routes.ts`
+  - `reauth.ts`: the 5-minute check, now shared with the backup-codes route
+  - `permissions.ts` (shared): `can(role, permission)`
+- **The access guard** takes an `authorize` function from the identity module and lets a permission route through only when the session's role holds it. Unknown permissions are held by nobody.
+- **Found while building:** MariaDB's snapshot check refuses an update to a row that another transaction changed after this one first read anything. With a read first, the second of two accepts at once got a 500 instead of a 410. Using up the invitation is now the first statement in its transaction, and the "does this email have an account" check runs before it. The two-at-once tests were stable over repeated runs.
+- **The last Owner:** there's no separate "last Owner" refusal. The person acting must be an active Owner, re-checked under a lock on the Owner rows, and can't change their own membership, so another active Owner always remains. Two Owners demoting each other at once leave exactly one.
+- **The browser app:**
+  - **`/invite`** strips the token from the address bar, looks the invitation up, and shows who invited whom and as what.
+    - Someone new chooses a name and a password, and goes on to 2FA setup.
+    - Someone with an account signs in with it: the password, then the code.
+    - If an account appears in the meantime, the page switches to signing in.
+  - **`/c/<workspace>/settings/members`**, in the shell under Settings: the invite form, the people and the open invitations.
+    - Role changes and switching off are in menus, not a native select. A select sends a change for every arrow key pressed on it.
+    - When the server asks for re-authentication, a code prompt appears above, then the action runs by itself.
+    - Focus returns to the menu's button, or moves to the message when the row has gone.
+    - Messages are kept as what happened, so they follow a language change.
+  - **"Members"** in the account menu, for the Owner only. Anyone else opening the page sees that only an Owner manages members.
+  - **Languages:** all of it in English, Swedish, German and Arabic, with emails, addresses and keys left to right in Arabic. On a phone each detail of a row gets its own line.
+- **Browser tests** (`e2e/members.spec.ts`):
+  - an Owner invites someone new, who joins, sets up 2FA, and the link then stops working
+  - someone with an account in another company joins with their password and code
+  - switching an account off ends that person's open session, after a fresh code
+  - a Manager is refused
+  - `freshPerson` can now add a person to the other workspace, with 2FA.
+- **Not in T21:** another Owner resetting someone's lost 2FA, and the full permission matrix and route sweep (T23). The LOG-3 email when an Owner role is granted or removed (T24). Refusing a reused TOTP code stays deferred (app.md §13).
+- **Tests:** 1,622 unit and database tests and 87 browser tests. Twelve deliberate breakages were each caught:
+  - the guard granting every permission, and `can()` ignoring the role
+  - no re-authentication
+  - accept, claim and lookup ignoring a used, revoked or expired link
+  - the claim ignoring the email
+  - the person acting not re-checked as an Owner
+  - changing your own membership
+  - sessions kept after a role change
+  - joining ignoring the email or an existing membership
+
+  Two of them (the claim's own checks) first survived, because sign-in checks the link before the claim. Direct tests of the claim now cover them.
+
 ## 10. Roles and permissions (T23)
 
 - **The matrix** from app.md §5 becomes code in `src/shared/identity/permissions.ts`, so the menu and the server use the same table.
@@ -627,6 +751,8 @@ All use the database limiter from T08. The general limit of 100 per minute per I
 | Sign-up | 5 per hour per IP |
 | Workspace check (`/available`, step 1) | 30 per minute per IP |
 | Re-authentication | 10 per 15 minutes per session |
+| Invitations and resends (T21) | 20 per hour per company |
+| Invitation lookup and accept (T21) | 10 per 15 minutes per IP, each |
 
 Every 429 carries `Retry-After` and is logged.
 
