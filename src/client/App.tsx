@@ -1,5 +1,5 @@
-// Routes (T10, T19–T21). Outside a workspace: sign-in step 1, the workspace reminder, sign-up and
-// invitation links. Inside one, under /c/<workspace>/: its login page, the 2FA pages (behind the
+// Routes (T10, T19–T22). Outside a workspace: sign-in step 1, the workspace reminder, password
+// reset, sign-up and invitation links. Inside one, under /c/<workspace>/: its login page, the 2FA pages (behind the
 // session gate but outside the shell), and the app behind the session gate, one route group per
 // page, each owned by the module noted in nav.ts; the Owner's members page sits under Settings.
 // Pages are lazy-loaded, so the first load only includes the frame (SPEC-platform §8.1,
@@ -22,6 +22,10 @@ const TwoFactorSetupPage = lazy(() => import('./modules/identity/TwoFactorSetupP
 const TwoFactorSettingsPage = lazy(() => import('./modules/identity/TwoFactorSettingsPage.tsx'));
 const InvitationPage = lazy(() => import('./modules/identity/InvitationPage.tsx'));
 const MembersPage = lazy(() => import('./modules/identity/MembersPage.tsx'));
+const PasswordResetRequestPage = lazy(
+  () => import('./modules/identity/PasswordResetRequestPage.tsx'),
+);
+const PasswordResetPage = lazy(() => import('./modules/identity/PasswordResetPage.tsx'));
 
 /** A fresh gate for each workspace, so nothing of one workspace's session carries into another. */
 function WorkspaceApp() {
@@ -51,6 +55,8 @@ export function App() {
       <Route element={<PublicLayout />}>
         <Route path="login" element={<WorkspaceStepPage />} />
         <Route path="login/forgot" element={<WorkspaceReminderPage />} />
+        <Route path="login/reset" element={<PasswordResetRequestPage />} />
+        <Route path="password-reset" element={<PasswordResetPage />} />
         <Route path="c/:workspace/login" element={<SignInPage />} />
         <Route path="signup" element={<SignupPage />} />
         <Route path="signup/verify" element={<SignupVerifyPage />} />

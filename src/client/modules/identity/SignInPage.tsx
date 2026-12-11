@@ -2,7 +2,7 @@
 // workspace's own login page, then the code from their authenticator app or a backup code. Every
 // failed password gets the same message, whatever went wrong (AUTH-5). After too many tries the
 // button counts down the wait the server asked for (RATE-1). Someone without 2FA yet goes to set
-// it up.
+// it up. "Forgot your password?" opens the reset (T22), which returns here afterwards.
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useLocation, useNavigate, useParams } from 'react-router';
@@ -337,6 +337,11 @@ export default function SignInPage() {
       </form>
 
       <ul className="auth-links">
+        <li>
+          <Link to="/login/reset" state={{ workspace }} className="text-link">
+            {t('identity.login.forgotPassword')}
+          </Link>
+        </li>
         <li>
           {t('identity.login.notYourWorkspace')}{' '}
           <Link to="/login" className="text-link">
