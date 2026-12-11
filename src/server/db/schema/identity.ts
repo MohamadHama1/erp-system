@@ -112,6 +112,39 @@ export const memberships = mysqlTable(
 export const languages = ['en', 'sv', 'de', 'ar'] as const;
 
 /**
+ * An invitation to join a company with a role (SPEC-identity §9, T21). The link works once and for
+ * 7 days; the token is only stored as its SHA-256 hash. A new invitation to the same email in the
+ * same company revokes the old one. Kept 30 days after it's used, revoked or expired (§5).
+ */
+export const invitations = mysqlTable(
+  'invitations',
+  {
+    id: id(),
+    companyId: varchar('company_id', { length: 36 })
+      .notNull()
+      .references(() => companies.id),
+    /** Stored lowercased, as users.email is, so the two can be compared. */
+    email: varchar('email', { length: 254 }).notNull(),
+    role: mysqlEnum('role', roles).notNull(),
+    tokenHash: char('token_hash', { length: 64 }).notNull(),
+    /** The Owner who sent it. */
+    invitedBy: varchar('invited_by', { length: 36 })
+      .notNull()
+      .references(() => users.id),
+    /** The language of the email, the one the Owner was using, for resends too. */
+    language: mysqlEnum('language', languages).notNull(),
+    expiresAt: timestamp('expires_at').notNull(),
+    createdAt: timestamp('created_at').notNull(),
+    acceptedAt: timestamp('accepted_at'),
+    revokedAt: timestamp('revoked_at'),
+  },
+  (table) => [
+    uniqueIndex('invitations_token_hash_unique').on(table.tokenHash),
+    index('invitations_company_email_idx').on(table.companyId, table.email),
+  ],
+);
+
+/**
  * A company sign-up waiting for its email to be verified (SPEC-identity §6). Nothing else exists
  * until the link is followed. The token is only stored as its SHA-256 hash (AUTH-7).
  */

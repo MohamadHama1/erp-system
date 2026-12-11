@@ -3,8 +3,11 @@
 // 2. Every route that isn't public needs a session, checked by identity's session guard (T19).
 //    Without identity (API tests with no database), they all answer 401. From T20 the guard also
 //    needs 2FA to be on, except on `two-factor-setup` routes (AUTH-4, ADM-2).
-// 3. Routes that need a permission answer 403 until the permission matrix exists (T23).
+// 3. Routes that need a permission get through only when the signed-in role holds it, as identity's
+//    permission matrix says (T21 adds the first entry, T23 the rest). Without identity, or for a
+//    permission nobody holds, they answer 403, and the refusal is logged (LOG-1).
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
+import { logSecurityEvent } from '../security/events.ts';
 import { sendError } from './errors.ts';
 
 /**
@@ -58,17 +61,25 @@ export function requireAccessDeclarations(app: FastifyInstance): void {
  */
 export type Authenticate = (request: FastifyRequest, reply: FastifyReply) => Promise<boolean>;
 
+/** Whether the request's signed-in role holds `permission`. Runs only after the session check. */
+export type Authorize = (request: FastifyRequest, permission: string) => boolean;
+
 /** Request check: call after the security headers, so a 401 carries them too. */
-export function registerAccessGuard(app: FastifyInstance, authenticate?: Authenticate): void {
+export function registerAccessGuard(
+  app: FastifyInstance,
+  authenticate?: Authenticate,
+  authorize?: Authorize,
+): void {
   app.addHook('onRequest', async (request, reply) => {
     if (request.is404) return; // no route matched: the 404 handler answers
     const access = request.routeOptions.config.access;
     if (access === 'public') return;
     if (authenticate === undefined) return sendError(request, reply, 401);
     if (!(await authenticate(request, reply))) return reply;
-    // Deny by default: nothing checks permissions yet, so no permission is granted (T23).
-    if (access !== 'authenticated' && access !== 'two-factor-setup') {
-      return sendError(request, reply, 403);
-    }
+    if (access === 'authenticated' || access === 'two-factor-setup') return;
+    // Deny by default: only a permission the role holds lets the request through (ADM-1).
+    if (access !== undefined && authorize?.(request, access) === true) return;
+    logSecurityEvent(request, 'access_denied', 'blocked', { permission: access ?? 'none' });
+    return sendError(request, reply, 403);
   });
 }

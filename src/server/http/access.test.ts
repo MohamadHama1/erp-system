@@ -8,6 +8,7 @@ import {
   registerAccessGuard,
   requireAccessDeclarations,
   type Authenticate,
+  type Authorize,
   type RouteAccess,
 } from './access.ts';
 
@@ -102,10 +103,10 @@ describe('deny by default', () => {
 });
 
 describe('with a session check (identity, T19)', () => {
-  async function startWith(authenticate: Authenticate, access: RouteAccess) {
+  async function startWith(authenticate: Authenticate, access: RouteAccess, authorize?: Authorize) {
     const bare = Fastify();
     requireAccessDeclarations(bare);
-    registerAccessGuard(bare, authenticate);
+    registerAccessGuard(bare, authenticate, authorize);
     let handlerRan = false;
     bare.get('/api/test/private', { config: { access } }, () => {
       handlerRan = true;
@@ -137,12 +138,51 @@ describe('with a session check (identity, T19)', () => {
     await bare.close();
   });
 
-  it('refuses every permission with 403 until the permission matrix exists (T23)', async () => {
+  it('refuses every permission with 403 when nothing grants permissions', async () => {
     const { bare, ran } = await startWith(() => Promise.resolve(true), 'customers:read');
     const res = await bare.inject({ method: 'GET', url: '/api/test/private' });
     expect(res.statusCode).toBe(403);
     expect(res.body).not.toContain('data');
     expect(ran()).toBe(false);
+    await bare.close();
+  });
+
+  it('lets a permission route through only when the role holds it (T21)', async () => {
+    const asked: string[] = [];
+    const authorize: Authorize = (_request, permission) => {
+      asked.push(permission);
+      return permission === 'members:manage';
+    };
+    const granted = await startWith(() => Promise.resolve(true), 'members:manage', authorize);
+    expect(
+      (await granted.bare.inject({ method: 'GET', url: '/api/test/private' })).statusCode,
+    ).toBe(200);
+    expect(granted.ran()).toBe(true);
+    await granted.bare.close();
+
+    const refused = await startWith(() => Promise.resolve(true), 'customers:read', authorize);
+    const res = await refused.bare.inject({ method: 'GET', url: '/api/test/private' });
+    expect([res.statusCode, res.json()]).toMatchObject([403, { error: { code: 'FORBIDDEN' } }]);
+    expect(refused.ran()).toBe(false);
+    expect(asked).toEqual(['members:manage', 'customers:read']);
+    await refused.bare.close();
+  });
+
+  it('never asks about permissions when the session check refuses', async () => {
+    let asked = 0;
+    const { bare } = await startWith(
+      async (_request, reply) => {
+        await reply.code(401).send({ refused: true });
+        return false;
+      },
+      'members:manage',
+      () => {
+        asked += 1;
+        return true;
+      },
+    );
+    expect((await bare.inject({ method: 'GET', url: '/api/test/private' })).statusCode).toBe(401);
+    expect(asked).toBe(0);
     await bare.close();
   });
 

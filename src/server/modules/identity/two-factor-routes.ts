@@ -7,6 +7,7 @@ import { eq } from 'drizzle-orm';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import {
   setupConfirmBody,
+  signInCodeBody,
   twoFactorCodeBody,
   workspaceParams,
   type BackupCodesInfo,
@@ -29,14 +30,12 @@ import {
 } from './auth.ts';
 import { normalizeBackupCode } from './backup-codes.ts';
 import { browserSession } from './browser-session.ts';
-import { findWorkspace, sendSession } from './session-routes.ts';
+import { requireRecentReauth } from './reauth.ts';
+import { findWorkspace, finishJoining, sendSession, signInInvitation } from './session-routes.ts';
 import { signedIn } from './tenant.ts';
 import type { TwoFactorSetup } from './two-factor.ts';
 
 const minute = 60_000;
-
-/** Destructive actions need a code confirmed within this long (ADM-2, §8). */
-export const reauthWindowMs = 5 * minute;
 
 /** The plugin's longest lock, for a `Retry-After` when the row can't be read. */
 const lockMs = 15 * minute;
@@ -132,7 +131,7 @@ export function registerTwoFactorRoutes(app: FastifyInstance, options: TwoFactor
         access: 'public',
         rateLimit: strictLimit('sign-in-2fa', 10, 15 * minute, bucketKey),
       },
-      schema: { params: workspaceParams, body: twoFactorCodeBody },
+      schema: { params: workspaceParams, body: signInCodeBody },
     },
     async (request, reply) => {
       const company = await findWorkspace(db, request.params.workspace);
@@ -140,6 +139,15 @@ export function registerTwoFactorRoutes(app: FastifyInstance, options: TwoFactor
         return sendError(request, reply, 404, { code: 'WORKSPACE_NOT_FOUND' });
       }
       const { method, code } = request.body;
+      const invitation = await signInInvitation(
+        request,
+        reply,
+        db,
+        request.body.invitation,
+        company.id,
+        now(),
+      );
+      if (invitation === 'invalid') return reply;
       const stepEnded = () => {
         void reply.clearCookie(stepCookieName, cookieOptions);
         return sendError(request, reply, 401, { code: 'TWO_FACTOR_EXPIRED' });
@@ -147,19 +155,24 @@ export function registerTwoFactorRoutes(app: FastifyInstance, options: TwoFactor
       if (request.cookies[stepCookieName] === undefined) return stepEnded();
 
       const browser = await browserSession(auth, db, request, reply, cookieName);
-      const outcome = await inWorkspace(company.id, async (scope) => {
-        try {
-          // Only the step's cookie: with the browser's session, the plugin would check the code
-          // against that session's person instead of starting a new one.
-          const headers = authHeaders(request, stepCookieName);
-          return { ok: true as const, result: await checkCode(auth, method, code, headers) };
-        } catch (error) {
-          if (scope.refusedAsNonMember) return { ok: false as const, failure: 'step-ended' };
-          const failure = codeFailure(error);
-          if (failure === undefined) throw error;
-          return { ok: false as const, failure };
-        }
-      });
+      const outcome = await inWorkspace(
+        company.id,
+        async (scope) => {
+          try {
+            // Only the step's cookie: with the browser's session, the plugin would check the code
+            // against that session's person instead of starting a new one.
+            const headers = authHeaders(request, stepCookieName);
+            const result = await checkCode(auth, method, code, headers);
+            return { ok: true as const, result, joining: scope.joining };
+          } catch (error) {
+            if (scope.refusedAsNonMember) return { ok: false as const, failure: 'step-ended' };
+            const failure = codeFailure(error);
+            if (failure === undefined) throw error;
+            return { ok: false as const, failure };
+          }
+        },
+        invitation,
+      );
 
       if (!outcome.ok) {
         if (outcome.failure === 'locked') {
@@ -177,7 +190,12 @@ export function registerTwoFactorRoutes(app: FastifyInstance, options: TwoFactor
         return stepEnded();
       }
 
-      const { user } = outcome.result.response;
+      const { user, token: sessionToken } = outcome.result.response;
+      if (outcome.joining && invitation !== undefined) {
+        if (sessionToken === undefined) throw new Error('the code step started no session');
+        const joined = { invitation, userId: user.id, companyId: company.id, sessionToken };
+        if (!(await finishJoining(request, reply, db, joined, now()))) return reply;
+      }
       await browser.replaceWith(outcome.result.headers);
       logSecurityEvent(request, 'login_succeeded', 'succeeded', {
         userId: user.id,
@@ -307,14 +325,7 @@ export function registerTwoFactorRoutes(app: FastifyInstance, options: TwoFactor
     { config: { access: 'authenticated' }, schema: { params: workspaceParams } },
     async (request, reply) => {
       const me = signedIn(request);
-      const confirmedAt = me.reauthenticatedAt?.getTime();
-      if (confirmedAt === undefined || now().getTime() - confirmedAt >= reauthWindowMs) {
-        logSecurityEvent(request, 'reauth_required', 'blocked', {
-          userId: me.userId,
-          companyId: me.companyId,
-        });
-        return sendError(request, reply, 403, { code: 'REAUTH_REQUIRED' });
-      }
+      if (!(await requireRecentReauth(request, reply, me, now()))) return reply;
       const backupCodes = await setup.replaceBackupCodes(me.userId);
       logSecurityEvent(request, 'backup_codes_regenerated', 'succeeded', {
         userId: me.userId,

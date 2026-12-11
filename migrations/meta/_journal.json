@@ -29,6 +29,13 @@
       "when": 1796862617994,
       "tag": "0003_identity_two_factor",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "5",
+      "when": 1796941643765,
+      "tag": "0004_identity_invitations",
+      "breakpoints": true
     }
   ]
 }

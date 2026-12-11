@@ -8,6 +8,12 @@ const language = z.enum(['en', 'sv', 'de', 'ar']);
 /** The workspace in a URL, exactly as stored: lowercase. Anything else can't match one. */
 export const workspaceParams = z.object({ workspace: z.string().min(3).max(40) }).strict();
 
+/**
+ * The token from an invitation link, for someone who already has an account: signing in through
+ * it adds the membership (SPEC-identity §9, T21).
+ */
+const invitation = z.string().min(1).max(100).optional();
+
 export const signInBody = z
   .object({
     email,
@@ -15,6 +21,7 @@ export const signInBody = z
     password: z.string().min(1).max(128),
     /** The language of any email this sign-in triggers: the one the page was shown in. */
     language,
+    invitation,
   })
   .strict();
 
@@ -36,6 +43,12 @@ export const twoFactorCodeBody = z.discriminatedUnion('method', [
   z.object({ method: z.literal('backup-code'), code: backupCode }).strict(),
 ]);
 export type TwoFactorCodeBody = z.input<typeof twoFactorCodeBody>;
+
+/** The code step of sign-in: a code, and the invitation token when joining through a link. */
+export const signInCodeBody = z.discriminatedUnion('method', [
+  z.object({ method: z.literal('totp'), code: totpCode, invitation }).strict(),
+  z.object({ method: z.literal('backup-code'), code: backupCode, invitation }).strict(),
+]);
 
 /** The first code from the app, which turns 2FA on. */
 export const setupConfirmBody = z.object({ code: totpCode }).strict();

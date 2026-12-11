@@ -47,6 +47,7 @@ const companyTables = allTables.filter(isCompanyTable);
  * the seed gives it rows in both companies.
  */
 const attemptedChanges: Record<string, Record<string, unknown>> = {
+  invitations: { role: 'owner' },
   memberships: { status: 'disabled' },
   sessions: { userAgent: 'changed by the sweep' },
 };
@@ -56,6 +57,17 @@ const attemptedChanges: Record<string, Record<string, unknown>> = {
  * exist once someone signs in, so the sweep makes one per company.
  */
 const sweepRows: Record<string, (companyId: string, userId: string, at: Date) => object> = {
+  invitations: (companyId, userId, at) => ({
+    id: randomUUID(),
+    companyId,
+    email: `invited-${randomBytes(4).toString('hex')}@example.com`,
+    role: 'employee',
+    tokenHash: randomBytes(32).toString('hex'),
+    invitedBy: userId,
+    language: 'en',
+    expiresAt: new Date(at.getTime() + 7 * 24 * 60 * 60_000),
+    createdAt: at,
+  }),
   sessions: (companyId, userId, at) => ({
     id: randomUUID(),
     token: randomBytes(16).toString('hex'),
@@ -279,6 +291,10 @@ describe('routes', () => {
     /** Fails if the response shows anything of company B's: its name, people or IDs. */
     expectNoDataOfB(res: LightMyRequestResponse): Promise<void>;
     sessionsOf(companyId: string): Promise<unknown[]>;
+    /** A's Owner, signed in with a code and re-authenticated, so every Owner action is open (T21). */
+    ownerOfA(): Promise<string>;
+    invitationsOf(companyId: string): Promise<(typeof schema.invitations.$inferSelect)[]>;
+    membershipsOf(companyId: string): Promise<(typeof schema.memberships.$inferSelect)[]>;
   }
 
   /**
@@ -397,6 +413,104 @@ describe('routes', () => {
     },
   };
 
+  // The members routes (T21): A's Owner, signed in to A with a code confirmed, can't see or change
+  // B's members or invitations: B's workspace refuses A's session, and B's IDs are 404 in A.
+  Object.assign(companyRouteSweeps, {
+    'GET /api/c/:workspace/members': async (t: Sweep) => {
+      const cookie = await t.ownerOfA();
+      const res = await t.request('GET', `/api/c/${t.b.slug}/members`, { cookie });
+      expect(res.statusCode).toBe(401);
+      await t.expectNoDataOfB(res);
+      const own = await t.request('GET', `/api/c/${t.a.slug}/members`, { cookie });
+      expect(own.statusCode).toBe(200);
+      await t.expectNoDataOfB(own);
+    },
+    'HEAD /api/c/:workspace/members': async (t: Sweep) => {
+      const cookie = await t.ownerOfA();
+      const res = await t.request('HEAD', `/api/c/${t.b.slug}/members`, { cookie });
+      expect(res.statusCode).toBe(401);
+      expect(res.body).toBe('');
+    },
+    'POST /api/c/:workspace/invitations': async (t: Sweep) => {
+      const cookie = await t.ownerOfA();
+      const before = await t.invitationsOf(t.b.id);
+      const res = await t.request('POST', `/api/c/${t.b.slug}/invitations`, {
+        cookie,
+        payload: { email: 'sweep@example.com', role: 'owner', language: 'en' },
+      });
+      expect(res.statusCode).toBe(401);
+      await t.expectNoDataOfB(res);
+      expect(await t.invitationsOf(t.b.id)).toEqual(before);
+    },
+    'POST /api/c/:workspace/invitations/:id/resend': async (t: Sweep) => {
+      const cookie = await t.ownerOfA();
+      const [invitation] = await t.invitationsOf(t.b.id);
+      for (const workspace of [t.a.slug, t.b.slug]) {
+        const res = await t.request(
+          'POST',
+          `/api/c/${workspace}/invitations/${invitation?.id ?? ''}/resend`,
+          { cookie },
+        );
+        expect([workspace, res.statusCode]).toEqual([
+          workspace,
+          workspace === t.a.slug ? 404 : 401,
+        ]);
+        await t.expectNoDataOfB(res);
+      }
+      expect((await t.invitationsOf(t.b.id))[0]).toEqual(invitation);
+    },
+    'DELETE /api/c/:workspace/invitations/:id': async (t: Sweep) => {
+      const cookie = await t.ownerOfA();
+      const [invitation] = await t.invitationsOf(t.b.id);
+      for (const workspace of [t.a.slug, t.b.slug]) {
+        const res = await t.request(
+          'DELETE',
+          `/api/c/${workspace}/invitations/${invitation?.id ?? ''}`,
+          { cookie },
+        );
+        expect([workspace, res.statusCode]).toEqual([
+          workspace,
+          workspace === t.a.slug ? 404 : 401,
+        ]);
+      }
+      expect((await t.invitationsOf(t.b.id))[0]).toEqual(invitation);
+    },
+    'POST /api/c/:workspace/members/:id/role': async (t: Sweep) => {
+      const cookie = await t.ownerOfA();
+      const [member] = await t.membershipsOf(t.b.id);
+      for (const workspace of [t.a.slug, t.b.slug]) {
+        const res = await t.request(
+          'POST',
+          `/api/c/${workspace}/members/${member?.id ?? ''}/role`,
+          { cookie, payload: { role: 'employee' } },
+        );
+        expect([workspace, res.statusCode]).toEqual([
+          workspace,
+          workspace === t.a.slug ? 404 : 401,
+        ]);
+        await t.expectNoDataOfB(res);
+      }
+      expect((await t.membershipsOf(t.b.id))[0]).toEqual(member);
+    },
+    'POST /api/c/:workspace/members/:id/status': async (t: Sweep) => {
+      const cookie = await t.ownerOfA();
+      const [member] = await t.membershipsOf(t.b.id);
+      for (const workspace of [t.a.slug, t.b.slug]) {
+        const res = await t.request(
+          'POST',
+          `/api/c/${workspace}/members/${member?.id ?? ''}/status`,
+          { cookie, payload: { status: 'disabled' } },
+        );
+        expect([workspace, res.statusCode]).toEqual([
+          workspace,
+          workspace === t.a.slug ? 404 : 401,
+        ]);
+      }
+      expect((await t.membershipsOf(t.b.id))[0]).toEqual(member);
+      expect(await t.sessionsOf(t.b.id)).toBeDefined();
+    },
+  } satisfies Record<string, (t: Sweep) => Promise<void>>);
+
   /** The only routes a session may use before 2FA is on (SPEC-identity §8). */
   const openBeforeTwoFactor = [
     'GET /api/c/:workspace/session',
@@ -514,7 +628,39 @@ describe('routes', () => {
       },
       sessionsOf: (companyId) =>
         handle.db.select().from(schema.sessions).where(eq(schema.sessions.companyId, companyId)),
+      async ownerOfA() {
+        const email = ownerOf(seedA)?.email ?? '';
+        const secret = await sweep.withTwoFactor(email);
+        const cookie = await sweep.signIn(sweep.a.slug, email);
+        const reauth = await request('POST', `/api/c/${sweep.a.slug}/reauth`, {
+          cookie,
+          payload: { method: 'totp', code: totpCode(secret) },
+        });
+        expect(reauth.statusCode).toBe(204);
+        return cookie;
+      },
+      invitationsOf: (companyId) =>
+        handle.db
+          .select()
+          .from(schema.invitations)
+          .where(eq(schema.invitations.companyId, companyId))
+          .orderBy(schema.invitations.id),
+      membershipsOf: (companyId) =>
+        handle.db
+          .select()
+          .from(schema.memberships)
+          .where(eq(schema.memberships.companyId, companyId))
+          .orderBy(schema.memberships.id),
     };
+    // B gets an invitation to aim at; the seed has none.
+    const [inviter] = await handle.db
+      .select({ userId: schema.memberships.userId })
+      .from(schema.memberships)
+      .where(eq(schema.memberships.companyId, b.id))
+      .limit(1);
+    await handle.db
+      .insert(schema.invitations)
+      .values(sweepRows.invitations!(b.id, inviter?.userId ?? '', at) as never);
   });
 
   afterAll(async () => {

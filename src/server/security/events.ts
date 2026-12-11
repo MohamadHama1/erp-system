@@ -29,7 +29,18 @@ export type SecurityEvent =
   | 'reauthenticated'
   | 'reauth_failed'
   | 'reauth_required'
-  | 'backup_codes_regenerated';
+  | 'backup_codes_regenerated'
+  // Permissions (SPEC-identity §10, from T21)
+  | 'access_denied'
+  // Invitations and members (SPEC-identity §9, T21)
+  | 'invitation_sent'
+  | 'invitation_resent'
+  | 'invitation_revoked'
+  | 'invitation_accepted'
+  | 'invitation_link_invalid'
+  | 'role_changed'
+  | 'member_disabled'
+  | 'member_enabled';
 
 export type SecurityOutcome = 'succeeded' | 'blocked' | 'failed';
 
