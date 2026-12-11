@@ -30,6 +30,11 @@ export function membersHref(workspace: string): string {
   return `${workspaceHome(workspace)}/settings/members`;
 }
 
+/** The Owner's security log page (T24). */
+export function securityLogHref(workspace: string): string {
+  return `${workspaceHome(workspace)}/settings/security-log`;
+}
+
 /** The page inside the workspace: `/c/nordvik-lund/customers/42` → `/customers/42`. */
 export function pathInWorkspace(pathname: string): string {
   const match = /^\/c\/[^/]+(\/.*)?$/.exec(pathname);

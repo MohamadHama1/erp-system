@@ -1,7 +1,7 @@
-// The account menu in the top bar (SPEC-identity §7–9, T19–T21): who is signed in, to which
-// workspace and with which role, "Members" for whoever may manage members (the Owner, as the
-// permission matrix says), "Two-step sign-in", and Sign out.
-import { CircleUser, LogOut, ShieldCheck, Users } from 'lucide-react';
+// The account menu in the top bar (SPEC-identity §7–9, T19–T24): who is signed in, to which
+// workspace and with which role, "Members" and "Security log" for whoever the permission matrix
+// lets manage members and read the log (the Owner), "Two-step sign-in", and Sign out.
+import { CircleUser, LogOut, ScrollText, ShieldCheck, Users } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router';
 import { can } from '../../../shared/identity/permissions.ts';
@@ -14,7 +14,7 @@ import {
   DropdownMenuTrigger,
 } from '../../components/ui/dropdown-menu.tsx';
 import { IconButton } from '../../components/ui/icon-button.tsx';
-import { membersHref, twoFactorSettingsHref } from './paths.ts';
+import { membersHref, securityLogHref, twoFactorSettingsHref } from './paths.ts';
 import { useSession } from './session.tsx';
 
 export function AccountMenu() {
@@ -47,6 +47,12 @@ export function AccountMenu() {
           <DropdownMenuItem onSelect={() => void navigate(membersHref(session.workspace.slug))}>
             <Users className="menu-item-icon" aria-hidden="true" />
             {t('identity.account.members')}
+          </DropdownMenuItem>
+        )}
+        {can(session.role, 'security-log:read') && (
+          <DropdownMenuItem onSelect={() => void navigate(securityLogHref(session.workspace.slug))}>
+            <ScrollText className="menu-item-icon" aria-hidden="true" />
+            {t('identity.account.securityLog')}
           </DropdownMenuItem>
         )}
         <DropdownMenuItem
