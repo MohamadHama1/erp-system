@@ -154,14 +154,14 @@ These are the headline criteria. Each module's own spec adds detail before it's 
 - [x] **100% branch coverage.** This module is pure functions only.
 
 ### identity
-- [ ] Anyone can create a company from the website. Sign-up creates the company's workspace (name, workspace address, country) and its Owner account. The postal address is part of the `company` profile.
-- [ ] One company never sees or changes another company's data, through any route (TEN-1, cross-company tests).
-- [ ] Sign-in goes workspace first, then the employee's own email, password and 2FA. There are no shared company passwords.
-- [ ] The Owner gives employees their accounts by email invitation, with a role and its permissions. Invite links expire after 7 days and work once.
-- [ ] Login takes email, password and a TOTP code for every role, with one-time backup codes (AUTH-1…5).
-- [ ] Password reset by email follows AUTH-6.
-- [ ] Roles and permissions follow the matrix below and are checked on the server for every request (ADM-1…3).
-- [ ] The Owner can view the security log (LOG-1).
+- [x] Anyone can create a company from the website. Sign-up creates the company's workspace (name, workspace address, country) and its Owner account. The postal address is part of the `company` profile.
+- [x] One company never sees or changes another company's data, through any route (TEN-1, cross-company tests).
+- [x] Sign-in goes workspace first, then the employee's own email, password and 2FA. There are no shared company passwords.
+- [x] The Owner gives employees their accounts by email invitation, with a role and its permissions. Invite links expire after 7 days and work once.
+- [x] Login takes email, password and a TOTP code for every role, with one-time backup codes (AUTH-1…5).
+- [x] Password reset by email follows AUTH-6.
+- [x] Roles and permissions follow the matrix below and are checked on the server for every request (ADM-1…3).
+- [x] The Owner can view the security log (LOG-1).
 
 **Permission matrix (approved):**
 

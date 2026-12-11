@@ -464,7 +464,7 @@ Phase 2 can run alongside Phase 1, and it only touches `src/shared/jurisdiction/
 ### Checkpoint C and security pass 1
 - [x] Every AUTH, SES, ADM, RATE, LOG and TEN rule passes its Done when test, and the result goes in the security_Rules.md Report. Done 2026-12-11 as security pass 1, over every rule: five missing proofs written (AUTH-1, AUTH-5, INP-1, INP-2, DB-6), no vulnerability found.
 - [ ] **Security pass 2** runs here if this is the first deploy of real features: HTTPS, headers, exposed files, debug mode. Not yet: the owner decides when to deploy. Before it, `OPS_ALERT_EMAIL` in hPanel and DB-1's production exception.
-- [ ] The owner reviews
+- [x] The owner reviews (approved 2026-12-11)
 
 ## Phase 3b: the public website
 *The landing page visitors see first. Its header and hero lead to company sign-in and sign-up, so it follows Phase 3. It's a "persuade" surface with its own design direction, separate from the app's five designs.*

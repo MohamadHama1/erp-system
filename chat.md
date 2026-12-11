@@ -913,3 +913,11 @@ The 7 open questions in app.md §16:
 - **Before the next deploy:** set `OPS_ALERT_EMAIL` in hPanel, decide DB-1's production exception (Hostinger's one database user), and check that Hostinger allows the security log's triggers.
 - **Tests:** 1,959 unit and database tests (with the coverage gate) and 101 browser tests pass. Typecheck, lint, formatting and knip are clean. Each new check failed against a deliberate breakage (7 breakages, all caught), and lint flagged a probe file with each of the 4 raw-HTML sinks.
 - **Next:** the owner reviews Checkpoint C. Then Phase 3b, the public website (T24a).
+
+### Checkpoint C: identity (approved)
+- **Done:** the T17 spec and T18–T24, merged as PRs #13, #14, #23–#25 and #27–#31. Security pass 1 merged as #32.
+- **What it covers:** company sign-up, tenant isolation, sign-in with 2FA and backup codes, invitations and roles, password reset, the permissions guard, one company per account, and the Owner's security log.
+- **Security pass 1:** no vulnerability. Five missing proofs written, and three routes now refuse a body they ignored. The result is in security_Rules.md's Report.
+- **Approved by the owner** ("Approve Checkpoint C"). app.md §5's identity criteria are ticked. Sign-up is public at `/signup` today; the website's header and hero that lead to it come in T24a–c.
+- **Still open:** security pass 2 runs before the first deploy of these features. It needs `OPS_ALERT_EMAIL` in hPanel, DB-1's production exception, and a check that Hostinger allows the security log's triggers.
+- **Next:** Phase 3b, the public website, starting with the T24a spec and design.
