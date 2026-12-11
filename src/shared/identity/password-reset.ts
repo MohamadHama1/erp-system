@@ -28,7 +28,10 @@ export interface PasswordResetInfo {
   email: string;
 }
 
-/** The password is changed and every session has ended: where the person can sign in again. */
+/**
+ * The password is changed and every session has ended: where the person can sign in again. An
+ * account belongs to one company (T23a), so that's its workspace, or none if they're switched off.
+ */
 export interface PasswordResetDone {
-  workspaces: { slug: string; name: string }[];
+  workspace: { slug: string; name: string } | null;
 }

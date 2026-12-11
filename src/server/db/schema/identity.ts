@@ -87,7 +87,11 @@ export const companies = mysqlTable(
 export const roles = ['owner', 'manager', 'employee'] as const;
 export type Role = (typeof roles)[number];
 
-/** A person's place in a company, with their role. Every company keeps at least one active Owner. */
+/**
+ * A person's place in a company, with their role. Every company keeps at least one active Owner. An
+ * account belongs to one company only (SPEC-identity §2, T23a): the unique key on `user_id` makes the
+ * database refuse a second membership, whatever the code does.
+ */
 export const memberships = mysqlTable(
   'memberships',
   {
@@ -105,7 +109,7 @@ export const memberships = mysqlTable(
   },
   (table) => [
     uniqueIndex('memberships_company_user_unique').on(table.companyId, table.userId),
-    index('memberships_user_id_idx').on(table.userId),
+    uniqueIndex('memberships_user_unique').on(table.userId),
   ],
 );
 

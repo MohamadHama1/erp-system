@@ -1,8 +1,8 @@
 // Sign-in, "who am I" and logout (SPEC-identity §7, T19). Sign-in is public and rate limited
 // (RATE-1); the other two pass the session guard, even before 2FA is set up. The global CSRF and
 // Origin checks apply to the write routes (SES-3). From T20, someone with 2FA on gets a pending
-// step instead of a session: the code comes next (two-factor-routes.ts). From T21, someone with an
-// account can join a workspace through an invitation link by signing in with it (§9).
+// step instead of a session: the code comes next (two-factor-routes.ts). Only an active member gets
+// a session: an account belongs to one company (T23a), so nobody joins a workspace by signing in.
 import { isAPIError } from 'better-auth/api';
 import { and, eq } from 'drizzle-orm';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
@@ -26,12 +26,10 @@ import {
   sessionCookieName,
   twoFactorCookieName,
   type Auth,
-  type SignInInvitation,
 } from './auth.ts';
 import { browserSession } from './browser-session.ts';
 import type { Deliver } from './delivery.ts';
 import { loginSlowdownEmail } from './emails.ts';
-import { claimInvitation, invitationForSignIn } from './invitations.ts';
 import { signedIn } from './tenant.ts';
 import { throttleAfterFailures, type LoginThrottle } from './throttle.ts';
 
@@ -41,59 +39,8 @@ export interface SessionRouteOptions {
   auth: Auth;
   config: AppConfig;
   db: Database;
-  now: () => Date;
   throttle: LoginThrottle;
   delivererFor: (request: FastifyRequest) => Deliver;
-}
-
-/**
- * The invitation a sign-in carries, if any: undefined for none, or `invalid` (after logging it and
- * answering 410) when the token isn't a usable invitation to this workspace.
- */
-export async function signInInvitation(
-  request: FastifyRequest,
-  reply: FastifyReply,
-  db: Database,
-  token: string | undefined,
-  companyId: string,
-  now: Date,
-): Promise<SignInInvitation | undefined | 'invalid'> {
-  if (token === undefined) return undefined;
-  const invitation = await invitationForSignIn(db, token, companyId, now);
-  if (invitation !== undefined) return invitation;
-  logSecurityEvent(request, 'invitation_link_invalid', 'failed', { step: 'sign-in', companyId });
-  await sendError(request, reply, 410, { code: 'LINK_INVALID' });
-  return 'invalid';
-}
-
-/**
- * A session has just started through an invitation (`joining`): the invitation is used up and the
- * membership added. If that fails (revoked or used meanwhile), the new session is deleted before
- * its cookie goes anywhere, and the answer is 410. True when the route may carry on.
- */
-export async function finishJoining(
-  request: FastifyRequest,
-  reply: FastifyReply,
-  db: Database,
-  joined: { invitation: SignInInvitation; userId: string; companyId: string; sessionToken: string },
-  now: Date,
-): Promise<boolean> {
-  if (await claimInvitation(db, joined.invitation.id, joined.userId, now)) {
-    logSecurityEvent(request, 'invitation_accepted', 'succeeded', {
-      userId: joined.userId,
-      companyId: joined.companyId,
-      account: 'existing',
-    });
-    return true;
-  }
-  await db.delete(sessions).where(eq(sessions.token, joined.sessionToken));
-  logSecurityEvent(request, 'invitation_link_invalid', 'failed', {
-    step: 'join',
-    userId: joined.userId,
-    companyId: joined.companyId,
-  });
-  await sendError(request, reply, 410, { code: 'LINK_INVALID' });
-  return false;
 }
 
 /** The company behind a workspace address, or undefined. */
@@ -112,7 +59,7 @@ export async function findWorkspace(db: Database, slug: string) {
 }
 
 export function registerSessionRoutes(app: FastifyInstance, options: SessionRouteOptions): void {
-  const { auth, config, db, now, throttle, delivererFor } = options;
+  const { auth, config, db, throttle, delivererFor } = options;
   const routes = app.withTypeProvider<ZodTypeProvider>();
   const bucketKey = deriveKey(config.cookieSecret, 'rate-limit-bucket');
   const cookieName = sessionCookieName(config);
@@ -132,15 +79,6 @@ export function registerSessionRoutes(app: FastifyInstance, options: SessionRout
       if (company === undefined)
         return sendError(request, reply, 404, { code: 'WORKSPACE_NOT_FOUND' });
       const { email, password, language } = request.body;
-      const invitation = await signInInvitation(
-        request,
-        reply,
-        db,
-        request.body.invitation,
-        company.id,
-        now(),
-      );
-      if (invitation === 'invalid') return reply;
 
       // The account slowdown (RATE-1): the same for every email, known or not (AUTH-5). The try
       // counts as a failure from here until the password proves right.
@@ -153,28 +91,24 @@ export function registerSessionRoutes(app: FastifyInstance, options: SessionRout
 
       const browser = await browserSession(auth, db, request, reply, cookieName);
 
-      const outcome = await inWorkspace(
-        company.id,
-        async (scope) => {
-          try {
-            const result = await auth.api.signInEmail({
-              body: { email, password },
-              headers: authHeaders(request, cookieName),
-              returnHeaders: true,
-            });
-            return { ok: true as const, result, joining: scope.joining };
-          } catch (error) {
-            if (isAPIError(error) && error.statusCode === 401) {
-              return {
-                ok: false as const,
-                reason: scope.refusedAsNonMember ? 'not-a-member' : 'credentials',
-              };
-            }
-            throw error;
+      const outcome = await inWorkspace(company.id, async (scope) => {
+        try {
+          const result = await auth.api.signInEmail({
+            body: { email, password },
+            headers: authHeaders(request, cookieName),
+            returnHeaders: true,
+          });
+          return { ok: true as const, result };
+        } catch (error) {
+          if (isAPIError(error) && error.statusCode === 401) {
+            return {
+              ok: false as const,
+              reason: scope.refusedAsNonMember ? 'not-a-member' : 'credentials',
+            };
           }
-        },
-        invitation,
-      );
+          throw error;
+        }
+      });
 
       // One answer for a wrong password, an unknown email and a non-member (AUTH-5).
       if (!outcome.ok) {
@@ -218,13 +152,6 @@ export function registerSessionRoutes(app: FastifyInstance, options: SessionRout
       }
 
       const { user } = response;
-      if (outcome.joining && invitation !== undefined) {
-        const joined = { invitation, userId: user.id, companyId: company.id };
-        const sessionToken = response.token;
-        if (!(await finishJoining(request, reply, db, { ...joined, sessionToken }, now()))) {
-          return reply;
-        }
-      }
       await browser.replaceWith(headers);
       logSecurityEvent(request, 'login_succeeded', 'succeeded', {
         userId: user.id,

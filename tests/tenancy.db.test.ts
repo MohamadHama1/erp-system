@@ -84,10 +84,18 @@ const sweepRows: Record<string, (companyId: string, userId: string, at: Date) =>
 const [seedA, seedB] = demoCompanies;
 if (seedA === undefined || seedB === undefined) throw new Error('the seed needs two companies');
 const ownerOf = (company: typeof seedA) => company.people.find((p) => p.role === 'owner');
-/** The person who works for both: the sweeps sign in as them in A and try B. */
-const sharedPerson = seedA.people.find((p) => seedB.people.some((q) => q.email === p.email));
+/** An Employee of A: the sweeps sign in as them in A and try B. Nobody is in both (T23a). */
+const memberOfA = seedA.people.find((p) => p.role === 'employee');
 
 describe('the schema', () => {
+  it('gives each account one company: memberships.user_id alone is a unique key (T23a)', () => {
+    const { indexes } = getTableConfig(schema.memberships);
+    const uniqueKeys = indexes
+      .filter((index) => index.config.unique)
+      .map((index) => index.config.columns.map((column) => (column as MySqlColumn).name));
+    expect(uniqueKeys).toContainEqual(['user_id']);
+  });
+
   it('has company-owned tables to sweep', () => {
     expect(companyTables.map((table) => getTableName(table))).toContain('memberships');
   });
@@ -295,8 +303,8 @@ describe('routes', () => {
     ownerOfA(): Promise<string>;
     invitationsOf(companyId: string): Promise<(typeof schema.invitations.$inferSelect)[]>;
     membershipsOf(companyId: string): Promise<(typeof schema.memberships.$inferSelect)[]>;
-    /** B's people who aren't also in A. */
-    onlyInB: readonly { id: string; email: string }[];
+    /** B's people (nobody is in both companies, T23a). */
+    peopleOfB: readonly { id: string; email: string }[];
     /** A person's 2FA row, if they have one. */
     twoFactorOf(userId: string): Promise<(typeof schema.twoFactors.$inferSelect)[]>;
   }
@@ -316,9 +324,9 @@ describe('routes', () => {
       await t.expectNoDataOfB(res);
       expect(await t.sessionsOf(t.b.id)).toEqual(before);
     },
-    // A session from A is refused on B's workspace, even for someone who also works for B.
+    // A session from A is refused on B's workspace.
     'GET /api/c/:workspace/session': async (t) => {
-      const cookie = await t.signIn(t.a.slug, sharedPerson?.email ?? '');
+      const cookie = await t.signIn(t.a.slug, memberOfA?.email ?? '');
       const res = await t.request('GET', `/api/c/${t.b.slug}/session`, { cookie });
       expect(res.statusCode).toBe(401);
       await t.expectNoDataOfB(res);
@@ -328,7 +336,7 @@ describe('routes', () => {
     },
     // Fastify answers HEAD for every GET: the same check, with no body at all.
     'HEAD /api/c/:workspace/session': async (t) => {
-      const cookie = await t.signIn(t.a.slug, sharedPerson?.email ?? '');
+      const cookie = await t.signIn(t.a.slug, memberOfA?.email ?? '');
       const res = await t.request('HEAD', `/api/c/${t.b.slug}/session`, { cookie });
       expect(res.statusCode).toBe(401);
       expect(res.body).toBe('');
@@ -370,13 +378,13 @@ describe('routes', () => {
     },
     // Setting 2FA up on B with a session from A: refused before anything is written.
     'POST /api/c/:workspace/two-factor/setup': async (t) => {
-      const cookie = await t.signIn(t.a.slug, sharedPerson?.email ?? '');
+      const cookie = await t.signIn(t.a.slug, memberOfA?.email ?? '');
       const res = await t.request('POST', `/api/c/${t.b.slug}/two-factor/setup`, { cookie });
       expect(res.statusCode).toBe(401);
       await t.expectNoDataOfB(res);
     },
     'POST /api/c/:workspace/two-factor/setup/confirm': async (t) => {
-      const cookie = await t.signIn(t.a.slug, sharedPerson?.email ?? '');
+      const cookie = await t.signIn(t.a.slug, memberOfA?.email ?? '');
       const res = await t.request('POST', `/api/c/${t.b.slug}/two-factor/setup/confirm`, {
         cookie,
         payload: { code: '123456' },
@@ -515,8 +523,8 @@ describe('routes', () => {
     },
     'POST /api/c/:workspace/members/:id/two-factor-reset': async (t: Sweep) => {
       const cookie = await t.ownerOfA();
-      // Someone in B alone, with 2FA on: A's Owner must not be able to reset it.
-      const person = t.onlyInB[0];
+      // Someone in B, with 2FA on: A's Owner must not be able to reset it.
+      const person = t.peopleOfB[0];
       const [member] = (await t.membershipsOf(t.b.id)).filter((row) => row.userId === person?.id);
       await t.withTwoFactor(person?.email ?? '');
       const twoFactorOf = () => t.twoFactorOf(member?.userId ?? '');
@@ -589,7 +597,6 @@ describe('routes', () => {
       .from(schema.users)
       .innerJoin(schema.memberships, eq(schema.memberships.userId, schema.users.id))
       .where(eq(schema.memberships.companyId, b.id));
-    const onlyInB = peopleOfB.filter((person) => person.email !== sharedPerson?.email);
 
     const request: Sweep['request'] = async (method, url, options = {}) => {
       nextIp += 1;
@@ -648,7 +655,7 @@ describe('routes', () => {
         return secret;
       },
       async expectNoDataOfB(res) {
-        for (const value of [b.id, b.name, ...onlyInB.flatMap((p) => [p.id, p.email, p.name])]) {
+        for (const value of [b.id, b.name, ...peopleOfB.flatMap((p) => [p.id, p.email, p.name])]) {
           expect(res.body).not.toContain(value);
         }
         await Promise.resolve();
@@ -672,7 +679,7 @@ describe('routes', () => {
           .from(schema.invitations)
           .where(eq(schema.invitations.companyId, companyId))
           .orderBy(schema.invitations.id),
-      onlyInB,
+      peopleOfB,
       twoFactorOf: (userId) =>
         handle.db.select().from(schema.twoFactors).where(eq(schema.twoFactors.userId, userId)),
       membershipsOf: (companyId) =>
@@ -727,7 +734,7 @@ describe('routes', () => {
   });
 
   it('refuses a session without 2FA on every other route that needs one (ADM-2)', async () => {
-    const employee = seedA.people.find((p) => p.role === 'employee' && p !== sharedPerson);
+    const employee = seedA.people.find((p) => p.role === 'employee' && p !== memberOfA);
     const cookie = await sweep.signIn(sweep.a.slug, employee?.email ?? '');
     const guarded = app.routeInventory.filter(
       (route) => route.access !== 'public' && route.access !== 'two-factor-setup',

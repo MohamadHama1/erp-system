@@ -4,7 +4,7 @@
 // lock on the company's Owner rows, so two Owners demoting each other at once can't leave the
 // company without one: another active Owner (the one acting) always remains. A change of role, or
 // switching off, ends that person's sessions in this company (SES-2).
-import { and, eq, inArray, like, ne } from 'drizzle-orm';
+import { and, eq, inArray, like } from 'drizzle-orm';
 import type { MemberInfo, MemberStatus } from '../../../shared/identity/members.ts';
 import type { Database } from '../../db/client.ts';
 import {
@@ -130,7 +130,7 @@ export type TwoFactorResetResult =
   | { ok: true; member: MemberInfo; sessionsEnded: number }
   | {
       ok: false;
-      reason: 'not-found' | 'own' | 'not-owner' | 'other-workspaces' | 'two-factor-off';
+      reason: 'not-found' | 'own' | 'not-owner' | 'two-factor-off';
     };
 
 /**
@@ -138,9 +138,9 @@ export type TwoFactorResetResult =
  * with 2FA on (`actorUserId`): the key and backup codes go, 2FA is off, and every session of the
  * person ends, with any sign-in waiting for its code. They set it up again at their next sign-in.
  *
- * 2FA belongs to the account, so only an account in this company alone is reset: an Owner can't
- * weaken the sign-in of someone who also opens another company (the owner's decision). Those go to
- * the operator. The membership reads go through the company scope; the account is changed directly.
+ * 2FA belongs to the account, and an account belongs to this one company (T23a: the database
+ * refuses a second membership), so an Owner resets only their own company's people (the owner's
+ * decision). The membership reads go through the company scope; the account is changed directly.
  */
 export async function resetMemberTwoFactor(
   db: Database,
@@ -183,12 +183,6 @@ export async function resetMemberTwoFactor(
     if (actor?.twoFactorEnabled !== true) return { ok: false, reason: 'not-owner' } as const;
     if (person === undefined) return { ok: false, reason: 'not-found' } as const;
 
-    const elsewhere = await tx
-      .select({ id: memberships.id })
-      .from(memberships)
-      .where(and(eq(memberships.userId, target.userId), ne(memberships.companyId, companyId)))
-      .limit(1);
-    if (elsewhere.length > 0) return { ok: false, reason: 'other-workspaces' } as const;
     if (!person.twoFactorEnabled) return { ok: false, reason: 'two-factor-off' } as const;
 
     await tx.delete(twoFactors).where(eq(twoFactors.userId, target.userId));

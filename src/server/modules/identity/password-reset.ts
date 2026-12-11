@@ -1,7 +1,7 @@
 // Password reset (SPEC-identity §9, "T22: design and threat model"). A link carries 32 random bytes
 // and works once, for 30 minutes; only its SHA-256 hash is stored, and a new request deletes the
 // person's older links (AUTH-6). Setting the new password ends every session of the person, in
-// every workspace, and any sign-in waiting for its code (SES-2).
+// every browser, and any sign-in waiting for its code (SES-2).
 import { randomUUID } from 'node:crypto';
 import { and, eq, gt, like, lt, or } from 'drizzle-orm';
 import type { Database } from '../../db/client.ts';
@@ -87,7 +87,7 @@ export type ResetResult =
       name: string;
       email: string;
       sessionsEnded: number;
-      workspaces: { slug: string; name: string }[];
+      workspace: { slug: string; name: string } | null;
     }
   | { ok: false; reason: 'invalid' }
   | { ok: false; reason: 'password'; problem: PasswordProblem };
@@ -133,18 +133,19 @@ export async function resetPassword(
   });
   if (sessionsEnded === undefined) return { ok: false, reason: 'invalid' };
 
-  const workspaces = await db
+  // One company per account (T23a): its workspace, while the person is still active there.
+  const [workspace] = await db
     .select({ slug: companies.slug, name: companies.name })
     .from(memberships)
     .innerJoin(companies, eq(companies.id, memberships.companyId))
     .where(and(eq(memberships.userId, found.userId), eq(memberships.status, 'active')))
-    .orderBy(companies.name);
+    .limit(1);
   return {
     ok: true,
     userId: found.userId,
     name: found.name,
     email: found.email,
     sessionsEnded,
-    workspaces,
+    workspace: workspace ?? null,
   };
 }

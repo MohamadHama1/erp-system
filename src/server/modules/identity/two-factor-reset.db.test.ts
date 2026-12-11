@@ -1,7 +1,7 @@
 // An Owner resetting a member's lost 2FA, against the test database (SPEC-identity "T23: design and
-// threat model"): a code first (ADM-2), never their own (ADM-3), only members of this company alone
-// (the owner's decision), the key and backup codes gone, every session and waiting sign-in ended
-// (SES-2), the person emailed, and the reset logged (LOG-1, LOG-2).
+// threat model"): a code first (ADM-2), never their own (ADM-3), only this company's members (an
+// account belongs to one company, T23a), the key and backup codes gone, every session and waiting
+// sign-in ended (SES-2), the person emailed, and the reset logged (LOG-1, LOG-2).
 import { and, eq, like } from 'drizzle-orm';
 import type { LightMyRequestResponse } from 'fastify';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -44,8 +44,7 @@ beforeEach(async () => {
   ids.omar = await t.addMember(ids.a, omar.id, 'owner');
   ids.johan = await t.addMember(ids.a, johan.id, 'manager');
   ids.layla = await t.addMember(ids.a, layla.id, 'employee');
-  // Elin is in both companies.
-  ids.elin = await t.addMember(ids.a, elin.id, 'employee');
+  // Elin is Bergmann Haustechnik's Owner.
   ids.elinInB = await t.addMember(ids.b, elin.id, 'owner');
 });
 
@@ -235,15 +234,6 @@ describe('what the reset refuses', () => {
     expect(await twoFactorOf(astrid)).toEqual({ on: true, keys: 1 });
   });
 
-  it('refuses an account that also opens another company (the owner’s decision)', async () => {
-    const session = await ownerReady();
-    const res = await resetOf(session, ids.elin!);
-    expect([res.statusCode, codeOf(res)]).toEqual([409, 'OTHER_WORKSPACES']);
-    expect(res.body).not.toContain('Bergmann');
-    expect(await twoFactorOf(elin)).toEqual({ on: true, keys: 1 });
-    expect(t.mailer.sent).toEqual([]);
-  });
-
   it('refuses a member whose 2FA is already off', async () => {
     const session = await ownerReady();
     expect((await resetOf(session, ids.layla!)).statusCode).toBe(200);
@@ -254,7 +244,9 @@ describe('what the reset refuses', () => {
   it('answers 404 for an unknown member and another company’s (TEN-1)', async () => {
     const session = await ownerReady();
     for (const id of ['00000000-0000-4000-8000-000000000000', ids.elinInB!]) {
-      expect((await resetOf(session, id)).statusCode).toBe(404);
+      const res = await resetOf(session, id);
+      expect(res.statusCode).toBe(404);
+      expect(res.body).not.toContain('Bergmann');
     }
     expect(await twoFactorOf(elin)).toEqual({ on: true, keys: 1 });
   });

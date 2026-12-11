@@ -43,6 +43,13 @@
       "when": 1796959276686,
       "tag": "0005_identity_password_reset",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "5",
+      "when": 1796994018067,
+      "tag": "0006_identity_one_company",
+      "breakpoints": true
     }
   ]
 }

@@ -1,8 +1,9 @@
 // Invitations (SPEC-identity §9, "T21: design and threat model"). The Owner invites an email with a
 // role. The link carries 32 random bytes and works once, for 7 days; only its SHA-256 hash is
 // stored, and a resend or a new invitation to the same email cancels the old link (AUTH-6's rules).
-// Accepting adds the membership in one transaction, with a compare-and-set on the invitation, so a
-// link used twice at once still gives one membership.
+// Accepting creates the account and its membership in one transaction, with a compare-and-set on the
+// invitation, so a link used twice at once still gives one membership. An account belongs to one
+// company (T23a): an address that already has one can't accept, and nobody joins by signing in.
 import { randomUUID } from 'node:crypto';
 import { and, eq, gt, inArray, isNull, lt, or } from 'drizzle-orm';
 import type { InvitationInfo, PendingInvitation } from '../../../shared/identity/members.ts';
@@ -225,7 +226,10 @@ async function findByToken(db: Database, token: string, now: Date) {
   return found;
 }
 
-/** What the link shows: the company, the role, the email, who sent it, and whether it has an account. */
+/**
+ * What the link shows: the company, the role, the email, who sent it, and whether the address has
+ * an account already (then it can't be used). Nothing about any other company.
+ */
 export async function lookUpInvitation(
   db: Database,
   token: string,
@@ -246,17 +250,6 @@ export async function lookUpInvitation(
     invitedBy: names.get(found.invitedBy) ?? '',
     account: person === undefined ? 'new' : 'existing',
   };
-}
-
-/** For sign-in with an existing account: the usable invitation for this company, if the token is one. */
-export async function invitationForSignIn(
-  db: Database,
-  token: string,
-  companyId: string,
-  now: Date,
-): Promise<{ id: string; email: string } | undefined> {
-  const found = await findByToken(db, token, now);
-  return found?.companyId === companyId ? { id: found.id, email: found.email } : undefined;
 }
 
 /** The database's unique-key message, if this error (or what it wraps) is a duplicate key. */
@@ -356,55 +349,6 @@ export async function acceptAsNewPerson(
   } catch (error) {
     // Someone created an account with this email at the same moment.
     if (isDuplicateKey(error)) return { ok: false, reason: 'account-exists' };
-    throw error;
-  }
-}
-
-/**
- * Someone with an account has just signed in through the link (password, then code if 2FA is on):
- * the invitation is used up and the membership added. False when the invitation was used, revoked
- * or expired meanwhile, isn't for this person's email, or they're already a member.
- */
-export async function claimInvitation(
-  db: Database,
-  invitationId: string,
-  userId: string,
-  now: Date,
-): Promise<boolean> {
-  const [person] = await db
-    .select({ email: users.email })
-    .from(users)
-    .where(eq(users.id, userId))
-    .limit(1);
-  if (person === undefined) return false;
-  try {
-    return await db.transaction(async (tx) => {
-      // Used up first, as in acceptAsNewPerson.
-      const [used] = await tx
-        .update(invitations)
-        .set({ acceptedAt: now })
-        .where(
-          and(eq(invitations.id, invitationId), eq(invitations.email, person.email), usable(now)),
-        );
-      if (used.affectedRows !== 1) return false;
-      const [invitation] = await tx
-        .select({ companyId: invitations.companyId, role: invitations.role })
-        .from(invitations)
-        .where(eq(invitations.id, invitationId))
-        .limit(1);
-      if (invitation === undefined) return false;
-      await tx.insert(memberships).values({
-        id: randomUUID(),
-        companyId: invitation.companyId,
-        userId,
-        role: invitation.role,
-        status: 'active',
-        createdAt: now,
-      });
-      return true;
-    });
-  } catch (error) {
-    if (isDuplicateKey(error)) return false; // already a member: the transaction rolled back
     throw error;
   }
 }
