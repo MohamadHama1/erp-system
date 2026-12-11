@@ -105,7 +105,6 @@ beforeEach(async () => {
   await addMember(ids.a, ids.employee, 'employee');
   await addMember(ids.b, ids.outsider, 'owner');
   await addMember(ids.a, ids.shared, 'employee');
-  await addMember(ids.b, ids.shared, 'employee');
 });
 
 afterAll(async () => {
@@ -273,19 +272,20 @@ describe('signing in', () => {
   });
 
   it('gives a new session at every sign-in, and ends the browser’s previous one', async () => {
+    // Someone else signs in to their own company in the same browser (one workspace per browser).
     const first = await signedInAs('nordvik-lund', 'elin@sandberg.example');
     const second = sessionCookie(
-      await signIn('bergmann-haustechnik', 'elin@sandberg.example', { cookie: first }),
+      await signIn('bergmann-haustechnik', 'katrin@bergmann.example', { cookie: first }),
     );
     expect(second).not.toBe(first);
-    expect(await sessionRows()).toMatchObject([{ userId: ids.shared, companyId: ids.b }]);
+    expect(await sessionRows()).toMatchObject([{ userId: ids.outsider, companyId: ids.b }]);
     expect((await whoAmI('nordvik-lund', first)).statusCode).toBe(401);
     expect((await whoAmI('bergmann-haustechnik', second)).statusCode).toBe(200);
   });
 
   it('keeps the previous session when the new sign-in fails', async () => {
     const first = await signedInAs('nordvik-lund', 'elin@sandberg.example');
-    const res = await signIn('bergmann-haustechnik', 'elin@sandberg.example', {
+    const res = await signIn('bergmann-haustechnik', 'katrin@bergmann.example', {
       cookie: first,
       secret: 'not-the-password-1',
     });
@@ -551,7 +551,7 @@ describe('“Forgot your workspace?”', () => {
     });
   }
 
-  it('emails every active workspace, with its sign-in link', async () => {
+  it('emails the person’s workspace, with its sign-in link', async () => {
     const res = await remind('Elin@Sandberg.example');
     expect(res.statusCode).toBe(202);
     expect(mailer.sent).toHaveLength(1);
@@ -559,20 +559,21 @@ describe('“Forgot your workspace?”', () => {
     expect(email?.to).toBe('elin@sandberg.example');
     expect(email?.subject).toBe('Dina arbetsytor i ERP System');
     expect(email?.text).toContain(
-      'Bergmann Haustechnik GmbH\nhttps://erp.example.com/c/bergmann-haustechnik/login',
-    );
-    expect(email?.text).toContain(
       'Nordvik & Lund AB\nhttps://erp.example.com/c/nordvik-lund/login',
     );
+    expect(email?.text).not.toContain('Bergmann');
   });
 
-  it('leaves out disabled memberships', async () => {
+  it('sends nothing for a switched-off membership, and answers the same', async () => {
+    const known = await remind('elin@sandberg.example');
+    mailer.sent.length = 0;
     await handle.db
       .update(memberships)
       .set({ status: 'disabled', disabledAt: new Date(clock) })
-      .where(eq(memberships.companyId, ids.b ?? ''));
-    await remind('elin@sandberg.example');
-    expect(mailer.sent[0]?.text).not.toContain('Bergmann');
+      .where(eq(memberships.userId, ids.shared ?? ''));
+    const res = await remind('elin@sandberg.example');
+    expect([res.statusCode, res.body]).toEqual([known.statusCode, known.body]);
+    expect(mailer.sent).toEqual([]);
   });
 
   it('answers an unknown email the same, and sends nothing (AUTH-5)', async () => {

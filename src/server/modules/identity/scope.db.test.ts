@@ -7,24 +7,31 @@ import { alias, QueryBuilder } from 'drizzle-orm/mysql-core';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { testAppLogin, testMigrateLogin, truncateAllTables } from '../../../../tests/setup/db.ts';
 import { createDatabase, type DatabaseHandle } from '../../db/client.ts';
-import { companies, memberships, users } from '../../db/schema/index.ts';
+import { companies, invitations, memberships, users } from '../../db/schema/index.ts';
 import { forCompany, TenantScopeError, type CompanyScope } from './scope.ts';
 
 const now = new Date('2026-12-09T09:00:00.000Z');
 let handle: DatabaseHandle;
 
-/** Company A and company B, an Owner in each, and one person who belongs to both. */
+/**
+ * Company A and company B: an Owner in each, an Employee in A and a Manager in B. A person can't be
+ * in both (T23a), so the joins are checked with an invitation in each company to the same address.
+ */
 const ids = {
   companyA: '',
   companyB: '',
   ownerA: '',
   ownerB: '',
-  shared: '',
+  employeeA: '',
+  managerB: '',
   /** Memberships */
   ownerInA: '',
-  sharedInA: '',
+  employeeInA: '',
   ownerInB: '',
-  sharedInB: '',
+  managerInB: '',
+  /** Invitations to the same address */
+  invitedInA: '',
+  invitedInB: '',
 };
 let scopeA: CompanyScope;
 
@@ -58,6 +65,30 @@ async function addMembership(
   return id;
 }
 
+async function addInvitation(companyId: string, invitedBy: string): Promise<string> {
+  const id = randomUUID();
+  await handle.db.insert(invitations).values({
+    id,
+    companyId,
+    email: 'invited.in.both@scope-test.example',
+    role: 'employee',
+    tokenHash: randomUUID().replaceAll('-', '').padEnd(64, '0'),
+    invitedBy,
+    language: 'en',
+    expiresAt: new Date(now.getTime() + 7 * 24 * 60 * 60_000),
+    createdAt: now,
+  });
+  return id;
+}
+
+/** Whether this error, or one it wraps, is MariaDB's duplicate-key error. */
+function isDuplicateKey(error: unknown): boolean {
+  for (let current: unknown = error; current instanceof Error; current = current.cause) {
+    if ((current as { code?: string }).code === 'ER_DUP_ENTRY') return true;
+  }
+  return false;
+}
+
 /** Company B's memberships as they are in the database, read without any scope. */
 async function rowsOfB() {
   return handle.db
@@ -77,11 +108,14 @@ beforeEach(async () => {
   ids.companyB = await addCompany('scope-b', 'DE');
   ids.ownerA = await addUser('Owner A');
   ids.ownerB = await addUser('Owner B');
-  ids.shared = await addUser('Shared Person');
+  ids.employeeA = await addUser('Employee A');
+  ids.managerB = await addUser('Manager B');
   ids.ownerInA = await addMembership(ids.companyA, ids.ownerA, 'owner');
-  ids.sharedInA = await addMembership(ids.companyA, ids.shared, 'employee');
+  ids.employeeInA = await addMembership(ids.companyA, ids.employeeA, 'employee');
   ids.ownerInB = await addMembership(ids.companyB, ids.ownerB, 'owner');
-  ids.sharedInB = await addMembership(ids.companyB, ids.shared, 'manager');
+  ids.managerInB = await addMembership(ids.companyB, ids.managerB, 'manager');
+  ids.invitedInA = await addInvitation(ids.companyA, ids.ownerA);
+  ids.invitedInB = await addInvitation(ids.companyB, ids.ownerB);
   scopeA = forCompany(handle.db, ids.companyA);
 });
 
@@ -91,7 +125,7 @@ afterAll(async () => {
 });
 
 const idsOf = (rows: { id: string }[]) => rows.map((row) => row.id).sort();
-const aIds = () => [ids.ownerInA, ids.sharedInA].sort();
+const aIds = () => [ids.ownerInA, ids.employeeInA].sort();
 
 describe('reading', () => {
   it('knows its company', () => {
@@ -138,8 +172,8 @@ describe('reading', () => {
     const rows = await scopeA
       .select()
       .from(memberships)
-      .where((fields) => eq(fields.userId, ids.shared));
-    expect(idsOf(rows)).toEqual([ids.sharedInA]);
+      .where((fields) => eq(fields.role, 'owner'));
+    expect(idsOf(rows)).toEqual([ids.ownerInA]);
   });
 
   it('keeps the company when a later .where() replaces an earlier one', async () => {
@@ -154,27 +188,22 @@ describe('reading', () => {
     expect(idsOf(rows)).toEqual(aIds());
   });
 
-  it('adds the company to an inner join, so a person in both companies doesn’t lead to B', async () => {
-    const other = alias(memberships, 'other');
+  it('adds the company to an inner join, so a value both companies have doesn’t lead to B', async () => {
+    const other = alias(invitations, 'other');
     const rows = await scopeA
-      .select({ id: memberships.id, otherId: other.id })
-      .from(memberships)
-      .innerJoin(other, eq(other.userId, memberships.userId));
-    const seen = rows.flatMap((row) => [row.id, row.otherId]);
-    expect(seen).not.toContain(ids.sharedInB);
-    expect(seen).not.toContain(ids.ownerInB);
-    expect(rows).toHaveLength(2); // each of A's memberships joined to itself
+      .select({ id: invitations.id, otherId: other.id })
+      .from(invitations)
+      .innerJoin(other, eq(other.email, invitations.email));
+    expect(rows).toEqual([{ id: ids.invitedInA, otherId: ids.invitedInA }]); // A's row with itself
   });
 
   it('adds the company to a left join, so B’s rows come back as nothing', async () => {
-    const other = alias(memberships, 'other');
+    const other = alias(invitations, 'other');
     const rows = await scopeA
-      .select({ id: memberships.id, otherId: other.id })
-      .from(memberships)
-      .leftJoin(other, and(eq(other.userId, memberships.userId), ne(other.id, memberships.id)));
-    expect(rows.sort((a, b) => a.id.localeCompare(b.id))).toEqual(
-      aIds().map((id) => ({ id, otherId: null })),
-    );
+      .select({ id: invitations.id, otherId: other.id })
+      .from(invitations)
+      .leftJoin(other, and(eq(other.email, invitations.email), ne(other.id, invitations.id)));
+    expect(rows).toEqual([{ id: ids.invitedInA, otherId: null }]);
   });
 
   it('adds the company to a join given as a function', async () => {
@@ -184,7 +213,7 @@ describe('reading', () => {
       .from(memberships)
       .innerJoin(other, (fields) => eq(fields.otherId, fields.otherId));
     expect(rows.map((row) => row.otherId)).not.toContain(ids.ownerInB);
-    expect(rows.map((row) => row.otherId)).not.toContain(ids.sharedInB);
+    expect(rows.map((row) => row.otherId)).not.toContain(ids.managerInB);
   });
 
   it('counts only its own rows', async () => {
@@ -278,6 +307,17 @@ describe('inserting', () => {
     );
     expect(await handle.db.$count(memberships, eq(memberships.companyId, ids.companyA))).toBe(4);
     expect(await handle.db.$count(memberships, eq(memberships.companyId, ids.companyB))).toBe(2);
+  });
+
+  it('can’t give an account a second company: the database refuses it (T23a)', async () => {
+    const error: unknown = await scopeA
+      .insert(memberships)
+      .values({ id: randomUUID(), userId: ids.ownerB, role: 'employee', createdAt: now })
+      .then(() => undefined)
+      .catch((caught: unknown) => caught);
+    expect(isDuplicateKey(error)).toBe(true);
+    expect(await handle.db.$count(memberships, eq(memberships.userId, ids.ownerB))).toBe(1);
+    expect(await scopeA.count(memberships)).toBe(2);
   });
 
   it('refuses a row that names a company, even its own', async () => {

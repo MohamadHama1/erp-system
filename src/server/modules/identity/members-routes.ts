@@ -297,8 +297,6 @@ export function registerMemberRoutes(app: FastifyInstance, options: MemberRouteO
         switch (result.reason) {
           case 'not-found':
             return sendError(request, reply, 404);
-          case 'other-workspaces':
-            return sendError(request, reply, 409, { code: 'OTHER_WORKSPACES' });
           case 'two-factor-off':
             return sendError(request, reply, 409, { code: 'TWO_FACTOR_OFF' });
           case 'own':

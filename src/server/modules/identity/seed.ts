@@ -1,7 +1,8 @@
 // Demo companies for `pnpm db:seed` and the tenancy tests (T18a, SPEC-identity §4).
 // Every name and address is made up (app.md §2), and every email is under `.example`, a domain
 // reserved for examples (RFC 6761), so no email can ever reach a real person.
-// One person works for both companies, so tenant isolation is tested by company, not by person.
+// Each person's account belongs to one company only (SPEC-identity §2, T23a), so each company has
+// its own bookkeeper.
 // Nobody gets a password here: signing in comes with T19.
 import { randomUUID } from 'node:crypto';
 import { eq, or } from 'drizzle-orm';
@@ -23,12 +24,6 @@ interface DemoCompany {
   people: DemoPerson[];
 }
 
-/** A bookkeeper who keeps the books for both companies. */
-const sharedBookkeeper = {
-  name: 'Elin Sandberg',
-  email: 'elin.sandberg@sandberg-redovisning.example',
-};
-
 export const demoCompanies: readonly DemoCompany[] = [
   {
     slug: 'nordvik-lund',
@@ -38,7 +33,12 @@ export const demoCompanies: readonly DemoCompany[] = [
       { name: 'Astrid Lindqvist', email: 'astrid.lindqvist@nordvik-lund.example', role: 'owner' },
       { name: 'Johan Ek', email: 'johan.ek@nordvik-lund.example', role: 'manager' },
       { name: 'Layla Haddad', email: 'layla.haddad@nordvik-lund.example', role: 'employee' },
-      { ...sharedBookkeeper, role: 'employee' },
+      // The company's bookkeeper, from her own firm.
+      {
+        name: 'Elin Sandberg',
+        email: 'elin.sandberg@sandberg-redovisning.example',
+        role: 'employee',
+      },
     ],
   },
   {
@@ -57,7 +57,12 @@ export const demoCompanies: readonly DemoCompany[] = [
         email: 'mehmet.yilmaz@bergmann-haustechnik.example',
         role: 'employee',
       },
-      { ...sharedBookkeeper, role: 'employee' },
+      // The company's bookkeeper, from her own firm.
+      {
+        name: 'Sabine Krüger',
+        email: 'sabine.krueger@krueger-steuerberatung.example',
+        role: 'employee',
+      },
     ],
   },
 ];
@@ -69,17 +74,15 @@ export interface SeedResult {
   skipped: string[];
 }
 
-/** The person's user ID: their existing account, or a new one. */
-async function userFor(
-  tx: Pick<Database, 'select' | 'insert'>,
+/**
+ * A new account for the person. An account belongs to one company (T23a), so an email that already
+ * has one stops the seed with the database's duplicate-key error, and nothing of that company is kept.
+ */
+async function newUser(
+  tx: Pick<Database, 'insert'>,
   person: DemoPerson,
   now: Date,
 ): Promise<string> {
-  const [existing] = await tx
-    .select({ id: users.id })
-    .from(users)
-    .where(eq(users.email, person.email));
-  if (existing) return existing.id;
   const id = randomUUID();
   await tx.insert(users).values({
     id,
@@ -118,7 +121,7 @@ export async function seedDemoCompanies(db: Database, now = new Date()): Promise
       });
       const scope = forCompany(tx, companyId);
       for (const person of demo.people) {
-        const userId = await userFor(tx, person, now);
+        const userId = await newUser(tx, person, now);
         await scope
           .insert(memberships)
           .values({ id: randomUUID(), userId, role: person.role, createdAt: now });

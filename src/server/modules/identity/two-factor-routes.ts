@@ -7,7 +7,6 @@ import { eq } from 'drizzle-orm';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import {
   setupConfirmBody,
-  signInCodeBody,
   twoFactorCodeBody,
   workspaceParams,
   type BackupCodesInfo,
@@ -31,7 +30,7 @@ import {
 import { normalizeBackupCode } from './backup-codes.ts';
 import { browserSession } from './browser-session.ts';
 import { requireRecentReauth } from './reauth.ts';
-import { findWorkspace, finishJoining, sendSession, signInInvitation } from './session-routes.ts';
+import { findWorkspace, sendSession } from './session-routes.ts';
 import { signedIn } from './tenant.ts';
 import type { TwoFactorSetup } from './two-factor.ts';
 
@@ -131,7 +130,7 @@ export function registerTwoFactorRoutes(app: FastifyInstance, options: TwoFactor
         access: 'public',
         rateLimit: strictLimit('sign-in-2fa', 10, 15 * minute, bucketKey),
       },
-      schema: { params: workspaceParams, body: signInCodeBody },
+      schema: { params: workspaceParams, body: twoFactorCodeBody },
     },
     async (request, reply) => {
       const company = await findWorkspace(db, request.params.workspace);
@@ -139,15 +138,6 @@ export function registerTwoFactorRoutes(app: FastifyInstance, options: TwoFactor
         return sendError(request, reply, 404, { code: 'WORKSPACE_NOT_FOUND' });
       }
       const { method, code } = request.body;
-      const invitation = await signInInvitation(
-        request,
-        reply,
-        db,
-        request.body.invitation,
-        company.id,
-        now(),
-      );
-      if (invitation === 'invalid') return reply;
       const stepEnded = () => {
         void reply.clearCookie(stepCookieName, cookieOptions);
         return sendError(request, reply, 401, { code: 'TWO_FACTOR_EXPIRED' });
@@ -155,24 +145,20 @@ export function registerTwoFactorRoutes(app: FastifyInstance, options: TwoFactor
       if (request.cookies[stepCookieName] === undefined) return stepEnded();
 
       const browser = await browserSession(auth, db, request, reply, cookieName);
-      const outcome = await inWorkspace(
-        company.id,
-        async (scope) => {
-          try {
-            // Only the step's cookie: with the browser's session, the plugin would check the code
-            // against that session's person instead of starting a new one.
-            const headers = authHeaders(request, stepCookieName);
-            const result = await checkCode(auth, method, code, headers);
-            return { ok: true as const, result, joining: scope.joining };
-          } catch (error) {
-            if (scope.refusedAsNonMember) return { ok: false as const, failure: 'step-ended' };
-            const failure = codeFailure(error);
-            if (failure === undefined) throw error;
-            return { ok: false as const, failure };
-          }
-        },
-        invitation,
-      );
+      const outcome = await inWorkspace(company.id, async (scope) => {
+        try {
+          // Only the step's cookie: with the browser's session, the plugin would check the code
+          // against that session's person instead of starting a new one.
+          const headers = authHeaders(request, stepCookieName);
+          const result = await checkCode(auth, method, code, headers);
+          return { ok: true as const, result };
+        } catch (error) {
+          if (scope.refusedAsNonMember) return { ok: false as const, failure: 'step-ended' };
+          const failure = codeFailure(error);
+          if (failure === undefined) throw error;
+          return { ok: false as const, failure };
+        }
+      });
 
       if (!outcome.ok) {
         if (outcome.failure === 'locked') {
@@ -190,12 +176,7 @@ export function registerTwoFactorRoutes(app: FastifyInstance, options: TwoFactor
         return stepEnded();
       }
 
-      const { user, token: sessionToken } = outcome.result.response;
-      if (outcome.joining && invitation !== undefined) {
-        if (sessionToken === undefined) throw new Error('the code step started no session');
-        const joined = { invitation, userId: user.id, companyId: company.id, sessionToken };
-        if (!(await finishJoining(request, reply, db, joined, now()))) return reply;
-      }
+      const { user } = outcome.result.response;
       await browser.replaceWith(outcome.result.headers);
       logSecurityEvent(request, 'login_succeeded', 'succeeded', {
         userId: user.id,

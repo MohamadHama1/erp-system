@@ -156,7 +156,7 @@ export function registerPasswordResetRoutes(
         sessionsEnded: result.sessionsEnded,
       });
       void reply.header('cache-control', 'no-store');
-      return { workspaces: result.workspaces };
+      return { workspace: result.workspace };
     },
   );
 }

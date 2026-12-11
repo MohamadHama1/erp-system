@@ -88,7 +88,10 @@ export interface InvitationInfo {
   role: SessionRole;
   email: string;
   invitedBy: string;
-  /** Whether this email already has an account: then the person signs in with it to join. */
+  /**
+   * Whether this email already has an account. An account belongs to one company (T23a), so then
+   * the invitation can't be used, and the page asks for one to another address.
+   */
   account: 'new' | 'existing';
 }
 

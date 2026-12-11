@@ -109,13 +109,10 @@ beforeEach(async () => {
   mailer.sent.length = 0;
   const hash = await hashPassword(password);
   ids.a = await addCompany('nordvik-lund', 'Nordvik & Lund AB');
-  ids.b = await addCompany('bergmann-haustechnik', 'Bergmann Haustechnik GmbH');
   ids.owner = await addPerson('Astrid Lindqvist', astrid, hash);
   ids.elin = await addPerson('Elin Sandberg', elin, hash);
   await addMember(ids.a, ids.owner, 'owner');
-  // Elin works for both companies, so a reset ends her sessions in both.
   await addMember(ids.a, ids.elin, 'employee');
-  await addMember(ids.b, ids.elin, 'manager');
   for (const [key, email] of [
     ['owner', astrid],
     ['elin', elin],
@@ -354,10 +351,7 @@ describe('setting the new password (AUTH-2, AUTH-3, AUTH-6, SES-2)', () => {
     expect(res.statusCode).toBe(200);
     expect(cookieFrom(res, 'erp_session')).toBeUndefined(); // nobody is signed in by a reset
     expect(res.json<PasswordResetDone>()).toEqual({
-      workspaces: [
-        { slug: 'bergmann-haustechnik', name: 'Bergmann Haustechnik GmbH' },
-        { slug: 'nordvik-lund', name: 'Nordvik & Lund AB' },
-      ],
+      workspace: { slug: 'nordvik-lund', name: 'Nordvik & Lund AB' },
     });
 
     expect(await storedHash(ids.elin!)).toMatch(/^\$argon2id\$/);
@@ -367,26 +361,24 @@ describe('setting the new password (AUTH-2, AUTH-3, AUTH-6, SES-2)', () => {
     });
   });
 
-  it('lists only the workspaces where the person is still active', async () => {
+  it('offers no workspace to someone switched off (T23a: an account has one company)', async () => {
     await handle.db
       .update(memberships)
       .set({ status: 'disabled', disabledAt: new Date(clock) })
       .where(and(eq(memberships.companyId, ids.a!), eq(memberships.userId, ids.elin!)));
     const res = await complete(await resetLinkFor(elin));
-    expect(res.json<PasswordResetDone>().workspaces).toEqual([
-      { slug: 'bergmann-haustechnik', name: 'Bergmann Haustechnik GmbH' },
-    ]);
+    expect(res.json<PasswordResetDone>()).toEqual({ workspace: null });
   });
 
-  it('ends every session of the person, in every workspace, and nobody else’s', async () => {
-    const inA = await signedIn('elin', elin, 'nordvik-lund');
-    const inB = await signedIn('elin', elin, 'bergmann-haustechnik');
+  it('ends every session of the person, in every browser, and nobody else’s', async () => {
+    const onLaptop = await signedIn('elin', elin);
+    const onPhone = await signedIn('elin', elin);
     const astridSession = await signedIn('owner', astrid);
-    expect((await whoAmI('nordvik-lund', inA)).statusCode).toBe(200);
+    expect((await whoAmI('nordvik-lund', onLaptop)).statusCode).toBe(200);
 
     await complete(await resetLinkFor(elin));
-    expect((await whoAmI('nordvik-lund', inA)).statusCode).toBe(401);
-    expect((await whoAmI('bergmann-haustechnik', inB)).statusCode).toBe(401);
+    expect((await whoAmI('nordvik-lund', onLaptop)).statusCode).toBe(401);
+    expect((await whoAmI('nordvik-lund', onPhone)).statusCode).toBe(401);
     expect(await handle.db.select().from(sessions).where(eq(sessions.userId, ids.elin!))).toEqual(
       [],
     );

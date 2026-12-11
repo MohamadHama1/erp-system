@@ -1,6 +1,5 @@
 // The demo companies (T18a, SPEC-identity §4): one Swedish and one German, with fictional people
-// only (app.md §2), and one person in both companies, so tenant isolation is tested by company and
-// not just by person.
+// only (app.md §2), each in one company only (an account belongs to one company, T23a).
 import { randomUUID } from 'node:crypto';
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
@@ -53,10 +52,9 @@ describe('the demo data itself', () => {
     }
   });
 
-  it('has a person who belongs to both companies', () => {
-    const [first, second] = demoCompanies;
-    const firstEmails = new Set(first?.people.map((person) => person.email));
-    expect(second?.people.some((person) => firstEmails.has(person.email))).toBe(true);
+  it('puts every person in one company only (T23a)', () => {
+    const emails = demoCompanies.flatMap((company) => company.people.map((person) => person.email));
+    expect(new Set(emails).size).toBe(emails.length);
   });
 });
 
@@ -90,13 +88,28 @@ describe('seedDemoCompanies', () => {
     }
   });
 
-  it('keeps one account for the person in both companies', async () => {
+  it('gives each person one account and one membership', async () => {
     await seedDemoCompanies(handle.db, now);
-    const allEmails = demoCompanies.flatMap((company) =>
-      company.people.map((person) => person.email),
-    );
-    const userRows = await handle.db.select({ email: users.email }).from(users);
-    expect(userRows).toHaveLength(new Set(allEmails).size);
+    const people = demoCompanies.flatMap((company) => company.people).length;
+    expect(await handle.db.$count(users)).toBe(people);
+    expect(await handle.db.$count(memberships)).toBe(people);
+  });
+
+  it('stops at a company whose person already has an account, and keeps nothing of it (T23a)', async () => {
+    const [first, second] = demoCompanies;
+    if (!first || !second) throw new Error('expected two demo companies');
+    const taken = second.people.at(-1)!;
+    await handle.db.insert(users).values({
+      id: randomUUID(),
+      name: taken.name,
+      email: taken.email,
+      createdAt: now,
+      updatedAt: now,
+    });
+    await expect(seedDemoCompanies(handle.db, now)).rejects.toThrow();
+    expect(await handle.db.$count(companies, eq(companies.slug, second.slug))).toBe(0);
+    expect(await handle.db.$count(companies, eq(companies.slug, first.slug))).toBe(1);
+    expect(await handle.db.$count(users)).toBe(first.people.length + 1);
   });
 
   it('uses random IDs', async () => {

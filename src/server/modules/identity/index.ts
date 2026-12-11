@@ -64,14 +64,7 @@ export function createIdentity(config: AppConfig, options: IdentityOptions): Ide
       );
       registerSignupRoutes(app, { auth, config, db, mailer, now, pending });
       registerWorkspaceRoutes(app, { config, db, now, delivererFor });
-      registerSessionRoutes(app, {
-        auth,
-        config,
-        db,
-        now,
-        throttle,
-        delivererFor,
-      });
+      registerSessionRoutes(app, { auth, config, db, throttle, delivererFor });
       registerTwoFactorRoutes(app, {
         auth,
         config,

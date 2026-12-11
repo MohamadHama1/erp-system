@@ -114,7 +114,6 @@ beforeEach(async () => {
   await addMember(ids.a, ids.owner, 'owner');
   await addMember(ids.a, ids.employee, 'employee');
   await addMember(ids.a, ids.shared, 'employee');
-  await addMember(ids.b, ids.shared, 'employee');
 });
 
 afterAll(async () => {
@@ -566,15 +565,17 @@ describe('signing in with 2FA on', () => {
     expect(await sessionRows()).toMatchObject([{ userId: ids.owner }]);
   });
 
-  it('signs a member of two companies in to the workspace the step was for', async () => {
+  it('refuses a step started in one workspace when its code is sent to another (TEN-1)', async () => {
     const elins = await giveTwoFactor(handle.db, config, { id: ids.shared!, email: elin });
-    const inA = await signedInWithCode('nordvik-lund', elin, elins.secret);
-    const step = await stepCookieFor('bergmann-haustechnik', elin, [inA]);
-    const res = await sendCode('bergmann-haustechnik', step, totpCode(elins.secret), {
-      cookies: [inA],
-    });
-    expect(res.json<SessionInfo>().workspace.slug).toBe('bergmann-haustechnik');
-    expect(await sessionRows()).toMatchObject([{ userId: ids.shared, companyId: ids.b }]);
+    const step = await stepCookieFor('nordvik-lund', elin);
+    const res = await sendCode('bergmann-haustechnik', step, totpCode(elins.secret));
+    expect([res.statusCode, res.json()]).toMatchObject([
+      401,
+      { error: { code: 'TWO_FACTOR_EXPIRED' } },
+    ]);
+    expect(res.body).not.toContain('Bergmann');
+    expect(cookieFrom(res, 'erp_session')).toBeUndefined();
+    expect(await sessionRows()).toEqual([]);
   });
 
   it('ends the step for someone removed from the workspace between password and code', async () => {

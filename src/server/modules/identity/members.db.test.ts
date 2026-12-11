@@ -1,6 +1,7 @@
 // Members and invitations against the test database (T21, "T21: design and threat model"):
 // ADM-1…3 (Owner only, re-authentication, no self-change, the last Owner), AUTH-6's single-use
-// links, SES-2 (sessions end on a role change or switch-off), RATE-1 and LOG-1/LOG-2.
+// links, SES-2 (sessions end on a role change or switch-off), RATE-1 and LOG-1/LOG-2. From T23a,
+// an account belongs to one company: an address that has one can't join another (SPEC-identity §2).
 import { randomUUID } from 'node:crypto';
 import { Writable } from 'node:stream';
 import { and, eq } from 'drizzle-orm';
@@ -32,7 +33,6 @@ import {
 } from '../../db/schema/index.ts';
 import { loggerOptions } from '../../logger.ts';
 import { memoryMailer } from '../../mail/mailer.ts';
-import { claimInvitation } from './invitations.ts';
 import { hashPassword } from './passwords.ts';
 import { hashLinkToken } from './tokens.ts';
 
@@ -345,10 +345,11 @@ describe('inviting someone (T21)', () => {
     expect(logLines.join()).not.toContain(newcomer);
   });
 
-  it('answers an invitation to someone with an account elsewhere like any other', async () => {
+  it('answers an invitation to someone with an account elsewhere like any other (TEN-1)', async () => {
     const session = await signedIn('owner', astrid);
     const res = await invite(session, elin);
     expect(res.statusCode).toBe(201);
+    expect(res.body).not.toMatch(/bergmann/i);
     expect(mailer.sent).toHaveLength(1);
   });
 
@@ -606,7 +607,7 @@ describe('accepting as a new person', () => {
     expect((await lookup(token)).statusCode).toBe(200);
   });
 
-  it('asks to sign in instead if the email has an account by now', async () => {
+  it('says the address has an account if one was made meanwhile', async () => {
     const token = await invited();
     await addPerson('Sofia Ek', newcomer, 'x');
     const res = await accept(token);
@@ -634,46 +635,67 @@ describe('accepting as a new person', () => {
   });
 });
 
-describe('accepting with an existing account', () => {
+describe('an address that already has an account (T23a)', () => {
+  // Elin's account belongs to Bergmann Haustechnik: an account belongs to one company only.
   async function invitedElin(role: Role = 'manager') {
     const session = await signedIn('owner', astrid);
     await invite(session, elin, role);
     return lastInviteToken();
   }
 
-  function signInWith(email: string, invitation: string) {
-    return post('/api/c/nordvik-lund/session', {
-      payload: { email, password, language: 'en', invitation },
-    });
-  }
+  const inA = async () => membershipOf(ids.a!, ids.shared!);
 
-  it('adds the membership only once the code is right', async () => {
-    const token = await invitedElin();
-    const first = await signInWith(elin, token);
-    expect(first.json()).toEqual({ next: 'two-factor' });
-    expect(await membershipOf(ids.a!, ids.shared!)).toBeUndefined();
-    expect((await lookup(token)).statusCode).toBe(200);
-
-    const res = await post('/api/c/nordvik-lund/session/2fa', {
-      cookies: [cookieFrom(first, 'erp_2fa')!],
-      payload: { method: 'totp', code: totpCode(secrets.shared!), invitation: token },
-    });
+  it('says so on the link, and shows nothing of the other company', async () => {
+    const res = await lookup(await invitedElin());
     expect(res.statusCode).toBe(200);
-    expect(res.json<SessionInfo>()).toMatchObject({
+    expect(res.json<InvitationInfo>()).toEqual({
+      company: { slug: 'nordvik-lund', name: 'Nordvik & Lund AB' },
       role: 'manager',
-      workspace: { slug: 'nordvik-lund' },
+      email: elin,
+      invitedBy: 'Astrid Lindqvist',
+      account: 'existing',
     });
-    expect(await membershipOf(ids.a!, ids.shared!)).toMatchObject({
-      role: 'manager',
-      status: 'active',
-    });
-    expect((await lookup(token)).statusCode).toBe(410);
-    const session = cookieFrom(res, 'erp_session')!;
-    expect((await get('/api/c/nordvik-lund/session', session)).statusCode).toBe(200);
-    expect(events('invitation_accepted')).toHaveLength(1);
+    expect(res.body).not.toMatch(/bergmann/i);
   });
 
-  it('still refuses someone who isn’t a member without an invitation', async () => {
+  it('can’t be accepted, and the account stays where it was', async () => {
+    const token = await invitedElin();
+    const res = await accept(token, 'Elin Sandberg');
+    expect([res.statusCode, res.json()]).toMatchObject([
+      409,
+      { error: { code: 'ACCOUNT_EXISTS' } },
+    ]);
+    expect(cookieFrom(res, 'erp_session')).toBeUndefined();
+    expect(await inA()).toBeUndefined();
+    expect(await membershipOf(ids.b!, ids.shared!)).toMatchObject({ role: 'owner' });
+    expect(await handle.db.select().from(users).where(eq(users.email, elin))).toHaveLength(1);
+    expect(events('invitation_accepted')).toHaveLength(0);
+  });
+
+  it('can’t join by signing in with the link: both sign-in steps refuse the field (422)', async () => {
+    const token = await invitedElin();
+    const first = await post('/api/c/nordvik-lund/session', {
+      payload: { email: elin, password, language: 'en', invitation: token },
+    });
+    expect(first.statusCode).toBe(422);
+    expect(cookieFrom(first, 'erp_2fa')).toBeUndefined();
+
+    // Signing in to her own workspace gives a real step; the code step still refuses the field.
+    const own = await post('/api/c/bergmann-haustechnik/session', {
+      payload: { email: elin, password, language: 'en' },
+    });
+    const code = await post('/api/c/nordvik-lund/session/2fa', {
+      cookies: [cookieFrom(own, 'erp_2fa')!],
+      payload: { method: 'totp', code: totpCode(secrets.shared!), invitation: token },
+    });
+    expect(code.statusCode).toBe(422);
+    expect(cookieFrom(code, 'erp_session')).toBeUndefined();
+    expect(await inA()).toBeUndefined();
+    expect((await lookup(token)).statusCode).toBe(200);
+  });
+
+  it('still refuses her sign-in to a workspace she isn’t in', async () => {
+    await invitedElin();
     const res = await post('/api/c/nordvik-lund/session', {
       payload: { email: elin, password, language: 'en' },
     });
@@ -683,66 +705,31 @@ describe('accepting with an existing account', () => {
     ]);
   });
 
-  it('gives the generic 401 to another account using the link', async () => {
-    await addPerson('Omar Nilsson', 'omar@nordvik-lund.example', await hashPassword(password));
-    const token = await invitedElin();
-    const res = await signInWith('omar@nordvik-lund.example', token);
-    expect([res.statusCode, res.json()]).toMatchObject([
-      401,
-      { error: { code: 'INVALID_CREDENTIALS' } },
-    ]);
-    expect((await lookup(token)).statusCode).toBe(200);
-  });
-
-  it('answers 410 for a used or unknown link, before checking the password', async () => {
-    expect((await signInWith(elin, 'x'.repeat(43))).json()).toMatchObject({
-      error: { code: 'LINK_INVALID' },
-    });
-    const token = await invitedElin();
-    clock += 7 * day;
-    expect((await signInWith(elin, token)).statusCode).toBe(410);
-  });
-
-  it('answers 410 at the code step when the link was revoked meanwhile, and adds nothing', async () => {
+  it('gives one account in one company when two companies’ invitations are accepted at once', async () => {
     const owner = await signedIn('owner', astrid);
-    const { id } = (await invite(owner, elin)).json<PendingInvitation>();
-    const token = lastInviteToken();
-    const first = await signInWith(elin, token);
-    await send('DELETE', `/api/c/nordvik-lund/invitations/${id}`, { cookies: [owner] });
-    const res = await post('/api/c/nordvik-lund/session/2fa', {
-      cookies: [cookieFrom(first, 'erp_2fa')!],
-      payload: { method: 'totp', code: totpCode(secrets.shared!), invitation: token },
+    await invite(owner, newcomer);
+    const tokenA = lastInviteToken();
+    const ownerOfB = await signedIn('shared', elin, 'bergmann-haustechnik');
+    await post('/api/c/bergmann-haustechnik/invitations', {
+      cookies: [ownerOfB],
+      payload: { email: newcomer, role: 'employee', language: 'de' },
     });
-    expect(res.statusCode).toBe(410);
-    expect(cookieFrom(res, 'erp_session')).toBeUndefined();
-    expect(await membershipOf(ids.a!, ids.shared!)).toBeUndefined();
-    expect((await sessionsOf(ids.shared!)).filter((s) => s.companyId === ids.a)).toHaveLength(0);
+    const tokenB = lastInviteToken();
+
+    const results = await Promise.all([accept(tokenA), accept(tokenB)]);
+    expect(results.map((r) => r.statusCode).sort()).toEqual([201, 409]);
+    const people = await handle.db.select().from(users).where(eq(users.email, newcomer));
+    expect(people).toHaveLength(1);
+    const joined = await handle.db
+      .select()
+      .from(memberships)
+      .where(eq(memberships.userId, people[0]!.id));
+    expect(joined).toHaveLength(1);
   });
 
-  it('keeps a switched-off member switched off, whatever the link', async () => {
-    const token = await invitedElin();
-    await addMember(ids.a!, ids.shared!, 'employee');
-    await handle.db
-      .update(memberships)
-      .set({ status: 'disabled', disabledAt: new Date(clock) })
-      .where(and(eq(memberships.companyId, ids.a!), eq(memberships.userId, ids.shared!)));
-    const res = await signInWith(elin, token);
-    expect(res.statusCode).toBe(401);
-    expect((await membershipOf(ids.a!, ids.shared!))?.status).toBe('disabled');
-  });
-
-  it('signs in someone without 2FA straight away, for setup', async () => {
-    const id = await addPerson(
-      'Omar Nilsson',
-      'omar@nordvik-lund.example',
-      await hashPassword(password),
-    );
-    const owner = await signedIn('owner', astrid);
-    await invite(owner, 'omar@nordvik-lund.example');
-    const res = await signInWith('omar@nordvik-lund.example', lastInviteToken());
-    expect(res.statusCode).toBe(200);
-    expect(res.json<SessionInfo>()).toMatchObject({ role: 'employee', twoFactorEnabled: false });
-    expect((await membershipOf(ids.a!, id))?.role).toBe('employee');
+  it('is refused by the database too: an account can’t have a second membership', async () => {
+    await expect(addMember(ids.a!, ids.shared!, 'employee')).rejects.toThrow();
+    expect(await inA()).toBeUndefined();
   });
 });
 
@@ -763,19 +750,21 @@ describe('changing a role (ADM-2, ADM-3, SES-2)', () => {
     expect((await membershipOf(ids.a!, ids.employee!))?.role).toBe('employee');
   });
 
-  it('changes the role and ends that person’s sessions in this company only', async () => {
-    const layla1 = await signedIn('employee', layla);
-    await addMember(ids.b!, ids.employee!, 'employee');
-    await signedIn('employee', layla, 'bergmann-haustechnik');
+  it('changes the role and ends that person’s sessions, and nobody else’s', async () => {
+    const onLaptop = await signedIn('employee', layla);
+    const onPhone = await signedIn('employee', layla);
+    const jonasSession = await signedIn('manager', jonas);
     const session = await signedIn('owner', astrid);
     await reauthenticate(session);
 
     const res = await changeRole(session, ids.employeeMembership!, 'manager');
     expect(res.statusCode).toBe(200);
     expect(res.json<MemberInfo>()).toMatchObject({ email: layla, role: 'manager' });
-    expect((await get('/api/c/nordvik-lund/session', layla1)).statusCode).toBe(401);
-    const left = await sessionsOf(ids.employee!);
-    expect(left.map((s) => s.companyId)).toEqual([ids.b]);
+    for (const cookie of [onLaptop, onPhone]) {
+      expect((await get('/api/c/nordvik-lund/session', cookie)).statusCode).toBe(401);
+    }
+    expect(await sessionsOf(ids.employee!)).toEqual([]);
+    expect((await get('/api/c/nordvik-lund/session', jonasSession)).statusCode).toBe(200);
     const logged = events('role_changed').join();
     expect(logged).toContain('"from":"employee"');
     expect(logged).toContain('"to":"manager"');
@@ -906,70 +895,5 @@ describe('switching an account off and on (ADM-2, SES-2)', () => {
       role: 'owner',
       status: 'active',
     });
-  });
-});
-
-describe('claiming an invitation (the check under sign-in)', () => {
-  // Sign-in checks the link before the claim, so these reach the claim on its own: the last word
-  // when a link is revoked or used between that check and the claim.
-  async function invitationFor(
-    email: string,
-    state: Partial<{ acceptedAt: Date; revokedAt: Date; expiresAt: Date }> = {},
-  ): Promise<string> {
-    const id = randomUUID();
-    await handle.db.insert(invitations).values({
-      id,
-      companyId: ids.a!,
-      email,
-      role: 'manager',
-      tokenHash: hashLinkToken(randomUUID()),
-      invitedBy: ids.owner!,
-      language: 'en',
-      expiresAt: new Date(clock + 7 * day),
-      createdAt: new Date(clock),
-      acceptedAt: null,
-      revokedAt: null,
-      ...state,
-    });
-    return id;
-  }
-
-  async function membershipInA(userId: string) {
-    const [row] = await handle.db
-      .select({ role: memberships.role })
-      .from(memberships)
-      .where(and(eq(memberships.companyId, ids.a!), eq(memberships.userId, userId)));
-    return row;
-  }
-
-  it('adds the membership with the invitation’s role, once', async () => {
-    const id = await invitationFor(elin);
-    expect(await claimInvitation(handle.db, id, ids.shared!, new Date(clock))).toBe(true);
-    expect(await membershipInA(ids.shared!)).toEqual({ role: 'manager' });
-    expect(await claimInvitation(handle.db, id, ids.shared!, new Date(clock))).toBe(false);
-  });
-
-  it('refuses an invitation sent to another email', async () => {
-    const id = await invitationFor(newcomer);
-    expect(await claimInvitation(handle.db, id, ids.shared!, new Date(clock))).toBe(false);
-    expect(await membershipInA(ids.shared!)).toBeUndefined();
-    const [row] = await handle.db
-      .select({ acceptedAt: invitations.acceptedAt })
-      .from(invitations)
-      .where(eq(invitations.id, id));
-    expect(row?.acceptedAt).toBeNull();
-  });
-
-  it('refuses an invitation that was revoked, used or has expired', async () => {
-    const at = new Date(clock);
-    for (const state of [
-      { revokedAt: at },
-      { acceptedAt: at },
-      { expiresAt: new Date(clock - minute) },
-    ]) {
-      const id = await invitationFor(elin, state);
-      expect(await claimInvitation(handle.db, id, ids.shared!, at)).toBe(false);
-      expect(await membershipInA(ids.shared!)).toBeUndefined();
-    }
   });
 });

@@ -72,19 +72,10 @@ export function authHeaders(
   return headers;
 }
 
-/** A usable invitation to this workspace, for someone who already has an account (T21). */
-export interface SignInInvitation {
-  readonly id: string;
-  readonly email: string;
-}
-
 interface SignInContext {
   readonly companyId: string;
-  readonly invitation: SignInInvitation | undefined;
   /** Set by the session hook when the password was right but there's no active membership. */
   refusedAsNonMember: boolean;
-  /** Set by the session hook when the session starts through the invitation, with no membership yet. */
-  joining: boolean;
 }
 
 const signInContext = new AsyncLocalStorage<SignInContext>();
@@ -92,48 +83,19 @@ const signInContext = new AsyncLocalStorage<SignInContext>();
 export interface SignInScope {
   /** Whether the session hook refused because the person isn't an active member. */
   readonly refusedAsNonMember: boolean;
-  /**
-   * Whether the session started through the invitation, before any membership: the route must
-   * use the invitation up (claimInvitation) or delete the session. The guard refuses it until then.
-   */
-  readonly joining: boolean;
 }
 
 /**
  * Runs `work` (a call to auth.api.signInEmail) for one workspace. Better Auth's session hook reads
- * the company from here: without it, no session is created at all. With `invitation`, someone who
- * isn't a member yet may start a session, if the invitation is for their email and they have no
- * membership there at all (a switched-off member stays switched off).
+ * the company from here: without it, no session is created at all. Only an active member of the
+ * workspace gets one. An account belongs to one company (T23a), so nobody joins by signing in.
  */
 export async function inWorkspace<T>(
   companyId: string,
   work: (scope: SignInScope) => Promise<T>,
-  invitation?: SignInInvitation,
 ): Promise<T> {
-  const context: SignInContext = {
-    companyId,
-    invitation,
-    refusedAsNonMember: false,
-    joining: false,
-  };
+  const context: SignInContext = { companyId, refusedAsNonMember: false };
   return signInContext.run(context, () => work(context));
-}
-
-/** Whether this person may start a session through the invitation: their email, no membership. */
-async function mayJoin(db: Database, context: SignInContext, userId: string): Promise<boolean> {
-  if (context.invitation === undefined) return false;
-  const [person] = await db
-    .select({ email: users.email })
-    .from(users)
-    .where(eq(users.id, userId))
-    .limit(1);
-  if (person?.email !== context.invitation.email) return false;
-  const [membership] = await db
-    .select({ id: memberships.id })
-    .from(memberships)
-    .where(and(eq(memberships.companyId, context.companyId), eq(memberships.userId, userId)))
-    .limit(1);
-  return membership === undefined;
 }
 
 /**
@@ -231,11 +193,8 @@ export function createAuth({ config, db, now }: AuthOptions) {
               )
               .limit(1);
             if (membership === undefined) {
-              if (!(await mayJoin(db, context, session.userId))) {
-                context.refusedAsNonMember = true;
-                return false;
-              }
-              context.joining = true;
+              context.refusedAsNonMember = true;
+              return false;
             }
             const at = now();
             return {
