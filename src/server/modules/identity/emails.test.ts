@@ -3,6 +3,8 @@ import { describe, expect, it } from 'vitest';
 import {
   invitationEmail,
   loginSlowdownEmail,
+  passwordChangedEmail,
+  passwordResetEmail,
   signupAccountExistsEmail,
   signupVerificationEmail,
   workspaceReminderEmail,
@@ -106,4 +108,44 @@ describe.each(languages)('the invitation email in %s (T21)', (language) => {
 it('the invitation email has its own wording in every language', () => {
   const invite = { inviterName: 'x', companyName: 'y', role: 'owner' as const, link: 'z' };
   expect(new Set(languages.map((l) => invitationEmail(l, invite).subject)).size).toBe(4);
+});
+
+describe.each(languages)('the password reset emails in %s (T22)', (language) => {
+  const reset = { name: 'Erik Lund', link: 'https://erp.example.com/password-reset#token' };
+  const changed = { name: 'Erik Lund', resetLink: 'https://erp.example.com/login/reset' };
+
+  it('the reset email names the person, with the link and its 30 minutes', () => {
+    const email = passwordResetEmail(language, reset);
+    expect(email.text).toContain(reset.name);
+    expect(email.text).toContain(reset.link);
+    expect(email.text).toContain('30');
+  });
+
+  it('the changed email names the person, and links to a new reset in case it wasn’t them', () => {
+    const email = passwordChangedEmail(language, changed);
+    expect(email.text).toContain(changed.name);
+    expect(email.text).toContain(changed.resetLink);
+  });
+
+  it('has nothing anyone typed in the subjects, and no line break', () => {
+    for (const { subject } of [
+      passwordResetEmail(language, reset),
+      passwordChangedEmail(language, changed),
+    ]) {
+      expect(subject).not.toContain('Erik');
+      expect(subject).not.toMatch(/[\r\n]/);
+    }
+  });
+});
+
+it('the password reset emails have their own wording in every language', () => {
+  const reset = { name: 'x', link: 'y' };
+  const changed = { name: 'x', resetLink: 'y' };
+  expect(new Set(languages.map((l) => passwordResetEmail(l, reset).subject)).size).toBe(4);
+  expect(new Set(languages.map((l) => passwordChangedEmail(l, changed).subject)).size).toBe(4);
+  const both = languages.flatMap((l) => [
+    passwordResetEmail(l, reset).subject,
+    passwordChangedEmail(l, changed).subject,
+  ]);
+  expect(new Set(both).size).toBe(8);
 });

@@ -81,6 +81,7 @@ describe('migrations', () => {
       'invitations',
       'login_throttles',
       'memberships',
+      'password_reset_tokens',
       'rate_limit_counters',
       'sessions',
       'signup_requests',

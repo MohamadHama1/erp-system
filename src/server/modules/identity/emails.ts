@@ -297,3 +297,107 @@ ${d.link}
 export function invitationEmail(language: EmailLanguage, details: InvitationDetails): Email {
   return invitation[language](details, roleNames[language][details.role]);
 }
+
+// Password reset emails (SPEC-identity §9, "T22: design and threat model").
+
+export interface PasswordResetDetails {
+  readonly name: string;
+  readonly link: string;
+}
+
+const passwordReset: Record<EmailLanguage, (d: PasswordResetDetails) => Email> = {
+  en: (d) => ({
+    subject: 'Reset your ERP System password',
+    text: `Hi ${d.name},
+
+Someone asked to reset the password for this email address on ERP System. To choose a new password, open this link:
+${d.link}
+
+The link works once and expires in 30 minutes. If you didn't ask for this, you can ignore this email: your password stays as it is.`,
+  }),
+  sv: (d) => ({
+    subject: 'Återställ ditt lösenord till ERP System',
+    text: `Hej ${d.name},
+
+Någon har bett om att återställa lösenordet för den här e-postadressen i ERP System. Öppna den här länken för att välja ett nytt lösenord:
+${d.link}
+
+Länken fungerar en gång och gäller i 30 minuter. Om du inte bad om det här kan du ignorera mejlet: ditt lösenord förblir som det är.`,
+  }),
+  de: (d) => ({
+    subject: 'Setzen Sie Ihr Passwort für ERP System zurück',
+    text: `Hallo ${d.name},
+
+jemand hat darum gebeten, das Passwort für diese E-Mail-Adresse in ERP System zurückzusetzen. Öffnen Sie diesen Link, um ein neues Passwort zu wählen:
+${d.link}
+
+Der Link funktioniert einmal und ist 30 Minuten gültig. Falls Sie das nicht angefordert haben, können Sie diese E-Mail ignorieren: Ihr Passwort bleibt, wie es ist.`,
+  }),
+  ar: (d) => ({
+    subject: 'أعد تعيين كلمة مرورك على ERP System',
+    text: `مرحبًا ${d.name}،
+
+طلب شخص ما إعادة تعيين كلمة المرور لعنوان البريد الإلكتروني هذا على ERP System. لاختيار كلمة مرور جديدة، افتح هذا الرابط:
+${d.link}
+
+يعمل الرابط مرة واحدة وتنتهي صلاحيته بعد 30 دقيقة. إذا لم تطلب ذلك، يمكنك تجاهل هذه الرسالة: ستبقى كلمة مرورك كما هي.`,
+  }),
+};
+
+/** The link to choose a new password, in the language of the page it was asked for from. */
+export function passwordResetEmail(language: EmailLanguage, details: PasswordResetDetails): Email {
+  return passwordReset[language](details);
+}
+
+export interface PasswordChangedDetails {
+  readonly name: string;
+  /** Where to ask for a new link, if it wasn't them. */
+  readonly resetLink: string;
+}
+
+const passwordChanged: Record<EmailLanguage, (d: PasswordChangedDetails) => Email> = {
+  en: (d) => ({
+    subject: 'Your ERP System password was changed',
+    text: `Hi ${d.name},
+
+The password for your ERP System account was just changed, and you were signed out everywhere. Sign in again with your new password and the code from your authenticator app.
+
+If you didn't change it, reset your password at once and tell your company's Owner:
+${d.resetLink}`,
+  }),
+  sv: (d) => ({
+    subject: 'Ditt lösenord till ERP System har ändrats',
+    text: `Hej ${d.name},
+
+Lösenordet för ditt konto i ERP System har just ändrats, och du har loggats ut överallt. Logga in igen med ditt nya lösenord och koden från din autentiseringsapp.
+
+Om det inte var du som ändrade det: återställ lösenordet direkt och berätta det för ditt företags ägare:
+${d.resetLink}`,
+  }),
+  de: (d) => ({
+    subject: 'Ihr Passwort für ERP System wurde geändert',
+    text: `Hallo ${d.name},
+
+das Passwort für Ihr Konto in ERP System wurde gerade geändert, und Sie wurden überall abgemeldet. Melden Sie sich mit Ihrem neuen Passwort und dem Code aus Ihrer Authenticator-App wieder an.
+
+Falls Sie es nicht geändert haben, setzen Sie Ihr Passwort sofort zurück und informieren Sie den Inhaber Ihres Unternehmens:
+${d.resetLink}`,
+  }),
+  ar: (d) => ({
+    subject: 'تم تغيير كلمة مرورك على ERP System',
+    text: `مرحبًا ${d.name}،
+
+تم للتو تغيير كلمة المرور لحسابك على ERP System، وتم تسجيل خروجك من كل مكان. سجّل الدخول مجددًا بكلمة مرورك الجديدة والرمز من تطبيق المصادقة.
+
+إذا لم تغيّرها أنت، فأعد تعيين كلمة مرورك فورًا وأبلغ مالك شركتك:
+${d.resetLink}`,
+  }),
+};
+
+/** The notice that the password changed (AUTH-6), in the language of the page it was changed on. */
+export function passwordChangedEmail(
+  language: EmailLanguage,
+  details: PasswordChangedDetails,
+): Email {
+  return passwordChanged[language](details);
+}

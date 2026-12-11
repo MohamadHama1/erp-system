@@ -49,6 +49,9 @@ Update it in the same change as any schema change. A schema change isn't done un
 | `invitations` | `email`, `role`, `invited_by`, `language` | Personal | Who was invited to which company, with which role, by whom, and the language of the email (T21) | 30 days after it's used, revoked or expired: deleted when the company sends its next invitation |
 | `invitations` | `token_hash` | Credential: the SHA-256 hash of the link's token. The token itself is never stored, logged or shown again (AUTH-6's rules) | Matching the link when it's opened. A resend or a new invitation to the same email replaces it | Same row |
 | `invitations` | `id`, `company_id`, `expires_at`, `created_at`, `accepted_at`, `revoked_at` | Non-personal | Whether the link can still be used, and the members page's list | Same row |
+| `password_reset_tokens` | `token_hash` | Credential: the SHA-256 hash of the link's token. The token itself is never stored, logged or shown again (AUTH-6) | Matching the link when it's opened | 30 minutes at most: deleted when it's used, when the person asks for a new link, or by the next request after it expires |
+| `password_reset_tokens` | `user_id` | Personal (identifier) | Whose password the link changes (T22) | Same row |
+| `password_reset_tokens` | `id`, `expires_at`, `created_at` | Non-personal | Whether the link can still be used | Same row |
 | `login_throttles` | `key` | **Personal (pseudonymised)**: a keyed HMAC hash of the lowercased email that was typed, whether or not an account has it. The address itself isn't stored | Slowing down repeated failed sign-ins for one email (RATE-1) | 24 hours after the last failure |
 | `login_throttles` | `failures`, `last_failure_at`, `blocked_until` | Personal (activity linked to the key) | How many sign-ins failed and when the next try is allowed | Same row |
 | `verifications` | `identifier`, `value` | **Credential**: Better Auth's short-lived values. From T20 it holds the step between password and 2FA code: a random ID and the person's user ID, plus a count of wrong codes | Finishing a sign-in that needs a 2FA code | Deleted when the code is right or the step ends; Better Auth deletes expired rows (10 minutes) at the next 2FA step, at most once a minute |
@@ -72,6 +75,7 @@ Every business table has `company_id`. These are the only exceptions:
 | `login_throttles` | It counts failed sign-ins per email before anyone is known to belong to a company, and the same email can belong to several |
 | `verifications` | Better Auth's own table for a sign-in in progress, before the session (and so the company) exists |
 | `two_factors` | A person's authenticator app belongs to them, like their password, and works in every company they belong to (SPEC-identity §2) |
+| `password_reset_tokens` | A password belongs to the person, not to a company, so a reset is for the account and ends its sessions in every company (SPEC-identity §9, T22) |
 
 ---
 

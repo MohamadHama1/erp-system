@@ -224,10 +224,14 @@
     min-block-size: 44px;
     align-items: center;
     justify-content: center;
+    /* A label with a long company name can wrap: it keeps room above and below, centred. A
+       one-line button stays at its 44px. */
+    padding-block: 8px;
     padding-inline: 16px;
     border: 0;
     border-radius: var(--corner-control);
     background: var(--primary);
+    text-align: center;
     color: var(--primary-foreground);
     font: inherit;
     font-weight: 600;

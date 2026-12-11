@@ -40,7 +40,11 @@ export type SecurityEvent =
   | 'invitation_link_invalid'
   | 'role_changed'
   | 'member_disabled'
-  | 'member_enabled';
+  | 'member_enabled'
+  // Password reset (SPEC-identity §9, T22)
+  | 'password_reset_requested'
+  | 'password_reset_completed'
+  | 'password_reset_link_invalid';
 
 export type SecurityOutcome = 'succeeded' | 'blocked' | 'failed';
 

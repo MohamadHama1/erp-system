@@ -173,6 +173,29 @@ export const signupRequests = mysqlTable(
 );
 
 /**
+ * Password reset links (SPEC-identity §9, "T22: design and threat model"). The token is only stored
+ * as its SHA-256 hash, and works for 30 minutes (AUTH-6). A link is deleted when it's used, which
+ * makes it single use, and a new request deletes the person's older links.
+ */
+export const passwordResetTokens = mysqlTable(
+  'password_reset_tokens',
+  {
+    id: id(),
+    userId: varchar('user_id', { length: 36 })
+      .notNull()
+      .references(() => users.id),
+    tokenHash: char('token_hash', { length: 64 }).notNull(),
+    expiresAt: timestamp('expires_at').notNull(),
+    createdAt: timestamp('created_at').notNull(),
+  },
+  (table) => [
+    uniqueIndex('password_reset_tokens_token_hash_unique').on(table.tokenHash),
+    index('password_reset_tokens_user_id_idx').on(table.userId),
+    index('password_reset_tokens_expires_at_idx').on(table.expiresAt),
+  ],
+);
+
+/**
  * Sign-in sessions (SPEC-identity §7, T19). Better Auth creates and reads them; each one belongs to
  * one workspace, stamped when it's created, so a session can't cross companies (TEN-1). The token
  * is random, signed in the cookie and never logged (LOG-2).
