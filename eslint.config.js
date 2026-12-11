@@ -102,6 +102,26 @@ export default defineConfig(
             "CallExpression[callee.property.name=/^(query|execute)$/] > BinaryExpression[operator='+']",
           message: 'SQL built by string concatenation (INP-3). Pass values as ? parameters.',
         },
+        // INP-2 and GEN-3: text reaches the page only through React's escaping (security pass 1).
+        {
+          selector: "JSXAttribute[name.name='dangerouslySetInnerHTML']",
+          message: 'Raw HTML (INP-2). Render text as React children, which React escapes.',
+        },
+        {
+          selector:
+            'AssignmentExpression > MemberExpression.left[property.name=/^(innerHTML|outerHTML)$/]',
+          message: 'Raw HTML (INP-2). Set textContent, or render with React.',
+        },
+        {
+          selector:
+            'CallExpression[callee.property.name=/^(insertAdjacentHTML|createContextualFragment|setHTMLUnsafe|parseHTMLUnsafe)$/]',
+          message: 'Raw HTML (INP-2). Build elements with React or the DOM, never from a string.',
+        },
+        {
+          selector:
+            "CallExpression[callee.object.name='document'][callee.property.name=/^(write|writeln)$/]",
+          message: 'document.write (INP-2). Render with React instead.',
+        },
       ],
     },
   },

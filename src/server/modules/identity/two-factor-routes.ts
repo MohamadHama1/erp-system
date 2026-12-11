@@ -16,7 +16,7 @@ import type { AppConfig } from '../../config/env.ts';
 import type { Database } from '../../db/client.ts';
 import { sessions, twoFactors, verifications } from '../../db/schema/index.ts';
 import { sendError } from '../../http/errors.ts';
-import type { ZodTypeProvider } from '../../http/validation.ts';
+import { noBody, type ZodTypeProvider } from '../../http/validation.ts';
 import { logSecurityEvent } from '../../security/events.ts';
 import { deriveKey } from '../../security/keys.ts';
 import { sessionLimit, strictLimit } from '../../security/rate-limit.ts';
@@ -231,7 +231,7 @@ export function registerTwoFactorRoutes(app: FastifyInstance, options: TwoFactor
   // Setup, step 1: a new key, as a QR code and as text. Only while 2FA is off.
   routes.post(
     '/api/c/:workspace/two-factor/setup',
-    { config: { access: 'two-factor-setup' }, schema: { params: workspaceParams } },
+    { config: { access: 'two-factor-setup' }, schema: { params: workspaceParams, body: noBody } },
     async (request, reply) => {
       const me = signedIn(request);
       if (me.twoFactorEnabled) {
@@ -339,7 +339,7 @@ export function registerTwoFactorRoutes(app: FastifyInstance, options: TwoFactor
   // New backup codes, replacing the old set. Only just after re-authentication (§8).
   routes.post(
     '/api/c/:workspace/two-factor/backup-codes',
-    { config: { access: 'authenticated' }, schema: { params: workspaceParams } },
+    { config: { access: 'authenticated' }, schema: { params: workspaceParams, body: noBody } },
     async (request, reply) => {
       const me = signedIn(request);
       if (!(await requireRecentReauth(request, reply, me, now()))) return reply;

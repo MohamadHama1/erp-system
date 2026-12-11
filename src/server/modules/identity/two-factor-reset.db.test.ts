@@ -162,9 +162,9 @@ describe('an Owner resets a member’s 2FA', () => {
     // Until it's set up again, only the setup routes answer.
     const members = await t.request('GET', `/api/c/${workspace}/members`, { cookies: [cookie!] });
     expect([members.statusCode, codeOf(members)]).toEqual([403, 'TWO_FACTOR_REQUIRED']);
+    // No body, as the page sends it.
     const setup = await t.request('POST', `/api/c/${workspace}/two-factor/setup`, {
       cookies: [cookie!],
-      payload: {},
     });
     expect(setup.statusCode).toBe(200);
   });

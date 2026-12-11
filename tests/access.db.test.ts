@@ -97,6 +97,66 @@ describe('the routes and the matrix', () => {
   });
 });
 
+/** Routes that read nothing from the request, so they have nothing to parse. */
+const takesNoInput = new Set([
+  'GET /',
+  'GET /*',
+  'GET /api/health',
+  'GET /api/csrf-token',
+  'GET /api/signup/form',
+]);
+
+/**
+ * A Zod schema that refuses fields it doesn't name: a strict object, no body at all (`noBody`),
+ * or a union or pipe of them.
+ */
+function refusesUnknownFields(schema: unknown): boolean {
+  const def = (schema as { _zod?: { def?: Record<string, unknown> } })._zod?.def;
+  if (def?.type === 'object') {
+    const catchall = def.catchall as { _zod?: { def?: { type?: string } } } | undefined;
+    return catchall?._zod?.def?.type === 'never';
+  }
+  if (def?.type === 'null') return true;
+  if (def?.type === 'union') return (def.options as unknown[]).every(refusesUnknownFields);
+  if (def?.type === 'pipe') return refusesUnknownFields(def.in);
+  return false;
+}
+
+describe('every route parses its input (INP-1, security pass 1)', () => {
+  it('with a strict schema for its address, query and body; only routes that read nothing go without', () => {
+    const problems: string[] = [];
+    for (const route of t.app.routeInventory) {
+      for (const method of route.methods.filter((m) => m !== 'HEAD')) {
+        const name = `${method} ${route.url}`;
+        const parts = Object.entries(route.inputs);
+        if (parts.length === 0) {
+          if (!takesNoInput.has(name)) problems.push(`${name}: no schema`);
+          continue;
+        }
+        for (const [part, schema] of parts) {
+          if (!refusesUnknownFields(schema)) problems.push(`${name}: its ${part} isn't strict`);
+        }
+        if (route.url.includes('/:') && route.inputs.params === undefined) {
+          problems.push(`${name}: no schema for its address`);
+        }
+        if (method === 'POST' && route.inputs.body === undefined) {
+          problems.push(`${name}: no schema for its body`);
+        }
+      }
+    }
+    expect(problems).toEqual([]);
+  });
+
+  it('lists only routes that exist as taking no input', () => {
+    const names = new Set(
+      t.app.routeInventory.flatMap((route) => route.methods.map((m) => `${m} ${route.url}`)),
+    );
+    // The page routes exist only once the client is built.
+    const api = [...takesNoInput].filter((name) => name.includes(' /api/'));
+    expect(api.filter((name) => !names.has(name))).toEqual([]);
+  });
+});
+
 describe('every permission route, for every role (ADM-1)', () => {
   it.each(roles)('turns the %s away from each route their role doesn’t hold', async (role) => {
     for (const route of permissionRoutes().filter((r) => !can(role, r.access))) {
@@ -221,7 +281,7 @@ describe('the destructive actions (ADM-2)', () => {
       ['members/:manager/status', { status: 'disabled' }],
       ['members/:employee/two-factor-reset', { language: 'en' }],
       ['invitations', { email: 'nils@nordvik-lund.example', role: 'owner', language: 'en' }],
-      ['two-factor/backup-codes', {}],
+      ['two-factor/backup-codes', undefined], // no body, as the page sends it
     ] as const;
     for (const [path, payload] of destructive) {
       const url = `/api/c/${workspace}/${path}`

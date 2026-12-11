@@ -22,6 +22,8 @@ export interface RouteEntry {
   methods: string[];
   url: string;
   access: RouteAccess;
+  /** The route's Zod schemas, by the part of the request they parse (INP-1's sweep). */
+  inputs: Readonly<Partial<Record<'params' | 'querystring' | 'body', unknown>>>;
 }
 
 declare module 'fastify' {
@@ -52,7 +54,11 @@ export function requireAccessDeclarations(app: FastifyInstance): void {
           `(SPEC-platform §5.2)`,
       );
     }
-    inventory.push({ methods, url: route.url, access: access as RouteAccess });
+    const { params, querystring, body } = route.schema ?? {};
+    const inputs = Object.fromEntries(
+      Object.entries({ params, querystring, body }).filter(([, schema]) => schema !== undefined),
+    );
+    inventory.push({ methods, url: route.url, access: access as RouteAccess, inputs });
   });
 }
 

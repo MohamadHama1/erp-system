@@ -18,7 +18,7 @@ import type { AppConfig } from '../../config/env.ts';
 import type { Database } from '../../db/client.ts';
 import { memberships, type Role } from '../../db/schema/index.ts';
 import { sendError } from '../../http/errors.ts';
-import type { ZodTypeProvider } from '../../http/validation.ts';
+import { noBody, type ZodTypeProvider } from '../../http/validation.ts';
 import { logSecurityEvent, maskEmail } from '../../security/events.ts';
 import { deriveKey } from '../../security/keys.ts';
 import { overLimitFor } from '../../security/rate-limit.ts';
@@ -163,7 +163,7 @@ export function registerMemberRoutes(app: FastifyInstance, options: MemberRouteO
 
   routes.post(
     '/api/c/:workspace/invitations/:id/resend',
-    { config: { access }, schema: { params: memberParams } },
+    { config: { access }, schema: { params: memberParams, body: noBody } },
     async (request, reply) => {
       const me = signedIn(request);
       const at = now();
