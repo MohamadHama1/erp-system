@@ -1,14 +1,21 @@
 // The company's members (SPEC-identity §9, "T21: design and threat model"): the list, changing a
-// role, and switching an account off and on. Only an active Owner may change anyone (ADM-3), never
-// their own membership. The person acting is checked again under a lock on the company's Owner
-// rows, so two Owners demoting each other at once can't leave the company without one: another
-// active Owner (the one acting) always remains. A change of role, or switching off, ends that
-// person's sessions in this company (SES-2).
-import { and, eq, inArray } from 'drizzle-orm';
+// role, switching an account off and on, and resetting a lost 2FA (T23). Only an active Owner may
+// change anyone (ADM-3), never their own membership. The person acting is checked again under a
+// lock on the company's Owner rows, so two Owners demoting each other at once can't leave the
+// company without one: another active Owner (the one acting) always remains. A change of role, or
+// switching off, ends that person's sessions in this company (SES-2).
+import { and, eq, inArray, like, ne } from 'drizzle-orm';
 import type { MemberInfo, MemberStatus } from '../../../shared/identity/members.ts';
 import type { Database } from '../../db/client.ts';
-import { memberships, sessions, users, type Role } from '../../db/schema/index.ts';
-import type { CompanyScope } from './scope.ts';
+import {
+  memberships,
+  sessions,
+  twoFactors,
+  users,
+  verifications,
+  type Role,
+} from '../../db/schema/index.ts';
+import { forCompany, type CompanyScope } from './scope.ts';
 
 type MembershipRow = typeof memberships.$inferSelect;
 
@@ -117,4 +124,87 @@ export async function changeMember(
   const [member] = await withPeople(db, [result.row]);
   if (member === undefined) throw new Error('a membership without its person');
   return { ok: true, member, before: result.before, changed: result.changed };
+}
+
+export type TwoFactorResetResult =
+  | { ok: true; member: MemberInfo; sessionsEnded: number }
+  | {
+      ok: false;
+      reason: 'not-found' | 'own' | 'not-owner' | 'other-workspaces' | 'two-factor-off';
+    };
+
+/**
+ * Resets the lost 2FA of one member (SPEC-identity "T23: design"), as an active Owner of the company
+ * with 2FA on (`actorUserId`): the key and backup codes go, 2FA is off, and every session of the
+ * person ends, with any sign-in waiting for its code. They set it up again at their next sign-in.
+ *
+ * 2FA belongs to the account, so only an account in this company alone is reset: an Owner can't
+ * weaken the sign-in of someone who also opens another company (the owner's decision). Those go to
+ * the operator. The membership reads go through the company scope; the account is changed directly.
+ */
+export async function resetMemberTwoFactor(
+  db: Database,
+  companyId: string,
+  input: { actorUserId: string; membershipId: string },
+  now: Date,
+): Promise<TwoFactorResetResult> {
+  const result = await db.transaction(async (tx) => {
+    const scope = forCompany(tx, companyId);
+    // The same locks, in the same order, as changeMember: the active Owners, then the member.
+    const owners = await scope
+      .select({ userId: memberships.userId })
+      .from(memberships)
+      .where(and(eq(memberships.role, 'owner'), eq(memberships.status, 'active')))
+      .for('update');
+    if (!owners.some((owner) => owner.userId === input.actorUserId)) {
+      return { ok: false, reason: 'not-owner' } as const;
+    }
+    const [target] = await scope
+      .select()
+      .from(memberships)
+      .where(eq(memberships.id, input.membershipId))
+      .limit(1)
+      .for('update');
+    if (target === undefined) return { ok: false, reason: 'not-found' } as const;
+    if (target.userId === input.actorUserId) return { ok: false, reason: 'own' } as const;
+
+    // Two Owners resetting each other at once already take turns at the Owners' lock above, and
+    // the second then finds their own 2FA gone, so only the first reset happens. Both people's rows
+    // are locked too (in one order), so the person's row is changed after a locking read of it, as
+    // MariaDB's snapshot check needs (a plain read first could fail the update below).
+    const people = await tx
+      .select({ id: users.id, twoFactorEnabled: users.twoFactorEnabled })
+      .from(users)
+      .where(inArray(users.id, [input.actorUserId, target.userId]))
+      .orderBy(users.id)
+      .for('update');
+    const actor = people.find((person) => person.id === input.actorUserId);
+    const person = people.find((candidate) => candidate.id === target.userId);
+    if (actor?.twoFactorEnabled !== true) return { ok: false, reason: 'not-owner' } as const;
+    if (person === undefined) return { ok: false, reason: 'not-found' } as const;
+
+    const elsewhere = await tx
+      .select({ id: memberships.id })
+      .from(memberships)
+      .where(and(eq(memberships.userId, target.userId), ne(memberships.companyId, companyId)))
+      .limit(1);
+    if (elsewhere.length > 0) return { ok: false, reason: 'other-workspaces' } as const;
+    if (!person.twoFactorEnabled) return { ok: false, reason: 'two-factor-off' } as const;
+
+    await tx.delete(twoFactors).where(eq(twoFactors.userId, target.userId));
+    await tx
+      .update(users)
+      .set({ twoFactorEnabled: false, updatedAt: now })
+      .where(eq(users.id, target.userId));
+    const [ended] = await tx.delete(sessions).where(eq(sessions.userId, target.userId));
+    // A sign-in waiting for its code: Better Auth's step row, `2fa-<id>`, holds the person's ID.
+    await tx
+      .delete(verifications)
+      .where(and(like(verifications.identifier, '2fa-%'), eq(verifications.value, target.userId)));
+    return { ok: true, row: target, sessionsEnded: ended.affectedRows } as const;
+  });
+  if (!result.ok) return result;
+  const [member] = await withPeople(db, [result.row]);
+  if (member === undefined) throw new Error('a membership without its person');
+  return { ok: true, member, sessionsEnded: result.sessionsEnded };
 }

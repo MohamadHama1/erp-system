@@ -1,7 +1,7 @@
-// The Owner's members routes (SPEC-identity §9, "T21: design and threat model"). Every one needs
-// `members:manage`, which only the Owner holds, and a session with 2FA on (ADM-2). Inviting an
-// Owner, changing a role and switching an account off or on need a code confirmed in the last
-// 5 minutes too. Everything goes through the company scope (TEN-1): another company's members and
+// The Owner's members routes (SPEC-identity §9, "T21: design and threat model", and "T23: design"
+// for resetting a lost 2FA). Every one needs `members:manage`, which only the Owner holds, and a
+// session with 2FA on (ADM-2). Inviting an Owner, changing a role, switching an account off or on,
+// and resetting someone's 2FA need a code confirmed in the last 5 minutes too. Everything goes through the company scope (TEN-1): another company's members and
 // invitations answer 404. The global CSRF and Origin checks apply to the write routes (SES-3).
 import { eq } from 'drizzle-orm';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
@@ -10,6 +10,7 @@ import {
   memberParams,
   roleChangeBody,
   statusChangeBody,
+  twoFactorResetBody,
   type MembersInfo,
 } from '../../../shared/identity/members.ts';
 import { workspaceParams } from '../../../shared/identity/session.ts';
@@ -22,7 +23,7 @@ import { logSecurityEvent, maskEmail } from '../../security/events.ts';
 import { deriveKey } from '../../security/keys.ts';
 import { overLimitFor } from '../../security/rate-limit.ts';
 import type { Deliver } from './delivery.ts';
-import { invitationEmail, type EmailLanguage } from './emails.ts';
+import { invitationEmail, twoFactorResetEmail, type EmailLanguage } from './emails.ts';
 import {
   createInvitation,
   findOpenInvitation,
@@ -30,7 +31,13 @@ import {
   resendInvitation,
   revokeInvitation,
 } from './invitations.ts';
-import { changeMember, listMembers, type ChangeResult, type MemberChange } from './members.ts';
+import {
+  changeMember,
+  listMembers,
+  resetMemberTwoFactor,
+  type ChangeResult,
+  type MemberChange,
+} from './members.ts';
 import { requireRecentReauth } from './reauth.ts';
 import { signedIn, type RequestIdentity } from './tenant.ts';
 
@@ -268,5 +275,56 @@ export function registerMemberRoutes(app: FastifyInstance, options: MemberRouteO
       change(request, reply, signedIn(request), request.params.id, {
         status: request.body.status,
       }),
+  );
+
+  routes.post(
+    '/api/c/:workspace/members/:id/two-factor-reset',
+    { config: { access }, schema: { params: memberParams, body: twoFactorResetBody } },
+    async (request, reply) => {
+      const me = signedIn(request);
+      const at = now();
+      if ((await me.company.count(memberships, eq(memberships.id, request.params.id))) === 0) {
+        return sendError(request, reply, 404);
+      }
+      if (!(await requireRecentReauth(request, reply, me, at))) return reply;
+      const result = await resetMemberTwoFactor(
+        db,
+        me.companyId,
+        { actorUserId: me.userId, membershipId: request.params.id },
+        at,
+      );
+      if (!result.ok) {
+        switch (result.reason) {
+          case 'not-found':
+            return sendError(request, reply, 404);
+          case 'other-workspaces':
+            return sendError(request, reply, 409, { code: 'OTHER_WORKSPACES' });
+          case 'two-factor-off':
+            return sendError(request, reply, 409, { code: 'TWO_FACTOR_OFF' });
+          case 'own':
+            logSecurityEvent(request, 'access_denied', 'blocked', { reason: 'own-membership' });
+            return sendError(request, reply, 403, { code: 'CANNOT_CHANGE_OWN' });
+          case 'not-owner':
+            logSecurityEvent(request, 'access_denied', 'blocked', { reason: 'no-longer-owner' });
+            return sendError(request, reply, 403);
+        }
+      }
+      const { member, sessionsEnded } = result;
+      delivererFor(request)({
+        to: member.email,
+        ...twoFactorResetEmail(request.body.language, {
+          name: member.name,
+          ownerName: me.name,
+          companyName: me.companyName,
+          resetLink: `${config.appOrigin}/login/reset`,
+        }),
+      });
+      logSecurityEvent(request, 'two_factor_reset', 'succeeded', {
+        memberId: member.userId,
+        sessionsEnded,
+      });
+      void reply.header('cache-control', 'no-store');
+      return member;
+    },
   );
 }

@@ -31,6 +31,9 @@ export const roleChangeBody = z.object({ role }).strict();
 
 export const statusChangeBody = z.object({ status: z.enum(['active', 'disabled']) }).strict();
 
+/** Resetting a member's lost 2FA (T23): the language of the email that tells them. */
+export const twoFactorResetBody = z.object({ language }).strict();
+
 export const invitationLookupBody = z.object({ token }).strict();
 
 /** A new person accepting: their name and a password (AUTH-3 is checked on the server). */

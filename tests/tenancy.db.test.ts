@@ -295,6 +295,10 @@ describe('routes', () => {
     ownerOfA(): Promise<string>;
     invitationsOf(companyId: string): Promise<(typeof schema.invitations.$inferSelect)[]>;
     membershipsOf(companyId: string): Promise<(typeof schema.memberships.$inferSelect)[]>;
+    /** B's people who aren't also in A. */
+    onlyInB: readonly { id: string; email: string }[];
+    /** A person's 2FA row, if they have one. */
+    twoFactorOf(userId: string): Promise<(typeof schema.twoFactors.$inferSelect)[]>;
   }
 
   /**
@@ -509,6 +513,29 @@ describe('routes', () => {
       expect((await t.membershipsOf(t.b.id))[0]).toEqual(member);
       expect(await t.sessionsOf(t.b.id)).toBeDefined();
     },
+    'POST /api/c/:workspace/members/:id/two-factor-reset': async (t: Sweep) => {
+      const cookie = await t.ownerOfA();
+      // Someone in B alone, with 2FA on: A's Owner must not be able to reset it.
+      const person = t.onlyInB[0];
+      const [member] = (await t.membershipsOf(t.b.id)).filter((row) => row.userId === person?.id);
+      await t.withTwoFactor(person?.email ?? '');
+      const twoFactorOf = () => t.twoFactorOf(member?.userId ?? '');
+      const before = await twoFactorOf();
+      expect(before).toHaveLength(1);
+      for (const workspace of [t.a.slug, t.b.slug]) {
+        const res = await t.request(
+          'POST',
+          `/api/c/${workspace}/members/${member?.id ?? ''}/two-factor-reset`,
+          { cookie, payload: { language: 'en' } },
+        );
+        expect([workspace, res.statusCode]).toEqual([
+          workspace,
+          workspace === t.a.slug ? 404 : 401,
+        ]);
+        await t.expectNoDataOfB(res);
+      }
+      expect(await twoFactorOf()).toEqual(before);
+    },
   } satisfies Record<string, (t: Sweep) => Promise<void>>);
 
   /** The only routes a session may use before 2FA is on (SPEC-identity §8). */
@@ -645,6 +672,9 @@ describe('routes', () => {
           .from(schema.invitations)
           .where(eq(schema.invitations.companyId, companyId))
           .orderBy(schema.invitations.id),
+      onlyInB,
+      twoFactorOf: (userId) =>
+        handle.db.select().from(schema.twoFactors).where(eq(schema.twoFactors.userId, userId)),
       membershipsOf: (companyId) =>
         handle.db
           .select()

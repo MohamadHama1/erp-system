@@ -9,7 +9,7 @@ import type { Database } from '../../db/client.ts';
 import { companies, memberships, sessions, type Role } from '../../db/schema/index.ts';
 import type { Authenticate } from '../../http/access.ts';
 import { sendError } from '../../http/errors.ts';
-import { logSecurityEvent } from '../../security/events.ts';
+import { logSecurityEvent, setSecurityActor } from '../../security/events.ts';
 import { authHeaders, sessionCookieName, type Auth } from './auth.ts';
 import { forCompany, type CompanyScope } from './scope.ts';
 
@@ -190,6 +190,7 @@ export function createSessionGuard({ auth, config, db, now }: SessionGuardOption
       reauthenticatedAt: session.reauthenticatedAt ?? null,
     };
     request.company = scope;
+    setSecurityActor(request, { userId: user.id, companyId: session.companyId });
     return true;
   };
 }

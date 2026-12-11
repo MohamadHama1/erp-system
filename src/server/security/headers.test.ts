@@ -61,3 +61,28 @@ describe('security headers (HDR-1, HDR-2)', () => {
     expect(res.headers['access-control-allow-origin']).toBeUndefined(); // HDR-3: no CORS
   });
 });
+
+describe('search engines (ADM-2)', () => {
+  it.each([
+    ['the API', '/api/health', 'application/json'],
+    ['an API 404', '/api/nope', 'application/json'],
+    ['a server error', '/api/test/crash', 'application/json'],
+    ['the members page', '/c/nordvik-lund/settings/members', 'text/html'],
+    ['a workspace’s dashboard', '/c/nordvik-lund', 'text/html'],
+    ['a workspace page', '/c/nordvik-lund/invoices/F-2026-0047', 'text/html'],
+  ])('are told not to index %s', async (_label, url, accept) => {
+    const res = await app.inject({ method: 'GET', url, headers: { accept } });
+    expect(res.headers['x-robots-tag']).toBe('noindex');
+  });
+
+  it.each([
+    ['the start page', '/'],
+    ['the sign-in page', '/login'],
+    ['the sign-up page', '/signup'],
+    ['a static asset', '/assets/app-abc123.js'],
+    ['a path that only starts like a workspace', '/cases'],
+  ])('may index %s', async (_label, url) => {
+    const res = await app.inject({ method: 'GET', url });
+    expect(res.headers['x-robots-tag']).toBeUndefined();
+  });
+});

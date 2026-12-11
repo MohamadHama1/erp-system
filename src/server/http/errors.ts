@@ -37,6 +37,8 @@ const messageByCode: Readonly<Record<string, string>> = {
   REAUTH_REQUIRED: 'Confirm it’s you first',
   ALREADY_MEMBER: 'That person is already a member',
   CANNOT_CHANGE_OWN: 'You can’t change your own membership',
+  OTHER_WORKSPACES: 'This account also opens another workspace',
+  TWO_FACTOR_OFF: 'Two-step sign-in is already off',
   ACCOUNT_EXISTS: 'That email already has an account',
   PAYLOAD_TOO_LARGE: 'Request too large',
   VALIDATION_FAILED: 'Some fields are invalid',

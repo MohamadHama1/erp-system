@@ -401,3 +401,59 @@ export function passwordChangedEmail(
 ): Email {
   return passwordChanged[language](details);
 }
+
+export interface TwoFactorResetDetails {
+  readonly name: string;
+  /** The Owner who reset it. */
+  readonly ownerName: string;
+  readonly companyName: string;
+  /** Where to reset the password, if the person didn't ask for this. */
+  readonly resetLink: string;
+}
+
+const twoFactorReset: Record<EmailLanguage, (d: TwoFactorResetDetails) => Email> = {
+  en: (d) => ({
+    subject: 'Your two-step sign-in for ERP System was reset',
+    text: `Hi ${d.name},
+
+${d.ownerName} at ${d.companyName} reset the two-step sign-in for your ERP System account, and you were signed out everywhere. The next time you sign in, you'll set it up again with your authenticator app and get new backup codes.
+
+If you didn't ask for this, reset your password at once and tell ${d.ownerName}:
+${d.resetLink}`,
+  }),
+  sv: (d) => ({
+    subject: 'Din inloggning i två steg till ERP System har återställts',
+    text: `Hej ${d.name},
+
+${d.ownerName} på ${d.companyName} har återställt inloggningen i två steg för ditt konto i ERP System, och du har loggats ut överallt. Nästa gång du loggar in ställer du in den igen med din autentiseringsapp och får nya reservkoder.
+
+Om du inte bad om det här: återställ ditt lösenord direkt och berätta det för ${d.ownerName}:
+${d.resetLink}`,
+  }),
+  de: (d) => ({
+    subject: 'Ihre Anmeldung in zwei Schritten für ERP System wurde zurückgesetzt',
+    text: `Hallo ${d.name},
+
+${d.ownerName} bei ${d.companyName} hat die Anmeldung in zwei Schritten für Ihr Konto in ERP System zurückgesetzt, und Sie wurden überall abgemeldet. Bei Ihrer nächsten Anmeldung richten Sie sie mit Ihrer Authenticator-App neu ein und erhalten neue Backup-Codes.
+
+Falls Sie das nicht veranlasst haben, setzen Sie Ihr Passwort sofort zurück und informieren Sie ${d.ownerName}:
+${d.resetLink}`,
+  }),
+  ar: (d) => ({
+    subject: 'تمت إعادة تعيين تسجيل الدخول بخطوتين على ERP System',
+    text: `مرحبًا ${d.name}،
+
+أعاد ${d.ownerName} في ${d.companyName} تعيين تسجيل الدخول بخطوتين لحسابك على ERP System، وتم تسجيل خروجك من كل مكان. في المرة القادمة التي تسجّل فيها الدخول، ستُعدّه من جديد بتطبيق المصادقة وتحصل على رموز احتياطية جديدة.
+
+إذا لم تطلب ذلك، فأعد تعيين كلمة مرورك فورًا وأبلغ ${d.ownerName}:
+${d.resetLink}`,
+  }),
+};
+
+/** The notice that an Owner reset the person's 2FA (T23), in the language the Owner was using. */
+export function twoFactorResetEmail(
+  language: EmailLanguage,
+  details: TwoFactorResetDetails,
+): Email {
+  return twoFactorReset[language](details);
+}
