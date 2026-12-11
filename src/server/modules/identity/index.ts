@@ -1,23 +1,27 @@
 // The identity module (spec/SPEC-identity.md). T18 added company sign-up, T19 sign-in, sessions
 // and the session guard, T20 two-factor authentication, T21 invitations and members, with the
-// first permission, and T22 password reset; the full permission matrix and the security log follow
-// in T23–T24.
+// first permission, T22 password reset, T23 the full permission matrix, and T24 the Owner's
+// security log page and the security alerts.
 import type { FastifyInstance } from 'fastify';
 import type { AppConfig } from '../../config/env.ts';
 import type { Database } from '../../db/client.ts';
 import { can } from '../../../shared/identity/permissions.ts';
 import type { Authenticate, Authorize } from '../../http/access.ts';
 import type { Mailer } from '../../mail/mailer.ts';
+import { loadCountryLookup, type CountryLookup } from '../../security/geo.ts';
 import { deriveKey } from '../../security/keys.ts';
 import { authSecret, createAuth } from './auth.ts';
 import { createBackupCodeCipher } from './backup-codes.ts';
 import { createAfterAnswer, createDelivery } from './delivery.ts';
+import { createAlerts } from './alerts.ts';
 import { registerInvitationRoutes } from './invitation-routes.ts';
 import { registerMemberRoutes } from './members-routes.ts';
 import { registerPasswordResetRoutes } from './password-reset-routes.ts';
+import { registerSecurityLogRoutes } from './security-log-routes.ts';
 import { loadBreachedPasswords } from './passwords.ts';
 import { registerSessionRoutes } from './session-routes.ts';
 import { registerSignupRoutes } from './signup-routes.ts';
+import { createSignInPlaces, deleteStaleSignInPlaces } from './sign-in-places.ts';
 import { createSessionGuard } from './tenant.ts';
 import { createLoginThrottle } from './throttle.ts';
 import { registerTwoFactorRoutes } from './two-factor-routes.ts';
@@ -29,6 +33,10 @@ export interface IdentityOptions {
   mailer: Mailer;
   /** The clock. Tests move it forward; everywhere else it's the real time. */
   now?: () => Date;
+  /** The country of an IP address. DB-IP's committed data unless a test gives its own. */
+  countryOf?: CountryLookup;
+  /** How often to delete Owners' devices and countries unused for 400 days. None if not set. */
+  cleanupEveryMs?: number;
 }
 
 export interface Identity {
@@ -43,6 +51,7 @@ export interface Identity {
 export function createIdentity(config: AppConfig, options: IdentityOptions): Identity {
   // Read now, so a missing or unreadable list stops the app at startup, not at the first sign-up.
   loadBreachedPasswords();
+  const countryOf = options.countryOf ?? loadCountryLookup();
   const { db, mailer } = options;
   const now = options.now ?? (() => new Date());
   const auth = createAuth({ config, db, now });
@@ -62,24 +71,46 @@ export function createIdentity(config: AppConfig, options: IdentityOptions): Ide
         deriveKey(config.cookieSecret, 'login-throttle'),
         now,
       );
-      registerSignupRoutes(app, { auth, config, db, mailer, now, pending });
+      const alerts = createAlerts({ config, db, delivererFor });
+      const signInPlace = createSignInPlaces({ config, db, alerts, countryOf, now });
+      registerSignupRoutes(app, { auth, config, db, mailer, now, pending, signInPlace });
       registerWorkspaceRoutes(app, { config, db, now, delivererFor });
-      registerSessionRoutes(app, { auth, config, db, throttle, delivererFor });
+      registerSessionRoutes(app, { auth, config, db, throttle, delivererFor, signInPlace });
       registerTwoFactorRoutes(app, {
         auth,
         config,
         db,
         now,
+        signInPlace,
+        alerts,
         setup: createTwoFactorSetup(
           db,
           authSecret(config),
           createBackupCodeCipher(deriveKey(config.cookieSecret, 'backup-codes')),
         ),
       });
-      registerMemberRoutes(app, { config, db, now, delivererFor });
-      registerInvitationRoutes(app, { auth, config, db, now });
+      registerMemberRoutes(app, { config, db, now, delivererFor, alerts });
+      registerInvitationRoutes(app, { auth, config, db, now, signInPlace });
       registerPasswordResetRoutes(app, { config, db, now, throttle, delivererFor, afterAnswerFor });
+      registerSecurityLogRoutes(app, { db });
+      let cleanup: NodeJS.Timeout | undefined;
+      const cleanUp = async () => {
+        try {
+          await deleteStaleSignInPlaces(db, now());
+        } catch (error) {
+          app.log.error({ err: error }, 'stale devices and countries not deleted');
+        }
+      };
+      const { cleanupEveryMs } = options;
+      if (cleanupEveryMs !== undefined) {
+        app.addHook('onReady', async () => {
+          await cleanUp();
+          cleanup = setInterval(() => void cleanUp(), cleanupEveryMs);
+          cleanup.unref();
+        });
+      }
       app.addHook('onClose', async () => {
+        clearInterval(cleanup);
         await Promise.allSettled(pending); // emails already handed over still go out
         mailer.close();
       });

@@ -34,13 +34,16 @@ export default defineConfig(
 
   // TEN-1 (SPEC-identity §4): company-owned data only goes through forCompany(), the company scope.
   // Only the database layer, identity (which owns the cross-company tables and the scope), the rate
-  // limiter's system table and the app's start-up files may reach the raw database client.
+  // limiter's system table, the security log's writer (it stores every company's events, and only
+  // ever inserts and deletes expired ones; Owners read through the scope) and the app's start-up
+  // files may reach the raw database client.
   {
     files: ['src/**/*.{ts,tsx,js}'],
     ignores: [
       'src/server/db/**',
       'src/server/modules/identity/**',
       'src/server/security/rate-limit.ts',
+      'src/server/security/security-log.ts',
       'src/server/app.ts',
       'src/server/index.ts',
       '**/*.test.ts',

@@ -97,6 +97,8 @@ beforeAll(async () => {
   app = await buildApp(config, {
     logger: { ...loggerOptions('info'), stream },
     identity: { db: handle.db, mailer: memoryMailer(), now: () => new Date(clock) },
+    // As in production: every security event is stored too (T24).
+    securityLog: { db: handle.db, now: () => new Date(clock) },
   });
   await app.ready();
 });

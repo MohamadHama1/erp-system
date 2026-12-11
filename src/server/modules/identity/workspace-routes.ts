@@ -80,7 +80,7 @@ export function registerWorkspaceRoutes(
       );
       if (waitMs !== undefined) {
         logSecurityEvent(request, 'rate_limit_exceeded', 'blocked', {
-          scope: 'workspace-reminder-email',
+          limit: 'workspace-reminder-email',
         });
         void reply.header('retry-after', Math.ceil(waitMs / 1000));
         return sendError(request, reply, 429);

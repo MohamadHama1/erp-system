@@ -31,6 +31,7 @@ import { browserSession } from './browser-session.ts';
 import type { Deliver } from './delivery.ts';
 import { loginSlowdownEmail } from './emails.ts';
 import { signedIn } from './tenant.ts';
+import type { RecordSignInPlace } from './sign-in-places.ts';
 import { throttleAfterFailures, type LoginThrottle } from './throttle.ts';
 
 const minute = 60_000;
@@ -41,6 +42,8 @@ export interface SessionRouteOptions {
   db: Database;
   throttle: LoginThrottle;
   delivererFor: (request: FastifyRequest) => Deliver;
+  /** Notes an Owner's device and country, and alerts them to a new one (LOG-3, T24). */
+  signInPlace: RecordSignInPlace;
 }
 
 /** The company behind a workspace address, or undefined. */
@@ -59,7 +62,7 @@ export async function findWorkspace(db: Database, slug: string) {
 }
 
 export function registerSessionRoutes(app: FastifyInstance, options: SessionRouteOptions): void {
-  const { auth, config, db, throttle, delivererFor } = options;
+  const { auth, config, db, throttle, delivererFor, signInPlace } = options;
   const routes = app.withTypeProvider<ZodTypeProvider>();
   const bucketKey = deriveKey(config.cookieSecret, 'rate-limit-bucket');
   const cookieName = sessionCookieName(config);
@@ -135,6 +138,8 @@ export function registerSessionRoutes(app: FastifyInstance, options: SessionRout
         return sendError(request, reply, 401, { code: 'INVALID_CREDENTIALS' });
       }
       await throttle.reset(email);
+      // The right password: the language this page is in is the one their alerts go out in (T24).
+      await db.update(users).set({ emailLanguage: language }).where(eq(users.email, email));
 
       const { response, headers } = outcome.result;
       if ('twoFactorRedirect' in response) {
@@ -158,6 +163,7 @@ export function registerSessionRoutes(app: FastifyInstance, options: SessionRout
         companyId: company.id,
         method: 'password',
       });
+      await signInPlace(request, reply, { userId: user.id, company });
       return sendSession(
         reply,
         db,

@@ -1,54 +1,96 @@
 // Security events (LOG-1): one structured line per event, with the event name, outcome, client IP,
 // user agent and request ID. The message also says what happened, because Hostinger's log API only
-// shows the message (T05). From T24 the same events also go to the database security log.
+// shows the message (T05). From T24 each event is also stored in the security log table, through
+// the writer security-log.ts attaches to every request.
+// LOG-2: an event's details keep only the allowlisted keys below, with emails masked again and
+// text cut short, in the app log line and the table alike.
 import type { FastifyRequest } from 'fastify';
+import type { SecurityEvent, SecurityOutcome } from '../../shared/security-events.ts';
 import { pathOnly } from '../logger.ts';
 
-export type SecurityEvent =
-  | 'rate_limit_exceeded'
-  | 'rate_limit_store_unavailable'
-  | 'csrf_rejected'
-  | 'origin_rejected'
-  // Company sign-up (SPEC-identity §6, T18)
-  | 'signup_requested'
-  | 'signup_blocked'
-  | 'signup_completed'
-  | 'signup_link_invalid'
-  // Sign-in and sessions (SPEC-identity §7, T19)
-  | 'login_succeeded'
-  | 'login_failed'
-  | 'login_throttled'
-  | 'logout'
-  | 'session_refused'
-  | 'workspace_reminder_requested'
-  // Two-factor authentication and re-authentication (SPEC-identity §8, T20)
-  | 'two_factor_challenged'
-  | 'two_factor_failed'
-  | 'two_factor_locked'
-  | 'two_factor_enabled'
-  | 'reauthenticated'
-  | 'reauth_failed'
-  | 'reauth_required'
-  | 'backup_codes_regenerated'
-  // Permissions (SPEC-identity §10, from T21)
-  | 'access_denied'
-  // Invitations and members (SPEC-identity §9, T21)
-  | 'invitation_sent'
-  | 'invitation_resent'
-  | 'invitation_revoked'
-  | 'invitation_accepted'
-  | 'invitation_link_invalid'
-  | 'role_changed'
-  | 'member_disabled'
-  | 'member_enabled'
-  // Resetting a member's lost 2FA (SPEC-identity "T23: design")
-  | 'two_factor_reset'
-  // Password reset (SPEC-identity §9, T22)
-  | 'password_reset_requested'
-  | 'password_reset_completed'
-  | 'password_reset_link_invalid';
+export {
+  securityEventNames,
+  type SecurityEvent,
+  type SecurityOutcome,
+} from '../../shared/security-events.ts';
 
-export type SecurityOutcome = 'succeeded' | 'blocked' | 'failed';
+/** Keys an event's details may have (LOG-2). Anything else is dropped before it's logged or stored. */
+export const detailKeys = [
+  'account',
+  'alert',
+  'email',
+  'failures',
+  'from',
+  'invitationId',
+  'limit',
+  'method',
+  'permission',
+  'reason',
+  'result',
+  'role',
+  'sessionsEnded',
+  'step',
+  'to',
+  'workspaces',
+] as const;
+
+type DetailKey = (typeof detailKeys)[number];
+
+/**
+ * What an event may say. `userId` (who acted), `companyId` and `memberId` (whom it was about) go to
+ * their own columns, and win over the person the session check set.
+ */
+export type SecurityDetails = Partial<Record<DetailKey, string | number>> & {
+  userId?: string;
+  /** null: no company's event, even when someone signed in made the request (the operator's alerts). */
+  companyId?: string | null;
+  memberId?: string;
+};
+
+/** Longest text kept in a detail (LOG-2). */
+export const detailTextLimit = 100;
+
+/** The allowlisted details only: emails masked again, text cut short, odd values dropped. */
+export function cleanDetails(details: SecurityDetails): Record<string, string | number> {
+  const clean: Record<string, string | number> = {};
+  const given = details as Record<string, unknown>;
+  for (const key of detailKeys) {
+    const value = given[key];
+    if (typeof value === 'number' && Number.isFinite(value)) clean[key] = value;
+    if (typeof value !== 'string') continue;
+    // maskEmail leaves an already masked address as it is.
+    clean[key] = (key === 'email' ? maskEmail(value) : value).slice(0, detailTextLimit);
+  }
+  return clean;
+}
+
+/** One stored row of the security log, as security-log.ts writes it. */
+export interface SecurityEventRecord {
+  event: SecurityEvent;
+  outcome: SecurityOutcome;
+  companyId: string | null;
+  userId: string | null;
+  targetUserId: string | null;
+  ip: string;
+  userAgent: string;
+  requestId: string;
+  method: string;
+  path: string;
+  details: Record<string, string | number>;
+}
+
+export type SecurityEventWriter = (record: SecurityEventRecord) => void;
+
+// Set for each request by security-log.ts and ops-alerts.ts, so this module needs no database.
+const writers = new WeakMap<FastifyRequest, SecurityEventWriter[]>();
+
+/**
+ * Called for every request by the security log, which stores its events through `write`, and by
+ * the operator's alerts, which count them.
+ */
+export function attachSecurityLog(request: FastifyRequest, write: SecurityEventWriter): void {
+  writers.set(request, [...(writers.get(request) ?? []), write]);
+}
 
 /**
  * An email address as logs may show it (LOG-2): the first character, then `***`, then the domain.
@@ -81,9 +123,16 @@ export function logSecurityEvent(
   request: FastifyRequest,
   event: SecurityEvent,
   outcome: SecurityOutcome,
-  details: Record<string, string | number> = {},
+  details: SecurityDetails = {},
 ): void {
   const path = pathOnly(request.url);
+  const actor = actors.get(request);
+  const userId = details.userId ?? actor?.userId;
+  const companyId =
+    details.companyId === null ? undefined : (details.companyId ?? actor?.companyId);
+  const targetUserId = details.memberId;
+  const clean = cleanDetails(details);
+  const userAgent = (request.headers['user-agent'] ?? '').slice(0, 200);
   request.log.warn(
     {
       securityEvent: event,
@@ -91,10 +140,26 @@ export function logSecurityEvent(
       method: request.method,
       path,
       ip: request.ip,
-      userAgent: (request.headers['user-agent'] ?? '').slice(0, 200),
-      ...actors.get(request),
-      ...details,
+      userAgent,
+      ...(userId === undefined ? {} : { userId }),
+      ...(companyId === undefined ? {} : { companyId }),
+      ...(targetUserId === undefined ? {} : { memberId: targetUserId }),
+      ...clean,
     },
     `security: ${event} (${outcome}) ${request.method} ${path}`,
   );
+  const record: SecurityEventRecord = {
+    event,
+    outcome,
+    companyId: companyId ?? null,
+    userId: userId ?? null,
+    targetUserId: targetUserId ?? null,
+    ip: request.ip,
+    userAgent,
+    requestId: String(request.id),
+    method: request.method.slice(0, 10),
+    path: path.slice(0, 200),
+    details: clean,
+  };
+  for (const write of writers.get(request) ?? []) write(record);
 }

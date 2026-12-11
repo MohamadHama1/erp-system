@@ -49,6 +49,7 @@ const companyTables = allTables.filter(isCompanyTable);
 const attemptedChanges: Record<string, Record<string, unknown>> = {
   invitations: { role: 'owner' },
   memberships: { status: 'disabled' },
+  security_events: { outcome: 'changed by the sweep' },
   sessions: { userAgent: 'changed by the sweep' },
 };
 
@@ -67,6 +68,22 @@ const sweepRows: Record<string, (companyId: string, userId: string, at: Date) =>
     language: 'en',
     expiresAt: new Date(at.getTime() + 7 * 24 * 60 * 60_000),
     createdAt: at,
+  }),
+  // The seed logs no events, so the sweep stores one per company (T24).
+  security_events: (companyId, userId, at) => ({
+    id: randomUUID(),
+    createdAt: at,
+    event: 'role_changed',
+    outcome: 'succeeded',
+    companyId,
+    userId,
+    targetUserId: userId,
+    ip: '192.0.2.10',
+    userAgent: 'the sweep',
+    requestId: randomUUID(),
+    method: 'PATCH',
+    path: '/api/c/sweep/members',
+    details: { from: 'employee', to: 'manager' },
   }),
   sessions: (companyId, userId, at) => ({
     id: randomUUID(),
@@ -443,6 +460,27 @@ describe('routes', () => {
       expect(res.statusCode).toBe(401);
       expect(res.body).toBe('');
     },
+    // The security log (T24): only A's own events, even when A's Owner asks for B's person.
+    'GET /api/c/:workspace/security-log': async (t: Sweep) => {
+      const cookie = await t.ownerOfA();
+      const res = await t.request('GET', `/api/c/${t.b.slug}/security-log`, { cookie });
+      expect(res.statusCode).toBe(401);
+      await t.expectNoDataOfB(res);
+      const own = await t.request('GET', `/api/c/${t.a.slug}/security-log`, { cookie });
+      expect(own.statusCode).toBe(200);
+      await t.expectNoDataOfB(own);
+      const personOfB = t.peopleOfB[0]?.id ?? '';
+      const aimed = await t.request('GET', `/api/c/${t.a.slug}/security-log?person=${personOfB}`, {
+        cookie,
+      });
+      expect([aimed.statusCode, aimed.json()]).toEqual([200, { events: [], next: null }]);
+    },
+    'HEAD /api/c/:workspace/security-log': async (t: Sweep) => {
+      const cookie = await t.ownerOfA();
+      const res = await t.request('HEAD', `/api/c/${t.b.slug}/security-log`, { cookie });
+      expect(res.statusCode).toBe(401);
+      expect(res.body).toBe('');
+    },
     'POST /api/c/:workspace/invitations': async (t: Sweep) => {
       const cookie = await t.ownerOfA();
       const before = await t.invitationsOf(t.b.id);
@@ -582,7 +620,11 @@ describe('routes', () => {
         updatedAt: at,
       });
     }
-    app = await buildApp(config, { identity: { db: handle.db, mailer: memoryMailer() } });
+    app = await buildApp(config, {
+      identity: { db: handle.db, mailer: memoryMailer() },
+      // As in production, so A's own events are on its security log page too (T24).
+      securityLog: { db: handle.db },
+    });
     await app.ready();
 
     const companyRows = await handle.db.select().from(schema.companies);
@@ -698,6 +740,15 @@ describe('routes', () => {
     await handle.db
       .insert(schema.invitations)
       .values(sweepRows.invitations!(b.id, inviter?.userId ?? '', at) as never);
+    // B gets security events to aim at (T24): one in B, and one before sign-in, with no company,
+    // that names B's person. A's Owner must see neither.
+    const personOfB = peopleOfB[0]?.id ?? '';
+    await handle.db
+      .insert(schema.securityEvents)
+      .values([
+        sweepRows.security_events!(b.id, personOfB, at) as never,
+        { ...sweepRows.security_events!(b.id, personOfB, at), companyId: null } as never,
+      ]);
   });
 
   afterAll(async () => {

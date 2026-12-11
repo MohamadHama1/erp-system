@@ -109,6 +109,7 @@ describe('general limit: 100 requests per minute per IP (RATE-1)', () => {
     expect(events[0]).toMatchObject({
       outcome: 'blocked',
       ip: '203.0.113.7',
+      limit: 'all', // which limit was hit (LOG-1, T24)
       message: 'security: rate_limit_exceeded (blocked) GET /api/health',
     });
   });

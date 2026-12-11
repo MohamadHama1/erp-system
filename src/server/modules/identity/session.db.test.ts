@@ -85,6 +85,8 @@ beforeAll(async () => {
   app = await buildApp(config, {
     logger: { ...loggerOptions('info'), stream },
     identity: { db: handle.db, mailer, now: () => new Date(clock) },
+    // As in production: every security event is stored too (T24).
+    securityLog: { db: handle.db, now: () => new Date(clock) },
   });
   await app.ready();
 });
@@ -582,6 +584,12 @@ describe('“Forgot your workspace?”', () => {
     expect([unknown.statusCode, unknown.body]).toEqual([known.statusCode, known.body]);
     expect(mailer.sent.map((m) => m.to)).toEqual(['elin@sandberg.example']);
     expect(logLines.join('')).not.toContain('nobody@sandberg.example');
+    // LOG-1: both are logged, with the email masked.
+    const requested = logLines.filter((l) =>
+      l.includes('"securityEvent":"workspace_reminder_requested"'),
+    );
+    expect(requested).toHaveLength(2);
+    expect(requested[1]).toContain('"email":"n***@sandberg.example"');
   });
 
   it('allows 3 an hour per email, from any IP, then 429 (RATE-1)', async () => {

@@ -20,6 +20,7 @@ import { browserSession } from './browser-session.ts';
 import { createDelivery } from './delivery.ts';
 import { startSignup, verifySignup, workspaceStatus } from './signup.ts';
 import { formTokenAge, issueFormToken } from './tokens.ts';
+import type { RecordSignInPlace } from './sign-in-places.ts';
 
 /** A person needs at least this long to fill the form in; bots are faster (§6). */
 export const minimumFillTimeMs = 3_000;
@@ -37,10 +38,12 @@ export interface SignupRouteOptions {
   now: () => Date;
   /** Emails still being sent, so the app can wait for them when it closes. */
   pending: Set<Promise<void>>;
+  /** Notes an Owner's device and country, and alerts them to a new one (LOG-3, T24). */
+  signInPlace: RecordSignInPlace;
 }
 
 export function registerSignupRoutes(app: FastifyInstance, options: SignupRouteOptions): void {
-  const { auth, config, db, mailer, now, pending } = options;
+  const { auth, config, db, mailer, now, pending, signInPlace } = options;
   const cookieName = sessionCookieName(config);
   const routes = app.withTypeProvider<ZodTypeProvider>();
   const formKey = deriveKey(config.cookieSecret, 'signup-form');
@@ -141,6 +144,10 @@ export function registerSignupRoutes(app: FastifyInstance, options: SignupRouteO
           userId: result.userId,
           companyId: result.companyId,
           method: 'signup-link',
+        });
+        await signInPlace(request, reply, {
+          userId: result.userId,
+          company: { id: result.companyId, slug: result.workspace, name: result.companyName },
         });
       } catch (error) {
         request.log.error({ err: error }, 'could not sign the new Owner in');

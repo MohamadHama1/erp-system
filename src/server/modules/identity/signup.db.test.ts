@@ -43,6 +43,8 @@ beforeAll(async () => {
   app = await buildApp(config, {
     logger: { ...loggerOptions('info'), stream },
     identity: { db: handle.db, mailer, now: () => new Date(clock) },
+    // As in production: every security event is stored too (T24).
+    securityLog: { db: handle.db, now: () => new Date(clock) },
   });
   await app.ready();
 });
@@ -350,6 +352,11 @@ describe('POST /api/signup/verify', () => {
       status: 'active',
     });
     expect(await count(signupRequests)).toBe(0);
+    // LOG-1: the new Owner and company are in the event, the email masked.
+    const completed = logLines.find((l) => l.includes('"securityEvent":"signup_completed"')) ?? '';
+    expect(completed).toContain(`"userId":"${user?.id ?? ''}"`);
+    expect(completed).toContain(`"companyId":"${company?.id ?? ''}"`);
+    expect(completed).not.toContain('anna.berg@');
   });
 
   it('works once: the same link again is refused (AUTH-7)', async () => {
@@ -379,8 +386,11 @@ describe('POST /api/signup/verify', () => {
     expect((await verify(newer)).statusCode).toBe(201);
   });
 
-  it('refuses an unknown token the same way', async () => {
+  it('refuses an unknown token the same way, and logs it (LOG-1)', async () => {
     expect((await verify('A'.repeat(43))).statusCode).toBe(410);
+    const invalid = logLines.filter((l) => l.includes('"securityEvent":"signup_link_invalid"'));
+    expect(invalid).toHaveLength(1);
+    expect(invalid[0]).not.toContain('A'.repeat(43)); // never the token (LOG-2)
   });
 
   it('gives the workspace to whoever verifies first', async () => {

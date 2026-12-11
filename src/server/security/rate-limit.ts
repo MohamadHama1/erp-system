@@ -150,7 +150,11 @@ export async function registerRateLimit(
     },
     errorResponseBuilder: (_request, context) =>
       Object.assign(new Error('rate limit exceeded'), { statusCode: context.statusCode }),
-    onExceeded: (request) => logSecurityEvent(request, 'rate_limit_exceeded', 'blocked'),
+    // The bucket starts with the limit's name, such as `all:` or `login:` (LOG-1: which limit).
+    onExceeded: (request, key) =>
+      logSecurityEvent(request, 'rate_limit_exceeded', 'blocked', {
+        limit: key.split(':', 1)[0] ?? 'unknown',
+      }),
   });
 
   // The plugin runs only one limiter per request. Routes with their own (stricter) limit get that

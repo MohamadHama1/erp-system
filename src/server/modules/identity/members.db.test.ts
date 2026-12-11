@@ -27,6 +27,7 @@ import {
   companies,
   invitations,
   memberships,
+  securityEvents,
   sessions,
   users,
   type Role,
@@ -106,6 +107,8 @@ beforeAll(async () => {
   app = await buildApp(config, {
     logger: { ...loggerOptions('info'), stream },
     identity: { db: handle.db, mailer, now: () => new Date(clock) },
+    // As in production: every security event is stored too (T24).
+    securityLog: { db: handle.db, now: () => new Date(clock) },
   });
   await app.ready();
 });
@@ -419,13 +422,14 @@ describe('inviting someone (T21)', () => {
     const session = await signedIn('owner', astrid);
     await reauthenticate(session);
     const { id } = (await invite(session, newcomer, 'owner')).json<PendingInvitation>();
+    const sentBefore = mailer.sent.length; // the invitation, and the Owners' alert (T24)
     clock += 5 * minute;
     const res = await post(`/api/c/nordvik-lund/invitations/${id}/resend`, { cookies: [session] });
     expect([res.statusCode, res.json()]).toMatchObject([
       403,
       { error: { code: 'REAUTH_REQUIRED' } },
     ]);
-    expect(mailer.sent).toHaveLength(1);
+    expect(mailer.sent).toHaveLength(sentBefore);
   });
 
   it('revokes an invitation, so its link stops working', async () => {
@@ -769,6 +773,22 @@ describe('changing a role (ADM-2, ADM-3, SES-2)', () => {
     expect(logged).toContain('"from":"employee"');
     expect(logged).toContain('"to":"manager"');
     expect(logged).toContain(`"memberId":"${ids.employee!}"`);
+    // Stored too, with who did it, to whom, and from where, for "I didn't change that role" (T24).
+    const stored = await handle.db
+      .select()
+      .from(securityEvents)
+      .where(eq(securityEvents.event, 'role_changed'));
+    expect(stored).toHaveLength(1);
+    expect(stored[0]).toMatchObject({
+      outcome: 'succeeded',
+      companyId: ids.a,
+      userId: ids.owner,
+      targetUserId: ids.employee,
+      method: 'POST',
+      details: { from: 'employee', to: 'manager' },
+    });
+    expect(stored[0]?.ip).toMatch(/\d/);
+    expect(stored[0]?.requestId).toMatch(/^[0-9a-f-]{36}$/);
   });
 
   it('refuses a change to your own role (ADM-3)', async () => {

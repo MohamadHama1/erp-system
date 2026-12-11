@@ -16,3 +16,20 @@ The breached-password list for AUTH-3. A new password is refused if it's on this
 | **SHA-256** | `1472aafa2561df5e3293aee252aee3ca660c12b399a283cf808bb01b39be388b` |
 
 The file is kept exactly as downloaded. A test checks its hash, so a changed or replaced copy fails the build instead of being used without anyone noticing.
+
+## dbip-country-lite.bin.gz
+
+The country of an IP address, for the Owner's new-country alert (LOG-3, T24). The server reads it into memory at startup and looks addresses up there: it never calls db-ip.com, and no address leaves the server (`src/server/security/geo.ts`).
+
+| | |
+|---|---|
+| **What** | DB-IP's free "IP to Country Lite" data, made compact by `pnpm geo:update` (`scripts/geo-update.ts`): IPv4 ranges whole, IPv6 ranges by their first 64 bits, neighbouring ranges of one country merged |
+| **From** | `dbip-country-lite-2026-12.csv.gz` from [db-ip.com/db/download/ip-to-country-lite](https://db-ip.com/db/download/ip-to-country-lite), 4,507,360 bytes, SHA-256 `903c1c7f052b5a42683c5b81190b4017a1f6356de6950fe7ef6218960684792d`, 711,243 ranges |
+| **Licence** | [Creative Commons Attribution 4.0](https://creativecommons.org/licenses/by/4.0/). The credit "IP Geolocation by DB-IP", linked to [db-ip.com](https://db-ip.com), goes wherever a country is shown: the new-country email, the legal pages (T29) and this file. |
+| **Downloaded** | 2026-12-11, with the owner's approval (T24) |
+| **Size** | 2,207,314 bytes: 366,769 IPv4 and 344,531 IPv6 ranges, 251 countries |
+| **SHA-256** | `4ad8731976ba49b6b6171cc84fa46148eb4be7334410d5d374d2d292ea633085` |
+
+IP Geolocation by DB-IP (https://db-ip.com).
+
+**Refreshing it, every three months:** download the latest month's CSV, run `pnpm geo:update <file>`, and update the rows above and the hash in `src/server/security/geo.test.ts` in one pull request. A test checks the hash, so a changed copy fails the build instead of being used without anyone noticing.

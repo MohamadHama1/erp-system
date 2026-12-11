@@ -27,10 +27,12 @@ import {
   twoFactorCookieName,
   type Auth,
 } from './auth.ts';
+import type { Alerts } from './alerts.ts';
 import { normalizeBackupCode } from './backup-codes.ts';
 import { browserSession } from './browser-session.ts';
 import { requireRecentReauth } from './reauth.ts';
 import { findWorkspace, sendSession } from './session-routes.ts';
+import type { RecordSignInPlace } from './sign-in-places.ts';
 import { signedIn } from './tenant.ts';
 import type { TwoFactorSetup } from './two-factor.ts';
 
@@ -45,6 +47,10 @@ export interface TwoFactorRouteOptions {
   db: Database;
   now: () => Date;
   setup: TwoFactorSetup;
+  /** Notes an Owner's device and country, and alerts them to a new one (LOG-3, T24). */
+  signInPlace: RecordSignInPlace;
+  /** The person hears when 10 wrong codes lock their two-step sign-in (LOG-3, T24). */
+  alerts: Alerts;
 }
 
 type Method = 'totp' | 'backup-code';
@@ -85,7 +91,7 @@ function checkCode(auth: Auth, method: Method, code: string, headers: Headers) {
 }
 
 export function registerTwoFactorRoutes(app: FastifyInstance, options: TwoFactorRouteOptions) {
-  const { auth, config, db, now, setup } = options;
+  const { auth, config, db, now, setup, signInPlace, alerts } = options;
   const routes = app.withTypeProvider<ZodTypeProvider>();
   const bucketKey = deriveKey(config.cookieSecret, 'rate-limit-bucket');
   const cookieName = sessionCookieName(config);
@@ -97,8 +103,8 @@ export function registerTwoFactorRoutes(app: FastifyInstance, options: TwoFactor
     secure: config.nodeEnv === 'production',
   } as const;
 
-  /** When the plugin's lock on the person behind this pending step ends, if it can tell. */
-  async function lockEndsFor(request: FastifyRequest): Promise<Date | undefined> {
+  /** The person behind this pending step, if it can tell. */
+  async function stepPersonOf(request: FastifyRequest): Promise<string | undefined> {
     const signed = request.cookies[stepCookieName];
     if (signed === undefined) return undefined;
     const identifier = signed.slice(0, Math.max(0, signed.lastIndexOf('.')));
@@ -107,13 +113,41 @@ export function registerTwoFactorRoutes(app: FastifyInstance, options: TwoFactor
       .from(verifications)
       .where(eq(verifications.identifier, identifier))
       .limit(1);
-    if (step === undefined) return undefined;
+    return step?.userId;
+  }
+
+  /** When the plugin's lock on someone ends, if they're locked. */
+  async function lockEndOf(userId: string | undefined): Promise<Date | undefined> {
+    if (userId === undefined) return undefined;
     const [row] = await db
       .select({ lockedUntil: twoFactors.lockedUntil })
       .from(twoFactors)
-      .where(eq(twoFactors.userId, step.userId))
+      .where(eq(twoFactors.userId, userId))
       .limit(1);
     return row?.lockedUntil ?? undefined;
+  }
+
+  const lockEndsFor = async (request: FastifyRequest) => lockEndOf(await stepPersonOf(request));
+
+  /**
+   * The 10th wrong code in a row at sign-in locks 2FA, and is still answered as a wrong code: when
+   * a wrong code leaves the person locked, it was that one, so they hear about it once a lock
+   * (LOG-3). Wrong codes when confirming an action don't count toward the lock: that route has its
+   * own limit, 10 tries per session in 15 minutes.
+   */
+  async function alertIfLocked(
+    request: FastifyRequest,
+    userId: string | undefined,
+    company: { id: string; name: string },
+  ): Promise<void> {
+    const until = await lockEndOf(userId);
+    if (userId === undefined || until === undefined || until.getTime() <= Date.now()) return;
+    await alerts.twoFactorLocked(request, {
+      userId,
+      companyId: company.id,
+      companyName: company.name,
+      minutes: lockMs / minute,
+    });
   }
 
   function sendLocked(request: FastifyRequest, reply: FastifyReply, until: Date | undefined) {
@@ -171,6 +205,7 @@ export function registerTwoFactorRoutes(app: FastifyInstance, options: TwoFactor
           reason: outcome.failure,
         });
         if (outcome.failure === 'wrong-code') {
+          await alertIfLocked(request, await stepPersonOf(request), company);
           return sendError(request, reply, 401, { code: 'INVALID_CODE' });
         }
         return stepEnded();
@@ -183,6 +218,7 @@ export function registerTwoFactorRoutes(app: FastifyInstance, options: TwoFactor
         companyId: company.id,
         method,
       });
+      await signInPlace(request, reply, { userId: user.id, company });
       return sendSession(
         reply,
         db,
