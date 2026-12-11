@@ -1,12 +1,13 @@
 // The Owner's members page (SPEC-identity §9, "T21: design and threat model"), in the app shell at
 // /c/<workspace>/settings/members: invite someone with a role, change a role, switch an account off
-// or on, and send an invitation again or revoke it. The server decides who may do it (only the
-// Owner) and when a code is needed first (ADM-2): when it answers REAUTH_REQUIRED, the page asks
-// for a code, then repeats what was asked.
+// or on, reset someone's lost 2FA (T23), and send an invitation again or revoke it. The server
+// decides who may do it (only the Owner) and when a code is needed first (ADM-2): when it answers
+// REAUTH_REQUIRED, the page asks for a code, then repeats what was asked.
 //
 // Role changes and switching off sit in menus, so each one is a deliberate choice: a native select
-// would send a change for every arrow key pressed on it.
-import { ChevronDown, Ellipsis, Send, UserCheck, UserX, X } from 'lucide-react';
+// would send a change for every arrow key pressed on it. Resetting 2FA asks first, and tells the
+// Owner to check who is asking, since someone with a stolen password would ask for exactly this.
+import { ChevronDown, Ellipsis, Send, ShieldOff, UserCheck, UserX, X } from 'lucide-react';
 import { useCallback, useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useParams } from 'react-router';
@@ -42,6 +43,7 @@ type Action =
   | { kind: 'invite'; email: string; role: SessionRole }
   | { kind: 'role'; member: MemberInfo; role: SessionRole }
   | { kind: 'status'; member: MemberInfo; status: MemberStatus }
+  | { kind: 'twoFactor'; member: MemberInfo }
   | { kind: 'resend'; invitation: PendingInvitation }
   | { kind: 'revoke'; invitation: PendingInvitation };
 
@@ -51,7 +53,8 @@ type EmailError = 'required' | 'invalid' | 'alreadyMember';
 type Message =
   | { tone: 'notice'; done: Action }
   | { tone: 'alert'; problem: 'failed' | 'changedMeanwhile' | 'throttled' }
-  | { tone: 'alert'; problem: 'limit'; retryAfterSeconds: number };
+  | { tone: 'alert'; problem: 'limit'; retryAfterSeconds: number }
+  | { tone: 'alert'; problem: 'otherWorkspaces'; name: string };
 
 /** What's being sent, so only that row or form shows it's busy. */
 function actionKey(action: Action): string {
@@ -60,6 +63,7 @@ function actionKey(action: Action): string {
       return 'invite';
     case 'role':
     case 'status':
+    case 'twoFactor':
       return `member:${action.member.id}`;
     case 'resend':
     case 'revoke':
@@ -83,6 +87,11 @@ export default function MembersPage() {
   const [message, setMessage] = useState<Message | undefined>();
   const [busy, setBusy] = useState<string | undefined>();
   const [pending, setPending] = useState<Action | undefined>();
+  // The member whose 2FA the Owner is about to reset, while the page asks whether they're sure.
+  const [confirming, setConfirming] = useState<MemberInfo | undefined>();
+  const confirmTitle = useRef<HTMLHeadingElement>(null);
+  // Set when "Reset two-step sign-in" is chosen, so the menu doesn't take focus back as it closes.
+  const openingConfirm = useRef(false);
   const [email, setEmail] = useState('');
   const [role, setRole] = useState<SessionRole>('employee');
   const [emailError, setEmailError] = useState<EmailError | undefined>();
@@ -140,6 +149,8 @@ export default function MembersPage() {
         return action.status === 'disabled'
           ? t('identity.members.switchedOff', { name: action.member.name })
           : t('identity.members.switchedOn', { name: action.member.name });
+      case 'twoFactor':
+        return t('identity.members.resetDone', { name: action.member.name });
       case 'resend':
         return t('identity.members.resent', { email: action.invitation.email });
       case 'revoke':
@@ -161,6 +172,8 @@ export default function MembersPage() {
         return api.post(`${apiBase}/members/${action.member.id}/status`, {
           status: action.status,
         });
+      case 'twoFactor':
+        return api.post(`${apiBase}/members/${action.member.id}/two-factor-reset`, { language });
       case 'resend':
         return api.post(`${apiBase}/invitations/${action.invitation.id}/resend`);
       case 'revoke':
@@ -184,7 +197,10 @@ export default function MembersPage() {
         setRole('employee');
       }
       await refresh();
-      if (afterCode || action.kind === 'revoke') setFocusMessage((count) => count + 1);
+      // The control that was used has gone: the code prompt, the revoked row, the question.
+      if (afterCode || action.kind === 'revoke' || action.kind === 'twoFactor') {
+        setFocusMessage((count) => count + 1);
+      }
     } catch (error) {
       if (!(error instanceof ApiError)) {
         setMessage({ tone: 'alert', problem: 'failed' });
@@ -196,6 +212,16 @@ export default function MembersPage() {
         setPending(undefined);
         setEmailError('alreadyMember');
         emailInput.current?.focus();
+      } else if (error.code === 'OTHER_WORKSPACES' && action.kind === 'twoFactor') {
+        setPending(undefined);
+        setMessage({ tone: 'alert', problem: 'otherWorkspaces', name: action.member.name });
+        setFocusMessage((count) => count + 1);
+      } else if (error.code === 'TWO_FACTOR_OFF') {
+        // Another Owner reset it meanwhile.
+        setPending(undefined);
+        setMessage({ tone: 'alert', problem: 'changedMeanwhile' });
+        setFocusMessage((count) => count + 1);
+        await refresh();
       } else if (error.status === 429) {
         setPending(undefined);
         setMessage({
@@ -240,6 +266,28 @@ export default function MembersPage() {
     }
     if (pending !== undefined) await perform(pending);
     return undefined;
+  }
+
+  function askToReset(member: MemberInfo): void {
+    setMessage(undefined);
+    setPending(undefined);
+    openingConfirm.current = true;
+    setConfirming(member);
+  }
+
+  /** Back to the member's actions button, where the Owner was. */
+  function cancelReset(): void {
+    const member = confirming;
+    setConfirming(undefined);
+    if (member !== undefined) {
+      document.querySelector<HTMLButtonElement>(`[data-actions-for="${member.id}"]`)?.focus();
+    }
+  }
+
+  function confirmReset(): void {
+    if (confirming === undefined) return;
+    setConfirming(undefined);
+    void perform({ kind: 'twoFactor', member: confirming });
   }
 
   function invite(event: FormEvent<HTMLFormElement>): void {
@@ -292,6 +340,8 @@ export default function MembersPage() {
     });
   } else if (message?.problem === 'throttled') {
     messageText = t('identity.twoFactor.reauth.throttled');
+  } else if (message?.problem === 'otherWorkspaces') {
+    messageText = t('identity.members.otherWorkspaces', { name: message.name });
   } else if (message !== undefined) messageText = t(`identity.members.${message.problem}`);
 
   let emailErrorText: string | undefined;
@@ -319,6 +369,26 @@ export default function MembersPage() {
         >
           {messageText}
         </p>
+      )}
+
+      {confirming !== undefined && (
+        <section className="card members-card members-confirm" aria-labelledby={`${id}-confirm`}>
+          <h3 ref={confirmTitle} id={`${id}-confirm`} tabIndex={-1} className="members-card-title">
+            {t('identity.members.resetTitle', { name: confirming.name })}
+          </h3>
+          <p className="members-card-intro">
+            {t('identity.members.resetCheck', { name: confirming.name })}
+          </p>
+          <p className="members-card-intro">{t('identity.members.resetEffect')}</p>
+          <div className="button-row">
+            <button type="button" className="button-primary" onClick={confirmReset}>
+              {t('identity.members.resetConfirm')}
+            </button>
+            <button type="button" className="button-secondary" onClick={cancelReset}>
+              {t('identity.members.cancel')}
+            </button>
+          </div>
+        </section>
       )}
 
       {pending !== undefined && (
@@ -478,11 +548,21 @@ export default function MembersPage() {
                     </DropdownMenu>
                     <DropdownMenu>
                       <DropdownMenuTrigger asChild>
-                        <IconButton label={t('identity.members.actionsFor', { name: member.name })}>
+                        <IconButton
+                          label={t('identity.members.actionsFor', { name: member.name })}
+                          data-actions-for={member.id}
+                        >
                           <Ellipsis className="size-5" aria-hidden="true" />
                         </IconButton>
                       </DropdownMenuTrigger>
-                      <DropdownMenuContent>
+                      <DropdownMenuContent
+                        onCloseAutoFocus={(event) => {
+                          if (!openingConfirm.current) return;
+                          openingConfirm.current = false;
+                          event.preventDefault();
+                          confirmTitle.current?.focus();
+                        }}
+                      >
                         {member.status === 'active' ? (
                           <DropdownMenuItem
                             onSelect={() =>
@@ -500,6 +580,12 @@ export default function MembersPage() {
                           >
                             <UserCheck className="menu-item-icon" aria-hidden="true" />
                             {t('identity.members.switchOn')}
+                          </DropdownMenuItem>
+                        )}
+                        {member.twoFactorEnabled && (
+                          <DropdownMenuItem onSelect={() => askToReset(member)}>
+                            <ShieldOff className="menu-item-icon" aria-hidden="true" />
+                            {t('identity.members.resetTwoFactor')}
                           </DropdownMenuItem>
                         )}
                       </DropdownMenuContent>

@@ -176,6 +176,64 @@ test.describe('members and invitations', () => {
     await theirs.close();
   });
 
+  test('the Owner resets a member’s lost 2FA, after a question and a fresh code (T23)', async ({
+    page,
+    signedIn,
+    browser,
+    baseURL,
+  }) => {
+    const person = await freshPerson({ twoFactor: true });
+    await openMembers(page, signedIn);
+    const row = page.getByRole('listitem').filter({ hasText: person.email });
+    const actions = row.getByRole('button', { name: `Actions for ${person.name}` });
+    const question = page.getByRole('heading', {
+      level: 3,
+      name: `Reset two-step sign-in for ${person.name}?`,
+    });
+
+    // It asks first, telling the Owner to check who is asking. Cancel goes back to the menu.
+    await actions.click();
+    await page.getByRole('menuitem', { name: 'Reset two-step sign-in' }).click();
+    await expect(question).toBeFocused();
+    await expect(page.getByText('in person or by phone', { exact: false })).toBeVisible();
+    await page.getByRole('button', { name: 'Cancel' }).click();
+    await expect(question).toHaveCount(0);
+    await expect(actions).toBeFocused();
+
+    // Then a code from the last 5 minutes, and it goes ahead by itself.
+    await actions.click();
+    await page.getByRole('menuitem', { name: 'Reset two-step sign-in' }).click();
+    await page.getByRole('button', { name: 'Reset', exact: true }).click();
+    await expect(page.getByRole('heading', { level: 3, name: "Confirm it's you" })).toBeVisible();
+    await page.getByLabel('Code from your authenticator app').fill(e2eCode());
+    await page.getByRole('button', { name: 'Confirm' }).click();
+    const notice = page.getByRole('status');
+    await expect(notice).toHaveText(
+      `Two-step sign-in for ${person.name} was reset. They'll set it up again the next time they sign in, and we emailed them.`,
+    );
+    await expect(notice).toBeFocused();
+    await expect(row).toContainText('Two-step sign-in not set up yet');
+    await actions.click();
+    await expect(page.getByRole('menuitem', { name: 'Reset two-step sign-in' })).toHaveCount(0);
+    await page.keyboard.press('Escape');
+
+    const email = await latestEmailTo(page.request, person.email);
+    expect(email).toContain(`${e2eOwner.name} at ${e2eWorkspace.name} reset the two-step sign-in`);
+
+    // Their next sign-in, with the password alone, goes to setting it up again.
+    const theirs = await browser.newContext({
+      baseURL,
+      extraHTTPHeaders: { 'x-forwarded-for': '10.254.0.3' },
+    });
+    const theirPage = await theirs.newPage();
+    await theirPage.goto(`${home}/login`);
+    await theirPage.getByLabel('Email', { exact: true }).fill(person.email);
+    await theirPage.getByLabel('Password', { exact: true }).fill(e2ePassword);
+    await theirPage.getByRole('button', { name: 'Sign in' }).click();
+    await expect(theirPage).toHaveURL(`${home}/two-factor/setup`);
+    await theirs.close();
+  });
+
   test('a Manager sees that only an Owner manages members', async ({ page, signedIn }) => {
     await signedIn('johan.ek@nordvik-lund.example');
     await page.goto(membersPage);

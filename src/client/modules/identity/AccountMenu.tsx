@@ -1,8 +1,10 @@
 // The account menu in the top bar (SPEC-identity §7–9, T19–T21): who is signed in, to which
-// workspace and with which role, "Members" for the Owner, "Two-step sign-in", and Sign out.
+// workspace and with which role, "Members" for whoever may manage members (the Owner, as the
+// permission matrix says), "Two-step sign-in", and Sign out.
 import { CircleUser, LogOut, ShieldCheck, Users } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router';
+import { can } from '../../../shared/identity/permissions.ts';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -41,7 +43,7 @@ export function AccountMenu() {
           </span>
         </DropdownMenuLabel>
         <DropdownMenuSeparator />
-        {session.role === 'owner' && (
+        {can(session.role, 'members:manage') && (
           <DropdownMenuItem onSelect={() => void navigate(membersHref(session.workspace.slug))}>
             <Users className="menu-item-icon" aria-hidden="true" />
             {t('identity.account.members')}

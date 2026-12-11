@@ -64,6 +64,10 @@
       "title": "Kommer i ett senare steg",
       "body": "{{module}} ingår i byggplanen. Den kommer när delarna den bygger på är klara."
     },
+    "noAccess": {
+      "title": "Du kan inte öppna den här sidan",
+      "body": "{{page}} ingår inte i rollen {{role}} på {{company}}. Om du behöver den, fråga en ägare."
+    },
     "notFound": {
       "title": "Sidan hittades inte",
       "body": "Adressen kan vara felstavad, eller så har sidan flyttats.",
@@ -344,6 +348,14 @@
       "roleChanged": "{{name}} har nu rollen {{role}}. Personen loggades ut, och den nya rollen gäller vid nästa inloggning.",
       "switchedOff": "Kontot för {{name}} är avstängt. Personen loggades ut överallt.",
       "switchedOn": "Kontot för {{name}} är påslaget igen. Personen kan logga in nu.",
+      "resetTwoFactor": "Återställ inloggning i två steg",
+      "resetTitle": "Återställa inloggningen i två steg för {{name}}?",
+      "resetCheck": "Gör bara det här om {{name}} har tappat bort både sin telefon och sina reservkoder, och du har kontrollerat att det verkligen är personen som frågar: på plats eller per telefon, inte bara via e-post eller chatt.",
+      "resetEffect": "Personens autentiseringsapp slutar fungera och personen loggas ut överallt. Nästa gång personen loggar in ställer den in det igen. Vi mejlar personen att du har återställt det.",
+      "resetConfirm": "Återställ",
+      "resetDone": "Inloggningen i två steg för {{name}} har återställts. Personen ställer in den igen vid nästa inloggning, och vi har mejlat personen.",
+      "otherWorkspaces": "Kontot för {{name}} öppnar även en annan arbetsyta, så bara supporten för ERP System kan återställa inloggningen i två steg.",
+      "cancel": "Avbryt",
       "invitationsTitle": "Inbjudningar",
       "noInvitations": "Inga öppna inbjudningar.",
       "expired": "Har gått ut",

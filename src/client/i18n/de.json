@@ -64,6 +64,10 @@
       "title": "Folgt in einem späteren Schritt",
       "body": "{{module}} ist Teil des Bauplans. Es folgt, sobald die Teile fertig sind, auf denen es aufbaut."
     },
+    "noAccess": {
+      "title": "Sie können diese Seite nicht öffnen",
+      "body": "{{page}} gehört nicht zur Rolle {{role}} bei {{company}}. Wenn Sie sie brauchen, fragen Sie einen Inhaber."
+    },
     "notFound": {
       "title": "Seite nicht gefunden",
       "body": "Die Adresse ist möglicherweise falsch geschrieben, oder die Seite wurde verschoben.",
@@ -344,6 +348,14 @@
       "roleChanged": "{{name}} hat jetzt die Rolle {{role}}. Die Person wurde abgemeldet; die neue Rolle gilt ab der nächsten Anmeldung.",
       "switchedOff": "Das Konto von {{name}} ist deaktiviert. Die Person wurde überall abgemeldet.",
       "switchedOn": "Das Konto von {{name}} ist wieder aktiviert. Die Person kann sich jetzt anmelden.",
+      "resetTwoFactor": "Anmeldung in zwei Schritten zurücksetzen",
+      "resetTitle": "Anmeldung in zwei Schritten für {{name}} zurücksetzen?",
+      "resetCheck": "Tun Sie das nur, wenn {{name}} sowohl das Telefon als auch die Backup-Codes verloren hat und Sie geprüft haben, dass die Person wirklich selbst fragt: persönlich oder am Telefon, nicht nur per E-Mail oder Chat.",
+      "resetEffect": "Die Authenticator-App der Person funktioniert dann nicht mehr, und sie wird überall abgemeldet. Bei der nächsten Anmeldung richtet sie alles neu ein. Wir informieren sie per E-Mail, dass Sie es zurückgesetzt haben.",
+      "resetConfirm": "Zurücksetzen",
+      "resetDone": "Die Anmeldung in zwei Schritten für {{name}} wurde zurückgesetzt. Die Person richtet sie bei der nächsten Anmeldung neu ein, und wir haben ihr eine E-Mail geschickt.",
+      "otherWorkspaces": "Das Konto von {{name}} öffnet auch einen anderen Arbeitsbereich. Deshalb kann nur der Support von ERP System die Anmeldung in zwei Schritten zurücksetzen.",
+      "cancel": "Abbrechen",
       "invitationsTitle": "Einladungen",
       "noInvitations": "Keine offenen Einladungen.",
       "expired": "Abgelaufen",
