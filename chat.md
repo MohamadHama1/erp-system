@@ -791,3 +791,23 @@ The 7 open questions in app.md §16:
 - **Fixed after the preview (the owner's "Yes, fix it"):** the "Your company is ready" page named the company by its workspace address. `POST /api/signup/verify` now also answers the company's name, and the page shows it as typed.
 - **Tests:** 1,548 unit and database tests and 83 browser tests pass. Typecheck, lint, formatting and knip are clean.
 - **Not yet:** another Owner resetting someone's lost 2FA (T21 and T23), the email when 2FA locks (T24), and a demo password and 2FA key for `pnpm db:seed` (the owner's call).
+
+### T21: invitations, roles and switching accounts off (built, 2026-12-11)
+- **The request:** "Yes, start T21".
+- **Built as specified** (SPEC-identity §9, "T21: design and threat model" and "As built in T21"):
+  - the Owner invites an email with a role; the link works once, for 7 days
+  - a new person sets a name and password, then 2FA; someone with an account joins with their password and code
+  - the Owner changes roles and switches accounts off and on; switching off or a new role ends that person's sessions in the company
+  - the members page, `/invite`, and "Members" in the account menu, in all four languages
+- **Decisions made while building:**
+  - **`members:manage`** is the first permission in `src/shared/identity/permissions.ts`, held by the Owner only. T23 adds the rest of the matrix.
+  - **Re-authentication** (a code from the last 5 minutes) is needed to invite or resend to an Owner, to change a role, and to switch an account off or on. Switching on was added because it gives access back.
+  - **New rate limits (GEN-2), approved by the owner ("Approve the limits"):**
+    - 20 invitations and resends per hour per company, so the app can't be used to send bulk email
+    - 10 per 15 minutes per IP each for opening (lookup) and accepting an invitation, as for the sign-up link
+  - **No "last Owner" refusal is needed:** the person acting must be an active Owner, checked under a lock, and can't change their own membership, so one always remains.
+  - **Moved to T23:** another Owner resetting someone's lost 2FA.
+  - **Moved to T24:** the LOG-3 email when an Owner role is granted or removed. T21 logs the event now.
+- **Found while building:** two accepts of one link at the same moment gave one success and one 500 (MariaDB's snapshot check). Using up the link is now the first statement in its transaction, and the second accept gets a clean 410.
+- **New table** `invitations` (migration 0004). Recorded in COMPLIANCE.md.
+- **Tests:** 1,622 unit and database tests and 87 browser tests pass. Typecheck, lint, formatting, knip and `drizzle-kit check` are clean. Twelve deliberate breakages of the security checks were each caught.
