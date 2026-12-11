@@ -898,3 +898,18 @@ The 7 open questions in app.md §16:
 - **No new dependency.** Migrations 0007 and 0008. New environment variable `OPS_ALERT_EMAIL`.
 - **Before the next deploy:** `OPS_ALERT_EMAIL` must be set in hPanel, or the app won't start.
 - **Tests:** 1,951 unit and database tests and 100 browser tests pass. Static checks are clean. Eleven of twelve deliberate breakages of the alerts were caught; the twelfth is a guard Better Auth's own behaviour makes unreachable today.
+
+### Checkpoint C: security pass 1 (2026-12-11)
+- **The request:** "Start Checkpoint C". The checkpoint asks for every AUTH, SES, ADM, RATE, LOG and TEN rule; app.md §10 says each pass runs every applicable rule, so all of them were checked against `main` at `ce9fbc2` (T18 to T24).
+- **How:** each rule's Done when line was matched to the test that proves it, and the tests were run. Where a proof was missing, a test was written and then checked by breaking the code on purpose. The result is the first entry in security_Rules.md's Report.
+- **Found:** no vulnerability. Five missing proofs, now written:
+  - **AUTH-1:** SPEC-platform §5.2 lists the 16 public routes, and a test fails if the app's differ
+  - **AUTH-5:** a timing test, so an unknown email can't answer faster than a wrong password (it would, if a Better Auth update stopped hashing for unknown emails)
+  - **INP-1:** a sweep that every route's schemas refuse unknown fields. It found three write routes (2FA setup, new backup codes, resending an invitation) that ignored a body sent to them; they now refuse one with 422.
+  - **INP-2:** a browser test typing script text into every text field, and lint rules banning raw HTML in the pages
+  - **DB-6:** a test that every column is classified in COMPLIANCE.md
+- **Also checked:** `pnpm audit` finds no known vulnerabilities; knip finds nothing unused; gitleaks finds no secrets in all 80 commits on every branch; GitHub's secret scanning and push protection are on.
+- **Not yet, by design:** uploads, prices, backups, export and deletion come with later modules and passes. The live checks (HTTPS, headers, exposed files, debug mode) are pass 2, before the next deploy.
+- **Before the next deploy:** set `OPS_ALERT_EMAIL` in hPanel, decide DB-1's production exception (Hostinger's one database user), and check that Hostinger allows the security log's triggers.
+- **Tests:** 1,959 unit and database tests (with the coverage gate) and 101 browser tests pass. Typecheck, lint, formatting and knip are clean. Each new check failed against a deliberate breakage (7 breakages, all caught), and lint flagged a probe file with each of the 4 raw-HTML sinks.
+- **Next:** the owner reviews Checkpoint C. Then Phase 3b, the public website (T24a).

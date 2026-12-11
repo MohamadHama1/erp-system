@@ -462,8 +462,8 @@ Phase 2 can run alongside Phase 1, and it only touches `src/shared/jurisdiction/
   - Protection against edits (LOG-4).
 
 ### Checkpoint C and security pass 1
-- [ ] Every AUTH, SES, ADM, RATE, LOG and TEN rule passes its Done when test, and the result goes in the security_Rules.md Report
-- [ ] **Security pass 2** runs here if this is the first deploy of real features: HTTPS, headers, exposed files, debug mode
+- [x] Every AUTH, SES, ADM, RATE, LOG and TEN rule passes its Done when test, and the result goes in the security_Rules.md Report. Done 2026-12-11 as security pass 1, over every rule: five missing proofs written (AUTH-1, AUTH-5, INP-1, INP-2, DB-6), no vulnerability found.
+- [ ] **Security pass 2** runs here if this is the first deploy of real features: HTTPS, headers, exposed files, debug mode. Not yet: the owner decides when to deploy. Before it, `OPS_ALERT_EMAIL` in hPanel and DB-1's production exception.
 - [ ] The owner reviews
 
 ## Phase 3b: the public website
