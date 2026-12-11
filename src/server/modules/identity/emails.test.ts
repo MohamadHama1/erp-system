@@ -7,6 +7,7 @@ import {
   passwordResetEmail,
   signupAccountExistsEmail,
   signupVerificationEmail,
+  twoFactorResetEmail,
   workspaceReminderEmail,
 } from './emails.ts';
 
@@ -148,4 +149,29 @@ it('the password reset emails have their own wording in every language', () => {
     passwordChangedEmail(l, changed).subject,
   ]);
   expect(new Set(both).size).toBe(8);
+});
+
+describe.each(languages)('the 2FA reset email in %s (T23)', (language) => {
+  const reset = {
+    name: 'Layla Haddad',
+    ownerName: 'Astrid Lindqvist',
+    companyName: 'Nordvik & Lund AB',
+    resetLink: 'https://erp.example.com/login/reset',
+  };
+
+  it('names the person, who reset it and in which company, with a password reset link', () => {
+    const email = twoFactorResetEmail(language, reset);
+    for (const value of Object.values(reset)) expect(email.text).toContain(value);
+  });
+
+  it('has nothing anyone typed in the subject, and no line break', () => {
+    const { subject } = twoFactorResetEmail(language, reset);
+    for (const value of ['Layla', 'Astrid', 'Nordvik']) expect(subject).not.toContain(value);
+    expect(subject).not.toMatch(/[\r\n]/);
+  });
+});
+
+it('the 2FA reset email has its own wording in every language', () => {
+  const reset = { name: 'x', ownerName: 'y', companyName: 'z', resetLink: 'w' };
+  expect(new Set(languages.map((l) => twoFactorResetEmail(l, reset).subject)).size).toBe(4);
 });

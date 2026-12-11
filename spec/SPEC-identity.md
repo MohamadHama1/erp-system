@@ -45,6 +45,7 @@ Many companies use one installation. Each company is a **workspace** with its ow
    - A person's email, password and 2FA belong to them, not to a company.
    - They can be a member of several companies, with a role in each.
    - Each session is for one workspace (Open question 2).
+   - **Being replaced:** the owner decided on 2026-12-11 that an account belongs to one company only. See "T23a: one company per account" below, whose details the owner approved the same day.
 2. **The Owner is the admin.**
    - ADM-2 and SES-2's admin rules apply to the Owner role.
    - That means 15 minutes idle, 8 hours total, re-authentication for destructive actions, and MFA required.
@@ -53,6 +54,56 @@ Many companies use one installation. Each company is a **workspace** with its ow
    - It doesn't ask for the postal address, despite the wording in app.md §5.
    - The postal address, IDs and bank details belong to the `company` module (T27).
 4. **One workspace at a time per browser.** Signing in to company B ends the session for company A.
+
+### T23a: one company per account (approved 2026-12-11)
+
+**The owner's decision (2026-12-11):** "each company, will have it is own members and these members accounts only belong to this company and can not belong to any other company". This replaces assumption 1 and the answer to open question 2 (§17). The owner approved this section on 2026-12-11 ("Approve T23a"). Until T23a is built, the app works as before.
+
+**The model:**
+- An account (email, password and 2FA) belongs to exactly one company, through one membership.
+- An email address stays unique across ERP System, as now. So an address can belong to one company only, and someone who works for two companies uses a different address for each.
+- **What follows from it:**
+  - Switching an account off keeps it tied to its company. Its address can join another company only once the account is deleted (`privacy`, T28).
+  - Nobody can create a second company from an existing account. §16 already rules that out of V1; now it's never possible.
+- **Rejected:** a separate account for each company with the same email (open question 2's alternative). Better Auth finds accounts by email across the whole app, so that would mean replacing its sign-in, password and 2FA lookups. It's far more change for the same separation.
+
+**What changes:**
+1. **The database:** a unique key on `memberships.user_id` (migration 0006). MariaDB itself then refuses a second membership for an account, whatever the code does.
+   - Production has no identity data yet: DB-1 is still open and identity has never been deployed.
+   - A database that still has an account in two companies stops the migration with a duplicate-key error. Nothing is deleted silently. The local database first drops Elin's second membership (see the seed change).
+2. **Invitations (T21):**
+   - **Inviting** doesn't change for the Owner. An address with an account in another company gets an invitation like anyone else. The Owner learns nothing about other companies (TEN-1).
+   - **Opening that invitation** shows the company and the role, then says: "This email address already has an ERP System account, and an account belongs to one company only. Ask {invitedBy} to invite another address." There's no sign-in and nothing to accept.
+   - **Removed:** joining with an existing account's password and code. That means the invitation token on the sign-in and code routes, `joining` in the auth hook, `finishJoining`, `invitationForSignIn`, and that path on the invitation page. The two routes then refuse the field (422).
+   - **Accepting as a new person** doesn't change. If the address gets an account in between, it still answers "already has an account".
+3. **Sign-up (T18):** no change. An address that already has an account still gets the "account exists" email, with links to sign in and to reset the password.
+4. **Password reset (T22):** afterwards, the page offers sign-in to the person's one workspace, or none if they're switched off. The list for several workspaces goes, and the answer carries one workspace or none.
+5. **"Forgot your workspace?" (T19):** no change. The email now lists one workspace at most.
+6. **The Owner's 2FA reset (T23):** the "also opens another workspace" check goes, with its 409 `OTHER_WORKSPACES`, its message on the members page and its test. The unique key guarantees it.
+7. **Sessions:** no change. A session is for one workspace, and one sent to another workspace is still refused.
+8. **The seed:** Elin Sandberg stays a bookkeeper at Nordvik & Lund only. Bergmann Haustechnik gets its own fictional bookkeeper, Sabine Krüger, as an Employee, so both companies keep the same roles.
+
+**Threat model (GEN-1):**
+
+| STRIDE | Threat | Control | Test |
+|---|---|---|---|
+| Information disclosure | An Owner learns that an address uses ERP System elsewhere | Inviting answers the same for every address that isn't already a member of this company | An invitation to an address with an account in B answers 201, with nothing about B |
+| Information disclosure | The invitation page shows another company's details | The page shows only the inviting company, and the message names no other | The lookup answer for that address has no field from B |
+| Elevation of privilege | An account ends up in two companies through a race: two invitations, or an invitation and a sign-up | Unique keys on `users.email` and `memberships.user_id`, inside each transaction | Two acceptances of the same address at once: one account and one membership |
+| Tampering | A crafted request joins with an existing account | The join path is removed, and the sign-in and code routes refuse an invitation field | Sign-in with an invitation field gets 422 and adds no membership |
+
+**Tests:**
+- Adding a second membership for an account fails with a duplicate key, in the scope tests and the TEN-1 schema check.
+- Opening an invitation sent to an address that has an account shows the message, and nothing can be accepted.
+- Where the scope and tenancy tests used one person in both companies, they use rows that can still exist in both, such as invitations to the same address. Joins and filters stay checked across companies.
+- The end-to-end test of joining with an existing account becomes a test of the message.
+- The sweep of every route (T23) and the TEN-1 sweep run unchanged.
+
+**Rules touched:** GEN-2 (a login change, approved by the owner on 2026-12-11), TEN-1, AUTH-5, INP-1, ADM-3.
+
+**Not changed:** sign-in, 2FA, roles, switching off and on, and the rate limits. No new dependency, service or data.
+
+**Building it:** once approved, as T23a on its own branch, after T23 is merged and before T24. It updates assumption 1, open question 2, §4's seed and threat table, and §9's invitation text to match.
 
 ## 3. Better Auth against the rules
 
@@ -778,6 +829,112 @@ Written 2026-12-11, before any T22 code, against the code T18–T21 built.
   - 401 with no session
   - 403 for each role without the permission
   - 404 for another company's records (TEN-1)
+
+### T23: design and threat model (GEN-1)
+
+**The matrix as code** (`src/shared/identity/permissions.ts`):
+- Each permission says, for each role that holds it, how far it reaches: `all`, `team` (a Manager's team) or `own` (the person's own records). A role that isn't listed doesn't hold it.
+- The guard only asks whether the role holds the permission. Each module's service asks how far it reaches (`reachOf`) and filters its records. That's the record-level rule of ADM-1, tested in that module.
+- Later module specs may split a permission into finer ones, but they keep the reach the matrix gives each role.
+
+| app.md §5 row | Permissions | Owner | Manager | Employee |
+|---|---|---|---|---|
+| Company settings, users and roles | `company:manage`, `members:manage` | all | | |
+| Customers | `customers:read`, `customers:note` | all | all | all |
+| | `customers:manage` (add, edit, archive) | all | all | |
+| Projects and tasks | `tasks:read`, `tasks:write` | all | all | own |
+| Quotes and invoices | `sales:read`, `sales:write` (create, send, mark paid) | all | all | |
+| Cancel an issued invoice | `invoices:cancel` | all | | |
+| Expenses | `expenses:read`, `expenses:write` | all | all | own |
+| Finance overview and reports | `finance:read` | all | all | |
+| Calendar | `calendar:read` | all | all | all |
+| | `calendar:write` | all | all | own |
+| Employee profiles | `staff:read` | all | team | own |
+| Leave | `leave:request` | own | own | own |
+| | `leave:approve` | all | team | |
+| Security log, data export, deletion | `security-log:read`, `privacy:export`, `privacy:delete` | all | | |
+
+**The guard** stays as built: every route declares `config.access`, and the access guard checks it.
+- The task list's `requireAuth` and `requirePermission` are the `authenticated` access and a permission access.
+- Every route that needs a session also needs 2FA on (T20), so the Owner's admin routes need the Owner's permission and completed MFA from one guard (ADM-2).
+- Re-authentication stays in the routes that need it, since some need it only sometimes (inviting an Owner).
+
+**The menu** uses the same matrix:
+- A page the role can't open isn't in the menu.
+  - Employees don't see Quotes, Invoices or Reports.
+  - Managers and Employees don't see Settings.
+- Opened by its address, such a page says the role can't use it. The server still refuses every request on its own.
+- "Members" in the account menu follows `members:manage`.
+
+**Not indexed (ADM-2):** every API answer and every page under `/c/`, which holds the admin pages, carry `X-Robots-Tag: noindex`.
+
+**Resetting a member's lost 2FA (moved here from T21).** `POST /api/c/:workspace/members/:id/two-factor-reset` with `{ language }`, needing `members:manage`.
+1. **404** if there's no such member in this company.
+2. **A code** from the last 5 minutes (ADM-2).
+3. **One transaction**, with the company's active Owners and the member's row locked:
+   - the person acting must still be an active Owner (403)
+   - not their own (403 `CANNOT_CHANGE_OWN`): they can make new backup codes themselves
+   - the account must belong to no other company (409 `OTHER_WORKSPACES`). The owner's decision: an Owner resets only their own company's members.
+   - 2FA must be on (409 `TWO_FACTOR_OFF`)
+   - Then it deletes the key and backup codes, turns 2FA off, and ends all of the person's sessions and any sign-in waiting for its code.
+4. **The person is emailed** in the language sent: who reset it, that they'll set it up again at their next sign-in, and a password reset link in case it wasn't them.
+5. **Logged** as `two_factor_reset`, with the Owner, the member and the company.
+
+At their next sign-in, the person sets up 2FA again, as on their first sign-in (T20).
+
+**Operator recovery:** for when there's no other Owner, or the account belongs to another company. Until the operator console (T61), it's a documented manual step ("As built in T23").
+
+| STRIDE | Abuse case | Defence | Test |
+|---|---|---|---|
+| Elevation of privilege | An Employee or Manager calls an Owner route, or a route their role doesn't hold | The access guard checks the matrix on every request, deny by default | The sweep: every permission route, every role without it gets 403 and an `access_denied` event |
+| Elevation of privilege | A new route without a permission, or with a misspelt one | The app won't start without `config.access`; nobody holds a permission missing from the matrix | The sweep: every route's permission is in the matrix |
+| Elevation of privilege | Changing one's own role | The admin routes need `members:manage`, and an Owner can't change their own membership | Each role tries its own role change: 403 |
+| Elevation of privilege | Trusting the hidden menu | The server checks every request on its own | The sweep calls the routes directly |
+| Spoofing | Someone with a member's password talks an Owner into resetting that member's 2FA | A code first; the page tells the Owner to confirm who's asking in person or by phone; the person is emailed; every session ends | Reset needs a recent code; the email arrives; the sessions end |
+| Spoofing | An Owner weakens the sign-in of an account that also opens another company | Only accounts in this company alone (409) | A member who's in two companies is refused, and their 2FA stays |
+| Tampering | Company B's member ID on company A's workspace | The company scope | The TEN-1 sweep: 404, B's member keeps 2FA |
+| Repudiation | "I didn't reset that" | `two_factor_reset` logged with the Owner and the member | The event is logged |
+| Information disclosure | Admin pages or answers in search results | `X-Robots-Tag: noindex` | Every API route and a `/c/` page carry it |
+| Information disclosure | The 409 tells an Owner the account opens another company | Not which one. Accepted: the owner expects accounts to belong to one company | |
+| Denial of service | An Owner resets someone's 2FA again and again | It only means setting it up again; an Owner can already switch the person off. Every reset is logged and emailed | |
+
+**Rules touched:** ADM-1, ADM-2, ADM-3, AUTH-4, SES-2, LOG-1, LOG-2, INP-1, TEN-1.
+
+### As built in T23
+
+- **As designed above.** The matrix, the route, its order of checks, the email and the event are the ones listed there.
+- **Files:**
+  - `shared/identity/permissions.ts`: the matrix, `can` and `reachOf`
+  - `members.ts` and `members-routes.ts`: resetting a member's 2FA
+  - `security/headers.ts`: `X-Robots-Tag`
+  - the menu (`nav.ts`, `Sidebar.tsx`), the page a role can't open (`ModulePage.tsx`), "Members" in the account menu, and the reset on the members page
+- **Found while building:**
+  - **The guard's refusals didn't say who was refused,** only the permission. Once the session check knows who is signed in, every security event logged after it now has their user and company (`setSecurityActor`), the guard's `access_denied` included (LOG-1).
+  - **Two Owners resetting each other at once:** only one reset happens. The lock on the company's Owners makes them take turns, and the second then finds their own 2FA gone. A test runs both at once.
+- **The tests:**
+  - `tests/access.db.test.ts` walks every route the app has, so new routes are checked without being listed:
+    - every permission route, for every role
+    - the admin routes against a logged-out request, a Manager, an Employee and an Owner without 2FA, with `noindex`
+    - each role trying to change their own role, status and 2FA
+    - the five destructive actions without a code
+  - `two-factor-reset.db.test.ts` (19 tests) covers the reset itself.
+  - The TEN-1 sweep covers the new route.
+  - `tests/setup/identity-app.ts` is a test helper for the app with identity, used by both new files. Its password is random for each run, so no password sits in the code.
+- **Browser tests:**
+  - `e2e/permissions.spec.ts`: the menu for each role, and the page an Employee can't open
+  - the reset in `e2e/members.spec.ts`: the question, Cancel back to the menu, a fresh code, the email, and the person's next sign-in going to setup
+- **Checks:** 1,759 unit and database tests and 92 browser tests pass. Seventeen deliberate breakages were tried, and sixteen were caught. The one that survived is the lock on the two people's rows: the Owners' lock already makes resets take turns. It stays so the person's row is changed after a locking read, as MariaDB's snapshot check needs.
+
+**Operator recovery (until the operator console, T61).** For an Owner with no other Owner, or an account that also opens another company:
+1. **Check it's really them.** The request must come from the account's own email address. For a company with other people, also confirm with someone else in it, by phone.
+2. **Reset it in one transaction** on the database, for that user's ID:
+   - delete their row in `two_factors`
+   - set `users.two_factor_enabled` to false
+   - delete their rows in `sessions`
+   - delete their rows in `verifications` whose identifier starts with `2fa-` and whose value is their ID
+3. **Email the person** that it was reset, as the app's own email says.
+4. **Record it.** Until T24's security log, note the date, the account and who asked in the operator's own record.
+
 
 ## 11. Security log and alerts (T24)
 

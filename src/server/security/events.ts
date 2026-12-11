@@ -41,6 +41,8 @@ export type SecurityEvent =
   | 'role_changed'
   | 'member_disabled'
   | 'member_enabled'
+  // Resetting a member's lost 2FA (SPEC-identity "T23: design")
+  | 'two_factor_reset'
   // Password reset (SPEC-identity §9, T22)
   | 'password_reset_requested'
   | 'password_reset_completed'
@@ -58,6 +60,23 @@ export function maskEmail(email: string): string {
   return `${email[0]}***${email.slice(at)}`;
 }
 
+/** Who a request is from, once the session check knows (identity, T19). */
+interface SecurityActor {
+  userId: string;
+  companyId: string;
+}
+
+// Kept beside the request rather than on it, so this platform code needs nothing from identity.
+const actors = new WeakMap<FastifyRequest, SecurityActor>();
+
+/**
+ * Called by the session check once it knows who is signed in. Every security event logged for the
+ * request after that says who, the access guard's refusals included (LOG-1).
+ */
+export function setSecurityActor(request: FastifyRequest, actor: SecurityActor): void {
+  actors.set(request, actor);
+}
+
 export function logSecurityEvent(
   request: FastifyRequest,
   event: SecurityEvent,
@@ -73,6 +92,7 @@ export function logSecurityEvent(
       path,
       ip: request.ip,
       userAgent: (request.headers['user-agent'] ?? '').slice(0, 200),
+      ...actors.get(request),
       ...details,
     },
     `security: ${event} (${outcome}) ${request.method} ${path}`,

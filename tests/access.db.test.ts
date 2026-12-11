@@ -1,0 +1,245 @@
+// The ADM sweep (security_Rules.md ADM-1…3, SPEC-identity §10 and "T23: design and threat model").
+// It walks every route the app has, so a new route is checked without being listed here:
+// - every route declares public, a session, or a permission that's in the matrix
+// - every permission route: each role without it gets 403 and an `access_denied` event, each role
+//   with it gets past the guard (ADM-1)
+// - the admin routes (permissions only the Owner holds) refuse a logged-out request, a Manager, an
+//   Employee and an Owner without 2FA, and carry `X-Robots-Tag: noindex` (ADM-2)
+// - nobody can change their own role, status or 2FA through the API (ADM-3)
+// - the destructive actions ask for a code first (ADM-2)
+// The record-level half of ADM-1 (another company's records) is the TEN-1 sweep in
+// tests/tenancy.db.test.ts; each module tests its own `own` and `team` rules.
+import { randomUUID } from 'node:crypto';
+import { eq } from 'drizzle-orm';
+import type { LightMyRequestResponse } from 'fastify';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { can, permissions } from '../src/shared/identity/permissions.ts';
+import type { SessionRole } from '../src/shared/identity/session.ts';
+import { memberships, twoFactors, users } from '../src/server/db/schema/index.ts';
+import type { RouteEntry } from '../src/server/http/access.ts';
+import { createIdentityApp, type IdentityApp, type Person } from './setup/identity-app.ts';
+
+const workspace = 'nordvik-lund';
+const roles = ['owner', 'manager', 'employee'] as const;
+const accessOnly = new Set(['public', 'two-factor-setup', 'authenticated']);
+
+let t: IdentityApp;
+const people = {} as Record<SessionRole, Person>;
+const membershipOf = {} as Record<SessionRole, string>;
+const sessionOf = {} as Record<SessionRole, string>;
+/** An Owner of another company who hasn't set up 2FA yet, signed in there. */
+let ownerWithoutTwoFactor: { workspace: string; session: string };
+
+beforeAll(async () => {
+  t = await createIdentityApp();
+  await t.reset();
+  const a = await t.addCompany(workspace, 'Nordvik & Lund AB');
+  const b = await t.addCompany('bergmann-haustechnik', 'Bergmann Haustechnik GmbH');
+  people.owner = await t.addPerson('Astrid Lindqvist', 'astrid@nordvik-lund.example');
+  people.manager = await t.addPerson('Johan Ek', 'johan@nordvik-lund.example');
+  people.employee = await t.addPerson('Layla Haddad', 'layla@nordvik-lund.example');
+  for (const role of roles) {
+    membershipOf[role] = await t.addMember(a, people[role].id, role);
+    sessionOf[role] = await t.signIn(workspace, people[role]);
+  }
+  const greta = await t.addPerson('Greta Bergmann', 'greta@bergmann-haustechnik.example', {
+    twoFactor: false,
+  });
+  await t.addMember(b, greta.id, 'owner');
+  ownerWithoutTwoFactor = {
+    workspace: 'bergmann-haustechnik',
+    session: await t.signIn('bergmann-haustechnik', greta),
+  };
+});
+
+afterAll(async () => {
+  await t.close();
+});
+
+const key = (route: RouteEntry) => `${route.methods.join(',')} ${route.url}`;
+const permissionRoutes = () =>
+  t.app.routeInventory.filter((route) => !accessOnly.has(route.access));
+/** Routes whose permission only the Owner holds: the admin area (ADM-2). */
+const adminRoutes = () =>
+  permissionRoutes().filter((route) =>
+    roles.every((role) => can(role, route.access) === (role === 'owner')),
+  );
+
+/** Each method of a route, with made-up IDs, so nothing real is touched. */
+function attempts(route: RouteEntry, at = workspace) {
+  const url = route.url.replace(':workspace', at).replace(/:[a-zA-Z]+/g, () => randomUUID());
+  return route.methods
+    .filter((method) => method !== 'HEAD')
+    .map((method) => ({ method: method as 'GET' | 'POST' | 'DELETE', url }));
+}
+
+const codeOf = (res: LightMyRequestResponse) =>
+  res.headers['content-type']?.includes('json') === true
+    ? res.json<{ error?: { code?: string } }>().error?.code
+    : undefined;
+
+/** Whether the access guard turned the request away, rather than the route answering. */
+const stoppedByGuard = (res: LightMyRequestResponse) =>
+  res.statusCode === 401 ||
+  (res.statusCode === 403 && ['FORBIDDEN', 'TWO_FACTOR_REQUIRED'].includes(codeOf(res) ?? ''));
+
+describe('the routes and the matrix', () => {
+  it('sees the permission routes', () => {
+    expect(permissionRoutes().length).toBeGreaterThan(0);
+    expect(adminRoutes().length).toBeGreaterThan(0);
+  });
+
+  it('declares on every route public, a session, or a permission in the matrix', () => {
+    const unknown = permissionRoutes()
+      .filter((route) => !Object.hasOwn(permissions, route.access))
+      .map(key);
+    expect(unknown).toEqual([]);
+  });
+});
+
+describe('every permission route, for every role (ADM-1)', () => {
+  it.each(roles)('turns the %s away from each route their role doesn’t hold', async (role) => {
+    for (const route of permissionRoutes().filter((r) => !can(role, r.access))) {
+      for (const attempt of attempts(route)) {
+        const before = t.events('access_denied').length;
+        const res = await t.request(attempt.method, attempt.url, {
+          cookies: [sessionOf[role]],
+          payload: {},
+        });
+        expect([key(route), res.statusCode, codeOf(res)]).toEqual([key(route), 403, 'FORBIDDEN']);
+        const logged = t.events('access_denied').slice(before).join();
+        expect(logged).toContain(`"permission":"${route.access}"`);
+        expect(logged).toContain(`"userId":"${people[role].id}"`);
+      }
+    }
+  });
+
+  it.each(roles)('lets the %s past the guard on each route their role holds', async (role) => {
+    for (const route of permissionRoutes().filter((r) => can(role, r.access))) {
+      for (const attempt of attempts(route)) {
+        const res = await t.request(attempt.method, attempt.url, {
+          cookies: [sessionOf[role]],
+          payload: {},
+        });
+        expect([key(route), stoppedByGuard(res)]).toEqual([key(route), false]);
+      }
+    }
+  });
+
+  it.each(roles)('lets the %s use every route that only needs a session', async (role) => {
+    const open = t.app.routeInventory.filter((route) => route.access === 'authenticated');
+    expect(open.length).toBeGreaterThan(0);
+    for (const route of open) {
+      for (const attempt of attempts(route)) {
+        const res = await t.request(attempt.method, attempt.url, {
+          cookies: [sessionOf[role]],
+          payload: {},
+        });
+        expect([key(route), stoppedByGuard(res)]).toEqual([key(route), false]);
+      }
+    }
+  });
+});
+
+describe('the admin routes (ADM-2)', () => {
+  it('refuse a logged-out request, a Manager and an Employee, and an Owner without 2FA', async () => {
+    for (const route of adminRoutes()) {
+      for (const attempt of attempts(route)) {
+        const answers = [
+          await t.request(attempt.method, attempt.url, { payload: {} }),
+          await t.request(attempt.method, attempt.url, {
+            cookies: [sessionOf.manager],
+            payload: {},
+          }),
+          await t.request(attempt.method, attempt.url, {
+            cookies: [sessionOf.employee],
+            payload: {},
+          }),
+        ];
+        const [noMfa] = attempts(route, ownerWithoutTwoFactor.workspace).filter(
+          (other) => other.method === attempt.method,
+        );
+        answers.push(
+          await t.request(attempt.method, noMfa?.url ?? '', {
+            cookies: [ownerWithoutTwoFactor.session],
+            payload: {},
+          }),
+        );
+        expect([key(route), ...answers.map((res) => [res.statusCode, codeOf(res)])]).toEqual([
+          key(route),
+          [401, 'UNAUTHENTICATED'],
+          [403, 'FORBIDDEN'],
+          [403, 'FORBIDDEN'],
+          [403, 'TWO_FACTOR_REQUIRED'],
+        ]);
+        for (const res of answers) expect(res.headers['x-robots-tag']).toBe('noindex');
+      }
+    }
+  });
+});
+
+describe('nobody changes their own membership (ADM-3)', () => {
+  const changes = [
+    ['role', { role: 'owner' }],
+    ['status', { status: 'disabled' }],
+    ['two-factor-reset', { language: 'en' }],
+  ] as const;
+
+  it.each(roles)('refuses the %s their own role, status and 2FA', async (role) => {
+    if (role === 'owner') await t.reauthenticate(workspace, sessionOf.owner, people.owner);
+    for (const [change, payload] of changes) {
+      const res = await t.request(
+        'POST',
+        `/api/c/${workspace}/members/${membershipOf[role]}/${change}`,
+        { cookies: [sessionOf[role]], payload },
+      );
+      expect([change, res.statusCode, codeOf(res)]).toEqual([
+        change,
+        403,
+        role === 'owner' ? 'CANNOT_CHANGE_OWN' : 'FORBIDDEN',
+      ]);
+    }
+    const [row] = await t.db
+      .select()
+      .from(memberships)
+      .where(eq(memberships.id, membershipOf[role]));
+    expect(row).toMatchObject({ role, status: 'active' });
+    const [person] = await t.db
+      .select({ on: users.twoFactorEnabled })
+      .from(users)
+      .where(eq(users.id, people[role].id));
+    expect(person?.on).toBe(true);
+  });
+});
+
+describe('the destructive actions (ADM-2)', () => {
+  it('ask an Owner for a code first, and change nothing without one', async () => {
+    // A fresh sign-in: the code it took doesn't count as confirming one for an action.
+    const session = await t.signIn(workspace, people.owner);
+    const destructive = [
+      ['members/:manager/role', { role: 'employee' }],
+      ['members/:manager/status', { status: 'disabled' }],
+      ['members/:employee/two-factor-reset', { language: 'en' }],
+      ['invitations', { email: 'nils@nordvik-lund.example', role: 'owner', language: 'en' }],
+      ['two-factor/backup-codes', {}],
+    ] as const;
+    for (const [path, payload] of destructive) {
+      const url = `/api/c/${workspace}/${path}`
+        .replace(':manager', membershipOf.manager)
+        .replace(':employee', membershipOf.employee);
+      const res = await t.request('POST', url, { cookies: [session], payload });
+      expect([path, res.statusCode, codeOf(res)]).toEqual([path, 403, 'REAUTH_REQUIRED']);
+    }
+    const rows = await t.db.select().from(memberships);
+    expect(rows.map((row) => [row.role, row.status]).sort()).toEqual(
+      [
+        ['employee', 'active'],
+        ['manager', 'active'],
+        ['owner', 'active'],
+        ['owner', 'active'],
+      ].sort(),
+    );
+    expect(await t.db.select().from(twoFactors)).toHaveLength(3);
+    expect(t.mailer.sent).toEqual([]);
+  });
+});

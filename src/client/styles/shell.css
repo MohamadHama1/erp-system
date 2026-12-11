@@ -540,6 +540,20 @@
     margin-block-start: 16px;
   }
 
+  /* Asking before a 2FA reset: the heading takes focus so the question is read first; it's no
+     control, so no ring. The buttons keep their own width, side by side. */
+  .members-confirm .members-card-title:focus {
+    outline: none;
+  }
+
+  .members-confirm .button-row {
+    margin-block-start: 16px;
+  }
+
+  .members-confirm .button-primary {
+    inline-size: auto;
+  }
+
   /* Inviting: email, role and the button on one line where there's room; the role's hint below. */
   .invite-form {
     display: grid;

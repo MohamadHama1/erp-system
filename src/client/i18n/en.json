@@ -64,6 +64,10 @@
       "title": "Coming in a later step",
       "body": "{{module}} is part of the build plan. It arrives once the parts it depends on are built."
     },
+    "noAccess": {
+      "title": "You can’t open this page",
+      "body": "{{page}} isn’t part of the {{role}} role in {{company}}. If you need it, ask an Owner."
+    },
     "notFound": {
       "title": "Page not found",
       "body": "The address may be mistyped, or the page has moved.",
@@ -344,6 +348,14 @@
       "roleChanged": "{{name}} is now {{role}}. They were signed out, and the new role applies when they sign in again.",
       "switchedOff": "{{name}}'s account is switched off. They were signed out everywhere.",
       "switchedOn": "{{name}}'s account is switched on again. They can sign in now.",
+      "resetTwoFactor": "Reset two-step sign-in",
+      "resetTitle": "Reset two-step sign-in for {{name}}?",
+      "resetCheck": "Only do this if {{name}} has lost both their phone and their backup codes, and you've checked it's really them asking: in person or by phone, not only by email or chat.",
+      "resetEffect": "Their authenticator app stops working and they're signed out everywhere. The next time they sign in, they set it up again. We'll email them that you reset it.",
+      "resetConfirm": "Reset",
+      "resetDone": "Two-step sign-in for {{name}} was reset. They'll set it up again the next time they sign in, and we emailed them.",
+      "otherWorkspaces": "{{name}}'s account also opens another workspace, so only ERP System support can reset their two-step sign-in.",
+      "cancel": "Cancel",
       "invitationsTitle": "Invitations",
       "noInvitations": "No open invitations.",
       "expired": "Expired",

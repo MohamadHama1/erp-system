@@ -832,3 +832,32 @@ The 7 open questions in app.md §16:
   - Long company names wrapped the sign-in pages' main button with no room. The button now has room, and centres the text.
 - **New table** `password_reset_tokens` (migration 0005). Recorded in COMPLIANCE.md.
 - **Tests:** 1,667 unit and database tests and 88 browser tests pass. Typecheck, lint, formatting, knip and `drizzle-kit check` are clean. Twelve of thirteen deliberate breakages were caught; the thirteenth is a backstop check that can't fail on its own.
+
+### T23: permissions guard (built, 2026-12-11)
+- **The request:** "Yes, start T23".
+- **Built as specified** (SPEC-identity §10, "T23: design and threat model" and "As built in T23"):
+  - the whole permission matrix of app.md §5 in code, each permission with how far it reaches for each role (all, team or own), shared by the server and the menu
+  - a sweep of every route with every role (ADM-1…3), and `noindex` on the API and the workspaces (ADM-2)
+  - the menu shows each role only its pages; a page opened by its address says the role can't use it
+  - another Owner resets a member's lost 2FA, after a question and a fresh code; the person is emailed and signed out everywhere
+  - English, Swedish, German and Arabic
+- **The owner's decision on the 2FA reset:** "only the company". An Owner resets only members whose account belongs to no other company. For anyone else, the page says ERP System support must do it.
+- **The owner's statement about accounts:** "there is no member who will be in 2 different companies. each company, will have it is own members and these members accounts only belong to this company and can not belong to any other company".
+  - This differs from the approved spec. SPEC-identity §2 (2026-11-29) has one account per person, with a membership in each company. T21 built it that way: inviting an email that already has an account adds that account to the second company.
+  - Changing the model would change sign-up and invitations, which is a login change (GEN-2). **Not changed in T23; it waits for the owner's decision.** T23's reset is safe under either model.
+- **Found while building:**
+  - The guard's refusals didn't say who was refused. Every security event after the session check now has the user and company (LOG-1).
+  - The confirm card's button stretched across the card, and its heading showed a focus box. Both are fixed; checked in English at desktop width and in Arabic at 375px.
+- **The operator's manual 2FA reset** is written down in SPEC-identity, "As built in T23", until the operator console (T61).
+- **No new table, dependency or rate limit.** The reset route needs the Owner's permission, 2FA and a fresh code.
+- **Tests:** 1,759 unit and database tests and 92 browser tests pass. Typecheck, lint, formatting, knip and `drizzle-kit check` are clean. Sixteen of seventeen deliberate breakages were caught; the seventeenth is a lock that another lock already covers, kept for MariaDB's snapshot check.
+
+### One company per account (decided and approved 2026-12-11)
+- **The owner's decision:** "One company only". An account belongs to one company and can't belong to any other. This replaces SPEC-identity's assumption 1 ("One account per person, many memberships", approved 2026-11-29) and the answer to open question 2.
+- **The proposal** is SPEC-identity §2, "T23a: one company per account":
+  - a unique key on `memberships.user_id`, so the database refuses a second company
+  - an invitation to an address that already has an account says so and can't be accepted; the inviting Owner learns nothing about other companies
+  - joining with an existing account's password is removed
+  - an address stays unique across ERP System, so someone in two companies uses two addresses
+  - the seed's shared bookkeeper splits into one per company, and the password reset page and T23's reset follow the new model
+- **Approval:** it changes sign-in and invitations, a GEN-2 login change, so the owner approved the details first: "Approve T23a" (2026-12-11). It's built as T23a, after T23 is merged and before T24.

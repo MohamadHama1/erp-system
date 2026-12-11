@@ -4,8 +4,9 @@
 //    Without identity (API tests with no database), they all answer 401. From T20 the guard also
 //    needs 2FA to be on, except on `two-factor-setup` routes (AUTH-4, ADM-2).
 // 3. Routes that need a permission get through only when the signed-in role holds it, as identity's
-//    permission matrix says (T21 adds the first entry, T23 the rest). Without identity, or for a
-//    permission nobody holds, they answer 403, and the refusal is logged (LOG-1).
+//    permission matrix says (src/shared/identity/permissions.ts, T23). Without identity, or for a
+//    permission nobody holds, they answer 403, and the refusal is logged with who asked (LOG-1).
+// tests/access.db.test.ts walks every route with every role (ADM-1…3).
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { logSecurityEvent } from '../security/events.ts';
 import { sendError } from './errors.ts';
