@@ -213,8 +213,8 @@ importers:
         specifier: 5.3.0
         version: 5.3.0
       '@fontsource-variable/noto-sans':
-        specifier: 5.3.0
-        version: 5.3.0
+        specifier: 5.3.1
+        version: 5.3.1
       '@fontsource-variable/noto-sans-arabic':
         specifier: 5.3.0
         version: 5.3.0
@@ -865,8 +865,8 @@ packages:
   '@fontsource-variable/noto-sans-arabic@5.3.0':
     resolution: {integrity: sha512-Rz8+DBzza3//cmN+DBQajJhx3x+Dx12eUgnQsTOgPWbOT0+In6APmE8z4I/QQnUWfAx+s8l93+60qDT5vJH1sA==}
 
-  '@fontsource-variable/noto-sans@5.3.0':
-    resolution: {integrity: sha512-e3ZuxzY9AL2psXPZlhwhnYrHUHv6PMoyK9MQ7croF0CUgURLqu9EMjW7q2FgVLwij1tjLsIHQrnwQ8aUcg4BiA==}
+  '@fontsource-variable/noto-sans@5.3.1':
+    resolution: {integrity: sha512-0gTcGz9cgdVkek5D/eg611+2tb+cksWMBU76i/FJZmBIUraTDUDJKRiyxWGneubCbOUY1aQURcNzvzMFJBvQug==}
 
   '@fontsource-variable/readex-pro@5.3.0':
     resolution: {integrity: sha512-ebrEcz8sjzQk92x6K3WtYzOgEKTIDe5D+iPqef0YYvPdqCfxzVkRgpsog5POX4sWa7e4wccCQ1IhmMuRka2hZg==}
@@ -3444,7 +3444,7 @@ snapshots:
 
   '@fontsource-variable/noto-sans-arabic@5.3.0': {}
 
-  '@fontsource-variable/noto-sans@5.3.0': {}
+  '@fontsource-variable/noto-sans@5.3.1': {}
 
   '@fontsource-variable/readex-pro@5.3.0': {}
 
