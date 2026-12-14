@@ -921,3 +921,39 @@ The 7 open questions in app.md §16:
 - **Approved by the owner** ("Approve Checkpoint C"). app.md §5's identity criteria are ticked. Sign-up is public at `/signup` today; the website's header and hero that lead to it come in T24a–c.
 - **Still open:** security pass 2 runs before the first deploy of these features. It needs `OPS_ALERT_EMAIL` in hPanel, DB-1's production exception, and a check that Hostinger allows the security log's triggers.
 - **Next:** Phase 3b, the public website, starting with the T24a spec and design.
+
+### T24a: the website's direction and spec (2026-12-14)
+- **The request:** "Start T24a" (the public website at `/`, Phase 3b).
+- **The owner's choices:**
+  - **Figma:** "Skip Figma this time". The design is reviewed in a browser prototype instead.
+  - **The actions:** "Also try a demo company". **Try the demo** joins **Log in** and **Create your company**.
+  - **The look:** the rolled Impeccable directions were all rejected: "I do not like any of them, Make something else. maybe use the scrollcraft skills."
+  - **Scroll-craft:** premium-minimal; one unbroken world; "3D scenes built in code, and free stock photos." The brief: "going into an office in a skyscraper."; "start with the functions/services we provide in the erp system, then everything else , and end with a recommendations to use it."; "that the one who made it knows what he is doing."
+- **The direction:** a glass tower at blue hour. The visitor rides up the facade, walks the top-floor office past one screen per module, and reaches the window wall, where the country switch regrades the city (Stockholm City Hall or Berlin's TV tower) and rebuilds every screen. It ends in the corner office with the reasons and the three actions. Every fact on the page comes from the app's own code.
+- **The prototype:** `scrollcraft/builds/website/`, which git ignores, at http://127.0.0.1:5180. three.js 0.187.0 (MIT) is installed only in that folder, not in the app. Checked at desktop and phone sizes, in the calm version, in Arabic and for Germany. Its production build runs under the app's CSP with no violations.
+- **No stock photos:** the world is built in code, so nothing was downloaded.
+- **The spec:** `spec/SPEC-website.md`, waiting for approval. Its open questions:
+  1. the demo company: one per visitor (recommended), one shared read-only company, or none; and building it after `insights`
+  2. marking unbuilt modules **Being built**, driven by app.md
+  3. going live only with T29's legal pages
+  4. a "Source code" link to the GitHub repository
+  5. two dependencies for T24b: `three` (MIT) and `@axe-core/playwright` (MPL-2.0)
+  6. the performance budgets
+- **The demo is a login change (GEN-2):** option B needs an AUTH-4 exception (demo Owners skip 2FA), a new RATE-1 limit and a new public route. Its threat model is in the spec, §9.
+- **Next:** the owner reviews the prototype and approves the spec, then T24b builds the website in the app.
+
+### T24a: the website spec (approved, 2026-12-14)
+- **The request:** "Approve it", for `spec/SPEC-website.md` with the recommended answers to its six open questions.
+- **What that decides:**
+  1. **The demo company:** one throw-away copy per visitor (option B), built as T24d in Phase 9, before the launch passes. The website shows **Try the demo** only from then on.
+  2. **Unbuilt modules** are marked **Being built** on the website, checked against app.md §5 by a test.
+  3. **Going live:** the website goes live only with T29's legal pages. T29 now also covers the service's own privacy, imprint and terms pages that the footer links to.
+  4. **A "Source code" link** to the public GitHub repository in the footer.
+  5. **Two dependencies for T24b:** `three` (MIT) and `@axe-core/playwright` (MPL-2.0).
+  6. **The budgets:** largest contentful paint within 2.5 s on Slow 4G, layout shift at most 0.01, at most 40 KB before the first paint and 160 KB for the 3D world.
+- **GEN-2, the demo company's login change:**
+  - an AUTH-4 exception: a demo company's Owner signs in without 2FA. It's in security_Rules.md's Exceptions table, and applies from T24d.
+  - a new RATE-1 limit: starting a demo, 3 per hour per IP and 50 demo companies at once
+  - `POST /api/demo` joins SPEC-platform §5.2's public routes, and `companies.is_demo` joins COMPLIANCE.md, when T24d builds them (tests compare both lists with the code)
+- **Updated:** tasks/todo.md (T24a done, T24b's details, T24d, T29), tasks/plan.md (Open question 7 answered), app.md (the website's criteria in §5, the demo moved out of Deferred, four new deferred ideas).
+- **Next:** T24b, building the website in the app.

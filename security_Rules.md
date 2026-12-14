@@ -233,6 +233,7 @@ Loosen the CSP only for a named, approved third party, and only for that one sou
 | Login, MFA check | 10 tries per 15 min per IP. After 5 failures on one account, slow down progressively and email the owner of the account. |
 | Password reset request | 3 per hour per email, 10 per hour per IP |
 | Signup | 5 per hour per IP |
+| Starting a demo (T24d, approved 2026-12-14) | 3 per hour per IP, and 50 demo companies at once |
 | File upload | 20 per hour per user |
 | Everything else | 100 per minute per IP. Built static files aren't counted (see Exceptions). |
 
@@ -438,6 +439,7 @@ Any rule that is deliberately not met goes here, with the owner's approval.
 |---|---|---|---|---|
 | RATE-1 | The hello-world site deployed in T05 has no rate limiting | The limiter needs the database store from T07 and T08. The site has only a health check and static files, with no inputs, logins or data. Security headers (HDR-1, HDR-2) were added before the deploy. | Owner, 2026-11-28 | **Closed in code 2026-11-29 (T08).** The live site still runs the T05 build until the next deploy, which brings the limiter. |
 | AUTH-4 | Backup codes are stored encrypted with a dedicated AES-256-GCM key (derived from `COOKIE_SECRET`), not hashed. Applies from T20. | Better Auth's 2FA plugin decrypts the stored codes to compare them, so hashed storage isn't possible with it (spec/SPEC-identity.md §3). The codes work once each, the key lives only in the environment, and the per-account 2FA lockout still applies. | Owner, 2026-11-29 | When Better Auth supports hashed backup codes, or 2027-11-29 |
+| AUTH-4 | The Owner of a demo company (spec/SPEC-website.md §9) signs in without 2FA. Applies from T24d. | The demo company is a throw-away copy of fictional data, deleted after 2 hours. Its Owner has no password and an address nobody can receive, so the account can't be signed in to any other way. No email leaves a demo company, its account settings can't be changed, its session works only in that workspace, and starting a demo is rate limited (RATE-1). | Owner, 2026-12-14 | When T24d is built, then 2027-12-14 |
 | RATE-1 | The general limit doesn't count an exact GET or HEAD for a file that exists in the built client (`/assets/*`, `/theme-init.js`, `/favicon.svg`). The HTML page, the API, missing files, dotfiles, other methods and any other spelling of a path still count. | One page load is about 8 requests, and each counted request is a database write, so a small office sharing one IP could hit 100 a minute in normal use. Built files are fixed at startup, cheap to serve and cached by the browser, and counting them protects nothing. | Owner, 2026-11-29 | When `identity` adds logins (their own stricter limits still apply), or 2027-05-29 |
 
 ---
