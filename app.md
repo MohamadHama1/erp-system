@@ -103,7 +103,7 @@ Each module gets its own spec in `spec/SPEC-<module-id>.md` before it's built. M
 | `platform` | App shell, EN/SV/DE/AR with RTL, dark mode, responsive layout, security middleware (headers, CSRF, rate limits, env check, errors, logging), CI, deploy pipeline | none |
 | `jurisdiction` | Country rules for SE and DE as pure, fully tested code: currency, VAT rates, small-business exemption, ID validation (org. number, VAT IDs, IBAN, Bankgiro), required invoice fields, holidays, leave minimums, retention periods, legal page templates | none |
 | `identity` | Companies as workspaces (tenancy and isolation), company sign-up, sign-in (workspace, then the employee's own login with 2FA), invitations, sessions, password reset, roles and permissions, security log | platform |
-| `website` | The public landing page: the services, sign-in and sign-up actions, legal links | identity |
+| `website` | The public landing page: the services, sign-in and sign-up actions, legal links. The demo company (T24d) comes before launch, once the modules it copies exist. | identity |
 | `privacy` | Legal pages, data export, deletion and anonymisation, backups, retention jobs. Each later module plugs its own data in. | identity, jurisdiction |
 | `notifications` | In-app notifications (bell, unread count, mark as read) | identity |
 | `company` | Company profile and country, IDs, bank details, small-business exemption, F-skatt, invoice settings, federal state (DE) | identity, jurisdiction |
@@ -178,6 +178,17 @@ These are the headline criteria. Each module's own spec adds detail before it's 
 | Employee profiles | all | their team | own |
 | Leave | approve anyone | approve their team | request own |
 | Security log, data export, deletion | yes | no | no |
+
+### website
+*From spec/SPEC-website.md §14, approved 2026-12-14.*
+- [ ] `/` shows the website, with **Log in** and **Create your company** in the header and the hero (T24b).
+- [ ] One section per module, the two countries with live facts, the four languages with Arabic mirrored, the security work, and a footer with the legal links (T24b).
+- [ ] Every fact comes from the code, and the truth tests pass (T24b).
+- [ ] WCAG 2.2 AA, with a calm version under reduced motion (T24b).
+- [ ] Largest contentful paint within 2.5 s on Slow 4G, layout shift at most 0.01, and the size budgets met (T24b).
+- [ ] The app's CSP unchanged, with no violations (T24b).
+- [ ] The full journey works end to end: website, sign-up, 2FA and the dashboard, then Log in, the workspace and an employee's sign-in (T24c).
+- [ ] A visitor can try a throw-away demo company for each country, deleted after 2 hours (T24d).
 
 ### privacy
 - [ ] **Legal pages** follow the company's country: an integritetspolicy for SE, a Datenschutzerklärung and Impressum for DE. They're in the country's language and English, and filled from company data.
@@ -482,8 +493,13 @@ From the original list unless noted. Each line gets its own delta spec when it's
   - task completion rate
 - **Added by this spec:**
   - Arabic invoice PDFs
-  - a public demo login with data that resets on a schedule (useful for the CV)
+  - ~~a public demo login with data that resets on a schedule (useful for the CV)~~ **Moved into V1 on 2026-12-14** as the demo company (SPEC-website §9, T24d).
   - refusing a TOTP code that was already used within its 90 seconds (found while designing T20; Better Auth doesn't remember used codes)
+- **Added by SPEC-website (2026-12-14):**
+  - a switch on the website for its calm version (the system's reduced-motion setting decides in V1)
+  - prerendering the website's facts and screens for visitors without JavaScript
+  - stock photos on the website
+  - a public page for each company
 
 **Advanced (🚀)**
 - **Core:** multiple locations
@@ -563,7 +579,7 @@ From the original list unless noted. Each line gets its own delta spec when it's
 | Country | **Sweden and Germany, switchable per company.** The owner is in Helsingborg, Sweden. |
 | Languages | **English, Swedish, Arabic, German** |
 
-**Open since 2026-11-29:** the sign-in flow, workspace addresses, payments, a domain for subdomains, and the website's languages. Each has a recommendation in `tasks/plan.md` (Open questions 3–7) and is settled by the task that needs it.
+**Open since 2026-11-29:** the sign-in flow, workspace addresses, payments, a domain for subdomains, and the website's languages. Each has a recommendation in `tasks/plan.md` (Open questions 3–7) and is settled by the task that needs it. *The website's languages were settled on 2026-12-14: all four, with Arabic mirrored (SPEC-website).*
 
 ---
 

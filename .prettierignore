@@ -8,6 +8,8 @@ pnpm-lock.yaml
 playwright-report/
 test-results/
 .impeccable/
+# The scroll-craft prototypes, which git ignores (design references, not app code)
+scrollcraft/
 
 # Project docs are written by hand and keep their own layout
 *.md

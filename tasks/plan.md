@@ -93,7 +93,7 @@ The full task details are in [todo.md](todo.md).
 **Checkpoint C and security pass 1.**
 
 ### Phase 3b: the public website
-- T24a Spec and design: a bold, animated landing page with Log in and Create your company in the header and hero (taste-skill, Impeccable, Emil Kowalski's skills, Figma)
+- T24a Spec and design: a bold, animated landing page with Log in and Create your company in the header and hero. Approved 2026-12-14 (`spec/SPEC-website.md`): one continuous 3D world, designed with the scroll-craft skill and reviewed in a browser prototype instead of Figma
 - T24b Build it: CSP-safe, reduced-motion fallbacks, four languages with RTL, a performance budget
 - T24c End-to-end: website → sign-up → 2FA → dashboard, and website → workspace → employee login
 
@@ -151,6 +151,7 @@ The full task details are in [todo.md](todo.md).
 **Checkpoint H.**
 
 ### Phase 9: launch
+- T24d The demo company: a throw-away copy of a demo company for each visitor (SPEC-website §9, approved 2026-12-14)
 - T56 Performance and accessibility pass
 - T57 Security pass 4 (full review)
 - T58 Demo polish and README for the CV
@@ -212,4 +213,4 @@ Every checkpoint covers:
 4. **Workspace address until subdomains (needed by T17).** Recommended: `/c/<workspace>` on the current domain. It's free and works on Hostinger today.
 5. **Payments (needed by T60).** Recommended: **Stripe test mode only.** The full flow works with test cards and no real money, which suits a CV. Taking real money would need a registered business, VAT handling, terms of service, and Stripe's fees.
 6. **A domain for subdomains (needed by T63).** A public `<workspace>.<domain>` needs a domain of our own, which costs money (roughly €10–15 a year), against the free-only rule. Alternative: show subdomains locally on `*.localhost` for free, and keep `/c/<workspace>` on the live site.
-7. **Website languages (needed by T24a).** Recommended: all four, with Arabic mirrored, like the app.
+7. **Website languages (needed by T24a).** Answered 2026-12-14: all four, with Arabic mirrored, like the app (SPEC-website).

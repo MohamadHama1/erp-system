@@ -469,32 +469,35 @@ Phase 2 can run alongside Phase 1, and it only touches `src/shared/jurisdiction/
 ## Phase 3b: the public website
 *The landing page visitors see first. Its header and hero lead to company sign-in and sign-up, so it follows Phase 3. It's a "persuade" surface with its own design direction, separate from the app's five designs.*
 
-- [ ] **T24a · Spec and design: the website.**
-  - **Tools:** taste-skill (design-taste-frontend), Impeccable and Emil Kowalski's skills, designed in Figma through the Figma connector (which needs signing in once).
+- [x] **T24a · Spec and design: the website.** Approved 2026-12-14: `spec/SPEC-website.md`, with the recommendations for its six open questions.
+  - **Tools:** the scroll-craft skill, Impeccable and Emil Kowalski's skills. Figma was dropped ("Skip Figma this time"): the design was reviewed in a browser prototype (`scrollcraft/builds/website/`, which git ignores).
+  - **The direction:** one continuous 3D world. A glass tower at blue hour, the ride up its facade, the top-floor office with one screen per module, the country switch at the window wall that regrades the city and every screen, and the close in the corner office.
   - **Sections:**
     - a header with **Log in** and **Create your company**
-    - a hero with the same two actions
+    - a hero with **Create your company** and **Try the demo**
     - the services, one section per module: tasks and projects, customers, quotes and invoices, expenses, calendar, staff and leave, dashboard and reports
     - Sweden and Germany rules, the four languages with right-to-left, and the security work
-    - a footer with the legal pages
-  - **Ambition:** bold, distinctive and heavily animated: scroll-driven scenes, product UI in motion, and shader effects where they help.
-  - **Bounds:** WCAG 2.2 AA. A calm version under `prefers-reduced-motion`. The main content within 2.5 s on simulated 4G. No layout shift.
-  - **Truth:** only real facts. No invented customers, testimonials, logos or numbers (PRODUCT.md).
-  - Animation libraries must be free and open source: Motion and three.js (both MIT) qualify. GSAP's licence isn't open source, so it's out.
-  - The owner approves the design before building.
-- [ ] **T24b · Build the website.**
-  - Built in the same app, under `/`, so the CSP stays strict: no inline scripts or styles.
-  - Every animation has a reduced-motion fallback. Heavy scenes load only when they come into view.
-  - All four languages, with Arabic mirrored. It works from 360 px to wide screens.
+    - a footer with the legal pages and the source code
+  - **Bounds:** WCAG 2.2 AA. A calm version under `prefers-reduced-motion`. The main content within 2.5 s on simulated 4G. No layout shift. The app's CSP unchanged.
+  - **Truth:** only real facts, computed from the code. No invented customers, testimonials, logos or numbers (PRODUCT.md).
+  - **The demo company** became T24d (Phase 9), a login change approved with the spec (GEN-2).
+- [ ] **T24b · Build the website** (SPEC-website §10).
+  - A second page in the same Vite build (`src/client/website.html`), with no React, so the CSP stays strict and the first load small. The server sends it for `GET /` only.
+  - **New dependencies (approved 2026-12-14):** `three` (MIT) and `@axe-core/playwright` (MPL-2.0), each with a DEP-3 note.
+  - Every fact from `jurisdiction` and security_Rules.md at build time. Unbuilt modules are marked **Being built**, checked against app.md §5 by a test.
+  - The calm version for reduced motion, no WebGL2 and data saving. three.js loads only after the first paint.
+  - All four languages, with Arabic mirrored, the screens included. A phone menu for the language and country. It works from 360 px to wide screens.
+  - The footer links to the legal pages (T29) and the source code. **The website goes live only with T29's pages.**
   - **Tests:**
-    - Playwright: every action leads to the right page, no CSP violations, no horizontal scroll, and the reduced-motion version works
-    - a performance budget in CI
-  - Impeccable's finish review, and screenshots for the CV.
+    - unit: the timeline, the facts, the truth check, the rule count, the address values, the key parity
+    - Playwright: every action leads to the right page, no CSP violations, no horizontal scroll, the reduced-motion version works, keyboard and focus, the country switch, no API calls, nothing drawn while idle, axe-core and contrast
+    - the performance budgets in CI (SPEC-website §7)
+  - Impeccable's finish review, a check on a real phone, and screenshots for the CV.
 - [ ] **T24c · Website and sign-in, end to end.**
   - Playwright walks the full journey: website → Create your company → set up 2FA → the new company's dashboard. Then sign out → Log in → workspace → employee login.
 
 ### Checkpoint C2
-- [ ] The website passes its performance, accessibility and CSP tests
+- [ ] The website passes its performance, accessibility and CSP tests (SPEC-website §6–§8)
 - [ ] The owner reviews
 
 ## Phase 4: privacy, notifications, company
@@ -516,6 +519,7 @@ Phase 2 can run alongside Phase 1, and it only touches `src/shared/jurisdiction/
   - DE: Datenschutzerklärung and Impressum
   - each in its own language and English
   - the credit "IP Geolocation by DB-IP", linked to db-ip.com: its CC BY 4.0 licence asks for it wherever a country is used (T24, `data/README.md`)
+  - the pages the website's footer links to: privacy, imprint and terms for ERP System itself. The website goes live only once they exist (SPEC-website §13, question 3).
 - [ ] **T30 · Backups and retention.**
   - Nightly database dump and uploads copy, kept for 30 days.
   - Retention cleanup job.
@@ -606,6 +610,12 @@ Phase 2 can run alongside Phase 1, and it only touches `src/shared/jurisdiction/
 ### Checkpoint H
 
 ## Phase 9: launch
+- [ ] **T24d · The demo company** (SPEC-website §9, option B). Approved 2026-12-14 as a login change (GEN-2), with an AUTH-4 exception and a new RATE-1 limit.
+  - **Try the demo** opens `/demo`, which explains it and asks for Sweden or Germany. The website shows the button only from this task on.
+  - `POST /api/demo` (public, CSRF): 3 per hour per IP and 50 demo companies at once. It copies that country's demo company from the seed, with dates moved to today, and signs the visitor in as its Owner, without a password or 2FA.
+  - In a demo company no email leaves, the account settings can't change, nobody can be invited, and a banner says when it's deleted. A job deletes demos after 2 hours.
+  - `demo_started`, `demo_refused` and `demo_deleted` are logged. The TEN-1 sweep includes a demo company. `POST /api/demo` joins SPEC-platform §5.2, and `companies.is_demo` joins COMPLIANCE.md.
+  - Tests for each abuse case in SPEC-website §9.4.
 - [ ] **T56 · Performance and accessibility.**
   - Seed 10,000 customers and 10,000 invoices.
   - API p95 under 300 ms, dashboard main content under 2.5 s on 4G, PDF under 3 s.
@@ -617,7 +627,7 @@ Phase 2 can run alongside Phase 1, and it only touches `src/shared/jurisdiction/
   - `pnpm audit` and knip.
   - The Report gets filled in.
 - [ ] **T58 · Demo polish.**
-  - Demo seed data for an SE and a DE company.
+  - Demo seed data for an SE and a DE company. The demo company (T24d) copies it, so it shows there too.
   - A README with screenshots, the architecture and the security approach, written up for the CV with the humanizer skill.
 - [ ] **T59 · Production launch,** with the owner's approval.
   - Run the shipping-and-launch checklist.
