@@ -1,0 +1,222 @@
+{
+  "meta": {
+    "title": "ERP System: hela veckan i ett svenskt eller tyskt företag, på ett ställe",
+    "description": "Uppgifter, kunder, offerter och fakturor, utlägg, kalender och personal för småföretag i Sverige och Tyskland, på fyra språk."
+  },
+  "skip": "Hoppa till knapparna",
+  "menu": "Meny",
+  "country": {
+    "label": "Landets regler",
+    "SE": "Sverige",
+    "DE": "Tyskland"
+  },
+  "language": "Språk",
+  "login": "Logga in",
+  "create": "Skapa ditt företag",
+  "building": "Under uppbyggnad",
+  "floors": {
+    "label": "Våningar",
+    "lobby": "Entré",
+    "dashboard": "Översikt och rapporter",
+    "tasks": "Uppgifter och projekt",
+    "customers": "Kunder",
+    "invoices": "Offerter och fakturor",
+    "expenses": "Utlägg",
+    "calendar": "Kalender",
+    "staff": "Personal och ledighet",
+    "rules": "Två länder",
+    "languages": "Språk",
+    "security": "Säkerhet",
+    "close": "Ditt kontor"
+  },
+  "hero": {
+    "title": "Ett ställe för hela veckan i ett svenskt eller tyskt företag.",
+    "lede": "Uppgifter, kunder, offerter och fakturor, utlägg, kalender och personal, enligt rätt lands regler. På engelska, svenska, tyska och arabiska."
+  },
+  "dashboard": {
+    "title": "Dagen, innan du frågar efter den.",
+    "body": "Översikten öppnar med dina uppgifter för i dag, dagens möten, obetalda fakturor och månadens intäkter, med varningar för förfallna fakturor och ledighet som väntar på godkännande. Rapporterna visar intäkter per månad, de största kunderna och vad som fortfarande är obetalt."
+  },
+  "tasks": {
+    "title": "Varje uppgift har en ansvarig och ett datum.",
+    "body": "Samla arbetet i projekt, ge varje uppgift en person, ett slutdatum och en prioritet, och flytta den på tavlan med musen eller tangentbordet."
+  },
+  "customers": {
+    "title": "Kunder, med hela historiken.",
+    "body": "Personer och företag, med kontakter, taggar och anteckningar som visar vem som skrev dem. En tidslinje visar varje kunds offerter, fakturor, möten och anteckningar."
+  },
+  "invoices": {
+    "title": "En offert blir en faktura som lagen godtar.",
+    "body": "En godkänd offert blir en faktura med samma rader. Den kan inte utfärdas så länge ett fält som landet kräver saknas, numren löper utan luckor och pdf:en finns på engelska, svenska eller tyska. Utfärdade fakturor är låsta; ett fel rättas med en kreditfaktura."
+  },
+  "expenses": {
+    "title": "Varje kvitto, och varje månad går ihop.",
+    "body": "Registrera varje utlägg med ett foto eller en pdf av kvittot. Intäkterna kommer från betalda fakturor, så månadsöversikten över intäkter, kostnader och vinst håller sig själv aktuell."
+  },
+  "calendar": {
+    "title": "En kalender som vet vem som är ledig.",
+    "body": "Dag-, vecko- och personalvy. Den varnar när någon är dubbelbokad eller ledig, och tiderna stämmer även när klockan ställs om."
+  },
+  "staff": {
+    "title": "Människorna, och tiden de tar ledigt.",
+    "body": "Anställda ansöker om ledighet och chefen godkänner. Saldot räknar bara arbetsdagar, så helgdagar drar aldrig av semesterdagar.",
+    "minimum": "Lagens minimum i {{place}} är {{days}} dagar om året vid femdagarsvecka."
+  },
+  "rules": {
+    "title": "Två länder. En knapp.",
+    "body": "Byt land, så arbetar hela kontoret enligt det andra landets lag."
+  },
+  "fact": {
+    "vat": "Momssatser",
+    "currency": "Valuta",
+    "exemption": "Momsbefrielse för småföretag",
+    "exemptionSE": "Upp till {{amount}} per år",
+    "exemptionDE": "{{last}} förra året, {{this}} i år",
+    "fields": "Obligatoriska fält, vanlig faktura",
+    "holidays": "Allmänna helgdagar {{year}}",
+    "holidaysValue": "{{n}} i hela landet",
+    "leave": "Minsta semester",
+    "leaveValue": "{{n}} dagar vid femdagarsvecka",
+    "books": "Bokföringen sparas i",
+    "booksValue": "{{n}} år"
+  },
+  "languages": {
+    "title": "Fyra språk, alla fullvärdiga.",
+    "body": "Engelska, svenska, tyska och arabiska. På arabiska läses hela gränssnittet från höger till vänster."
+  },
+  "security": {
+    "title": "Byggt som om det gällde riktiga pengar.",
+    "point1": "Tvåstegsinloggning för alla roller, med engångskoder i reserv.",
+    "point2": "Lösenord hashas med Argon2id. Inaktiva sessioner avslutas efter 15 eller 30 minuter.",
+    "point3": "Varje företags data är avskild från alla andras, och tester försöker ta sig igenom.",
+    "point4": "{{n}} skrivna säkerhetsregler, var och en med ett test som visar när den är uppfylld."
+  },
+  "close": {
+    "title": "Ditt företags vecka, på ett ställe.",
+    "reason1Lead": "Rätt i två länder.",
+    "reason1": "Moms, fakturor, helgdagar och semester följer svensk eller tysk lag, varje regel med länk till sin källa.",
+    "reason2Lead": "Fyra språk.",
+    "reason2": "Engelska, svenska, tyska och arabiska, med arabiska helt spegelvänt.",
+    "reason3Lead": "Säker från grunden.",
+    "reason3": "Tvåstegsinloggning för alla, och ett test för varje säkerhetsregel.",
+    "footnote": "Ett portföljprojekt. Företagen och personerna på skärmarna är påhittade."
+  },
+  "foot": {
+    "label": "Juridiskt",
+    "privacy": "Integritet",
+    "imprint": "Om tjänsten",
+    "terms": "Villkor",
+    "source": "Källkod"
+  },
+  "place": {
+    "SE": "Sverige",
+    "DE": "Tyskland"
+  },
+  "screen": {
+    "demo": "Demodata",
+    "invoice": "Faktura",
+    "quote": "Offert",
+    "today": "I dag",
+    "dashboard": {
+      "title": "I dag",
+      "tasksDue": "Mina uppgifter i dag",
+      "openInvoices": "Obetalda fakturor",
+      "leaveToApprove": "Ledighet att godkänna",
+      "alerts": "Varningar",
+      "overdue": "{{invoice}} har förfallit",
+      "workshop": "Workshop med {{customer}}",
+      "leaveAsked": "{{person}} har ansökt om 5 dagars ledighet"
+    },
+    "tasks": {
+      "title": "Ny grafisk profil",
+      "todo": "Att göra",
+      "doing": "Pågår",
+      "done": "Klart",
+      "high": "Hög",
+      "urgent": "Brådskande",
+      "agenda": "Agenda för workshopen",
+      "assets": "Samla ihop logotyper",
+      "audit": "Granskning av webbplatsen",
+      "plan": "Kvartalsplan",
+      "brief": "Kampanjbrief",
+      "kickoff": "Uppstartsmöte",
+      "contract": "Avtal undertecknat"
+    },
+    "customers": {
+      "title": "Kunder",
+      "company": "Företag",
+      "note": "Anteckning av {{person}}",
+      "accepted": "{{quote}} godkänd",
+      "visit": "Platsbesök"
+    },
+    "invoices": {
+      "consulting": "Konsulttimmar, 32 h",
+      "workshop": "Workshop om varumärket",
+      "vat": "Moms {{rate}}",
+      "total": "Att betala",
+      "locked": "Utfärdad och låst",
+      "fields": "Obligatoriska fält: {{n}}, alla finns"
+    },
+    "field": {
+      "issue-date": "Fakturadatum",
+      "invoice-number": "Fakturanummer",
+      "seller-vat-number": "Säljarens momsnummer",
+      "buyer-vat-number": "Köparens momsnummer",
+      "seller-name-address": "Säljarens namn och adress",
+      "buyer-name-address": "Köparens namn och adress",
+      "goods-or-services": "Vad som levererats",
+      "supply-date": "Leveransdatum",
+      "net-per-rate": "Belopp per momssats",
+      "vat-rate": "Momssats",
+      "vat-amount": "Momsbelopp",
+      "f-skatt": "Godkänd för F-skatt",
+      "company-register-details": "Registerdomstol och nummer"
+    },
+    "expenses": {
+      "title": "Utlägg",
+      "paidBy": "Betalt av {{person}}",
+      "receipt": "Kvitto",
+      "ticket": "Tågbiljett",
+      "total": "Summa {{amount}}",
+      "vat": "Varav moms {{amount}}",
+      "profit": "Vinst per månad"
+    },
+    "calendar": {
+      "title": "Personalvy",
+      "meeting": "Möte, {{customer}}",
+      "workshop": "Workshop, {{customer}}",
+      "visit": "Platsbesök",
+      "call": "Samtal med leverantör",
+      "leave": "Ledig",
+      "audit": "Granskning av webbplatsen",
+      "clash": "{{person}} är dubbelbokad kl. {{time}}"
+    },
+    "staff": {
+      "title": "Ledighet",
+      "request": "{{person}}: 5 dagars semester",
+      "minimum": "Lagens minimum, dagar per år",
+      "left": "Dagar kvar i år",
+      "approver": "Godkänns av",
+      "approve": "Godkänn",
+      "reject": "Avslå",
+      "holidays": "Helgdagar",
+      "holidaysIn": "Helgdagar i {{state}}",
+      "bavaria": "Bayern"
+    },
+    "security": {
+      "title": "Tvåstegsinloggning",
+      "prompt": "Ange den sexsiffriga koden från din autentiseringsapp."
+    }
+  },
+  "picture": {
+    "dashboard": "Dagens översikt på {{company}}: tre uppgifter, två obetalda fakturor, en ansökan om ledighet och tre varningar.",
+    "tasks": "En projekttavla med uppgifter i tre kolumner: att göra, pågår och klart.",
+    "customers": "Kundlistan, med tidslinjen för {{customer}}.",
+    "invoices": "En faktura till {{customer}}, utfärdad och låst, med alla {{n}} obligatoriska fält.",
+    "expenses": "Ett kvitto som {{person}} betalat, och vinsten per månad.",
+    "calendar": "En personalvecka med en varning om att {{person}} är dubbelbokad.",
+    "staff": "En ansökan om ledighet från {{person}}, och de närmaste helgdagarna.",
+    "languages": "En skylt där det står Fakturor på engelska, svenska, tyska och arabiska.",
+    "security": "En kodruta för tvåstegsinloggning."
+  }
+}

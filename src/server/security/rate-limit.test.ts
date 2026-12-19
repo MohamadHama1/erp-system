@@ -156,6 +156,7 @@ describe('built static files are not counted (owner-approved, 29 November 2026)'
   writeFileSync(join(clientDir, 'assets', 'index-abc123.js'), 'console.log(1);');
   writeFileSync(join(clientDir, 'theme-init.js'), '(function () {})();');
   writeFileSync(join(clientDir, 'index.html'), '<!doctype html><title>t</title>');
+  writeFileSync(join(clientDir, 'website.html'), '<!doctype html><title>w</title>');
   writeFileSync(join(clientDir, '.env'), 'SECRET=never-served');
   afterAll(() => rmSync(clientDir, { recursive: true, force: true }));
 
@@ -178,6 +179,7 @@ describe('built static files are not counted (owner-approved, 29 November 2026)'
 
   it.each([
     ['the HTML page', '/'],
+    ['the website page by its file name', '/website.html'],
     ['an app route served as the HTML page', '/customers/42'],
     ['a missing file', '/assets/missing-file.js'],
     ['a dotfile', '/.env'],

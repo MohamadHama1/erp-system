@@ -2,7 +2,7 @@
 // sign-in and the 2FA pages use it; the website (T24a) joins it later.
 import { Suspense, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link, Outlet } from 'react-router';
+import { Outlet } from 'react-router';
 import { BrandMark } from '../../components/layout/BrandMark.tsx';
 import { AppearanceMenu, LanguageMenu } from '../../components/layout/PreferenceMenus.tsx';
 
@@ -16,10 +16,11 @@ export function PublicLayout({ children }: { children?: ReactNode }) {
         {t('platform.app.skipToContent')}
       </a>
       <header className="public-header">
-        <Link to="/" className="public-brand">
+        {/* The website is a page of its own, so this loads it in full (SPEC-website §10.1). */}
+        <a href="/" className="public-brand">
           <BrandMark />
           <span>{t('platform.app.name')}</span>
-        </Link>
+        </a>
         <div className="public-tools">
           <AppearanceMenu />
           <LanguageMenu />

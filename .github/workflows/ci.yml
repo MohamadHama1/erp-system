@@ -103,6 +103,9 @@ jobs:
       - name: No secrets, source maps or env files in the build (SEC-1, SEC-3)
         run: pnpm check:bundle
 
+      - name: The website within its size budgets (SPEC-website §7)
+        run: pnpm check:website
+
       - name: Install Chromium for Playwright
         run: pnpm exec playwright install --with-deps chromium
 
@@ -123,7 +126,10 @@ jobs:
           exit 1
 
       - name: Browser tests (CSP, RTL and every design)
-        run: pnpm exec playwright test
+        run: pnpm exec playwright test --project=desktop
+
+      - name: The website's paint and layout shift on Slow 4G (SPEC-website §7)
+        run: pnpm test:performance
 
       - name: Keep the Playwright report when browser tests fail
         if: failure()

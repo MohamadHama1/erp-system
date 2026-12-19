@@ -486,13 +486,14 @@ Phase 2 can run alongside Phase 1, and it only touches `src/shared/jurisdiction/
   - **New dependencies (approved 2026-12-14):** `three` (MIT) and `@axe-core/playwright` (MPL-2.0), each with a DEP-3 note.
   - Every fact from `jurisdiction` and security_Rules.md at build time. Unbuilt modules are marked **Being built**, checked against app.md §5 by a test.
   - The calm version for reduced motion, no WebGL2 and data saving. three.js loads only after the first paint.
-  - All four languages, with Arabic mirrored, the screens included. A phone menu for the language and country. It works from 360 px to wide screens.
+  - All four languages, with Arabic mirrored, the screens included. A menu for the language, the country and Log in on phones and narrow tablets. It works from 360 px to wide screens.
   - The footer links to the legal pages (T29) and the source code. **The website goes live only with T29's pages.**
   - **Tests:**
     - unit: the timeline, the facts, the truth check, the rule count, the address values, the key parity
     - Playwright: every action leads to the right page, no CSP violations, no horizontal scroll, the reduced-motion version works, keyboard and focus, the country switch, no API calls, nothing drawn while idle, axe-core and contrast
     - the performance budgets in CI (SPEC-website §7)
   - Impeccable's finish review, a check on a real phone, and screenshots for the CV.
+  - **Built (2026-12-19, branch `feat/t24b-website`):** the page, the world, the calm version, four languages, the tests and the CI budgets, all passing. Also needed to meet §7: compressed copies of the built files, the text held back until its fonts load, and the WebGL2 check moved after the first paint (chat.md). **Finish review done (2026-12-19):** eight fixes and the owner's two choices (chat.md). **Left:** a real phone, screenshots for the CV.
 - [ ] **T24c · Website and sign-in, end to end.**
   - Playwright walks the full journey: website → Create your company → set up 2FA → the new company's dashboard. Then sign out → Log in → workspace → employee login.
 

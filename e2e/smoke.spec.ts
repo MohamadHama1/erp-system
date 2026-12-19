@@ -5,8 +5,7 @@ import { expect, test } from './fixtures.ts';
 
 test.describe('smoke', () => {
   test('the app loads, and the API is healthy', async ({ page, request }) => {
-    await page.goto('/');
-    await expect(page).toHaveURL('/login');
+    await page.goto('/login');
     await expect(page.getByRole('heading', { level: 1, name: 'Sign in' })).toBeVisible();
     const health = await request.get('/api/health');
     expect(health.ok()).toBe(true);
