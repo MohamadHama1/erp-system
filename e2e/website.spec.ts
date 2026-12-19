@@ -14,6 +14,10 @@ const phone = { width: 390, height: 844 };
 const ruleCount = countRules(readFileSync('security_Rules.md', 'utf8'));
 const beingBuilt = stopsBeingBuilt(builtModules(readFileSync('app.md', 'utf8')));
 const html = (page: Page) => page.locator('html');
+
+// CI draws WebGL in software, a few frames a second, so the camera takes seconds where a GPU takes
+// a fraction of one. Every test here gets more than Playwright's default 30 seconds.
+test.describe.configure({ timeout: 90_000 });
 const floors = (page: Page) => page.getByRole('navigation', { name: 'Floors' });
 
 /** Opens the header's menu, when the header has one (up to 832 pixels) and it's closed. */
@@ -379,7 +383,9 @@ for (const viewport of [desktop, phone]) {
     test('keeps the copy and the header readable over the world at every stop', async ({
       page,
     }) => {
-      test.setTimeout(120_000); // eleven stops, each settled and photographed
+      // Eleven stops, each settled and photographed. CI draws WebGL in software, at a few frames a
+      // second at 1440 × 900, so the camera takes seconds to settle at each stop.
+      test.setTimeout(360_000);
       await countFrames(page);
       await page.goto('/');
       await worldReady(page);
@@ -524,7 +530,8 @@ test.describe('the website at 1440 × 900', () => {
     await expect(
       page.getByRole('heading', { name: 'A calendar that knows who is free.' }),
     ).toBeFocused();
-    await expect(html(page)).toHaveAttribute('data-stop', 'calendar');
+    // The camera passes every floor on the way, which takes seconds when drawn in software.
+    await expect(html(page)).toHaveAttribute('data-stop', 'calendar', { timeout: 15_000 });
     await expect(page).toHaveURL('/#calendar');
     // By keyboard too.
     await floors(page).getByRole('link', { name: 'Security' }).focus();
@@ -557,6 +564,8 @@ test.describe('the website at 1440 × 900', () => {
   test('reaches every control in order by keyboard, and never focuses hidden copy', async ({
     page,
   }) => {
+    // The camera travels to each focused block: seconds each where WebGL is drawn in software (CI).
+    test.setTimeout(180_000);
     await page.goto('/');
     await worldReady(page);
     const order: string[] = [];
@@ -581,9 +590,12 @@ test.describe('the website at 1440 × 900', () => {
         await expect(page.locator(`section[data-stop="${focused.block}"]`)).toHaveCSS(
           'opacity',
           '1',
+          { timeout: 15_000 },
         );
       }
-      if (focused.footer) await expect(page.locator('[data-foot]')).toHaveCSS('opacity', '1');
+      if (focused.footer) {
+        await expect(page.locator('[data-foot]')).toHaveCSS('opacity', '1', { timeout: 15_000 });
+      }
       if (focused.name === 'Source code') break;
     }
     expect(order.slice(0, 6)).toEqual([
