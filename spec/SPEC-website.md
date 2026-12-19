@@ -58,7 +58,7 @@ It's one continuous camera path through one world. There are no cuts, no pinned 
 | **Two countries (the peak)** | The window wall, the city outside | "Two countries. One switch." With the country switch and seven live facts. | The city and its landmark |
 | Languages | The floor's signage | Four languages, Arabic mirrored | A sign in all four |
 | Security | The glass door to the corner office | Four facts about the security work | A two-factor code pad |
-| Your office (the close) | The corner office, the city at dusk | Three reasons, the three actions, and the footnote "A portfolio project. Everything in the demo is fictional." | The landmark through the glass |
+| Your office (the close) | The corner office, the city at dusk | Three reasons, the three actions, and the footnote "A portfolio project. The companies and people on the screens are fictional." (T24d, which adds the demo, makes it "Everything in the demo is fictional.") | The landmark through the glass |
 
 - **Length:** 16.55 screen heights. The peak has the longest stay (2.6 screens), and the lift ride before it is the only silent stretch.
 - **Screens:** real HTML in the app's look, each marked "Demo data", with the fictional seed companies (Nordvik & Lund AB, Bergmann Haustechnik GmbH) and their people. The screen you're at is lit; the others dim to standby.
@@ -76,7 +76,8 @@ Under reduced motion the change is instant.
 ### 3.4 Navigation
 
 - **The header:** the wordmark (back to the top), the country switch (a radio group), the language (a select), **Log in** and **Create your company**.
-  - **On phones:** the wordmark, **Log in** and **Create your company**, plus a **Menu** button that holds the language and the country. *The prototype doesn't have this menu yet.*
+  - **On phones and narrow tablets** (up to 832 px, where the full header doesn't fit in German): the wordmark, **Create your company** and a **Menu** button that holds the country, the language and **Log in**. Up to 420 px the name stands without its tile, and below 360 px the tile stands alone. Without script the menu can't open, so the bar keeps its own **Log in**.
+  - *Changed after the finish review (2026-12-19), by the owner's choice: phones name the product, and Log in moved into the menu (chat.md).*
 - **The lift panel**, on the right (on the left in Arabic):
   - a floor display, and one link per stop
   - only the current stop's name shows, and the rest appear on hover or focus
@@ -151,17 +152,20 @@ The website states only what's true of the code (PRODUCT.md: no fabricated proof
 
 ## 7. Performance
 
-| What | Budget | The prototype today |
+| What | Budget | Measured in T24b (2026-12-19) |
 |---|---|---|
-| Largest contentful paint (the hero heading), on Slow 4G (150 ms latency, 1.6 Mbps down) with a 4× slower CPU and a cold cache, at 390 × 844 and 1440 × 900, in English and Arabic | at most 2.5 s | 76 ms locally, unthrottled. T24b measures it throttled. |
-| Layout shift (CLS) | at most 0.01 | 0.001 |
-| HTML, CSS and JavaScript before the first paint, gzipped | at most 40 KB | 49 KB, which includes the whole security_Rules.md and all four languages' text. T24b leaves both out. |
-| The 3D world (three.js and the scene), gzipped, loaded after the first paint | at most 160 KB | 144 KB |
-| Fonts | only what the language needs: about 56 KB for Latin, and about 23 KB more for Arabic | as budgeted |
+| Largest contentful paint (the hero heading), on Slow 4G (150 ms latency, 1.6 Mbps down) with a 4× slower CPU and a cold cache, at 390 × 844 and 1440 × 900, in English and Arabic | at most 2.5 s | 1.18 to 1.47 s, run on their own (`pnpm test:performance`) |
+| Layout shift (CLS) | at most 0.01 | 0.0000 in all four |
+| HTML, CSS and JavaScript before the first paint, gzipped | at most 40 KB | 17.6 KB |
+| The 3D world (three.js and the scene), gzipped, loaded after the first paint | at most 160 KB | 139.3 KB (117.8 KB as Brotli) |
+| Fonts | only what the language needs: about 56 KB for Latin, and about 23 KB more for Arabic | 54.9 KB, and 22.3 KB for Arabic |
 
 - **The hero is text,** so the 3D world never delays the main content. A poster colour stands in until the world is ready.
 - **Rendering:** a frame is drawn only when something moves. Nothing is drawn while the page is still or the tab is hidden, and the pixel ratio is capped at 2.
-- **No shift when the fonts arrive:** the two Latin fonts are preloaded, and the fallback font is given matching metrics.
+- **Compressed:** the build writes a Brotli and a gzip copy of each text file (`scripts/precompress.ts`), and the server sends them to browsers that accept them. Only these static files are compressed, never an API response (§8.3).
+- **No shift when the fonts arrive:** the two Latin fonts are preloaded, and the text (with the header, lift panel and footer) stays hidden until they've loaded, for at most 3 seconds, so it first appears already in them. The fallback fonts are given matching metrics for each weight, for text shown without script or after that wait.
+  - *Why not the usual ways:* swapping fonts on screen moved the hero by a line when the headline rewrapped (a shift of 0.024 on Slow 4G and on ordinary 4G alike), and `font-display: optional` kept the fallback font for the whole visit even on ordinary 4G.
+- **Nothing heavy before the first paint:** the WebGL2 check, which sets up a GPU context, runs just after it.
 - **No other shift:** the stage is fixed, and the screens and facts have reserved sizes.
 
 ## 8. Security
@@ -194,6 +198,7 @@ The website states only what's true of the code (PRODUCT.md: no fabricated proof
 | Tampering | A translation string carries markup | Text is always set as text | Markup put in a string is shown as plain text |
 | Spoofing | The page is framed for clickjacking | `frame-ancestors 'none'` and `X-Frame-Options: DENY`, already sent | The header test covers `/` |
 | Information disclosure | The website leaks data from the API | It makes no API calls | The browser test sees no request to `/api` from `/` |
+| Information disclosure | Compression reveals a secret in a response, guessed from its size (BREACH) | Only the build's static files are compressed. They hold no secrets and nothing from the request. API responses never are. | A server test: `/api/health`, asked for Brotli, comes back uncompressed |
 | Tampering | A compromised three.js release | An exact version, the lockfile, install scripts off, a DEP-3 note, and `pnpm audit` in CI | CI's frozen-lockfile install and audit |
 | Denial of service | The 3D world drains a weak phone | Drawing only on movement, pausing in a hidden tab, the pixel-ratio cap, and the calm version without WebGL2 or when saving data | No frames are drawn once the camera has settled |
 | Repudiation, elevation of privilege | None: the website has no accounts and no actions of its own | — | — |
@@ -271,21 +276,33 @@ The website states only what's true of the code (PRODUCT.md: no fabricated proof
 ### 10.2 Project structure
 
 ```
+public/website-init.js              before the first paint: the language and direction, the world or the
+                                    calm version, and the text held back for its fonts and its language
 src/client/website.html             the website's page: a second Vite entry, no React
 src/client/website/
-  main.ts                           language, country, calm version, scroll driver, lift panel
+  main.ts                           language, country, calm version, scroll driver, lift panel, phone menu
   timeline.ts (+ .test.ts)          the stops, the camera's legs, the copy's fades
   facts.ts (+ .test.ts)             the country facts, from src/shared/jurisdiction
-  modules.ts (+ .test.ts)           which modules are built, checked against app.md §5
+  modules.ts                        which stops show a module, and which of them are Being built
+  build-facts.ts (+ .test.ts)       at build time: the rule count, the built modules (app.md §5), and
+                                    filling them into the page
   params.ts (+ .test.ts)            the allowed address values
+  i18n.ts (+ .test.ts)              loading the active language; text always set as text
+  content.ts                        the chunk loaded after the first paint: the facts and the screens
   dom.ts                            the element builder (no HTML strings)
-  screens/                          one file per screen
-  world/                            three.js: sky, city, tower, office, landmarks, camera path
+  page.test.ts                      the page's own English text equals en.json
+  screens/                          one file per screen; index.ts orders them and describes them for the
+                                    calm version (+ screens.test.ts)
+  world/                            three.js: layout, shaders, city, landmarks, office, the camera path
+                                    (+ path.test.ts), and index.ts, the world itself
   locales/{en,sv,de,ar}.json        the website's text
   styles.css
-src/server/…                        GET / sends website.html
+src/server/http/static.ts           GET / sends website.html; compressed copies to browsers that accept them
+scripts/precompress.ts              the build's .br and .gz copies (+ tests/precompress.test.ts)
+scripts/website-budget.ts           fails CI when a size budget in §7 is broken (+ tests/website-budget.test.ts)
+tests/website-init.test.ts          website-init.js agrees with params.ts
 e2e/website.spec.ts                 the browser tests
-scripts/website-budget.ts           fails CI when a size budget in §7 is broken
+e2e/website-performance.spec.ts     paint and layout shift on Slow 4G, run on their own
 ```
 
 ### 10.3 Code style
@@ -334,7 +351,7 @@ Each part is built with its tests (REV-2).
 - automatic accessibility checks find no WCAG 2.2 AA problem (with `@axe-core/playwright`, if approved in §11)
 - the contrast behind the text at each stop
 
-**Performance (in CI):** largest contentful paint and layout shift under the throttling in §7, and `scripts/website-budget.ts` for the sizes.
+**Performance (in CI):** `e2e/website-performance.spec.ts` measures largest contentful paint and layout shift under the throttling in §7. It's a Playwright project of its own, run with one worker after the other browser tests, so nothing else competes for the CPU. `scripts/website-budget.ts` checks the sizes.
 
 **Before it's done:** Impeccable's finish review, a check on a real phone, and screenshots for the CV.
 
@@ -345,10 +362,12 @@ Each part is built with its tests (REV-2).
 fnm exec --using=24 node node_modules/vite/bin/vite.js --config scrollcraft/builds/website/vite.config.js --host 127.0.0.1
 
 # T24b, in the app
-pnpm dev          # the website at http://127.0.0.1:5173/
-pnpm test         # unit and database tests
-pnpm test:e2e     # build, then the browser tests
-pnpm build
+pnpm dev                # the website at http://127.0.0.1:5173/
+pnpm test               # unit and database tests
+pnpm test:e2e           # build, then the browser tests
+pnpm test:performance   # then the Slow 4G paint and layout-shift tests, one at a time
+pnpm check:website      # after a build: the size budgets in §7
+pnpm build              # the client, its compressed copies, and the server
 ```
 
 ## 11. Dependencies to add (approved 2026-12-14)
@@ -357,6 +376,7 @@ pnpm build
 |---|---|---|---|
 | `three` 0.187.x | MIT | The 3D world: the WebGL renderer, and the CSS3D renderer that places the HTML screens in it | T24b |
 | `@axe-core/playwright` | MPL-2.0 | Automatic accessibility checks in the browser tests (development only) | T24b |
+| `@types/three` 0.187.x | MIT | three.js's types, so the world is type-checked (development only). Approved by the owner during T24b. | T24b |
 
 Both are free and open source, and the owner approved both with this spec. Motion isn't needed. Each gets a DEP-3 note in its pull request.
 

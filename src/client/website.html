@@ -1,0 +1,357 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title data-i18n="meta.title">
+      ERP System: run a Swedish or German company's week in one place
+    </title>
+    <meta
+      name="description"
+      content="Tasks, customers, quotes and invoices, expenses, calendar and staff for small businesses in Sweden and Germany, in four languages."
+      data-i18n-content="meta.description"
+    />
+    <meta name="theme-color" content="#0b1222" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <!-- Chooses the language and the 3D world before the first paint (SPEC-website §7). A file,
+         because the CSP forbids inline scripts. -->
+    <script src="/website-init.js"></script>
+    <script type="module" src="./website/main.ts"></script>
+  </head>
+  <body>
+    <a class="skip" href="#close" data-stop-link="close" data-i18n="skip">Skip to the actions</a>
+
+    <header class="bar">
+      <a class="wordmark" href="#lobby" data-stop-link="lobby">
+        <span class="wordmark__mark" aria-hidden="true">
+          <svg
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2.25"
+            stroke-linecap="round"
+          >
+            <path d="M7 6h10M7 12h6M7 18h10" />
+          </svg>
+        </span>
+        <span class="wordmark__name">ERP System</span>
+      </a>
+      <div class="bar__end">
+        <button
+          type="button"
+          class="bar__menu"
+          aria-expanded="false"
+          aria-controls="site-tools"
+          aria-label="Menu"
+          data-i18n-label="menu"
+          data-menu
+        >
+          <svg
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.75"
+            stroke-linecap="round"
+            aria-hidden="true"
+          >
+            <path d="M4.5 7.5h15M4.5 12h15M4.5 16.5h15" />
+          </svg>
+        </button>
+        <div class="bar__tools" id="site-tools" data-tools>
+          <div
+            class="country"
+            role="radiogroup"
+            aria-label="Country rules"
+            data-i18n-label="country.label"
+          >
+            <button
+              type="button"
+              role="radio"
+              aria-checked="true"
+              data-country="SE"
+              data-i18n="country.SE"
+            >
+              Sweden
+            </button>
+            <button
+              type="button"
+              role="radio"
+              aria-checked="false"
+              data-country="DE"
+              data-i18n="country.DE"
+            >
+              Germany
+            </button>
+          </div>
+          <label class="lang">
+            <span class="visually-hidden" data-i18n="language">Language</span>
+            <select data-lang>
+              <option value="en" lang="en" selected>English</option>
+              <option value="sv" lang="sv">Svenska</option>
+              <option value="de" lang="de">Deutsch</option>
+              <option value="ar" lang="ar">العربية</option>
+            </select>
+          </label>
+          <!-- On phones, Log in is in the menu, so the bar has room for the name. -->
+          <a class="bar__link bar__link--menu" href="/login" data-i18n="login">Log in</a>
+        </div>
+        <a class="bar__link" href="/login" data-i18n="login">Log in</a>
+        <a class="button button--primary" href="/signup" data-i18n="create">Create your company</a>
+      </div>
+    </header>
+
+    <nav class="lift" aria-label="Floors" data-i18n-label="floors.label">
+      <p class="lift__display" aria-hidden="true" data-floor-number>L</p>
+      <ol class="lift__floors">
+        <li><a href="#lobby" data-stop-link="lobby" data-i18n="floors.lobby">Lobby</a></li>
+        <li>
+          <a href="#dashboard" data-stop-link="dashboard" data-i18n="floors.dashboard"
+            >Dashboard and reports</a
+          >
+        </li>
+        <li>
+          <a href="#tasks" data-stop-link="tasks" data-i18n="floors.tasks">Tasks and projects</a>
+        </li>
+        <li>
+          <a href="#customers" data-stop-link="customers" data-i18n="floors.customers">Customers</a>
+        </li>
+        <li>
+          <a href="#invoices" data-stop-link="invoices" data-i18n="floors.invoices"
+            >Quotes and invoices</a
+          >
+        </li>
+        <li>
+          <a href="#expenses" data-stop-link="expenses" data-i18n="floors.expenses">Expenses</a>
+        </li>
+        <li>
+          <a href="#calendar" data-stop-link="calendar" data-i18n="floors.calendar">Calendar</a>
+        </li>
+        <li>
+          <a href="#staff" data-stop-link="staff" data-i18n="floors.staff">Staff and leave</a>
+        </li>
+        <li><a href="#rules" data-stop-link="rules" data-i18n="floors.rules">Two countries</a></li>
+        <li>
+          <a href="#languages" data-stop-link="languages" data-i18n="floors.languages">Languages</a>
+        </li>
+        <li>
+          <a href="#security" data-stop-link="security" data-i18n="floors.security">Security</a>
+        </li>
+        <li><a href="#close" data-stop-link="close" data-i18n="floors.close">Your office</a></li>
+      </ol>
+    </nav>
+
+    <div class="stage" aria-hidden="true">
+      <div class="stage__poster"></div>
+      <canvas class="stage__canvas" data-world></canvas>
+      <!-- Left to right always: three.js's CSS3D renderer misplaces its layer in a right-to-left page.
+           Each screen sets its own direction. -->
+      <div class="stage__screens" data-screens dir="ltr"></div>
+    </div>
+
+    <main class="copy">
+      <section class="block block--hero" id="lobby" data-stop="lobby" data-side="lead">
+        <h1 tabindex="-1" data-i18n="hero.title">
+          One place to run a Swedish or German company's week.
+        </h1>
+        <p class="lede" data-i18n="hero.lede">
+          Tasks, customers, quotes and invoices, expenses, calendar and staff, under the right
+          country's rules. In English, Swedish, German and Arabic.
+        </p>
+        <p class="actions">
+          <a class="button button--primary button--large" href="/signup" data-i18n="create"
+            >Create your company</a
+          >
+        </p>
+      </section>
+
+      <section class="block" id="dashboard" data-stop="dashboard" data-side="trail">
+        <h2 tabindex="-1" data-i18n="dashboard.title">The day, before you ask for it.</h2>
+        <p class="status" data-building="dashboard" data-i18n="building">Being built</p>
+        <p data-i18n="dashboard.body">
+          The dashboard opens on your tasks due today, today's appointments, open invoices and this
+          month's revenue, with alerts for overdue invoices and leave waiting for approval. Reports
+          show revenue by month, the top customers and what is still owed.
+        </p>
+        <div class="calm-screen" data-screen="dashboard" dir="ltr"></div>
+      </section>
+
+      <section class="block" id="tasks" data-stop="tasks" data-side="lead">
+        <h2 tabindex="-1" data-i18n="tasks.title">Every task has an owner and a date.</h2>
+        <p class="status" data-building="tasks" data-i18n="building">Being built</p>
+        <p data-i18n="tasks.body">
+          Group work into projects, give each task a person, a due date and a priority, and move it
+          across the board by drag and drop or with the keyboard.
+        </p>
+        <div class="calm-screen" data-screen="tasks" dir="ltr"></div>
+      </section>
+
+      <section class="block" id="customers" data-stop="customers" data-side="trail">
+        <h2 tabindex="-1" data-i18n="customers.title">Customers, with the whole history.</h2>
+        <p class="status" data-building="customers" data-i18n="building">Being built</p>
+        <p data-i18n="customers.body">
+          People and companies, with contacts, tags and notes that record who wrote them. One
+          timeline shows each customer's quotes, invoices, appointments and notes.
+        </p>
+        <div class="calm-screen" data-screen="customers" dir="ltr"></div>
+      </section>
+
+      <section class="block" id="invoices" data-stop="invoices" data-side="lead">
+        <h2 tabindex="-1" data-i18n="invoices.title">
+          A quote becomes an invoice the law accepts.
+        </h2>
+        <p class="status" data-building="invoices" data-i18n="building">Being built</p>
+        <p data-i18n="invoices.body">
+          An accepted quote turns into an invoice with the same lines. It can't be issued while a
+          field the country requires is missing, numbers run without gaps, and the PDF comes in
+          English, Swedish or German. Issued invoices are locked; a mistake is corrected with a
+          cancellation invoice.
+        </p>
+        <div class="calm-screen" data-screen="invoices" dir="ltr"></div>
+      </section>
+
+      <section class="block" id="expenses" data-stop="expenses" data-side="trail">
+        <h2 tabindex="-1" data-i18n="expenses.title">Every receipt, and every month adds up.</h2>
+        <p class="status" data-building="expenses" data-i18n="building">Being built</p>
+        <p data-i18n="expenses.body">
+          Record each expense with a photo or PDF of the receipt. Income comes from paid invoices,
+          so the monthly overview of income, expenses and profit keeps itself current.
+        </p>
+        <div class="calm-screen" data-screen="expenses" dir="ltr"></div>
+      </section>
+
+      <section class="block" id="calendar" data-stop="calendar" data-side="lead">
+        <h2 tabindex="-1" data-i18n="calendar.title">A calendar that knows who is free.</h2>
+        <p class="status" data-building="calendar" data-i18n="building">Being built</p>
+        <p data-i18n="calendar.body">
+          Day, week and staff views. It warns when someone is double-booked or on leave, and keeps
+          times right when the clocks change.
+        </p>
+        <div class="calm-screen" data-screen="calendar" dir="ltr"></div>
+      </section>
+
+      <section class="block" id="staff" data-stop="staff" data-side="trail">
+        <h2 tabindex="-1" data-i18n="staff.title">People, and the time they take off.</h2>
+        <p class="status" data-building="staff" data-i18n="building">Being built</p>
+        <p>
+          <span data-i18n="staff.body"
+            >Employees ask for leave and their manager approves it. The balance counts working days
+            only, so public holidays never use up leave.</span
+          >
+          <span data-minimum></span>
+        </p>
+        <div class="calm-screen" data-screen="staff" dir="ltr"></div>
+      </section>
+
+      <section class="block block--peak" id="rules" data-stop="rules" data-side="lead">
+        <h2 tabindex="-1" data-i18n="rules.title">Two countries. One switch.</h2>
+        <p data-i18n="rules.body">
+          Change the country and the whole office works under the other country's law.
+        </p>
+        <div
+          class="peak-switch country"
+          role="radiogroup"
+          aria-label="Country rules"
+          data-i18n-label="country.label"
+        >
+          <button
+            type="button"
+            role="radio"
+            aria-checked="true"
+            data-country="SE"
+            data-i18n="country.SE"
+          >
+            Sweden
+          </button>
+          <button
+            type="button"
+            role="radio"
+            aria-checked="false"
+            data-country="DE"
+            data-i18n="country.DE"
+          >
+            Germany
+          </button>
+        </div>
+        <dl class="facts" data-facts></dl>
+      </section>
+
+      <section class="block" id="languages" data-stop="languages" data-side="trail">
+        <h2 tabindex="-1" data-i18n="languages.title">Four languages, all first-class.</h2>
+        <p data-i18n="languages.body">
+          English, Swedish, German and Arabic. In Arabic the whole interface reads right to left.
+        </p>
+        <div class="calm-screen calm-screen--sign" data-screen="languages" dir="ltr"></div>
+      </section>
+
+      <section class="block" id="security" data-stop="security" data-side="lead">
+        <h2 tabindex="-1" data-i18n="security.title">Built as if it held real money.</h2>
+        <ul class="ticks">
+          <li data-i18n="security.point1">
+            Two-factor sign-in for every role, with one-time backup codes.
+          </li>
+          <li data-i18n="security.point2">
+            Passwords hashed with Argon2id. Idle sessions end after 15 or 30 minutes.
+          </li>
+          <li data-i18n="security.point3">
+            Each company's data is walled off from every other's, and tests try to break through.
+          </li>
+          <li data-i18n="security.point4">
+            %WEBSITE_RULE_COUNT% written security rules, each with a test that says when it is met.
+          </li>
+        </ul>
+        <div class="calm-screen calm-screen--keypad" data-screen="security" dir="ltr"></div>
+      </section>
+
+      <section class="block block--close" id="close" data-stop="close" data-side="centre">
+        <h2 tabindex="-1" data-i18n="close.title">Your company's week, in one place.</h2>
+        <ul class="reasons">
+          <li>
+            <strong data-i18n="close.reason1Lead">Correct in two countries.</strong>
+            <span data-i18n="close.reason1"
+              >VAT, invoices, holidays and leave follow Swedish or German law, each rule linked to
+              its source.</span
+            >
+          </li>
+          <li>
+            <strong data-i18n="close.reason2Lead">Four languages.</strong>
+            <span data-i18n="close.reason2"
+              >English, Swedish, German and Arabic, with Arabic fully mirrored.</span
+            >
+          </li>
+          <li>
+            <strong data-i18n="close.reason3Lead">Secure by design.</strong>
+            <span data-i18n="close.reason3"
+              >Two-factor sign-in for everyone, and a test for every security rule.</span
+            >
+          </li>
+        </ul>
+        <p class="actions">
+          <a class="button button--primary button--large" href="/signup" data-i18n="create"
+            >Create your company</a
+          >
+          <a class="bar__link" href="/login" data-i18n="login">Log in</a>
+        </p>
+        <p class="footnote" data-i18n="close.footnote">
+          A portfolio project. The companies and people on the screens are fictional.
+        </p>
+      </section>
+    </main>
+
+    <footer class="foot" data-foot>
+      <nav aria-label="Legal" data-i18n-label="foot.label">
+        <ul>
+          <li><a href="/legal/privacy" data-i18n="foot.privacy">Privacy</a></li>
+          <li><a href="/legal/imprint" data-i18n="foot.imprint">Imprint</a></li>
+          <li><a href="/legal/terms" data-i18n="foot.terms">Terms</a></li>
+          <li>
+            <a href="https://github.com/MohamadHama1/erp-system" data-i18n="foot.source"
+              >Source code</a
+            >
+          </li>
+        </ul>
+      </nav>
+    </footer>
+
+    <div class="spacer" data-spacer aria-hidden="true"></div>
+  </body>
+</html>

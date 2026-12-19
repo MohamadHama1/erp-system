@@ -2,6 +2,7 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { brotliCompressSync, brotliDecompressSync, gunzipSync, gzipSync } from 'node:zlib';
 import type { FastifyInstance } from 'fastify';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { buildApp } from './app.ts';
@@ -21,7 +22,14 @@ beforeAll(async () => {
   clientDir = mkdtempSync(join(tmpdir(), 'erp-client-'));
   mkdirSync(join(clientDir, 'assets'));
   writeFileSync(join(clientDir, 'index.html'), '<!doctype html><div id="root"></div>');
+  writeFileSync(join(clientDir, 'website.html'), '<!doctype html><main class="copy"></main>');
   writeFileSync(join(clientDir, 'assets', 'app-abc123.js'), 'console.log(1)');
+  // The build's compressed copies (scripts/precompress.ts) of the website and of a script.
+  writeFileSync(
+    join(clientDir, 'website.html.br'),
+    brotliCompressSync('<!doctype html><main class="copy"></main>'),
+  );
+  writeFileSync(join(clientDir, 'assets', 'app-abc123.js.gz'), gzipSync('console.log(1)'));
   writeFileSync(join(clientDir, '.env'), 'DB_PASSWORD=should-never-be-served');
 
   app = await buildApp(config, { clientDir });
@@ -73,8 +81,80 @@ describe('API 404s (SEC-3)', () => {
   });
 });
 
+describe('The website (SPEC-website §10.1)', () => {
+  it.each(['/', '/?lang=sv&country=DE', '/?calm'])('serves the website for %s', async (url) => {
+    const res = await app.inject({ method: 'GET', url, headers: html });
+    expect(res.statusCode).toBe(200);
+    expect(res.headers['content-type']).toContain('text/html');
+    expect(res.headers['cache-control']).toBe('no-cache');
+    expect(res.body).toContain('<main class="copy">');
+    expect(res.body).not.toContain('<div id="root">');
+  });
+
+  it('serves it to any client, as the start page always was', async () => {
+    const res = await app.inject({ method: 'GET', url: '/', headers: { accept: '*/*' } });
+    expect(res.statusCode).toBe(200);
+    expect(res.body).toContain('<main class="copy">');
+  });
+});
+
+describe('Compressed files (SPEC-website §7)', () => {
+  it('sends the compressed copy of a page to a client that accepts it', async () => {
+    const res = await app.inject({
+      method: 'GET',
+      url: '/',
+      headers: { ...html, 'accept-encoding': 'gzip, deflate, br' },
+    });
+    expect(res.statusCode).toBe(200);
+    expect(res.headers['content-encoding']).toBe('br');
+    expect(res.headers['content-type']).toContain('text/html');
+    expect(res.headers['cache-control']).toBe('no-cache');
+    expect(res.headers.vary).toContain('accept-encoding');
+    expect(brotliDecompressSync(res.rawPayload).toString()).toContain('<main class="copy">');
+  });
+
+  it('sends the compressed copy of an asset, with its own type and caching', async () => {
+    const res = await app.inject({
+      method: 'GET',
+      url: '/assets/app-abc123.js',
+      headers: { 'accept-encoding': 'gzip' },
+    });
+    expect(res.headers['content-encoding']).toBe('gzip');
+    expect(res.headers['content-type']).toContain('javascript');
+    expect(res.headers['cache-control']).toBe('public, max-age=31536000, immutable');
+    expect(gunzipSync(res.rawPayload).toString()).toBe('console.log(1)');
+  });
+
+  it('sends the plain file to a client that accepts no compression, and says it varies', async () => {
+    const res = await app.inject({ method: 'GET', url: '/', headers: html });
+    expect(res.headers['content-encoding']).toBeUndefined();
+    expect(res.headers.vary).toContain('accept-encoding');
+    expect(res.body).toContain('<main class="copy">');
+  });
+
+  it('never compresses an API response, which can carry secrets beside what the client sent (BREACH)', async () => {
+    const res = await app.inject({
+      method: 'GET',
+      url: '/api/health',
+      headers: { 'accept-encoding': 'gzip, deflate, br' },
+    });
+    expect(res.headers['content-encoding']).toBeUndefined();
+    expect(res.json()).toEqual({ status: 'ok' });
+  });
+
+  it('falls back to the plain file when there is no copy in the encoding asked for', async () => {
+    const res = await app.inject({
+      method: 'GET',
+      url: '/assets/app-abc123.js',
+      headers: { 'accept-encoding': 'br' },
+    });
+    expect(res.headers['content-encoding']).toBeUndefined();
+    expect(res.body).toBe('console.log(1)');
+  });
+});
+
 describe('SPA fallback', () => {
-  it.each(['/', '/customers', '/customers/42/edit'])('serves the app for %s', async (url) => {
+  it.each(['/login', '/customers', '/customers/42/edit'])('serves the app for %s', async (url) => {
     const res = await app.inject({ method: 'GET', url, headers: html });
     expect(res.statusCode).toBe(200);
     expect(res.headers['content-type']).toContain('text/html');

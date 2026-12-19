@@ -1,0 +1,222 @@
+{
+  "meta": {
+    "title": "ERP System: die Woche eines schwedischen oder deutschen Unternehmens an einem Ort",
+    "description": "Aufgaben, Kunden, Angebote und Rechnungen, Ausgaben, Kalender und Personal für kleine Unternehmen in Schweden und Deutschland, in vier Sprachen."
+  },
+  "skip": "Zu den Schaltflächen springen",
+  "menu": "Menü",
+  "country": {
+    "label": "Länderregeln",
+    "SE": "Schweden",
+    "DE": "Deutschland"
+  },
+  "language": "Sprache",
+  "login": "Anmelden",
+  "create": "Firma anlegen",
+  "building": "Im Aufbau",
+  "floors": {
+    "label": "Etagen",
+    "lobby": "Lobby",
+    "dashboard": "Dashboard und Berichte",
+    "tasks": "Aufgaben und Projekte",
+    "customers": "Kunden",
+    "invoices": "Angebote und Rechnungen",
+    "expenses": "Ausgaben",
+    "calendar": "Kalender",
+    "staff": "Personal und Urlaub",
+    "rules": "Zwei Länder",
+    "languages": "Sprachen",
+    "security": "Sicherheit",
+    "close": "Ihr Büro"
+  },
+  "hero": {
+    "title": "Ein Ort für die Woche eines schwedischen oder deutschen Unternehmens.",
+    "lede": "Aufgaben, Kunden, Angebote und Rechnungen, Ausgaben, Kalender und Personal, nach den Regeln des richtigen Landes. Auf Englisch, Schwedisch, Deutsch und Arabisch."
+  },
+  "dashboard": {
+    "title": "Der Tag, bevor Sie danach fragen.",
+    "body": "Das Dashboard zeigt zuerst Ihre heute fälligen Aufgaben, die Termine des Tages, offene Rechnungen und den Umsatz des Monats, dazu Hinweise auf überfällige Rechnungen und Urlaub, der auf Freigabe wartet. Berichte zeigen den Umsatz pro Monat, die wichtigsten Kunden und offene Forderungen."
+  },
+  "tasks": {
+    "title": "Jede Aufgabe hat eine Person und ein Datum.",
+    "body": "Bündeln Sie die Arbeit in Projekten, geben Sie jeder Aufgabe eine verantwortliche Person, ein Fälligkeitsdatum und eine Priorität, und verschieben Sie sie auf dem Board per Drag-and-drop oder mit der Tastatur."
+  },
+  "customers": {
+    "title": "Kunden, mit der ganzen Geschichte.",
+    "body": "Personen und Firmen, mit Kontakten, Schlagwörtern und Notizen, die zeigen, wer sie geschrieben hat. Eine Zeitleiste zeigt Angebote, Rechnungen, Termine und Notizen jedes Kunden."
+  },
+  "invoices": {
+    "title": "Aus einem Angebot wird eine Rechnung, die das Gesetz akzeptiert.",
+    "body": "Ein angenommenes Angebot wird zur Rechnung mit denselben Positionen. Sie lässt sich nicht ausstellen, solange eine Pflichtangabe fehlt, die Nummern laufen lückenlos, und das PDF gibt es auf Englisch, Schwedisch oder Deutsch. Ausgestellte Rechnungen sind gesperrt; ein Fehler wird mit einer Stornorechnung korrigiert."
+  },
+  "expenses": {
+    "title": "Jeder Beleg, und jeder Monat geht auf.",
+    "body": "Erfassen Sie jede Ausgabe mit einem Foto oder PDF des Belegs. Die Einnahmen kommen aus bezahlten Rechnungen, so bleibt die Monatsübersicht über Einnahmen, Ausgaben und Gewinn von selbst aktuell."
+  },
+  "calendar": {
+    "title": "Ein Kalender, der weiß, wer frei ist.",
+    "body": "Tages-, Wochen- und Personalansicht. Er warnt, wenn jemand doppelt gebucht oder im Urlaub ist, und die Zeiten stimmen auch bei der Zeitumstellung."
+  },
+  "staff": {
+    "title": "Die Menschen, und ihre freien Tage.",
+    "body": "Beschäftigte beantragen Urlaub, die Führungskraft gibt ihn frei. Das Konto zählt nur Arbeitstage, Feiertage kosten also nie Urlaub.",
+    "minimum": "Der gesetzliche Mindesturlaub in {{place}} beträgt {{days}} Tage im Jahr bei einer Fünftagewoche."
+  },
+  "rules": {
+    "title": "Zwei Länder. Ein Schalter.",
+    "body": "Wechseln Sie das Land, und das ganze Büro arbeitet nach dem Recht des anderen Landes."
+  },
+  "fact": {
+    "vat": "Umsatzsteuersätze",
+    "currency": "Währung",
+    "exemption": "Befreiung für Kleinunternehmen",
+    "exemptionSE": "Bis {{amount}} im Jahr",
+    "exemptionDE": "{{last}} im Vorjahr, {{this}} im laufenden Jahr",
+    "fields": "Pflichtangaben, Standardrechnung",
+    "holidays": "Gesetzliche Feiertage {{year}}",
+    "holidaysValue": "{{n}} im ganzen Land",
+    "leave": "Mindesturlaub",
+    "leaveValue": "{{n}} Tage bei einer Fünftagewoche",
+    "books": "Bücher aufbewahrt",
+    "booksValue": "{{n}} Jahre"
+  },
+  "languages": {
+    "title": "Vier Sprachen, alle gleichwertig.",
+    "body": "Englisch, Schwedisch, Deutsch und Arabisch. Auf Arabisch läuft die ganze Oberfläche von rechts nach links."
+  },
+  "security": {
+    "title": "Gebaut, als ginge es um echtes Geld.",
+    "point1": "Zwei-Faktor-Anmeldung für jede Rolle, mit einmaligen Backup-Codes.",
+    "point2": "Passwörter mit Argon2id gehasht. Inaktive Sitzungen enden nach 15 oder 30 Minuten.",
+    "point3": "Die Daten jeder Firma sind von allen anderen getrennt, und Tests versuchen durchzubrechen.",
+    "point4": "{{n}} schriftliche Sicherheitsregeln, jede mit einem Test, der zeigt, wann sie erfüllt ist."
+  },
+  "close": {
+    "title": "Die Woche Ihrer Firma, an einem Ort.",
+    "reason1Lead": "Richtig in zwei Ländern.",
+    "reason1": "Umsatzsteuer, Rechnungen, Feiertage und Urlaub folgen schwedischem oder deutschem Recht, jede Regel mit Link zur Quelle.",
+    "reason2Lead": "Vier Sprachen.",
+    "reason2": "Englisch, Schwedisch, Deutsch und Arabisch, Arabisch komplett gespiegelt.",
+    "reason3Lead": "Sicher von Grund auf.",
+    "reason3": "Zwei-Faktor-Anmeldung für alle und ein Test für jede Sicherheitsregel.",
+    "footnote": "Ein Portfolio-Projekt. Die Firmen und Personen auf den Bildschirmen sind erfunden."
+  },
+  "foot": {
+    "label": "Rechtliches",
+    "privacy": "Datenschutz",
+    "imprint": "Impressum",
+    "terms": "Nutzungsbedingungen",
+    "source": "Quellcode"
+  },
+  "place": {
+    "SE": "Schweden",
+    "DE": "Deutschland"
+  },
+  "screen": {
+    "demo": "Demodaten",
+    "invoice": "Rechnung",
+    "quote": "Angebot",
+    "today": "Heute",
+    "dashboard": {
+      "title": "Heute",
+      "tasksDue": "Meine Aufgaben für heute",
+      "openInvoices": "Offene Rechnungen",
+      "leaveToApprove": "Urlaub freizugeben",
+      "alerts": "Hinweise",
+      "overdue": "{{invoice}} ist überfällig",
+      "workshop": "Workshop mit {{customer}}",
+      "leaveAsked": "{{person}} hat 5 Tage Urlaub beantragt"
+    },
+    "tasks": {
+      "title": "Neuer Markenauftritt",
+      "todo": "Offen",
+      "doing": "In Arbeit",
+      "done": "Erledigt",
+      "high": "Hoch",
+      "urgent": "Dringend",
+      "agenda": "Agenda für den Workshop",
+      "assets": "Logos und Vorlagen sammeln",
+      "audit": "Website prüfen",
+      "plan": "Quartalsplan",
+      "brief": "Kampagnen-Briefing",
+      "kickoff": "Kick-off-Termin",
+      "contract": "Vertrag unterschrieben"
+    },
+    "customers": {
+      "title": "Kunden",
+      "company": "Firma",
+      "note": "Notiz von {{person}}",
+      "accepted": "{{quote}} angenommen",
+      "visit": "Termin vor Ort"
+    },
+    "invoices": {
+      "consulting": "Beratung, 32 Std.",
+      "workshop": "Marken-Workshop",
+      "vat": "USt. {{rate}}",
+      "total": "Gesamtbetrag",
+      "locked": "Ausgestellt und gesperrt",
+      "fields": "Pflichtangaben: {{n}}, alle vorhanden"
+    },
+    "field": {
+      "issue-date": "Ausstellungsdatum",
+      "invoice-number": "Rechnungsnummer",
+      "seller-vat-number": "USt-IdNr. oder Steuernummer",
+      "buyer-vat-number": "USt-IdNr. des Kunden",
+      "seller-name-address": "Name und Anschrift des Unternehmers",
+      "buyer-name-address": "Name und Anschrift des Kunden",
+      "goods-or-services": "Art der Leistung",
+      "supply-date": "Leistungsdatum",
+      "net-per-rate": "Entgelt je Steuersatz",
+      "vat-rate": "Steuersatz",
+      "vat-amount": "Steuerbetrag",
+      "f-skatt": "Zugelassen für F-skatt",
+      "company-register-details": "Registergericht und Nummer"
+    },
+    "expenses": {
+      "title": "Ausgaben",
+      "paidBy": "Bezahlt von {{person}}",
+      "receipt": "Beleg",
+      "ticket": "Bahnticket",
+      "total": "Summe {{amount}}",
+      "vat": "Inkl. USt. {{amount}}",
+      "profit": "Gewinn pro Monat"
+    },
+    "calendar": {
+      "title": "Personalansicht",
+      "meeting": "Termin, {{customer}}",
+      "workshop": "Workshop, {{customer}}",
+      "visit": "Termin vor Ort",
+      "call": "Telefonat mit Lieferant",
+      "leave": "Im Urlaub",
+      "audit": "Website prüfen",
+      "clash": "{{person}} ist um {{time}} doppelt gebucht"
+    },
+    "staff": {
+      "title": "Urlaub",
+      "request": "{{person}}: 5 Tage Urlaub",
+      "minimum": "Gesetzliches Minimum, Tage im Jahr",
+      "left": "Resturlaub dieses Jahr",
+      "approver": "Freigabe durch",
+      "approve": "Freigeben",
+      "reject": "Ablehnen",
+      "holidays": "Feiertage",
+      "holidaysIn": "Feiertage in {{state}}",
+      "bavaria": "Bayern"
+    },
+    "security": {
+      "title": "Zwei-Faktor-Anmeldung",
+      "prompt": "Geben Sie den sechsstelligen Code aus Ihrer Authenticator-App ein."
+    }
+  },
+  "picture": {
+    "dashboard": "Das heutige Dashboard bei {{company}}: drei fällige Aufgaben, zwei offene Rechnungen, ein Urlaubsantrag und drei Hinweise.",
+    "tasks": "Ein Projekt-Board mit Aufgaben in drei Spalten: offen, in Arbeit und erledigt.",
+    "customers": "Die Kundenliste, mit der Zeitleiste von {{customer}}.",
+    "invoices": "Eine Rechnung an {{customer}}, ausgestellt und gesperrt, mit allen {{n}} Pflichtangaben.",
+    "expenses": "Ein Beleg, den {{person}} bezahlt hat, und der Gewinn pro Monat.",
+    "calendar": "Eine Personalwoche mit dem Hinweis, dass {{person}} doppelt gebucht ist.",
+    "staff": "Ein Urlaubsantrag von {{person}} und die nächsten Feiertage.",
+    "languages": "Ein Schild, auf dem Rechnungen auf Englisch, Schwedisch, Deutsch und Arabisch steht.",
+    "security": "Ein Codefeld für die Zwei-Faktor-Anmeldung."
+  }
+}

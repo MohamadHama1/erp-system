@@ -1,0 +1,222 @@
+{
+  "meta": {
+    "title": "ERP System: run a Swedish or German company's week in one place",
+    "description": "Tasks, customers, quotes and invoices, expenses, calendar and staff for small businesses in Sweden and Germany, in four languages."
+  },
+  "skip": "Skip to the actions",
+  "menu": "Menu",
+  "country": {
+    "label": "Country rules",
+    "SE": "Sweden",
+    "DE": "Germany"
+  },
+  "language": "Language",
+  "login": "Log in",
+  "create": "Create your company",
+  "building": "Being built",
+  "floors": {
+    "label": "Floors",
+    "lobby": "Lobby",
+    "dashboard": "Dashboard and reports",
+    "tasks": "Tasks and projects",
+    "customers": "Customers",
+    "invoices": "Quotes and invoices",
+    "expenses": "Expenses",
+    "calendar": "Calendar",
+    "staff": "Staff and leave",
+    "rules": "Two countries",
+    "languages": "Languages",
+    "security": "Security",
+    "close": "Your office"
+  },
+  "hero": {
+    "title": "One place to run a Swedish or German company's week.",
+    "lede": "Tasks, customers, quotes and invoices, expenses, calendar and staff, under the right country's rules. In English, Swedish, German and Arabic."
+  },
+  "dashboard": {
+    "title": "The day, before you ask for it.",
+    "body": "The dashboard opens on your tasks due today, today's appointments, open invoices and this month's revenue, with alerts for overdue invoices and leave waiting for approval. Reports show revenue by month, the top customers and what is still owed."
+  },
+  "tasks": {
+    "title": "Every task has an owner and a date.",
+    "body": "Group work into projects, give each task a person, a due date and a priority, and move it across the board by drag and drop or with the keyboard."
+  },
+  "customers": {
+    "title": "Customers, with the whole history.",
+    "body": "People and companies, with contacts, tags and notes that record who wrote them. One timeline shows each customer's quotes, invoices, appointments and notes."
+  },
+  "invoices": {
+    "title": "A quote becomes an invoice the law accepts.",
+    "body": "An accepted quote turns into an invoice with the same lines. It can't be issued while a field the country requires is missing, numbers run without gaps, and the PDF comes in English, Swedish or German. Issued invoices are locked; a mistake is corrected with a cancellation invoice."
+  },
+  "expenses": {
+    "title": "Every receipt, and every month adds up.",
+    "body": "Record each expense with a photo or PDF of the receipt. Income comes from paid invoices, so the monthly overview of income, expenses and profit keeps itself current."
+  },
+  "calendar": {
+    "title": "A calendar that knows who is free.",
+    "body": "Day, week and staff views. It warns when someone is double-booked or on leave, and keeps times right when the clocks change."
+  },
+  "staff": {
+    "title": "People, and the time they take off.",
+    "body": "Employees ask for leave and their manager approves it. The balance counts working days only, so public holidays never use up leave.",
+    "minimum": "The legal minimum in {{place}} is {{days}} days a year on a five-day week."
+  },
+  "rules": {
+    "title": "Two countries. One switch.",
+    "body": "Change the country and the whole office works under the other country's law."
+  },
+  "fact": {
+    "vat": "VAT rates",
+    "currency": "Currency",
+    "exemption": "Small-business exemption",
+    "exemptionSE": "Up to {{amount}} a year",
+    "exemptionDE": "{{last}} last year, {{this}} this year",
+    "fields": "Required fields, standard invoice",
+    "holidays": "Public holidays in {{year}}",
+    "holidaysValue": "{{n}} nationwide",
+    "leave": "Minimum leave",
+    "leaveValue": "{{n}} days on a five-day week",
+    "books": "Books kept for",
+    "booksValue": "{{n}} years"
+  },
+  "languages": {
+    "title": "Four languages, all first-class.",
+    "body": "English, Swedish, German and Arabic. In Arabic the whole interface reads right to left."
+  },
+  "security": {
+    "title": "Built as if it held real money.",
+    "point1": "Two-factor sign-in for every role, with one-time backup codes.",
+    "point2": "Passwords hashed with Argon2id. Idle sessions end after 15 or 30 minutes.",
+    "point3": "Each company's data is walled off from every other's, and tests try to break through.",
+    "point4": "{{n}} written security rules, each with a test that says when it is met."
+  },
+  "close": {
+    "title": "Your company's week, in one place.",
+    "reason1Lead": "Correct in two countries.",
+    "reason1": "VAT, invoices, holidays and leave follow Swedish or German law, each rule linked to its source.",
+    "reason2Lead": "Four languages.",
+    "reason2": "English, Swedish, German and Arabic, with Arabic fully mirrored.",
+    "reason3Lead": "Secure by design.",
+    "reason3": "Two-factor sign-in for everyone, and a test for every security rule.",
+    "footnote": "A portfolio project. The companies and people on the screens are fictional."
+  },
+  "foot": {
+    "label": "Legal",
+    "privacy": "Privacy",
+    "imprint": "Imprint",
+    "terms": "Terms",
+    "source": "Source code"
+  },
+  "place": {
+    "SE": "Sweden",
+    "DE": "Germany"
+  },
+  "screen": {
+    "demo": "Demo data",
+    "invoice": "Invoice",
+    "quote": "Quote",
+    "today": "Today",
+    "dashboard": {
+      "title": "Today",
+      "tasksDue": "My tasks due today",
+      "openInvoices": "Open invoices",
+      "leaveToApprove": "Leave to approve",
+      "alerts": "Alerts",
+      "overdue": "{{invoice}} is overdue",
+      "workshop": "Workshop with {{customer}}",
+      "leaveAsked": "{{person}} asked for 5 days of leave"
+    },
+    "tasks": {
+      "title": "Brand refresh",
+      "todo": "To do",
+      "doing": "In progress",
+      "done": "Done",
+      "high": "High",
+      "urgent": "Urgent",
+      "agenda": "Workshop agenda",
+      "assets": "Collect brand assets",
+      "audit": "Website audit",
+      "plan": "Quarterly plan",
+      "brief": "Campaign brief",
+      "kickoff": "Kick-off meeting",
+      "contract": "Contract signed"
+    },
+    "customers": {
+      "title": "Customers",
+      "company": "Company",
+      "note": "Note by {{person}}",
+      "accepted": "{{quote}} accepted",
+      "visit": "Site visit"
+    },
+    "invoices": {
+      "consulting": "Consulting, 32 h",
+      "workshop": "Brand workshop",
+      "vat": "VAT {{rate}}",
+      "total": "Total",
+      "locked": "Issued and locked",
+      "fields": "Required fields: {{n}}, all present"
+    },
+    "field": {
+      "issue-date": "Issue date",
+      "invoice-number": "Invoice number",
+      "seller-vat-number": "Seller's VAT number",
+      "buyer-vat-number": "Buyer's VAT number",
+      "seller-name-address": "Seller's name and address",
+      "buyer-name-address": "Buyer's name and address",
+      "goods-or-services": "What was supplied",
+      "supply-date": "Supply date",
+      "net-per-rate": "Net per VAT rate",
+      "vat-rate": "VAT rate",
+      "vat-amount": "VAT amount",
+      "f-skatt": "Approved for F-skatt",
+      "company-register-details": "Register court and number"
+    },
+    "expenses": {
+      "title": "Expenses",
+      "paidBy": "Paid by {{person}}",
+      "receipt": "Receipt",
+      "ticket": "Train ticket",
+      "total": "Total {{amount}}",
+      "vat": "Incl. VAT {{amount}}",
+      "profit": "Profit by month"
+    },
+    "calendar": {
+      "title": "Staff view",
+      "meeting": "Meeting, {{customer}}",
+      "workshop": "Workshop, {{customer}}",
+      "visit": "Site visit",
+      "call": "Supplier call",
+      "leave": "On leave",
+      "audit": "Website audit",
+      "clash": "{{person}} is double-booked at {{time}}"
+    },
+    "staff": {
+      "title": "Leave",
+      "request": "{{person}}: 5 days of vacation",
+      "minimum": "Legal minimum, days a year",
+      "left": "Days left this year",
+      "approver": "Approver",
+      "approve": "Approve",
+      "reject": "Reject",
+      "holidays": "Public holidays",
+      "holidaysIn": "Public holidays in {{state}}",
+      "bavaria": "Bavaria"
+    },
+    "security": {
+      "title": "Two-factor sign-in",
+      "prompt": "Enter the 6-digit code from your authenticator app."
+    }
+  },
+  "picture": {
+    "dashboard": "Today's dashboard at {{company}}: three tasks due, two open invoices, a leave request, and three alerts.",
+    "tasks": "A project board with tasks in three columns: to do, in progress and done.",
+    "customers": "The customer list, with the timeline of {{customer}}.",
+    "invoices": "An invoice to {{customer}}, issued and locked, with all {{n}} required fields.",
+    "expenses": "A receipt paid by {{person}}, and profit by month.",
+    "calendar": "A staff week, warning that {{person}} is double-booked.",
+    "staff": "A leave request from {{person}}, and the next public holidays.",
+    "languages": "A sign that says Invoices in English, Swedish, German and Arabic.",
+    "security": "A code pad for two-factor sign-in."
+  }
+}

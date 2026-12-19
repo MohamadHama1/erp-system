@@ -32,8 +32,7 @@ async function enterCode(page: Page): Promise<void> {
 
 test.describe('sign-in', () => {
   test('goes through both steps, shows who is signed in, and signs out', async ({ page }) => {
-    await page.goto('/');
-    await expect(page).toHaveURL('/login');
+    await page.goto('/login');
     await expect(page.getByRole('heading', { level: 1, name: 'Sign in' })).toBeVisible();
 
     await page.getByLabel('Workspace address').fill(e2eWorkspace.slug);

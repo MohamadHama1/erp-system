@@ -957,3 +957,38 @@ The 7 open questions in app.md §16:
   - `POST /api/demo` joins SPEC-platform §5.2's public routes, and `companies.is_demo` joins COMPLIANCE.md, when T24d builds them (tests compare both lists with the code)
 - **Updated:** tasks/todo.md (T24a done, T24b's details, T24d, T29), tasks/plan.md (Open question 7 answered), app.md (the website's criteria in §5, the demo moved out of Deferred, four new deferred ideas).
 - **Next:** T24b, building the website in the app.
+
+### T24b: the website, built into the app (2026-12-19)
+- **The request:** "Start T24b". Built on `feat/t24b-website` from the approved prototype and SPEC-website §10. Asked midway, "are u making a new landing page? do not we already have one?": no, this is the T24a prototype (which git ignores and was never part of the app) rebuilt as the real page, with computed facts, tests, the CSP and four languages.
+- **The owner's choice:** "Add @types/three (Recommended)", a development-only dependency (MIT) so the 3D world is type-checked. It joins `three` 0.187.0 and `@axe-core/playwright` 4.14.1, approved with the spec. `pnpm audit` finds no known vulnerabilities.
+- **Changes from the spec and the prototype:**
+  - **The footnote** reads "A portfolio project. The companies and people on the screens are fictional.", since there's no demo until T24d.
+  - **The lift panel** names only the current floor in both versions; in the calm version every name overlapped the copy.
+  - **The scrims** behind the copy: the hero's is deeper, since lit windows washed out its text (in the prototype too). The others are now an even panel with soft edges instead of an ellipse: the contrast test found text at its corners at 3.4:1 at three stops. Every stop now passes 4.5:1.
+  - **`public/website-init.js`** sets the language, direction and world-or-calm before the first paint, as a file, because the CSP forbids inline scripts. A test checks it agrees with `params.ts`.
+- **Found by the Slow 4G tests, and fixed:**
+  - **No compression:** the server sent every file uncompressed, about four times the budgeted bytes. The build now writes Brotli and gzip copies (`scripts/precompress.ts`, Node's own zlib, no new dependency), and the server sends them to browsers that accept them. Only static files: API responses are never compressed, so BREACH doesn't apply (a test checks).
+  - **Layout shift 0.024 when the fonts arrived:** the headline rewrapped by a line. Better fallback metrics can't prevent that for every width and language, and `font-display: optional` kept Arial for the whole visit even on ordinary 4G. So the text stays hidden until its fonts load, at most 3 seconds, and appears once. The fallbacks were also re-measured for each weight (Readex Pro's were 2.4% and 4.5% narrow at 500 and 600).
+  - **The WebGL2 check** made a GPU context before the first paint, so it now runs just after it.
+- **Measured:** headline painted in 1.18 to 1.47 s on Slow 4G with a 4× slower CPU (budget 2.5 s); layout shift 0.0000; 17.6 KB before the first paint (budget 40); the world 139.3 KB gzipped (budget 160).
+- **The timing tests** run as their own Playwright project with one worker, a separate CI step (`pnpm test:performance`): beside the other browser tests they measured the contention instead.
+- **Left for T24b:** Impeccable's finish review, a check on a real phone, and screenshots for the CV. The website goes live only with T29's legal pages.
+
+### T24b: the finish review (2026-12-19)
+- **The request:** "Finish review first", before the pull request. An Impeccable polish pass on the built page against the prototype and SPEC-website §3, §4 and §6, at desktop and phone sizes, in both versions and all four languages, then an independent finish reviewer. Material fixes only: the direction stays as approved.
+- **Fixed:**
+  - **The header over the ceiling lights:** its text measured 1.6 to 3.5:1 at some stops. A scrim now sits under the bar, and the contrast test measures the header, the lift panel and the footer as well as the copy.
+  - **The mark:** bare lines read as a menu button. It's now the app's filled tile.
+  - **Arabic, calm version:** the screens were drawn 600 to 900 px outside their frames. They now scale from the right.
+  - **Calm version, the languages sign:** about 11 px tall (6 px on phones), because the copy's paragraph style reached the screens' text. It now applies to the copy only.
+  - **Phones, the close:** the close's panel covered the footer, and in German and Arabic its first row of links couldn't be tapped. The close now stands clear of the footer, the footer sits above the copy, and short phones get a tighter close.
+  - **Phones, the peak's facts:** values wrapped to 3 to 5 lines. The world gives values their own column; the calm version puts each label above its value.
+  - **Calm version, the lift panel:** moving up to a short section left the previous floor marked. The current floor is now the last section past the middle of the view.
+  - **The text selection and the scrollbar** follow the page's colours.
+- **The owner's choices:**
+  - **"Name in, Log in to menu (Recommended)":** phones show "ERP System", and Log in moves into the menu, now called **Menu** with a three-line icon, since it no longer holds only the language and country. SPEC-website §3.4 is updated. Up to 420 px the name stands without the tile, so English's "Create your company" keeps its margin; below 360 px, the tile alone.
+  - **"Keep the labels (Recommended)":** the seven **Being built** labels stay. They drop off as each module ships. T29 comes before every module, so the first live version shows all seven.
+- **Found while fitting the name:** between 761 and about 830 px (an iPad at 768, for one), the full header ran up to 29 px past the screen edge. The header now uses its menu up to 832 px.
+- **Tests added:** footer links clear and tappable at the close (360 × 640, 390 × 844, 1440 × 900, four languages), the calm sign readable, the facts' line counts at 360 px, calm screens inside their frames in both directions, the calm lift panel's floor, and the header fitting from 360 to 1024 px in every language. Each failed on the code before its fix, at the sizes where the fault showed.
+- **The reviewer's verdict:** "ship" for its fixes after the recapture. Its fourth point, the phone header, is closed by the owner's choice above.
+- **Left for T24b:** a check on a real phone and screenshots for the CV. The website goes live only with T29's legal pages.

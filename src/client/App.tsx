@@ -6,7 +6,7 @@
 // Pages are lazy-loaded, so the first load only includes the frame (SPEC-platform §8.1,
 // SPEC-identity §7–9).
 import { lazy, type ReactNode } from 'react';
-import { Navigate, Route, Routes, useParams } from 'react-router';
+import { Route, Routes, useParams } from 'react-router';
 import { AppShell } from './components/layout/AppShell.tsx';
 import { navItems } from './components/layout/nav.ts';
 import { PublicLayout } from './modules/identity/PublicLayout.tsx';
@@ -52,8 +52,7 @@ function SecurityPage({ setup, children }: { setup: boolean; children: ReactNode
 export function App() {
   return (
     <Routes>
-      {/* `/` becomes the website (T24a); until then it opens sign-in. */}
-      <Route index element={<Navigate to="/login" replace />} />
+      {/* `/` is the website, a page of its own that the server sends (SPEC-website §10.1). */}
       <Route element={<PublicLayout />}>
         <Route path="login" element={<WorkspaceStepPage />} />
         <Route path="login/forgot" element={<WorkspaceReminderPage />} />

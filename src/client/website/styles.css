@@ -1,0 +1,1613 @@
+/* The website (SPEC-website §4). Premium-minimal: one night-navy world, one warm accent.
+   The default is the calm reading layout (no script, reduced motion, no WebGL2, saving data).
+   html.world, set by /website-init.js, switches on the fixed 3D stage the scroll flies through.
+   Logical properties only, so Arabic mirrors (tests/client-source.test.ts). */
+@import '@fontsource-variable/manrope/wght.css';
+@import '@fontsource-variable/readex-pro/wght.css';
+
+/* Fallbacks shaped like the web fonts, for text shown before they arrive: without script, or when
+   they take longer than the 3 seconds /website-init.js waits (§7). Each is Arial (or the
+   metric-compatible Liberation Sans), scaled to the web font's average width over the page's own
+   text and given its ascent and descent (hhea). Measured 2026-12-19: Manrope is 101.83% of Arial at
+   400 and 99.82% of Arial Bold at 700; Readex Pro is 107.95% of Arial at 400, 110.17% at 500 and
+   104.31% of Arial Bold at 600. Ascent and descent are Manrope's 1066 and 300, and Readex Pro's 1000
+   and 250, per 1000 units, divided by the size adjustment. */
+@font-face {
+  font-family: 'Manrope Fallback';
+  font-weight: 200 599;
+  src: local('Arial'), local('ArialMT'), local('Liberation Sans');
+  size-adjust: 101.83%;
+  ascent-override: 104.68%;
+  descent-override: 29.46%;
+  line-gap-override: 0%;
+}
+
+@font-face {
+  font-family: 'Manrope Fallback';
+  font-weight: 600 800;
+  src: local('Arial Bold'), local('Arial-BoldMT'), local('Liberation Sans Bold');
+  size-adjust: 99.82%;
+  ascent-override: 106.79%;
+  descent-override: 30.05%;
+  line-gap-override: 0%;
+}
+
+@font-face {
+  font-family: 'Readex Pro Fallback';
+  font-weight: 100 449;
+  src: local('Arial'), local('ArialMT'), local('Liberation Sans');
+  size-adjust: 107.95%;
+  ascent-override: 92.64%;
+  descent-override: 23.16%;
+  line-gap-override: 0%;
+}
+
+@font-face {
+  font-family: 'Readex Pro Fallback';
+  font-weight: 450 549;
+  src: local('Arial'), local('ArialMT'), local('Liberation Sans');
+  size-adjust: 110.17%;
+  ascent-override: 90.77%;
+  descent-override: 22.69%;
+  line-gap-override: 0%;
+}
+
+@font-face {
+  font-family: 'Readex Pro Fallback';
+  font-weight: 550 900;
+  src: local('Arial Bold'), local('Arial-BoldMT'), local('Liberation Sans Bold');
+  size-adjust: 104.31%;
+  ascent-override: 95.87%;
+  descent-override: 23.97%;
+  line-gap-override: 0%;
+}
+
+:root {
+  --canvas: #0b1222;
+  --surface: #121b2f;
+  --ink: #eef2f8;
+  --ink-soft: #b6c1d4;
+  --accent: #ffc46b;
+  --accent-ink: #1a1408;
+  --line: rgb(238 242 248 / 0.16);
+  --font-display:
+    'Manrope Variable', 'Readex Pro Variable', 'Manrope Fallback', 'Segoe UI', system-ui, sans-serif;
+  --font-text: 'Readex Pro Variable', 'Readex Pro Fallback', 'Segoe UI', system-ui, sans-serif;
+  --bar-h: 4.25rem;
+  --gutter: clamp(1rem, 4vw, 4rem);
+  --lift-w: 11rem;
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  color-scheme: dark;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  background: var(--canvas);
+  color: var(--ink);
+  font: 400 1rem/1.6 var(--font-text);
+  -webkit-font-smoothing: antialiased;
+  scroll-padding-block-start: calc(var(--bar-h) + 1rem);
+  scrollbar-color: rgb(238 242 248 / 0.28) var(--canvas);
+}
+
+::selection {
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+
+body {
+  margin: 0;
+  overflow-x: clip;
+}
+
+h1,
+h2 {
+  font-family: var(--font-display);
+  font-weight: 700;
+  margin: 0 0 1.1rem;
+  text-wrap: balance;
+}
+
+h1 {
+  font-size: clamp(2.3rem, 5vw, 4.6rem);
+  line-height: 1.03;
+  letter-spacing: -0.035em;
+  max-inline-size: 15ch;
+}
+
+h2 {
+  font-size: clamp(1.75rem, 3vw, 2.75rem);
+  line-height: 1.08;
+  letter-spacing: -0.028em;
+  max-inline-size: 18ch;
+}
+
+h1:focus,
+h2:focus {
+  outline: none;
+}
+
+p,
+li,
+dd,
+dt {
+  text-wrap: pretty;
+}
+
+:lang(ar) h1,
+:lang(ar) h2 {
+  letter-spacing: 0;
+  line-height: 1.3;
+}
+
+.visually-hidden {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* Without script, the controls that need it stay out of the way. */
+html:not(.js) :is(.bar__menu, .bar__tools, .peak-switch, .facts, .calm-screen) {
+  display: none;
+}
+
+/* The text's fonts or its language are on their way: hold the text back rather than swap it on
+   screen, where it would wrap differently and shift (SPEC-website §7). */
+:is(.is-loading-fonts, .is-translating) :is(.skip, .bar, .lift, .copy, .foot) {
+  visibility: hidden;
+}
+
+.skip {
+  position: fixed;
+  inset-block-start: 0.75rem;
+  inset-inline-start: 0.75rem;
+  z-index: 50;
+  padding: 0.6rem 0.9rem;
+  border-radius: 0.6rem;
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-weight: 600;
+  transform: translateY(-200%);
+}
+
+.skip:focus-visible {
+  transform: none;
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+  border-radius: 0.4rem;
+}
+
+/* ---------- The bar ---------- */
+.bar {
+  position: fixed;
+  inset-block-start: 0;
+  inset-inline: 0;
+  z-index: 30;
+  block-size: var(--bar-h);
+  display: flex;
+  align-items: center;
+  gap: 1.5rem;
+  padding-inline: var(--gutter);
+}
+
+/* The bar's scrim. The ceiling lights pass right behind the header's text, so the scrim stays dark
+   across the text's height and fades out below the bar instead of at its middle (WCAG 1.4.3). */
+.bar::before {
+  content: '';
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline: 0;
+  z-index: -1;
+  block-size: calc(var(--bar-h) + 2.5rem);
+  pointer-events: none;
+  background: linear-gradient(
+    to bottom,
+    rgb(11 18 34 / 0.88),
+    rgb(11 18 34 / 0.76) 55%,
+    rgb(11 18 34 / 0)
+  );
+}
+
+.wordmark {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-block-size: 2.5rem;
+  white-space: nowrap;
+  color: var(--ink);
+  text-decoration: none;
+  font: 750 1.15rem/1 var(--font-display);
+  letter-spacing: -0.02em;
+}
+
+/* The app's mark, drawn as the app draws it (BrandMark): ledger lines on a filled tile. Bare lines
+   would read as a menu button. */
+.wordmark__mark {
+  display: grid;
+  place-items: center;
+  inline-size: 2rem;
+  block-size: 2rem;
+  flex: none;
+  border-radius: 0.6rem;
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+
+.wordmark__mark svg {
+  inline-size: 1.15rem;
+  block-size: 1.15rem;
+}
+
+.bar__end {
+  margin-inline-start: auto;
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+
+.bar__tools {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+
+.bar__menu {
+  display: none;
+  appearance: none;
+  place-items: center;
+  inline-size: 2.5rem;
+  block-size: 2.5rem;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: rgb(18 27 47 / 0.7);
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.bar__menu svg {
+  inline-size: 1.25rem;
+  block-size: 1.25rem;
+}
+
+.bar__menu[aria-expanded='true'] {
+  background: var(--ink);
+  color: var(--canvas);
+}
+
+.bar__link {
+  white-space: nowrap;
+  color: var(--ink);
+  font-weight: 500;
+  text-decoration: none;
+  padding: 0.55rem 0.4rem;
+}
+
+.bar__link:hover {
+  color: var(--accent);
+}
+
+/* The menu's own Log in, for phones only. */
+.bar__link--menu {
+  display: none;
+}
+
+.country {
+  display: inline-flex;
+  padding: 0.2rem;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: rgb(18 27 47 / 0.7);
+}
+
+.country button {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  color: var(--ink-soft);
+  font: 500 0.875rem/1 var(--font-text);
+  padding: 0.55rem 0.9rem;
+  min-block-size: 2.25rem;
+  border-radius: 999px;
+  cursor: pointer;
+  transition:
+    background-color 180ms var(--ease-out),
+    color 180ms var(--ease-out);
+}
+
+.country button:hover {
+  color: var(--ink);
+}
+
+.country button[aria-checked='true'] {
+  background: var(--ink);
+  color: var(--canvas);
+}
+
+.lang select {
+  appearance: none;
+  background: transparent;
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 0.55rem 0.95rem;
+  min-block-size: 2.25rem;
+  font: 500 0.875rem/1 var(--font-text);
+  cursor: pointer;
+}
+
+.lang option {
+  background: var(--surface);
+}
+
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  white-space: nowrap;
+  border-radius: 999px;
+  padding: 0.7rem 1.15rem;
+  min-block-size: 2.5rem;
+  font: 600 0.95rem/1 var(--font-text);
+  text-decoration: none;
+  transition:
+    transform 140ms var(--ease-out),
+    background-color 180ms var(--ease-out);
+}
+
+.button:active {
+  transform: scale(0.97);
+}
+
+.button--primary {
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+
+.button--primary:hover {
+  background: #ffd08a;
+}
+
+.button--large {
+  padding: 1rem 1.5rem;
+  min-block-size: 3.25rem;
+  font-size: 1.02rem;
+}
+
+/* ---------- The lift panel: the floors are the navigation ---------- */
+.lift {
+  position: fixed;
+  inset-inline-end: calc(var(--gutter) - 0.9rem);
+  inset-block-start: 50%;
+  transform: translateY(-50%);
+  z-index: 25;
+  display: grid;
+  justify-items: end;
+  gap: 0.9rem;
+  padding: 0.9rem;
+  border-radius: 1rem;
+  transition: background-color 200ms var(--ease-out);
+}
+
+.lift__display {
+  display: none;
+  margin: 0;
+  min-inline-size: 3.4rem;
+  padding: 0.5rem 0.6rem;
+  border: 1px solid var(--line);
+  border-radius: 0.6rem;
+  background: rgb(11 18 34 / 0.75);
+  font: 650 1.15rem/1 var(--font-display);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  color: var(--accent);
+}
+
+.lift__floors {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  justify-items: end;
+}
+
+.lift__floors a {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.7rem;
+  min-block-size: 1.6rem;
+  min-inline-size: 1.6rem; /* WCAG 2.5.8: at least 24 by 24 px */
+  color: var(--ink-soft);
+  font-size: 0.8rem;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.lift__floors a::after {
+  content: '';
+  flex: none;
+  inline-size: 0.5rem;
+  block-size: 0.5rem;
+  border-radius: 50%;
+  border: 1px solid var(--ink-soft);
+  transition:
+    background-color 220ms var(--ease-out),
+    transform 220ms var(--ease-out);
+}
+
+/* A floor's name shows when it's the current one, and on hover or focus (SPEC-website §3.4).
+   Without script there's no current floor, so every name shows. */
+.js .lift__floors a {
+  font-size: 0;
+}
+
+.js .lift:hover .lift__floors a,
+.js .lift:focus-within .lift__floors a,
+.js .lift__floors a[aria-current='true'] {
+  font-size: 0.8rem;
+}
+
+.js .lift {
+  background: rgb(11 18 34 / 0.6);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+
+.js .lift:hover,
+.js .lift:focus-within {
+  background: rgb(11 18 34 / 0.88);
+}
+
+.lift__floors a:hover,
+.lift__floors a[aria-current='true'] {
+  color: var(--ink);
+}
+
+.lift__floors a[aria-current='true']::after {
+  background: var(--accent);
+  border-color: var(--accent);
+  transform: scale(1.3);
+}
+
+/* ---------- The stage: a fixed world behind everything ---------- */
+.stage {
+  position: fixed;
+  inset: 0;
+  block-size: 100lvh;
+  overflow: hidden;
+}
+
+.stage__poster {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(90% 60% at 70% 100%, rgb(126 152 196 / 0.35), rgb(126 152 196 / 0) 70%),
+    linear-gradient(to bottom, #0a1733 0%, #1c3358 60%, #33557f 100%);
+}
+
+.stage__canvas {
+  position: absolute;
+  inset: 0;
+  inline-size: 100%;
+  block-size: 100%;
+  display: block;
+  opacity: 0;
+  transition: opacity 900ms var(--ease-out);
+}
+
+.stage__canvas.is-ready {
+  opacity: 1;
+}
+
+.stage__screens {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+/* ---------- Calm layout (the default) ---------- */
+.copy {
+  position: relative;
+  z-index: 20;
+  display: grid;
+  gap: clamp(4rem, 14vh, 9rem);
+  padding-block: calc(var(--bar-h) + 2rem) 8rem;
+  padding-inline: var(--gutter) calc(var(--gutter) + var(--lift-w));
+}
+
+.block {
+  max-inline-size: 42rem;
+  padding: clamp(1.5rem, 3vw, 2.5rem);
+  background: rgb(11 18 34 / 0.88);
+  border: 1px solid var(--line);
+  border-radius: 1.25rem;
+}
+
+/* The copy's own paragraphs, not the calm screens' text inside the same block. */
+.block > p {
+  margin: 0 0 1rem;
+  color: var(--ink-soft);
+  font-size: 1.06rem;
+  line-height: 1.65;
+  max-inline-size: 36rem;
+}
+
+.block > p:last-child {
+  margin-block-end: 0;
+}
+
+.block .lede {
+  font-size: 1.15rem;
+  color: var(--ink);
+  opacity: 0.86;
+}
+
+/* A module that isn't built yet says so (SPEC-website §5). */
+.block .status {
+  display: inline-block;
+  justify-self: start; /* a grid item in the blocks with a screen */
+  margin: -0.35rem 0 1rem;
+  padding: 0.3rem 0.75rem;
+  border: 1px solid rgb(255 196 107 / 0.45);
+  border-radius: 999px;
+  color: var(--accent);
+  font-size: 0.8rem;
+  font-weight: 500;
+  line-height: 1.2;
+}
+
+.block--hero {
+  position: relative;
+  isolation: isolate;
+  min-block-size: calc(100svh - var(--bar-h) - 4rem);
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  max-inline-size: 44rem;
+  background: none;
+  border: 0;
+  padding: 0;
+}
+
+.block--hero::before {
+  /* A scrim only where the headline sits. */
+  content: '';
+  position: absolute;
+  inset-inline: calc(-1 * var(--gutter));
+  inset-block-end: -2rem;
+  block-size: 80%;
+  z-index: -1;
+  background: linear-gradient(to bottom, rgb(11 18 34 / 0), rgb(11 18 34 / 0.86) 32%);
+}
+
+.block--close {
+  max-inline-size: 48rem;
+  justify-self: center;
+  text-align: center;
+}
+
+.block--close h2 {
+  margin-inline: auto;
+  max-inline-size: 20ch;
+}
+
+.block--close .actions {
+  justify-content: center;
+}
+
+.block--close .footnote {
+  margin-inline: auto;
+}
+
+.block:has(.calm-screen) {
+  max-inline-size: 80rem;
+  display: grid;
+  grid-template-columns: minmax(0, 27rem) minmax(0, 1fr);
+  column-gap: clamp(2rem, 4vw, 4rem);
+  align-items: center;
+}
+
+.block:has(.calm-screen) > :not(.calm-screen) {
+  grid-column: 1;
+}
+
+.calm-screen {
+  grid-column: 2;
+  grid-row: 1 / span 4;
+  position: relative;
+  aspect-ratio: 1200 / 750;
+  overflow: hidden;
+  border-radius: 0.9rem;
+}
+
+.calm-screen--sign {
+  aspect-ratio: 900 / 330;
+}
+
+.calm-screen--keypad {
+  aspect-ratio: 520 / 300;
+  max-inline-size: 30rem;
+}
+
+.calm-screen > * {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-start: 0;
+  transform-origin: 0 0;
+  transform: scale(var(--s, 0.5));
+}
+
+/* A right-to-left screen starts at its box's right edge, so it shrinks towards that corner. */
+.calm-screen > [dir='rtl'] {
+  transform-origin: 100% 0;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  margin-block-start: 1.75rem !important;
+}
+
+.ticks,
+.reasons {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.7rem;
+  color: var(--ink-soft);
+}
+
+.ticks li {
+  padding-inline-start: 1.4rem;
+  position: relative;
+}
+
+.ticks li::before {
+  content: '';
+  position: absolute;
+  inset-inline-start: 0;
+  inset-block-start: 0.62em;
+  inline-size: 0.5rem;
+  block-size: 0.5rem;
+  border-radius: 50%;
+  background: var(--accent);
+}
+
+.reasons {
+  text-align: start;
+  max-inline-size: 36rem;
+  margin-inline: auto;
+  gap: 0.9rem;
+}
+
+.reasons strong {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.footnote {
+  margin-block-start: 1.5rem !important;
+  font-size: 0.85rem !important;
+}
+
+.peak-switch {
+  margin-block: 0.5rem 1.5rem;
+}
+
+.peak-switch button {
+  font-size: 1.05rem;
+  padding: 0.85rem 1.35rem;
+  min-block-size: 3rem;
+}
+
+.facts {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0.55rem 1.25rem;
+  margin: 0;
+  font-size: 0.95rem;
+}
+
+.facts dt {
+  color: var(--ink-soft);
+}
+
+.facts dd {
+  margin: 0;
+  color: var(--ink);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+.facts dd.is-changing {
+  animation: fact-in 520ms var(--ease-out);
+}
+
+@keyframes fact-in {
+  from {
+    opacity: 0;
+    transform: translateY(0.4rem);
+  }
+}
+
+.spacer {
+  display: none;
+}
+
+/* ---------- World mode: one fixed stage; each stop's copy shows while the camera is there ---------- */
+.world .copy {
+  position: fixed;
+  inset: 0;
+  display: block;
+  padding: 0;
+  pointer-events: none;
+}
+
+.world .block {
+  position: absolute;
+  inset-block-start: 50%;
+  inline-size: min(32rem, calc(100vw - 2 * var(--gutter)));
+  max-inline-size: none;
+  padding: 0;
+  background: none;
+  border: 0;
+  border-radius: 0;
+  opacity: 0;
+  transform: translateY(calc(-50% + var(--shift, 0) * 1vh));
+  will-change: opacity, transform;
+}
+
+.world .block::before {
+  /* A scrim only where the text sits: even under every line, so lit windows behind a corner of
+     the copy can't wash it out, and fading to nothing over the margin around it. */
+  content: '';
+  position: absolute;
+  inset: -3.5rem -4rem;
+  z-index: -1;
+  background: rgb(11 18 34 / 0.8);
+  mask-image:
+    linear-gradient(to right, transparent, #000 4rem, #000 calc(100% - 4rem), transparent),
+    linear-gradient(to bottom, transparent, #000 3.5rem, #000 calc(100% - 3.5rem), transparent);
+  mask-composite: intersect;
+  pointer-events: none;
+}
+
+.world .block[data-side='lead'] {
+  inset-inline-start: var(--gutter);
+}
+
+.world .block[data-side='trail'] {
+  inset-inline-end: calc(var(--gutter) + var(--lift-w));
+}
+
+.world .calm-screen {
+  display: none;
+}
+
+.world .block--hero {
+  inset-block: auto 11vh;
+  min-block-size: 0;
+  display: block;
+  inline-size: min(42rem, calc(100vw - 2 * var(--gutter)));
+  transform: translateY(calc(var(--shift, 0) * 1vh));
+  opacity: 1;
+}
+
+/* The headline stands over the lit city, so its scrim is deeper than the others. */
+.world .block--hero::before {
+  inset: -4rem -6rem -3rem -5rem;
+  block-size: auto;
+  mask-image: none;
+  background: radial-gradient(
+    closest-side,
+    rgb(11 18 34 / 0.9),
+    rgb(11 18 34 / 0.78) 60%,
+    rgb(11 18 34 / 0)
+  );
+}
+
+.world .block--close {
+  inset-block: auto calc(7vh + 2.5rem);
+  transform: translateY(calc(var(--shift, 0) * 1vh));
+  inset-inline: 0;
+  margin-inline: auto;
+  inline-size: min(46rem, calc(100vw - 2 * var(--gutter) - 2 * var(--lift-w)));
+}
+
+.world .block--close::before {
+  inset: -4rem -6rem;
+}
+
+.world .block--peak {
+  inline-size: min(30rem, calc(100vw - 2 * var(--gutter)));
+}
+
+.world .lift__display {
+  display: block;
+}
+
+.world .spacer {
+  display: block;
+  inline-size: 1px;
+}
+
+/* ---------- The footer: after the close in the calm layout, along the bottom edge at the close in the world ---------- */
+.foot {
+  position: relative;
+  padding: 2rem var(--gutter) 2.5rem;
+  border-block-start: 1px solid var(--line);
+  font-size: 0.875rem;
+}
+
+.foot ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1.75rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.foot a {
+  display: inline-block;
+  padding-block: 0.4rem;
+  color: var(--ink-soft);
+  text-decoration: none;
+}
+
+.foot a:hover {
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+.world .foot {
+  position: fixed;
+  z-index: 21; /* above the copy (20), below the lift (25) and the bar (30) */
+  inset-inline: 0;
+  inset-block-end: 0;
+  display: flex;
+  justify-content: center;
+  padding-block: 0.75rem 1rem;
+  border: 0;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.4s ease;
+}
+
+.world[data-stop='close'] .foot {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+/* ---------- Screens: the app's own look ---------- */
+.screen {
+  inline-size: 1200px;
+  block-size: 750px;
+  border-radius: 18px;
+  overflow: hidden;
+  background: #e7e8ec;
+  color: #1b1c22;
+  font: 400 18px/1.45 var(--font-text);
+  display: grid;
+  grid-template-columns: 76px 1fr;
+  text-align: start;
+}
+
+.screen-slot {
+  transition: opacity 260ms var(--ease-out);
+}
+
+.screen-slot.is-swapping {
+  opacity: 0;
+}
+
+.screen__rail {
+  background: #1d1f27;
+  display: grid;
+  align-content: start;
+  justify-items: center;
+  gap: 14px;
+  padding-block: 22px;
+}
+
+.screen__rail i {
+  inline-size: 34px;
+  block-size: 34px;
+  border-radius: 10px;
+  background: #343744;
+}
+
+.screen__rail i.on {
+  background: #e6f67a;
+}
+
+.screen__main {
+  padding: 26px 30px;
+  display: grid;
+  grid-template-rows: auto 1fr;
+  gap: 20px;
+  min-inline-size: 0;
+  min-block-size: 0;
+}
+
+.screen__top {
+  display: flex;
+  align-items: baseline;
+  gap: 16px;
+}
+
+.screen__title {
+  font: 700 30px/1.1 var(--font-display);
+  letter-spacing: -0.02em;
+}
+
+.screen__company {
+  color: #5b5e6b;
+  font-size: 17px;
+}
+
+.screen__tag {
+  margin-inline-start: auto;
+  font-size: 14px;
+  color: #4a2fb0;
+  background: #ece7fb;
+  padding: 5px 10px;
+  border-radius: 999px;
+}
+
+.card {
+  background: #f9f9fb;
+  border-radius: 20px;
+  padding: 20px 22px;
+  min-inline-size: 0;
+}
+
+.card h3 {
+  margin: 0 0 12px;
+  font: 600 19px/1.2 var(--font-display);
+}
+
+.grid-3 {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 16px;
+}
+
+.grid-2 {
+  display: grid;
+  grid-template-columns: 1.25fr 1fr;
+  gap: 16px;
+  min-block-size: 0;
+}
+
+.kpi {
+  border-radius: 20px;
+  padding: 18px 20px;
+}
+
+.kpi b {
+  display: block;
+  font: 700 44px/1 var(--font-display);
+  margin-block-start: 10px;
+  font-variant-numeric: tabular-nums;
+}
+
+.kpi--lime {
+  background: #e6f67a;
+}
+
+.kpi--violet {
+  background: #dcd3fb;
+}
+
+.kpi--peach {
+  background: #ffd9c7;
+}
+
+.rows {
+  display: grid;
+  gap: 10px;
+  align-content: start;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  background: #fff;
+  border-radius: 14px;
+}
+
+.row--on {
+  box-shadow: inset 0 0 0 2px #5a3ec2;
+}
+
+.row span:last-child {
+  margin-inline-start: auto;
+  color: #5b5e6b;
+  font-variant-numeric: tabular-nums;
+}
+
+.dot {
+  inline-size: 10px;
+  block-size: 10px;
+  border-radius: 50%;
+  background: #5a3ec2;
+  flex: none;
+}
+
+.dot--late {
+  background: #c2410c;
+}
+
+.dot--ok {
+  background: #13733a;
+}
+
+.board {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 14px;
+}
+
+.lane {
+  background: #f1f1f4;
+  border-radius: 18px;
+  padding: 14px;
+  display: grid;
+  align-content: start;
+  gap: 10px;
+}
+
+.lane h3 {
+  margin: 0 0 4px;
+  font: 600 16px/1.2 var(--font-text);
+  color: #5b5e6b;
+}
+
+.task {
+  position: relative;
+  background: #fff;
+  border-radius: 12px;
+  padding: 12px 14px;
+  padding-inline-end: 84px;
+  font-size: 16px;
+}
+
+.task small {
+  display: block;
+  color: #5b5e6b;
+  font-size: 14px;
+  margin-block-start: 4px;
+}
+
+.prio {
+  position: absolute;
+  inset-block-start: 12px;
+  inset-inline-end: 12px;
+  font-style: normal;
+  font-size: 12px;
+  padding: 2px 8px;
+  border-radius: 999px;
+}
+
+.prio--high {
+  background: #ffe1cc;
+  color: #8a3a06;
+}
+
+.prio--urgent {
+  background: #fdd8d8;
+  color: #9b1c1c;
+}
+
+.doc {
+  position: relative;
+  background: #fff;
+  border-radius: 16px;
+  padding: 24px 28px;
+  font-size: 16px;
+  display: grid;
+  gap: 12px;
+  align-content: start;
+}
+
+.doc__head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+}
+
+.doc__head b {
+  font: 700 30px/1 var(--font-display);
+}
+
+.doc table {
+  inline-size: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+.doc td {
+  padding: 7px 0;
+  border-block-end: 1px solid #ececf0;
+}
+
+.doc td:last-child {
+  text-align: end;
+}
+
+.doc .total td {
+  font-weight: 700;
+  border: 0;
+  font-size: 19px;
+}
+
+.locked {
+  justify-self: start;
+  font-size: 14px;
+  color: #13733a;
+  background: #dff3e6;
+  padding: 5px 11px;
+  border-radius: 999px;
+}
+
+.fields {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+  font-size: 14.5px;
+}
+
+.fields li {
+  display: flex;
+  gap: 8px;
+}
+
+.fields li::before {
+  content: '✓';
+  color: #13733a;
+  font-weight: 700;
+}
+
+.fields small {
+  margin-inline-start: auto;
+  color: #6b6e7b;
+  white-space: nowrap;
+}
+
+.receipt {
+  display: grid;
+  gap: 2px;
+  max-inline-size: 300px;
+  padding: 20px;
+  border-radius: 6px;
+  background: #fff;
+  font:
+    400 15px/1.5 ui-monospace,
+    monospace;
+  box-shadow: 0 10px 24px -14px rgb(0 0 0 / 0.35);
+  transform: rotate(-2deg);
+}
+
+.receipt b {
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
+.chart {
+  display: flex;
+  align-items: flex-end;
+  gap: 12px;
+  block-size: 230px;
+}
+
+.chart__bar {
+  flex: 1;
+  block-size: 100%;
+  display: grid;
+  grid-template-rows: 1fr auto;
+  gap: 6px;
+  text-align: center;
+  color: #5b5e6b;
+  font-size: 13px;
+}
+
+.chart__bar i {
+  align-self: end;
+  block-size: calc(var(--v) * 100%);
+  border-start-start-radius: 8px;
+  border-start-end-radius: 8px;
+  background: #cfc4f7;
+}
+
+.chart__bar i.on {
+  background: #5a3ec2;
+}
+
+.holidays .row b {
+  font-weight: 600;
+}
+
+.approve {
+  display: flex;
+  gap: 10px;
+  margin-block-start: 14px;
+}
+
+.approve span {
+  padding: 10px 16px;
+  border-radius: 999px;
+  background: #1b1c22;
+  color: #fff;
+  font-weight: 600;
+}
+
+.approve span + span {
+  background: #fff;
+  color: #1b1c22;
+  box-shadow: inset 0 0 0 1px #d4d5dc;
+}
+
+.cal {
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  gap: 10px;
+  min-block-size: 0;
+}
+
+.cal__head,
+.cal__grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 10px;
+}
+
+.cal__head span {
+  font-weight: 600;
+  font-size: 16px;
+}
+
+/* One row per half hour, from 8:00 to 17:00, with a line every hour. */
+.cal__grid {
+  grid-template-rows: repeat(18, 1fr);
+  row-gap: 0;
+  background: repeating-linear-gradient(
+    #fff 0 calc(100% / 9 - 1px),
+    #e4e5ea calc(100% / 9 - 1px) calc(100% / 9)
+  );
+  border-radius: 14px;
+  padding: 6px;
+  min-block-size: 0;
+}
+
+.cal__block {
+  grid-column: var(--col);
+  grid-row: var(--start) / span var(--len);
+  margin-block: 2px;
+  background: #dcd3fb;
+  border-radius: 10px;
+  padding: 8px 10px;
+  font-size: 14px;
+  overflow: hidden;
+}
+
+.cal__block--clash {
+  background: #fdd8d8;
+  box-shadow: inset 0 0 0 2px #c2410c;
+}
+
+/* The second of two clashing appointments overlaps the first, a little to the side. */
+.cal__block--clash + .cal__block--clash {
+  margin-inline-start: 22%;
+}
+
+.cal__block--leave {
+  background: repeating-linear-gradient(135deg, #eceef2 0 10px, #e2e4ea 10px 20px);
+  color: #5b5e6b;
+}
+
+.cal__warn {
+  justify-self: start;
+  font-size: 15px;
+  color: #8a2a06;
+  background: #ffe9dc;
+  padding: 6px 12px;
+  border-radius: 999px;
+}
+
+/* The sign and the door's code pad */
+.sign {
+  inline-size: 900px;
+  padding: 28px 40px;
+  border-radius: 14px;
+  background: #11161f;
+  color: #f1f3f8;
+  font: 500 46px/1.35 var(--font-text);
+  display: grid;
+  gap: 4px;
+  box-shadow: inset 0 0 0 1px #2a3242;
+}
+
+.sign p {
+  margin: 0;
+}
+
+.keypad {
+  inline-size: 520px;
+  padding: 34px;
+  border-radius: 20px;
+  background: #0f141d;
+  color: #eef2f8;
+  font: 500 22px/1.4 var(--font-text);
+  display: grid;
+  gap: 18px;
+  box-shadow: inset 0 0 0 1px #2c3547;
+}
+
+.keypad__code {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 10px;
+}
+
+.keypad__code i {
+  block-size: 64px;
+  border-radius: 12px;
+  border: 1px solid #39425a;
+  position: relative;
+}
+
+.keypad__code i.on::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  inline-size: 14px;
+  block-size: 14px;
+  border-radius: 50%;
+  background: #ffc46b;
+}
+
+.keypad__status {
+  color: #9fb0cf;
+  font-size: 18px;
+}
+
+/* ---------- The header's menu ----------
+   Up to 832 pixels: the full header needs about 834 in German, the longest. */
+@media (max-width: 832px) {
+  .bar {
+    gap: 0.5rem;
+  }
+
+  .bar__end {
+    gap: 0.5rem;
+  }
+
+  .bar__menu {
+    display: inline-grid;
+  }
+
+  /* The language, the country and Log in move into the menu. */
+  .bar__tools {
+    display: none;
+    position: absolute;
+    inset-block-start: calc(var(--bar-h) - 0.25rem);
+    inset-inline: auto var(--gutter);
+    inline-size: min(22rem, calc(100% - 2 * var(--gutter)));
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.75rem;
+    padding: 1rem;
+    border: 1px solid var(--line);
+    border-radius: 1rem;
+    background: rgb(18 27 47 / 0.97);
+    box-shadow: 0 18px 40px -18px rgb(0 0 0 / 0.6);
+  }
+
+  .bar__tools.is-open {
+    display: flex;
+  }
+
+  .bar__tools .country button {
+    flex: 1;
+  }
+
+  .bar__tools .lang select {
+    inline-size: 100%;
+  }
+
+  .bar .bar__link {
+    padding-inline: 0.25rem;
+    font-size: 0.9rem;
+  }
+
+  /* Log in moves into the menu, so the bar keeps the name (the owner's call after the finish
+     review). Without script the menu can't open, so the bar keeps its own Log in. */
+  .js .bar__end > .bar__link {
+    display: none;
+  }
+
+  .bar__tools .bar__link--menu {
+    display: block;
+    margin-block-start: 0.25rem;
+    padding: 0.7rem 1rem;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    text-align: center;
+    font-size: 1rem;
+  }
+
+  .bar .button {
+    padding: 0.6rem 0.8rem;
+    font-size: 0.85rem;
+  }
+}
+
+/* ---------- Phones ---------- */
+@media (max-width: 760px) {
+  :root {
+    --lift-w: 0rem;
+  }
+
+  .lift {
+    display: none;
+  }
+
+  .block:has(.calm-screen) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .calm-screen {
+    grid-column: 1;
+    grid-row: auto;
+    margin-block-start: 1.25rem;
+  }
+
+  .world .block,
+  .world .block[data-side] {
+    inset-inline: var(--gutter);
+    inset-block: auto 6vh;
+    inline-size: auto;
+    transform: translateY(calc(var(--shift, 0) * 1vh));
+  }
+
+  /* The close stands clear of the footer, which takes two rows in German and Arabic, so every
+     footer link shows and can be tapped. */
+  .world .block--close[data-side] {
+    inset-block-end: 6.75rem;
+  }
+
+  .world .foot {
+    padding-block: 0.5rem 0.75rem;
+  }
+
+  .world .foot ul {
+    justify-content: center;
+    gap: 0.25rem 1.25rem;
+  }
+
+  .world .foot a {
+    padding-block: 0.3rem;
+  }
+
+  /* The values get room of their own, so the peak's facts wrap in two lines at most. */
+  .facts {
+    grid-template-columns: minmax(0, 1fr) minmax(9.5rem, 1.15fr);
+    column-gap: 1rem;
+  }
+
+  /* The calm version's panel is narrower still: each label sits above its value. */
+  :root:not(.world) .facts {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: 0.1rem;
+  }
+
+  :root:not(.world) .facts dt:not(:first-of-type) {
+    margin-block-start: 0.65rem;
+  }
+
+  .world .block::before {
+    inset: -2.5rem -1.5rem -1.5rem;
+    background: linear-gradient(to bottom, rgb(11 18 34 / 0), rgb(11 18 34 / 0.82) 30%);
+    mask-image: none;
+  }
+
+  .world .block > p {
+    font-size: 0.98rem;
+  }
+
+  .world .block--peak .facts {
+    font-size: 0.85rem;
+  }
+}
+
+/* A narrow phone: the name stands alone, so Create your company keeps its margin in English, the
+   longest label. */
+@media (max-width: 420px) {
+  .wordmark__mark {
+    display: none;
+  }
+
+  .wordmark {
+    font-size: 1.05rem;
+  }
+}
+
+/* Narrower than the 360 pixels the site is built for: the mark alone, as the name won't fit. */
+@media (max-width: 359px) {
+  .wordmark__mark {
+    display: grid;
+  }
+
+  .wordmark__name {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+
+/* A short phone: the close is set tighter, so it fits between the bar and the footer. */
+@media (max-width: 760px) and (max-height: 760px) {
+  .world .block--close h2 {
+    font-size: 1.6rem;
+    margin-block-end: 0.75rem;
+  }
+
+  .world .block--close .reasons {
+    gap: 0.5rem;
+    font-size: 0.9rem;
+    line-height: 1.5;
+  }
+
+  .world .block--close .actions {
+    margin-block-start: 1rem !important;
+  }
+
+  .world .block--close .button--large {
+    min-block-size: 2.75rem;
+    padding-block: 0.75rem;
+  }
+
+  .world .block--close .footnote {
+    margin-block-start: 0.85rem !important;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .stage__canvas,
+  .screen-slot,
+  .button,
+  .country button,
+  .lift__floors a::after,
+  .world .foot {
+    transition: none;
+  }
+
+  .facts dd.is-changing {
+    animation: none;
+  }
+}

@@ -65,7 +65,7 @@ test.describe('desktop, 1440 px', () => {
     await withPreferences(page, { design: 'sky', theme: 'dark', language: 'ar' });
     // Block the app bundle: only public/theme-init.js runs.
     await page.route(/\/assets\/index-.*\.js$/, (route) => route.abort());
-    await page.goto('/');
+    await page.goto('/login');
     await expect(html(page)).toHaveAttribute('data-design', 'sky');
     await expect(html(page)).toHaveClass(/\bdark\b/);
     await expect(html(page)).toHaveAttribute('lang', 'ar');

@@ -37,6 +37,14 @@ export default defineConfig({
       name: 'desktop',
       // Locally: the Microsoft Edge that ships with Windows, so no browser download. CI: Playwright's Chromium.
       use: { ...devices['Desktop Chrome'], ...(inCi ? {} : { channel: 'msedge' }) },
+      testIgnore: /website-performance\.spec\.ts/,
+    },
+    {
+      // Timings, run apart with one worker (`pnpm test:performance`), so no other test shares the CPU.
+      name: 'performance',
+      use: { ...devices['Desktop Chrome'], ...(inCi ? {} : { channel: 'msedge' }) },
+      testMatch: /website-performance\.spec\.ts/,
+      fullyParallel: false,
     },
   ],
   webServer: [
