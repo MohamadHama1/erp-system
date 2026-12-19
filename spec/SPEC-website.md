@@ -436,5 +436,5 @@ Both are free and open source, and the owner approved both with this spec. Motio
 - [ ] WCAG 2.2 AA, with a calm version under reduced motion (T24b).
 - [ ] Largest contentful paint within 2.5 s on Slow 4G, layout shift at most 0.01, and the size budgets met (T24b).
 - [ ] The app's CSP unchanged, with no violations (T24b).
-- [ ] The full journey works end to end: website, sign-up, 2FA and the dashboard, then Log in, the workspace and an employee's sign-in (T24c).
+- [x] The full journey works end to end: website, sign-up, 2FA and the dashboard, then Log in, the workspace and an employee's sign-in (T24c).
 - [ ] If approved: the demo company (T24d).

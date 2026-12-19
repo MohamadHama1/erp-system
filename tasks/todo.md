@@ -494,8 +494,9 @@ Phase 2 can run alongside Phase 1, and it only touches `src/shared/jurisdiction/
     - the performance budgets in CI (SPEC-website §7)
   - Impeccable's finish review, a check on a real phone, and screenshots for the CV.
   - **Built (2026-12-19, branch `feat/t24b-website`):** the page, the world, the calm version, four languages, the tests and the CI budgets, all passing. Also needed to meet §7: compressed copies of the built files, the text held back until its fonts load, and the WebGL2 check moved after the first paint (chat.md). **Finish review done (2026-12-19):** eight fixes and the owner's two choices (chat.md). **Left:** a real phone, screenshots for the CV.
-- [ ] **T24c · Website and sign-in, end to end.**
+- [x] **T24c · Website and sign-in, end to end.**
   - Playwright walks the full journey: website → Create your company → set up 2FA → the new company's dashboard. Then sign out → Log in → workspace → employee login.
+  - **Done (2026-12-19, branch `feat/t24c-journey`):** `e2e/journey.spec.ts`, four steps in order, each in a fresh browser. The Owner signs up from the website and invites an Employee, the Employee joins, then both sign in again from the website's Log in: the Owner on a desktop, the Employee on a phone (chat.md).
 
 ### Checkpoint C2
 - [ ] The website passes its performance, accessibility and CSP tests (SPEC-website §6–§8)

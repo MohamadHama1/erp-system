@@ -992,3 +992,15 @@ The 7 open questions in app.md §16:
 - **Tests added:** footer links clear and tappable at the close (360 × 640, 390 × 844, 1440 × 900, four languages), the calm sign readable, the facts' line counts at 360 px, calm screens inside their frames in both directions, the calm lift panel's floor, and the header fitting from 360 to 1024 px in every language. Each failed on the code before its fix, at the sizes where the fault showed.
 - **The reviewer's verdict:** "ship" for its fixes after the recapture. Its fourth point, the phone header, is closed by the owner's choice above.
 - **Left for T24b:** a check on a real phone and screenshots for the CV. The website goes live only with T29's legal pages.
+
+### T24c: the journey, end to end (2026-12-19)
+- **The request:** "Start T24c". Built on `feat/t24c-journey`.
+- **Built:** `e2e/journey.spec.ts`. Four steps run in order, each in a fresh browser, as each person's own device would be:
+  1. A visitor on the website creates a company from the hero, follows the email link, sets up 2FA, reaches the dashboard and invites an Employee.
+  2. The Employee joins from the email and sets up 2FA.
+  3. The Owner comes back on a desktop: the website's **Log in**, the workspace, the workspace's sign-in page and the code.
+  4. The Employee does the same on a phone, through the header's menu.
+- **"Employee login"** is read both ways: the workspace's own sign-in page (SPEC-identity §7 names it that), and a real Employee using it, as app.md's criterion says.
+- **Changes nothing else:** no app code, dependency, data or security rule. The people and the company are fictional and exist only in the test database.
+- **Checked:** the full browser suite (141 tests) and the journey on SwiftShader, which is how CI draws. Each step uses at most 15 of the 100 requests a minute RATE-1 allows.
+- **Left:** Checkpoint C2, the owner's review. T24b's check on a real phone and the CV screenshots are still open.
