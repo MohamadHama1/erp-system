@@ -20,12 +20,13 @@ const html = (page: Page) => page.locator('html');
 test.describe.configure({ timeout: 90_000 });
 const floors = (page: Page) => page.getByRole('navigation', { name: 'Floors' });
 
-/** Opens the header's menu, when the header has one (up to 832 pixels) and it's closed. */
+/** Opens the header's menu, which it has up to 832 pixels wide, unless it's open already. */
 async function openMenu(page: Page): Promise<void> {
+  if ((page.viewportSize()?.width ?? 0) > 832) return;
   const menu = page.getByRole('button', { name: 'Menu' });
-  if ((await menu.isVisible()) && (await menu.getAttribute('aria-expanded')) !== 'true') {
-    await menu.click();
-  }
+  // The header stays hidden until its fonts arrive: wait for it, rather than skip the menu.
+  await expect(menu).toBeVisible({ timeout: 30_000 });
+  if ((await menu.getAttribute('aria-expanded')) !== 'true') await menu.click();
 }
 
 /** Chooses a country in the header, opening the menu first on a phone. */
@@ -67,16 +68,23 @@ async function settled(page: Page): Promise<void> {
     .toBe(0);
 }
 
+/** The facts are filled in, so the page's script and its content have loaded. */
+async function factsReady(page: Page): Promise<void> {
+  // Loading takes seconds on a busy CI runner, as in the performance tests.
+  await expect(page.locator('[data-facts] dd')).toHaveCount(7, { timeout: 30_000 });
+}
+
 /** The world is drawn and the facts are filled in. */
 async function worldReady(page: Page): Promise<void> {
-  await expect(page.locator('[data-world]')).toHaveClass(/is-ready/);
-  await expect(page.locator('[data-facts] dd')).toHaveCount(7);
+  // three.js loads after the first paint and compiles its shaders in software on CI.
+  await expect(page.locator('[data-world]')).toHaveClass(/is-ready/, { timeout: 30_000 });
+  await factsReady(page);
 }
 
 /** Takes the camera to a stop through the address, as a deep link does. */
 async function goToStop(page: Page, id: StopId): Promise<void> {
   await page.evaluate((stop) => (window.location.hash = stop), id);
-  await expect(html(page)).toHaveAttribute('data-stop', id);
+  await expect(html(page)).toHaveAttribute('data-stop', id, { timeout: 15_000 });
   await settled(page);
 }
 
@@ -323,7 +331,7 @@ for (const viewport of [desktop, phone]) {
         if (new URL(request.url()).pathname.startsWith('/api')) api.push(request.url());
       });
       await page.goto('/');
-      await expect(page.locator('[data-facts] dd')).toHaveCount(7);
+      await factsReady(page);
       await page.mouse.wheel(0, 3000);
       await chooseCountryInBar(page, 'Germany');
       await page.waitForTimeout(500);
@@ -369,7 +377,7 @@ for (const viewport of [desktop, phone]) {
     test('has no WCAG 2.2 AA problem an automatic check can find', async ({ page }) => {
       for (const address of ['/', '/?calm', '/?calm&lang=ar&country=DE']) {
         await page.goto(address);
-        await expect(page.locator('[data-facts] dd')).toHaveCount(7);
+        await factsReady(page);
         const results = await new AxeBuilder({ page })
           .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
           .analyze();
@@ -489,7 +497,7 @@ test.describe("the peak's facts on a 360 px phone", () => {
       for (const country of ['SE', 'DE']) {
         for (const language of ['en', 'sv', 'de', 'ar']) {
           await page.goto(`/${mode}lang=${language}&country=${country}`);
-          await expect(page.locator('[data-facts] dd')).toHaveCount(7);
+          await factsReady(page);
           const lines = await page.locator('[data-facts] dd').evaluateAll((values) =>
             values.map((value) => {
               const range = document.createRange();
@@ -543,7 +551,7 @@ test.describe('the website at 1440 × 900', () => {
 
   test('marks the floor it moves to in the calm version, short sections too', async ({ page }) => {
     await page.goto('/?calm');
-    await expect(page.locator('[data-facts] dd')).toHaveCount(7);
+    await factsReady(page);
     // Up to a short section too: it never reaches the middle of the view on the way.
     for (const [name, id] of [
       ['Security', 'security'],
@@ -654,7 +662,7 @@ test.describe('the website with reduced motion', () => {
     await countFrames(page);
     await page.goto('/');
     await expect(html(page)).not.toHaveClass(/\bworld\b/);
-    await expect(page.locator('[data-facts] dd')).toHaveCount(7);
+    await factsReady(page);
     await settled(page);
     await page.locator('.peak-switch').getByRole('radio', { name: 'Germany' }).click();
     await expect(page.locator('[data-facts] dd').first()).toHaveText('19% · 7%');
