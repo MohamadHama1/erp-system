@@ -1,0 +1,333 @@
+# Spec: privacy — V1
+
+- **Module:** `privacy` (app.md §4). Tasks T28 (export and deletion), T29 (legal pages) and T30 (backups and retention) in `tasks/todo.md`.
+- **Status:** approved by the owner on 2026-12-20 ("Approve them"), with the recommendations for Open questions 1–3. This is the GEN-2 approval for §15's items, and the approval of its exception, now in security_Rules.md's Exceptions table.
+- **The owner's decisions on 2026-12-20,** asked before writing:
+  - **Legal pages:** "Service pages + staff notice (Recommended)". ERP System's own privacy notice, imprint and terms, plus a privacy notice each company shows its staff. No Impressum per company.
+  - **Contact details:** "Name and a site mailbox (Recommended)". Your name and a mailbox on the site's domain. No postal address.
+  - **Deleting a company:** "Yes, export first (Recommended)". Owners can delete their company in V1, after the export step.
+- **Builds on:** SPEC-identity (accounts, memberships, re-authentication, the security log), SPEC-company, SPEC-notifications and SPEC-jurisdiction (retention periods, legal page list).
+
+## 1. Objective
+
+Make the app keep its promises about personal data:
+- An Owner can hand anyone a copy of their data, or the whole company's.
+- An Owner can delete a person, or the whole company, without breaking the records the law requires.
+- Visitors and staff can read what happens to their data.
+- Nothing is lost when something goes wrong, and nothing is kept longer than it should be.
+
+**What success looks like:** an Owner asked "what do you hold about me?" downloads the answer in a minute. A person who leaves is gone from every table, except where the law says a record stays, and the Owner was told which before confirming. Every night's backup exists, can be restored, and is gone after 30 days.
+
+**User stories:**
+- **An Owner:** "I export one employee's data, a customer's, or everything the company has, as files I can open."
+- **An Owner:** "I delete someone who's left. I see beforehand what's erased, what's kept because the law requires it, and until when."
+- **An Owner:** "I can close my company: I download its data first, then it's gone."
+- **A member of staff:** "I can read what the company's app stores about me, and why."
+- **A visitor:** "I can read who runs ERP System, what it does with my data, and its terms."
+
+## 2. Decisions this spec builds on
+
+- **app.md §5, privacy:** legal pages per country; exports of one customer, one employee or the whole company as a ZIP of JSON and CSV (GDPR Art. 15 and 20); deletion after re-authentication, with records that must be kept anonymised and kept for the retention period (DB-5); nightly backups kept 30 days, with a tested restore (DB-4); a daily job that deletes data past its retention (LOG-4).
+- **app.md §3:** deleting a person erases their personal data everywhere else and anonymises them in records that must be kept (GDPR Art. 17(3)(b)).
+- **The permission matrix:** the security log, data export and deletion are the Owner's alone (`privacy:export`, `privacy:delete`).
+- **ADM-2:** destructive admin actions need the password or a 2FA code again. Identity's re-authentication allows them for 5 minutes after a fresh code.
+- **COMPLIANCE.md:** credentials (password hashes, TOTP keys, backup codes, token hashes, session tokens) are never exported.
+- **T05:** files persist under `STORAGE_DIR`, outside each deploy's folder. Hostinger allows no long-running worker, and each request has 120 seconds (app.md §2).
+- **app.md §6:** background jobs run from Hostinger's cron.
+
+## 3. Who is responsible for what
+
+This decides what the legal pages say and what the tools must do.
+
+- **ERP System's operator (you)** is the **controller** for the service itself: the website, sign-up, accounts, sign-in, and the security log that protects them.
+- **Each company** is the **controller** for its business data: its staff, customers, invoices and the rest. ERP System **processes** that data for the company (GDPR Art. 28). The terms (§8.1) hold the processing terms.
+- **Hostinger** hosts the app, its database and its email, as ERP System's sub-processor, under the DPA you accept in hPanel (app.md §15).
+- **So the tools are the company's:** the Owner answers their staff's and customers' requests with export and deletion. ERP System answers requests about accounts through its own mailbox.
+
+## 4. The framework: each module declares its personal data
+
+Every module that stores personal data registers one handler with `privacy`:
+
+```ts
+registerPersonalData({
+  module: 'identity',
+  tables: ['users', 'accounts', 'memberships', /* … */],   // every table it owns
+  exportCompany(ctx, out),                                  // writes its files for the whole company
+  exportPerson(ctx, subject, out),                          // writes its files for one person
+  describeErasure(ctx, subject) → Outcome[],                // what will happen, before confirming
+  erasePerson(tx, subject) → Outcome[],                     // inside the shared transaction
+  eraseCompany(tx, companyId),                              // inside the company's deletion
+  expire(tx, now) → number,                                 // the daily retention job (§10)
+  noticeSections: ['identity.account', 'identity.security'], // its parts of the staff notice (§8.2)
+});
+
+type Subject = { kind: 'member'; userId: string } | { kind: 'customer'; customerId: string };
+type Outcome =
+  | { table: string; action: 'deleted' }
+  | { table: string; action: 'anonymised' }                // links to the person become "A former member"
+  | { table: string; action: 'kept'; until: IsoDate; why: LegalReason }; // a record the law requires, unchanged
+```
+
+- **Nothing can be forgotten.** A test checks that every table in the schema belongs to exactly one handler, or to a short list of tables that hold nothing tied to a person: the migration history, `rate_limit_counters` (keyed hashes that can't be traced back), `job_runs` and `retired_workspaces`. A new module's table fails the build until it's declared. Another test checks every column appears in COMPLIANCE.md (DB-6).
+- **One transaction.** A deletion runs every handler's `erasePerson` in one database transaction: it all happens or none of it does. Files are deleted after the commit; a file left behind by a crash is removed by the daily orphan sweep (§10).
+- **Kept means unchanged.** Where the law requires the exact record, such as an issued invoice's buyer, the record stays as it is until its retention ends (`jurisdiction.retention`), then the daily job deletes it. Where it only needs the record, not the person, the link to the person is anonymised. Each module's spec says which applies to each of its tables.
+- **T28 registers the handlers that exist:** `identity`, `company` and `notifications`. Every later module brings its own.
+
+## 5. Export (T28)
+
+### 5.1 What and who
+
+- **Three scopes:** one member (any role, the Owner included), one customer (once `customers` exists, T32), or the whole company.
+- **Who:** Owners only (`privacy:export`), with a fresh 2FA code: an export holds everything. A person who wants their own data asks their Owner; ERP System's privacy notice says so.
+- **Where:** a member's page (**Export their data**), a customer's page (T32), and the company settings (**Export all company data**).
+
+### 5.2 The file
+
+A ZIP named `erp-system-<workspace>-<scope>-<date>.zip`:
+
+```
+README.txt          what each file holds, in the Owner's language and English
+manifest.json       scope, time, app version, and every file with its SHA-256
+identity/members.json
+identity/members.csv
+identity/sessions.csv
+identity/security-log.csv
+company/profile.json
+notifications/notifications.csv
+files/company/logo.png
+…                   one folder per module, as each registers
+```
+
+- **JSON** holds everything, nested as it belongs together. **CSV** gives each table-shaped part as rows a spreadsheet opens: UTF-8 with a byte-order mark (so Excel reads å, ä, ö and Arabic), commas, quoted as RFC 4180 says.
+- **Spreadsheet formulas are defused.** A cell that starts with `=`, `+`, `-`, `@`, a tab or a carriage return gets a leading `'`, so a customer named `=HYPERLINK(…)` can't run when the Owner opens the file (CSV injection).
+- **Never in an export:** credentials (§2) and other companies' data.
+- **In it:** for a member, their account, memberships, sessions (devices, IPs, times), sign-in places, invitations to their email, the security log entries about them (the last 90 days), and the notifications they received; for the company, all of that for everyone, plus the profile with its ID numbers and bank details decrypted, the logo, and every later module's data and files.
+- **File names inside the ZIP are ours.** Uploaded files keep their random stored names. Nothing a person typed becomes a path, so the ZIP can't point outside its folder when unpacked.
+
+### 5.3 How it's made
+
+- **Built while it downloads, nothing stored.** The server writes the ZIP straight into the response, so no copy sits on the server afterwards.
+- **No new dependency.** Node's own `zlib` deflates and computes the CRC-32 (`zlib.crc32`, Node 22.2 and later); `privacy` writes the ZIP's headers itself, which is about 150 lines with tests.
+- **Within Hostinger's 120 seconds.** A demo company's full export must finish in under 5 seconds; a test measures it. A company too big for one request is a known V1 limit (§19).
+- **Logged:** `privacy.exported`, with the scope and the subject's ID. A whole-company export also **emails every Owner**, naming who exported it and when.
+
+## 6. Deleting a person (T28)
+
+- **Who can be deleted:** any member except yourself, by an Owner (`privacy:delete`). Customers once T32 exists. An Owner leaves by deleting the company (§7), or by being deleted by another Owner.
+- **The flow:**
+  1. **Delete permanently** on the person's page.
+  2. A page lists, from every handler's `describeErasure`, what will be **deleted**, what will be **anonymised**, and what will be **kept** unchanged, until when, and why.
+  3. It offers **Export their data first**.
+  4. The Owner types the person's email and enters a fresh 2FA code.
+- **What happens today** (later modules add theirs):
+
+  | Data | Outcome |
+  |---|---|
+  | Account, password, 2FA, backup codes, sessions (signed out everywhere), memberships, known devices, sign-in places, reset links, invitations to their email | Deleted |
+  | Notifications they received | Deleted |
+  | Notifications about something they did | Anonymised: "A former member" |
+  | Security log entries about them | Kept until they're 90 days old (LOG-4), then deleted as usual: the exception in §15 |
+
+- **Afterwards** their email is free to sign up again, and the Owner sees "Oskar Nyberg was deleted" once.
+- **Logged:** `privacy.person_deleted`, naming the target's former ID.
+
+## 7. Deleting the company (T28, the owner's decision)
+
+- **Where:** company settings, last, under **Delete this company**. Owners only.
+- **The flow:**
+  1. **Download your company's data**: the whole-company export (§5).
+  2. Tick **"I've downloaded the export, or I don't need it."** The page says plainly that records the company must keep by law (invoices for 7 or 8 years, ledgers for up to 10) are its own to keep, and will be gone from ERP System.
+  3. Type the workspace address and enter a fresh 2FA code.
+- **What happens:**
+  - Every member is **emailed** that the company and their account were deleted, before anything is removed.
+  - Every handler's `eraseCompany` runs in one transaction: every company row, every member's account (each account belongs to one company, T23a), every session.
+  - The company's folder under `STORAGE_DIR/uploads` is deleted.
+  - The security log's entries for the company age out at 90 days (§15).
+  - **The workspace address is reserved for 90 days,** so nobody can take it at once and receive the old company's bookmarks and links.
+  - The Owner lands on the sign-in page, `/login`, with "Your company was deleted."
+- **No undo.** The nightly backups (§9) and Hostinger's own still hold it until they age out, as DB-5 allows. Restoring a single company from a backup isn't built (§19).
+- **T24d reuses it:** the demo cleanup calls the same deletion as a system job, without emails or a code.
+- **Logged:** `privacy.company_deleted`.
+
+## 8. Legal pages (T29)
+
+### 8.1 ERP System's own pages
+
+The website's footer links to them: `/legal/privacy`, `/legal/imprint` and `/legal/terms`.
+
+- **Built like the website:** plain pages in the same Vite build, without React, with the website's header, footer, styles and language menu, under the same CSP. In all four languages with Arabic mirrored; each says that the English version applies if they differ.
+- **Who runs it:** your name and a mailbox on the site's domain, such as `privacy@…` (you create it in hPanel). No postal address. It's described as a non-commercial portfolio project.
+- **The privacy notice** covers what ERP System controls (§3):
+  - what it collects: account details, the password's hash, 2FA, sessions with IP and browser, the security log, rate-limit hashes, sign-in countries looked up locally in DB-IP's data, and the emails it sends
+  - why, and the legal basis for each
+  - how long, from COMPLIANCE.md
+  - who else handles it: Hostinger, and nobody else; no analytics, no advertising, only the cookies the app needs
+  - people's rights, and the complaint route to IMY, the Swedish authority, since you run it from Sweden
+  - the credit "IP Geolocation by DB-IP", linked to db-ip.com (its CC BY 4.0 licence asks for it)
+  - that companies' business data is the company's to answer for (§3)
+- **The terms:**
+  - a free portfolio project, provided as is, without promises of availability
+  - please use made-up data, and never health or other special data
+  - the processing terms for companies' data (Art. 28): only on the company's instructions, kept confidential, the security measures, Hostinger as sub-processor, help with people's requests through export and deletion, and deletion when the company is deleted
+  - how to delete a company
+- **Imprint:** your name, the mailbox, the non-commercial purpose, and the source code's address.
+- **They go live with the website** (SPEC-website §13). Each shows the date it last changed.
+
+### 8.2 The staff privacy notice (each company's)
+
+- **Where:** `/c/<ws>/privacy`, for every member, linked from the account menu. The invitation page links to it too, readable with the invitation's link, so people can read it before they join (Art. 13).
+- **Languages:** the company's country's language and English (SV and EN, or DE and EN), with a switch. Arabic speakers see English first.
+- **Filled from the company's profile:** its name, address and privacy contact (SPEC-company §3.1). No ID numbers: a sole trader's org. number is their personnummer.
+- **Built from parts:** each handler names its sections (§4). Each says what the app stores about staff, why, on what legal basis (the employment contract, a legal duty, or the company's legitimate interest) and for how long. The notice grows as modules arrive, and a test checks that every handler's sections exist in both languages.
+- **Who to complain to:** in Sweden, IMY. In Germany, the data protection authority of the company's federal state: `jurisdiction` gains the 16 authorities, with their addresses and sources.
+- **The company answers for it.** Owners see a note above it: "ERP System wrote this from your company's details. Check it fits how your company works." It isn't legal advice, and in V1 it can't be edited (§19).
+
+## 9. Backups (T30, DB-4)
+
+- **Nightly,** by the daily job (§11):
+  - **The database:** a dump written by the app itself, table by table, inside one consistent snapshot (a single read transaction). It's compressed with `zlib`, then encrypted with AES-256-GCM and a key of its own, `BACKUP_KEY`. It's stored as `STORAGE_DIR/backups/db/<date>.sql.gz.enc`.
+  - **The uploads:** a snapshot of `STORAGE_DIR/uploads` in `STORAGE_DIR/backups/files/<date>/`, made of hard links. Uploaded files are never changed in place, only added and deleted, so a night's snapshot costs almost no space, and a deleted file stays only as long as the snapshots that hold it.
+- **Kept 30 days,** then deleted by the same job. **Hostinger's own backups** are the second copy, on Hostinger's side.
+- **Why the app writes the dump** rather than `mysqldump`: it works the same on this PC and on Hostinger without needing a database tool there, and the restore uses the app's own migrations.
+- **`BACKUP_KEY` must also live off the server,** in your password manager: without it, no backup can be read.
+- **Restoring:** `pnpm db:restore <file>` decrypts it, checks it was made by the same schema version, and loads it into an empty database. A test makes a backup of the seeded test database, restores it into a new one, and compares every table's rows.
+- **The restore test (DB-4):** T30 restores one real nightly backup from Hostinger into a local database, and records the date and result in security_Rules.md's Report. After that, every quarter: todo.md gets a dated reminder each time.
+- **Failures** email `OPS_ALERT_EMAIL`. A run that finds the last good one more than 26 hours old also says a night was missed.
+
+## 10. Retention (T30, DB-5, LOG-4)
+
+One daily job, after the backup. Each step deletes in batches, logs how many rows it removed, and goes on to the next step if one fails.
+
+| What | When it's deleted |
+|---|---|
+| Security log entries | 90 days old (LOG-4). Moved here from the app's in-process timer |
+| Expired sessions, sign-up requests, reset links, used or expired invitations, throttles | As SPEC-identity says. Moved here from the in-process timer |
+| Notifications | 90 days after their last update (SPEC-notifications §5) |
+| Reserved workspace addresses | 90 days after the company was deleted (§7) |
+| Records kept for the law | When `jurisdiction.retention` ends, through each handler's `expire` (none yet: invoices arrive in T43) |
+| Uploaded files nothing points to | 24 hours after they were last needed (the orphan sweep) |
+| Backups | 30 days old (§9) |
+
+## 11. Running jobs on Hostinger (T30)
+
+Hostinger has no long-running worker, so the daily job needs a trigger. T30's first slice tests both ways on the real plan, and records which works in chat.md.
+
+- **A, the recommendation:**
+  - hPanel's cron calls the app once a night: `POST /api/jobs/daily`, with a token of at least 32 random bytes in the `Authorization` header, read by `curl` from a file only the hosting account can read.
+  - The job runs inside the app, with the app's own configuration, and must finish within Hostinger's 120 seconds. If it grows, the backup and the retention become two calls.
+  - The route is checked by the token in constant time, never by a cookie, so the CSRF check doesn't apply to it. Any other request gets 404. It's rate-limited, and every failed call is logged.
+- **B:** hPanel's cron runs `node` on a job script directly. This needs a second copy of the database password and keys in a file for cron, since cron doesn't see hPanel's Node.js settings.
+- **Every run is recorded** in `job_runs`: name, start, end, outcome and counts. There's no personal data in it.
+
+## 12. Data model and COMPLIANCE.md
+
+- **`retired_workspaces`:** a workspace address's skeleton and the date it frees up. It isn't personal. Identity's availability check reads it.
+- **`job_runs`:** see §11.
+- **COMPLIANCE.md** gains rows for both, for `company_profiles` (SPEC-company) and `notifications` (SPEC-notifications), a retention line per kept record type, and the backups: what they hold, where, how they're encrypted, and 30 days.
+
+## 13. Rate limits (RATE-1)
+
+| Route | Limit |
+|---|---|
+| Exports | 10 per hour per company |
+| Person deletions | 20 per hour per company |
+| Company deletion | Re-authentication's own limit (10 per 15 minutes per session) |
+| The job trigger | 10 per hour per IP |
+| Staff notice through an invitation link | Invitation lookup's limit (10 per 15 minutes per IP) |
+
+## 14. Threat model (GEN-1)
+
+**Where untrusted data enters:** the export and deletion requests (IDs, the typed confirmation), every module's stored data as it's written into CSV, the invitation token on the notice, the job trigger's token, and backup files given to the restore script.
+
+**What's worth stealing or breaking:** the whole company's data in one file; the ability to erase people or a company; the backups; the legal records the company must keep.
+
+| STRIDE | Abuse | Defence | Test |
+|---|---|---|---|
+| Spoofing | A stolen Owner session downloads everything | A fresh 2FA code, the rate limit, the security log, and an email to every Owner | No export without a fresh code; the email goes out |
+| Spoofing | Guessing the job trigger's token | 32 random bytes, a constant-time check, 404 on any failure, the rate limit, a logged failure | A wrong token and no token both get 404 and a log line |
+| Tampering | Deleting another company's person by ID | The scoped data layer (TEN-1) | The tenancy sweep covers every privacy route |
+| Tampering | A crash halfway through a deletion | One transaction; files after the commit; the orphan sweep | A handler that throws leaves every table unchanged |
+| Tampering | An altered backup file | AES-256-GCM's authentication tag | The restore refuses a changed byte |
+| Repudiation | "I never deleted anyone" | The security log, and the Owners' emails | Each event is written |
+| Information disclosure | An export with another company's rows, or a credential | Every handler reads through the company's scope; credentials are left out by name | The export of company A has no B data, and no hash, key, code or token |
+| Information disclosure | A formula in a customer's name runs in Excel | The leading `'` (§5.2) | Each of `= + - @`, tab and CR is defused |
+| Information disclosure | A backup read off the disk | Encrypted, with a key that's not in the database or the backups; not web-served | The file holds no plaintext; the post-deploy probe can't fetch it |
+| Information disclosure | A deleted company's address taken over | Reserved for 90 days | Sign-up refuses it until then |
+| Denial of service | Exports or deletions in a loop | The rate limits; exports streamed, not stored | The 11th export in an hour gets 429 |
+| Elevation of privilege | A Manager or Employee exporting or deleting | `privacy:export` and `privacy:delete` are the Owner's | 403 for both, logged |
+| Elevation of privilege | An Owner deleting themselves and the company by accident | Not yourself through person deletion; the company only through §7's three steps | Refused |
+
+## 15. GEN-2 items and the exception
+
+**For approval with this spec:**
+1. **Deleting accounts:** an Owner deletes a member's account, and deleting the company deletes every member's account.
+2. **The job trigger** (§11, option A): a route opened by a token instead of a session, with no CSRF check.
+3. **New environment variables:** `BACKUP_KEY` and `JOBS_TOKEN`, required in production (SEC-2). You set them in hPanel, and keep `BACKUP_KEY` in your password manager too.
+4. **The new rate limits** in §13.
+
+**The exception to record in security_Rules.md's Exceptions table:**
+- **DB-5 against LOG-4.** DB-5 says a deletion removes a person from every table. LOG-4 keeps the security log unchangeable for 90 days, and its database triggers refuse earlier deletes.
+- **What happens:** a deleted person's entries stay until they're 90 days old, holding their former ID, IP, browser and a masked email. Nothing in the app links that ID to a name any more.
+- **Why it's allowed:** the legitimate interest in keeping the service secure (Art. 6(1)(f)), for a short, fixed time. ERP System's privacy notice says so.
+- **Review:** at security pass 4, before V1 is called done.
+
+## 16. Tests
+
+- **Unit:** the ZIP writer (archives that `unzip -t` accepts on CI's Linux, with the right CRCs); CSV quoting and formula defusing; the manifest's hashes; the backup's encryption and its refusal of a changed byte; the retention steps' dates.
+- **API, with the real database:**
+  - every table belongs to a handler, and every column is in COMPLIANCE.md
+  - exports for a member and for the company: what's in them and what never is; another company's data never appears; a fresh code needed; the Owners' email
+  - a person's deletion: every outcome in §6 against the real rows; one transaction (a handler made to fail leaves everything); not yourself; signed out everywhere; the email free again
+  - the company's deletion: no rows left for it in any table, its folder gone, the members emailed first, the address reserved, and other companies untouched
+  - the backup and restore round trip; the retention job's deletions; the job trigger's token
+  - every route with every role, and the tenancy sweep
+- **Browser (Playwright):** an Owner exports an employee and opens the ZIP's list; deletes them after reading what's kept; exports the company and deletes it, landing on the sign-in page. The staff notice in SV and EN, then DE and EN. The three legal pages in four languages, with axe-core passing and no CSP violations.
+- **Measured:** the demo company's full export finishes in under 5 seconds.
+
+## 17. Project structure
+
+```
+src/server/modules/privacy/      the registry, export (zip.ts, csv.ts), erasure, company deletion, routes
+src/server/jobs/                 daily.ts (the runner), backup.ts, retention.ts
+scripts/db-restore.ts            pnpm db:restore
+src/client/modules/privacy/      the export and deletion pages, the staff notice
+src/client/legal/                the three legal pages (no React), built with the website
+src/shared/jurisdiction/         + the German states' data protection authorities, and IMY
+```
+
+## 18. Boundaries
+
+- **Always:** a fresh code for every export and deletion; show what's kept before deleting; one transaction per deletion; defuse formulas in every CSV; encrypt every backup; declare every new table in a handler.
+- **Ask first:** an off-site copy of the backups (a new third-party service), keeping anything longer than this spec says, a new kind of record kept for the law, or letting anyone but Owners export.
+- **Never:** export a credential; change a record the law requires to keep unchanged; store an export on the server; put a backup where the web can reach it.
+
+## 19. Not in V1
+
+- Exports built in the background for companies too big for one request.
+- Restoring one company from a backup.
+- Off-site backups, which would need a third-party service (GEN-2).
+- An Impressum per company, until companies have public pages (already deferred by SPEC-website).
+- Owners editing their staff notice's text.
+- People exporting or deleting their own data without their Owner.
+
+## 20. Open questions
+
+All three were decided on 2026-12-20, with the recommendations.
+
+1. **The job trigger:** option A (§11), confirmed by T30's first slice on the real plan. Option B only if A can't work there.
+2. **The quarterly restore test:** a dated line in todo.md after each test, naming the next quarter's date.
+3. **The legal pages' languages:** all four, like the website, with the English version applying if they differ.
+
+## 21. Changes to app.md (made on approval)
+
+- **privacy:** the legal pages line becomes ERP System's own pages plus the staff notice (§8). A new line: the Owner can delete the company (§7).
+- **Deferred (§13):** the items in §19.
+
+## 22. Acceptance criteria (app.md §5, privacy)
+
+- [ ] **Legal pages:** ERP System's privacy notice, imprint and terms, in four languages, linked from the website's footer. Each company's staff notice, in its country's language and English, filled from its profile.
+- [ ] The Owner can export all data about one customer, one employee, or the whole company as a ZIP of JSON and CSV files (GDPR Art. 15 and 20).
+- [ ] The Owner can delete a customer or employee after re-authenticating. Personal data is erased, and records that must be kept are anonymised and kept for the country's retention period (DB-5).
+- [ ] The Owner can delete the company after the export step and re-authenticating. Every member is told, and its address is reserved for 90 days.
+- [ ] A nightly database dump and a copy of uploaded files are kept for 30 days outside the web folder, alongside Hostinger's own backups. One restore has been tested (DB-4).
+- [ ] A daily job deletes data past its retention period, for example security logs after 90 days (LOG-4).

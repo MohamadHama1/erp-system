@@ -503,29 +503,35 @@ Phase 2 can run alongside Phase 1, and it only touches `src/shared/jurisdiction/
 - [x] The owner reviews (approved 2026-12-20)
 
 ## Phase 4: privacy, notifications, company
-- [ ] **T25 · Specs:** `SPEC-notifications`, `SPEC-company` and `SPEC-privacy`, approved by the owner.
-- [ ] **T26 · Notifications.**
-  - A service other modules call.
-  - A bell with the unread count, polling every 60 s.
+- [x] **T25 · Specs:** `SPEC-notifications`, `SPEC-company` and `SPEC-privacy`, approved by the owner on 2026-12-20 ("Approve them"), with the recommendations for all 7 open questions. This is the GEN-2 approval for the items in SPEC-company §9.4 and SPEC-privacy §15, and the DB-5 exception is in security_Rules.md (chat.md).
+- [ ] **T26 · Notifications** (SPEC-notifications).
+  - A service other modules call: `notify()` inside their transaction, with registered types, grouped repeats, and at most 500 per person.
+  - Labels resolved when shown, with an access check: nobody sees an item they can't open.
+  - A bell with the unread count, polling every 60 s while the tab is visible, on a route that doesn't keep the session alive (SES-2).
   - Mark as read, one or all.
-- [ ] **T27 · Company profile.**
-  - Fields per country, validated by `jurisdiction`.
-  - Logo upload (INP-5) to the storage path chosen in T05.
-  - The country locks once the first invoice exists.
-- [ ] **T28 · Export and deletion framework.**
-  - Each module registers its own export and delete handlers.
-  - ZIP export for one person or the whole company.
-  - Deletion with anonymisation and re-authentication (DB-5).
-- [ ] **T29 · Legal pages per country:**
-  - SE: integritetspolicy
-  - DE: Datenschutzerklärung and Impressum
-  - each in its own language and English
+  - The first event, from `identity`: "<name> joined as <role>", to the person who invited them.
+- [ ] **T27 · Company profile** (SPEC-company).
+  - Fields per country, validated by `jurisdiction`, including a GmbH's or UG's register details. `jurisdiction` gains postal codes, a Plusgiro check and the number format defaults.
+  - ID numbers and bank details encrypted with `DATA_KEY` (DB-3). Bank details change only with a fresh 2FA code, and every Owner is emailed.
+  - Logo upload (INP-5): PNG or JPEG up to 1 MB, metadata removed, stored under `STORAGE_DIR/uploads`.
+  - The country locks once the first quote or invoice exists, drafts included.
+  - **Before the deploy that brings it:** you set `DATA_KEY` in hPanel.
+- [ ] **T28 · Export and deletion framework** (SPEC-privacy §4–§7).
+  - Each module registers its own export and delete handlers, and a test fails the build for any table that isn't declared.
+  - ZIP export for one person or the whole company, built while it downloads, with spreadsheet formulas defused.
+  - Deletion with anonymisation and re-authentication (DB-5), showing what's kept by law first.
+  - Deleting the whole company, after the export step: every member is told, and its address is reserved for 90 days. T24d reuses it.
+- [ ] **T29 · Legal pages** (SPEC-privacy §8):
+  - ERP System's own privacy notice, imprint and terms, in four languages: the pages the website's footer links to. Your name and a mailbox on the domain (you create it in hPanel), with no postal address. **The website goes live only once they exist** (SPEC-website §13, question 3).
   - the credit "IP Geolocation by DB-IP", linked to db-ip.com: its CC BY 4.0 licence asks for it wherever a country is used (T24, `data/README.md`)
-  - the pages the website's footer links to: privacy, imprint and terms for ERP System itself. The website goes live only once they exist (SPEC-website §13, question 3).
-- [ ] **T30 · Backups and retention.**
-  - Nightly database dump and uploads copy, kept for 30 days.
-  - Retention cleanup job.
-  - A documented restore test (DB-4, LOG-4).
+  - each company's staff privacy notice: SE in Swedish and English, DE in German and English, filled from the company's profile, with the right data protection authority (`jurisdiction` gains the 16 German states' authorities and IMY)
+  - `jurisdiction`'s German Impressum entry goes: companies have no public page in V1
+- [ ] **T30 · Backups and retention** (SPEC-privacy §9–§11).
+  - First: test on the real plan how Hostinger's cron triggers the daily job (option A, an HTTP call with `JOBS_TOKEN`).
+  - Nightly database dump, encrypted with `BACKUP_KEY`, and an uploads snapshot of hard links, kept for 30 days.
+  - Retention cleanup job, taking over the in-process timers.
+  - A documented restore test (DB-4, LOG-4), then a dated line here after each quarterly test.
+  - **Before the deploy that brings it:** you set `BACKUP_KEY` and `JOBS_TOKEN` in hPanel, keep `BACKUP_KEY` in your password manager, and add the cron job.
 
 ### Checkpoint D
 

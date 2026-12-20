@@ -1015,3 +1015,53 @@ The 7 open questions in app.md §16:
   - The footer's legal links lead to T29's pages. The website goes live only with them.
   - Security pass 2 runs before the first deploy.
 - **Next:** Phase 4, starting with T25: the specs for notifications, company and privacy.
+
+### T25: specs for company, notifications and privacy (2026-12-20)
+- **The request:** "Start T25". Drafted on `docs/t25-specs`: `spec/SPEC-company.md`, `spec/SPEC-notifications.md` and `spec/SPEC-privacy.md`.
+- **The owner's choices, asked before writing:**
+  - **Legal pages:** "Service pages + staff notice (Recommended)". ERP System's own privacy notice, imprint and terms, plus a privacy notice each company shows its staff inside the app, in its country's language and English. No Impressum per company, since companies have no public page in V1.
+  - **Contact details:** "Name and a site mailbox (Recommended)". The owner's name and a mailbox on the site's domain. No postal address.
+  - **Deleting a company:** "Yes, export first (Recommended)". Owners can delete their company in V1, after the export step and a fresh 2FA code. T24d's demo cleanup reuses it.
+- **What the specs propose:**
+  - **company (T27):** the profile per country, with a GmbH's register details for Germany; ID numbers and bank details encrypted with a new `DATA_KEY`; bank changes only with a fresh 2FA code and an email to every Owner; a PNG or JPEG logo up to 1 MB, metadata removed, with no new dependency.
+  - **notifications (T26):** a `notify()` service other modules call inside their transactions; labels resolved when shown, with an access check, so nobody sees what they can't open; repeats grouped; polling only while the tab is visible, on a route that doesn't keep the session alive (SES-2).
+  - **privacy (T28–T30):**
+    - every module declares its personal data, and a test fails the build if a table isn't declared
+    - exports as a ZIP of JSON and CSV, built while downloading, with no new dependency and spreadsheet formulas defused
+    - deletion of a person or the whole company, showing what's kept by law first
+    - the legal pages
+    - encrypted nightly backups kept 30 days, and the daily retention job, triggered by Hostinger's cron
+- **For approval:**
+  - **GEN-2 items:** company IDs and bank details as new sensitive data; the logo upload route; deleting accounts and companies; the token-protected job trigger; the new environment variables `DATA_KEY`, `BACKUP_KEY` and `JOBS_TOKEN`; the new rate limits.
+  - **One exception:** DB-5 against LOG-4. A deleted person's security log entries stay until they're 90 days old.
+- **Open questions, each with a recommendation:**
+  1. company: lock the country at the first quote or invoice, drafts included (app.md says the first issued invoice).
+  2. company: register details only for a GmbH or UG.
+  3. notifications: add "<name> joined as <role>" from `identity` now, so the bell is useful before Phase 5.
+  4. notifications: keep them 90 days.
+  5. privacy: the job trigger is option A, an HTTP call from cron with a token, confirmed on the real plan in T30.
+  6. privacy: a dated todo line after each quarterly restore test.
+  7. privacy: legal pages in all four languages, with English applying if they differ.
+- **Next:** the owner reviews the three specs. On approval: app.md's criteria and Deferred list, the Exceptions table, and T26 starts.
+
+### T25: the three specs approved (2026-12-20)
+- **Approved by the owner** ("Approve them"): SPEC-company, SPEC-notifications and SPEC-privacy, with the recommendations for all 7 open questions.
+- **This approves the GEN-2 items:**
+  - company ID numbers and bank details as new sensitive data, encrypted
+  - the logo upload route
+  - deleting accounts and companies
+  - the token-protected job trigger, without a CSRF check
+  - the environment variables `DATA_KEY`, `BACKUP_KEY` and `JOBS_TOKEN`
+  - the new rate limits
+- **The exception:** DB-5 against LOG-4, now in security_Rules.md's Exceptions table. A deleted person's security log entries stay until they're 90 days old. Review at security pass 4.
+- **Decided with the recommendations:**
+  - The country locks at the first quote or invoice, drafts included. app.md §2 changed to match.
+  - Register details are asked for only for a GmbH or UG.
+  - `identity` sends the first notification: "<name> joined as <role>".
+  - Notifications are kept 90 days.
+  - The daily job is triggered over HTTP by Hostinger's cron, confirmed on the real plan in T30.
+  - A dated todo line follows each quarterly restore test.
+  - The legal pages come in four languages, with English applying if they differ.
+- **Changed in app.md:** the country table's legal pages row, the privacy, notifications and company criteria, and the Deferred list (SPEC-privacy §21).
+- **todo.md:** T25 is done, and T26–T30 now match their specs, with what you set in hPanel before each deploy.
+- **Next:** T26, notifications.
