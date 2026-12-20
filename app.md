@@ -181,12 +181,12 @@ These are the headline criteria. Each module's own spec adds detail before it's 
 
 ### website
 *From spec/SPEC-website.md §14, approved 2026-12-14.*
-- [ ] `/` shows the website, with **Log in** and **Create your company** in the header and the hero (T24b).
-- [ ] One section per module, the two countries with live facts, the four languages with Arabic mirrored, the security work, and a footer with the legal links (T24b).
-- [ ] Every fact comes from the code, and the truth tests pass (T24b).
-- [ ] WCAG 2.2 AA, with a calm version under reduced motion (T24b).
-- [ ] Largest contentful paint within 2.5 s on Slow 4G, layout shift at most 0.01, and the size budgets met (T24b).
-- [ ] The app's CSP unchanged, with no violations (T24b).
+- [x] `/` shows the website, with **Log in** and **Create your company** in the header and the hero (T24b).
+- [x] One section per module, the two countries with live facts, the four languages with Arabic mirrored, the security work, and a footer with the legal links (T24b).
+- [x] Every fact comes from the code, and the truth tests pass (T24b).
+- [x] WCAG 2.2 AA, with a calm version under reduced motion (T24b).
+- [x] Largest contentful paint within 2.5 s on Slow 4G, layout shift at most 0.01, and the size budgets met (T24b).
+- [x] The app's CSP unchanged, with no violations (T24b).
 - [x] The full journey works end to end: website, sign-up, 2FA and the dashboard, then Log in, the workspace and an employee's sign-in (T24c).
 - [ ] A visitor can try a throw-away demo company for each country, deleted after 2 hours (T24d).
 
