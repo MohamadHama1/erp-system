@@ -499,8 +499,8 @@ Phase 2 can run alongside Phase 1, and it only touches `src/shared/jurisdiction/
   - **Done (2026-12-19, branch `feat/t24c-journey`):** `e2e/journey.spec.ts`, four steps in order, each in a fresh browser. The Owner signs up from the website and invites an Employee, the Employee joins, then both sign in again from the website's Log in: the Owner on a desktop, the Employee on a phone (chat.md).
 
 ### Checkpoint C2
-- [ ] The website passes its performance, accessibility and CSP tests (SPEC-website §6–§8)
-- [ ] The owner reviews
+- [x] The website passes its performance, accessibility and CSP tests (SPEC-website §6–§8). CI passed on `main` at `1e6c8b2`: the browser tests (axe-core, contrast, keyboard, reduced motion, CSP) and the performance budgets.
+- [x] The owner reviews (approved 2026-12-20)
 
 ## Phase 4: privacy, notifications, company
 - [ ] **T25 · Specs:** `SPEC-notifications`, `SPEC-company` and `SPEC-privacy`, approved by the owner.

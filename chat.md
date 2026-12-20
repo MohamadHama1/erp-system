@@ -1004,3 +1004,14 @@ The 7 open questions in app.md §16:
 - **Changes nothing else:** no app code, dependency, data or security rule. The people and the company are fictional and exist only in the test database.
 - **Checked:** the full browser suite (141 tests) and the journey on SwiftShader, which is how CI draws. Each step uses at most 15 of the 100 requests a minute RATE-1 allows.
 - **Left:** Checkpoint C2, the owner's review. T24b's check on a real phone and the CV screenshots are still open.
+
+### Checkpoint C2: the public website (approved)
+- **Done:** the T24a spec and design, the T24b website and the T24c journey, merged as PRs #39, #40 and #41.
+- **What it covers:** the website at `/`, its 3D world and calm version, the four languages with Arabic mirrored, facts computed from the code, and the links into sign-up and sign-in, tested end to end.
+- **The tests:** CI passed on `main` at `1e6c8b2`: the browser tests (axe-core, contrast, keyboard, reduced motion, no CSP violations) and the performance budgets (largest contentful paint, layout shift, sizes).
+- **Approved by the owner** ("Approve Checkpoint C2"). app.md §5's T24b criteria are ticked, and SPEC-website §14's too. The demo company (T24d, Phase 9) stays open.
+- **Still open:**
+  - T24b's check on a real phone and the screenshots for the CV.
+  - The footer's legal links lead to T29's pages. The website goes live only with them.
+  - Security pass 2 runs before the first deploy.
+- **Next:** Phase 4, starting with T25: the specs for notifications, company and privacy.
