@@ -43,7 +43,7 @@ All of this works in any of the four languages, on a phone or a laptop.
    - Each company signs up for its own workspace, and every table carries a `company_id` that the server enforces (TEN-1).
    - Companies pay for their accounts and get their own subdomain after V1 (`billing`), with payments in Stripe's test mode.
 2. **Only staff log in.** Customers appear in the app as records, not as users.
-3. **Country is a company setting: Sweden (SE) or Germany (DE).** It's chosen in the setup wizard and can only change until the first invoice is issued. The country decides:
+3. **Country is a company setting: Sweden (SE) or Germany (DE).** It's chosen in the setup wizard and can only change until the company's first quote or invoice is created, drafts included (changed 2026-12-20, SPEC-company §7). The country decides:
 
 | | Sweden | Germany |
 |---|---|---|
@@ -58,7 +58,7 @@ All of this works in any of the four languages, on a phone or a laptop.
 | Record retention | 7 years | 8–10 years, depending on the document |
 | Public holidays | National, including the de-facto days off (Midsommarafton, Julafton, Nyårsafton) | Per federal state |
 | Minimum annual leave | 25 days | 20 days (5-day week) |
-| Legal pages | Integritetspolicy | Datenschutzerklärung + Impressum |
+| Staff privacy notice (SPEC-privacy §8.2) | Integritetspolicy | Datenschutzerklärung. No Impressum per company: companies have no public page in V1 (2026-12-20) |
 
    Each value is checked against an official source (Skatteverket, Bolagsverket, German federal law) in the module spec that uses it.
 
@@ -191,24 +191,27 @@ These are the headline criteria. Each module's own spec adds detail before it's 
 - [ ] A visitor can try a throw-away demo company for each country, deleted after 2 hours (T24d).
 
 ### privacy
-- [ ] **Legal pages** follow the company's country: an integritetspolicy for SE, a Datenschutzerklärung and Impressum for DE. They're in the country's language and English, and filled from company data.
+- [ ] **Legal pages** (changed 2026-12-20, SPEC-privacy §8): ERP System's own privacy notice, imprint and terms, in four languages, linked from the website's footer. Each company's privacy notice for its staff follows its country, in the country's language and English, filled from company data.
 - [ ] The Owner can export all data about one customer, one employee, or the whole company as a ZIP of JSON and CSV files (GDPR Art. 15 and 20).
 - [ ] The Owner can delete a customer or employee after re-authenticating. Personal data is erased, and records that must be kept are anonymised and kept for the country's retention period (DB-5).
+- [ ] The Owner can delete the company after the export step and re-authenticating. Every member is told, and its address is reserved for 90 days (added 2026-12-20).
 - [ ] A nightly database dump and a copy of uploaded files are kept for 30 days outside the web folder, alongside Hostinger's own backups. One restore has been tested (DB-4).
 - [ ] A daily job deletes data past its retention period, for example security logs after 90 days (LOG-4).
 
 ### notifications
 - [ ] A bell shows the unread count. The list opens the related item, and items can be marked as read one at a time or all at once.
-- [ ] Events: task assigned to you, comment on your task, leave request waiting for you, leave approved or rejected, invoice overdue.
+- [ ] Events: someone you invited joined (added 2026-12-20), task assigned to you, comment on your task, leave request waiting for you, leave approved or rejected, invoice overdue.
 - [ ] The app checks for new notifications every 60 seconds. There are no websockets on shared hosting.
+- [ ] Checking doesn't keep a session alive, and nobody sees a notification about an item they can't open.
 
 ### company
 - [ ] **Basics:** the Owner edits company name, logo, address and default payment terms (14 days unless changed).
 - [ ] **Sweden:** org. number, VAT number, F-skatt yes/no (printed on invoices as "Godkänd för F-skatt"), Bankgiro or Plusgiro, IBAN, and momsbefrielse on or off.
-- [ ] **Germany:** Steuernummer and/or USt-IdNr., IBAN and BIC, Kleinunternehmer on or off, and federal state.
+- [ ] **Germany:** Steuernummer and/or USt-IdNr., IBAN and BIC, Kleinunternehmer on or off, and federal state. A GmbH or UG adds its register details (§ 35a GmbHG).
 - [ ] **Number formats:** invoice and quote numbers default by country (SE `F-{YYYY}-{0001}` / `O-…`, DE `RE-{YYYY}-{0001}` / `AN-…`).
 - [ ] **Validation:** every ID and bank field is checked by `jurisdiction`.
 - [ ] These details appear on every quote and invoice.
+- [ ] ID numbers and bank details are encrypted at rest, and bank details change only with a fresh 2FA code and an email to every Owner.
 
 ### customers
 - [ ] List with search, tag filter and sorting. Customers can be a person or a company, with contact details, address and VAT ID.
@@ -495,6 +498,16 @@ From the original list unless noted. Each line gets its own delta spec when it's
   - Arabic invoice PDFs
   - ~~a public demo login with data that resets on a schedule (useful for the CV)~~ **Moved into V1 on 2026-12-14** as the demo company (SPEC-website §9, T24d).
   - refusing a TOTP code that was already used within its 90 seconds (found while designing T20; Better Auth doesn't remember used codes)
+- **Added by the T25 specs (2026-12-20):**
+  - business-letter details for German legal forms beyond a GmbH or UG, such as an AG or a GmbH & Co. KG
+  - more than one number series per kind of document
+  - showing the company logo in the app's header
+  - exports built in the background, for companies too big for one request
+  - restoring one company from a backup
+  - off-site backups (a third-party service, GEN-2)
+  - an Impressum per company, once companies have public pages
+  - Owners editing their staff privacy notice
+  - people exporting or deleting their own data without their Owner
 - **Added by SPEC-website (2026-12-14):**
   - a switch on the website for its calm version (the system's reduced-motion setting decides in V1)
   - prerendering the website's facts and screens for visitors without JavaScript
