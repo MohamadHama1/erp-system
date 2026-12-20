@@ -54,7 +54,12 @@ async function countFrames(page: Page): Promise<void> {
 const framesDrawn = (page: Page) =>
   page.evaluate(() => (window as Window & { framesDrawn?: number }).framesDrawn ?? 0);
 
-/** Waits until no frame has been asked for in half a second: the camera has settled. */
+/**
+ * Waits until no frame has been asked for in half a second: the camera has settled. Its easing caps
+ * each frame's step at 50 ms, so it settles in a set number of frames (about 20 for one stop). That's
+ * a third of a second on a phone, and 10 to 20 seconds when CI draws in software at two frames a
+ * second, more on a busy runner.
+ */
 async function settled(page: Page): Promise<void> {
   await expect
     .poll(
@@ -63,7 +68,7 @@ async function settled(page: Page): Promise<void> {
         await page.waitForTimeout(500);
         return (await framesDrawn(page)) - before;
       },
-      { timeout: 15_000 },
+      { timeout: 30_000 },
     )
     .toBe(0);
 }
@@ -393,7 +398,7 @@ for (const viewport of [desktop, phone]) {
     }) => {
       // Eleven stops, each settled and photographed. CI draws WebGL in software, at a few frames a
       // second at 1440 × 900, so the camera takes seconds to settle at each stop.
-      test.setTimeout(360_000);
+      test.setTimeout(480_000);
       await countFrames(page);
       await page.goto('/');
       await worldReady(page);
