@@ -78,6 +78,13 @@
       "when": 1797816272837,
       "tag": "0010_company_profiles",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "5",
+      "when": 1797857910914,
+      "tag": "0011_privacy",
+      "breakpoints": true
     }
   ]
 }

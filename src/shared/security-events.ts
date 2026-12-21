@@ -55,6 +55,10 @@ export const securityEventNames = [
   'company_country_changed',
   'company_logo_changed',
   'company_logo_rejected',
+  // Export and deletion (SPEC-privacy §5–§7, T28): the scope and whom, never what was in it
+  'privacy_exported',
+  'privacy_person_deleted',
+  'privacy_company_deleted',
 ] as const;
 
 export type SecurityEvent = (typeof securityEventNames)[number];

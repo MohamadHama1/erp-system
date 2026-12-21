@@ -1109,3 +1109,33 @@ The 7 open questions in app.md §16:
   - Found while checking the page: focus was lost after removing the logo (it now returns to the upload button), and fields in one row didn't line up.
 - **Not ticked yet:** the details on quotes and invoices, which comes with T43 and T44.
 - **Next:** commit and open a PR, on your word.
+
+### T28: export and deletion built (2026-12-21)
+- **Asked:** "Start T28", after T27's merge.
+- **Built to SPEC-privacy §4–§7:**
+  - the registry: `identity`, `notifications` and `company` each register a handler, and a test fails for any table that belongs to no handler, or to two
+  - the export: a ZIP built while it downloads, with Node's own `zlib` and no new dependency. README.txt in the Owner's language and English, manifest.json with each file's SHA-256, JSON and CSV per module (a byte-order mark, RFC 4180, formulas defused), and the logo. No hash, key, code or token, and nothing of another company.
+  - a member's export from their menu on the members page, and the whole company's from its company details. Each needs a fresh code and is logged, and a whole-company export emails every Owner. 10 an hour per company.
+  - deleting a member at `/c/<workspace>/settings/members/<id>/delete`: what's deleted, anonymised and kept (and until when, and why) first, then their export, then their email typed and a fresh code. One transaction for every module. They're signed out everywhere, their email is free again, and the members page says "<name> was deleted" once. Not yourself. 20 an hour per company.
+  - deleting the company, last in its company details: the export, the tick, the workspace address and a fresh code. Every member is emailed first, every row and the uploads folder go, the address is reserved for 90 days, and the Owner lands on `/login` with "Your company was deleted."
+  - the `retired_workspaces` table (migration 0011): sign-up says a reserved address is taken, and refuses it again when the email link is followed
+- **Decided along the way:**
+  - **`invitations.invited_by` can now be empty** (also migration 0011, not in the spec until now). Deleting an Owner who had invited anyone would otherwise fail on the foreign key. The invitation stays and still works, "from someone no longer at <company>". SPEC-privacy §12 now says so.
+  - Notifications about something a deleted person did point to the nil UUID, which no account has, so the bell's existing "A former member" shows. No schema change.
+  - A handler gets a context rather than the transaction: the transaction's company scope, and `afterCommit` for files. `expire` comes with T30 and `noticeSections` with T29. Each outcome says how many rows it covers, and tables with none aren't listed. SPEC-privacy §4 now shows it.
+  - `identity`'s handler lives in `identity` (`personal-data.ts`), the only module allowed the tables without `company_id`. It runs first in an export and last in a deletion.
+  - Also deleted with a person, as they hold nothing anyone else needs: a sign-in waiting for its 2FA code, a sign-up started with their email, and the failed sign-in counter for their email.
+  - The export is a POST, because it needs a fresh code and the CSRF token (SES-3). The page fetches the ZIP and saves it under the server's name. The answer says `inline`, not `attachment`: the browser tests showed a browser taking an `attachment` answer over as its own download, leaving the page an empty 204.
+  - The export is logged, and the Owners emailed, before the first byte goes out: a download stopped halfway has still handed data over.
+  - A member's export is named by the first 8 characters of their ID, never their name, and dated in the company's own time zone.
+  - When two Owners delete at the same moment, the company row is locked, and the second is told it's gone (404).
+  - The company deletion's note on records the law says to keep names no country's periods, since those belong to `jurisdiction`.
+  - Counts on the deletion page are small number badges rather than sentences, so no language needs plural forms (Arabic has six).
+- **The exception now in effect:** DB-5 against LOG-4 (approved 2026-12-20). A deleted person's security log entries stay until they're 90 days old; a test proves they're kept and unchanged.
+- **Found while checking:** the database tests and the browser tests share the test database, so running both at once breaks the browser tests. Run them one after the other.
+- **Not ticked yet:** exporting and deleting a customer, which come with `customers` (T32), so app.md's two criteria that name customers stay open.
+- **Checks:** 2,537 unit and database tests and 152 browser tests pass, with lint, formatting, the type check, knip and the bundle secrets check clean.
+  - The new API tests cover §14's threat model and §16's list: every table has one handler, both exports' contents, the fresh code, the Owners' email, the 11th export (429), what each role may do, deletion against real rows in every table, one transaction (a failing handler leaves every table as it was, files included), not yourself, signed out, the email free again, the company gone with its folder, the members emailed, the address reserved and another company untouched. A full export of a company of 44 people with 400 notifications and a logo takes well under 5 seconds.
+  - Breaking the code on purpose (no fresh code for an export, `@` not defused, the failed sign-in counter left behind) fails the tests each time.
+  - The new browser tests: an Owner exports an employee and opens the ZIP's list, reads what's kept and deletes them; a Swedish Owner exports the company and deletes it, landing on sign-in; the pages fit a phone in Arabic. axe-core passes on each, with no CSP violation.
+- **Next:** commit and open a PR, on your word.

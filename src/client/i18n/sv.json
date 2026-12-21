@@ -189,7 +189,8 @@
       "notice": {
         "ended": "Din session har avslutats. Logga in igen för att fortsätta.",
         "signedOut": "Du har loggat ut.",
-        "codeExpired": "Inloggningen tog för lång tid eller fick för många felaktiga koder. Ange ditt lösenord igen."
+        "codeExpired": "Inloggningen tog för lång tid eller fick för många felaktiga koder. Ange ditt lösenord igen.",
+        "companyDeleted": "Ditt företag har raderats."
       },
       "notYourWorkspace": "Inte din arbetsyta?",
       "otherWorkspace": "Ange en annan adress",
@@ -360,6 +361,7 @@
       "expired": "Har gått ut",
       "expires": "Går ut {{date}}",
       "invitedBy": "Inbjuden av {{name}}",
+      "invitedByFormer": "Inbjuden av någon som inte längre är på {{company}}",
       "invitationActionsFor": "Åtgärder för inbjudan till {{email}}",
       "resend": "Skicka igen",
       "revoke": "Återkalla inbjudan",
@@ -419,6 +421,7 @@
         "passwords": "Lösenord",
         "protection": "Skydd",
         "company": "Företagsuppgifter",
+        "privacy": "Export och radering",
         "signup": "Registrering av företag",
         "alerts": "Varningar"
       },
@@ -464,13 +467,22 @@
         "company_bank_details_changed": "Bankuppgifter ändrade",
         "company_country_changed": "Land ändrat",
         "company_logo_changed": "Logotyp ändrad",
-        "company_logo_rejected": "Logotyp nekad"
+        "company_logo_rejected": "Logotyp nekad",
+        "privacy_exported": "Uppgifter exporterade",
+        "privacy_person_deleted": "Medlem raderad permanent",
+        "privacy_company_deleted": "Företaget raderat"
       },
       "alerts": {
         "owner-change": "Ändring bland ägarna",
         "two-factor-locked": "Inloggning i två steg låst",
         "new-sign-in": "Ny inloggning",
-        "bank-details": "Bankuppgifter ändrade"
+        "bank-details": "Bankuppgifter ändrade",
+        "company-export": "Företagets uppgifter exporterade",
+        "company-deleted": "Företaget raderat"
+      },
+      "scopes": {
+        "company": "Hela företaget",
+        "member": "En medlem"
       }
     },
     "invitation": {
@@ -478,6 +490,7 @@
       "opening": "Kontrollerar din inbjudan…",
       "title": "Gå med i {{company}}",
       "invitedAs": "{{inviter}} har bjudit in dig med rollen {{role}}.",
+      "invitedAsFormer": "Du har bjudits in med rollen {{role}}.",
       "newIntro": "Ange ditt namn och välj ett lösenord. Därefter konfigurerar du inloggning i två steg.",
       "newPassword": "Välj ett lösenord",
       "nameInvalid": "Ange ditt namn, högst 100 tecken.",
@@ -485,6 +498,7 @@
       "joining": "Går med…",
       "takenTitle": "Den här e-postadressen har redan ett konto",
       "takenBody": "Ett konto hör bara till ett företag, så den här adressen kan inte gå med i {{company}}. Be {{inviter}} att bjuda in en annan e-postadress.",
+      "takenBodyFormer": "Ett konto hör bara till ett företag, så den här adressen kan inte gå med i {{company}}. Be en ägare på {{company}} att bjuda in en annan e-postadress.",
       "invalidTitle": "Inbjudan fungerar inte",
       "invalidBody": "Den har gått ut, återkallats eller redan använts. Be personen som bjöd in dig att skicka en ny.",
       "missingBody": "Det finns ingen inbjudan här. Öppna länken i ditt mejl."
@@ -668,6 +682,84 @@
       "cancel": "Avbryt",
       "reauthIntro": "Att flytta till {{country}} ändrar reglerna som alla dokument följer, så bekräfta först att det är du.",
       "changed": "{{company}} följer nu reglerna i {{country}}. Fyll i skatte- och bankuppgifterna igen."
+    }
+  },
+  "privacy": {
+    "exporting": "Förbereder filen…",
+    "exported": "Nedladdad.",
+    "tables": {
+      "users": "Konto: namn och e-post",
+      "accounts": "Lösenord",
+      "two_factors": "Inloggning i två steg och reservkoder",
+      "sessions": "Sessioner, utloggad överallt",
+      "memberships": "Medlemskap och roll",
+      "known_devices": "Kända enheter",
+      "owner_countries": "Inloggningsländer",
+      "password_reset_tokens": "Länkar för nytt lösenord",
+      "invitations": "Inbjudningar",
+      "signup_requests": "Registreringar",
+      "verifications": "Pågående inloggningar",
+      "notifications": "Aviseringar",
+      "security_events": "Händelser i säkerhetsloggen"
+    },
+    "member": {
+      "export": "Exportera personens uppgifter",
+      "delete": "Radera permanent",
+      "exported": "Uppgifterna om {{name}} har laddats ned.",
+      "deleted": "{{name}} har raderats."
+    },
+    "erase": {
+      "titleLoading": "Radera en medlem",
+      "title": "Radera {{name}} permanent",
+      "loading": "Hämtar vad som raderas…",
+      "back": "Medlemmar",
+      "intro": "Det här raderar personens konto på {{company}} och det ERP System har om personen. Det går inte att ångra.",
+      "own": "Du kan inte radera dig själv. En annan ägare kan radera dig, eller så kan du radera hela {{company}} under företagsuppgifterna.",
+      "gone": "Personen är inte längre medlem. Personen kan redan ha raderats.",
+      "loadFailed": "Något gick fel när sidan hämtades. Gå tillbaka till medlemmarna och försök igen.",
+      "failed": "Något gick fel. Försök igen.",
+      "whatTitle": "Vad som händer med uppgifterna",
+      "deleted": "Raderas",
+      "anonymised": "Anonymiseras",
+      "anonymisedHint": "De finns kvar för resten av företaget men utan personens namn. De visas som från ”En tidigare medlem”.",
+      "kept": "Behålls oförändrat tills vidare",
+      "why": {
+        "security-log": "Till och med {{day}}. Säkerhetsloggen sparar varje händelse i 90 dagar för att kunna utreda missbruk och raderar den sedan."
+      },
+      "exportTitle": "Exportera uppgifterna först",
+      "exportIntro": "En ZIP-fil med det ERP System har om {{name}}, att spara eller ge till personen.",
+      "exportButton": "Exportera personens uppgifter",
+      "exportReauth": "Ange en kod från din autentiseringsapp för att exportera uppgifterna om {{name}}.",
+      "confirmTitle": "Radera permanent",
+      "confirmIntro": "{{name}} loggas ut överallt och kan inte logga in igen. E-postadressen kan användas igen efteråt.",
+      "typeLabel": "Skriv personens e-postadress för att bekräfta",
+      "mismatch": "Det är inte personens e-postadress. Skriv den som den visas.",
+      "reauth": "Ange en kod från din autentiseringsapp för att radera {{name}}.",
+      "submit": "Radera {{name}}",
+      "deleting": "Raderar…",
+      "limit": "Det är högsta antalet raderingar på en timme. Försök igen om {{time}}."
+    },
+    "company": {
+      "exportTitle": "Företagets uppgifter",
+      "exportIntro": "Ladda ned allt ERP System har för {{company}} som en ZIP-fil: medlemmar, sessioner, säkerhetsloggen, aviseringar, företagsuppgifterna med identitetsnummer och bankuppgifter, och logotypen. Alla ägare får ett mejl när den laddas ned.",
+      "exportButton": "Exportera alla företagets uppgifter",
+      "exportReauth": "Ange en kod från din autentiseringsapp för att exportera alla uppgifter för {{company}}.",
+      "exportLimit": "Det är högsta antalet exporter på en timme. Försök igen om {{time}}.",
+      "deleteTitle": "Radera företaget",
+      "deleteIntro": "Det här raderar {{company}}, alla medlemmars konton och alla företagets uppgifter från ERP System. Alla medlemmar får ett mejl först. Det går inte att ångra.",
+      "deleteRecords": "Det som lagen säger att ett företag måste spara, till exempel fakturor och bokföring, ansvarar företaget självt för. Ladda ned det först: ERP System har det inte kvar efteråt.",
+      "stepExport": "Ladda ned företagets uppgifter",
+      "downloadButton": "Ladda ned exporten",
+      "stepConfirm": "Bekräfta raderingen",
+      "tick": "Jag har laddat ned exporten, eller så behöver jag den inte.",
+      "tickRequired": "Kryssa i rutan för att fortsätta.",
+      "typeLabel": "Skriv arbetsytans adress för att bekräfta",
+      "mismatch": "Det är inte arbetsytans adress. Skriv den som den visas.",
+      "deleteReauth": "Ange en kod från din autentiseringsapp för att radera {{company}}.",
+      "deleteButton": "Radera {{company}}",
+      "deleting": "Raderar…",
+      "deleteLimit": "För många försök. Försök igen om {{time}}.",
+      "failed": "Något gick fel. Försök igen."
     }
   }
 }

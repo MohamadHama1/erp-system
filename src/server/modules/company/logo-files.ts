@@ -16,6 +16,8 @@ export interface LogoFiles {
   read(companyId: string, file: string): Promise<Buffer>;
   /** Deletes a file; one already gone is fine. */
   remove(companyId: string, file: string): Promise<void>;
+  /** Deletes the company's whole folder, when the company is deleted (SPEC-privacy §7). */
+  removeAll(companyId: string): Promise<void>;
 }
 
 export function logoFiles(storageDir: string): LogoFiles {
@@ -36,5 +38,6 @@ export function logoFiles(storageDir: string): LogoFiles {
     },
     read: (companyId, file) => readFile(path(companyId, file)),
     remove: (companyId, file) => rm(path(companyId, file), { force: true }),
+    removeAll: (companyId) => rm(folder(companyId), { recursive: true, force: true }),
   };
 }

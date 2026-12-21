@@ -2,7 +2,7 @@
 // reset, sign-up and invitation links. Inside one, under /c/<workspace>/: its login page, the 2FA pages (behind the
 // session gate but outside the shell), and the app behind the session gate, one route group per
 // page, each owned by the module noted in nav.ts; the Owner's members, security log and company
-// pages sit under Settings.
+// pages sit under Settings, with deleting a member (privacy, T28) under the members page.
 // Pages are lazy-loaded, so the first load only includes the frame (SPEC-platform §8.1,
 // SPEC-identity §7–9).
 import { lazy, type ReactNode } from 'react';
@@ -25,6 +25,7 @@ const InvitationPage = lazy(() => import('./modules/identity/InvitationPage.tsx'
 const MembersPage = lazy(() => import('./modules/identity/MembersPage.tsx'));
 const SecurityLogPage = lazy(() => import('./modules/identity/SecurityLogPage.tsx'));
 const CompanySettingsPage = lazy(() => import('./modules/company/CompanySettingsPage.tsx'));
+const ErasurePage = lazy(() => import('./modules/privacy/ErasurePage.tsx'));
 const PasswordResetRequestPage = lazy(
   () => import('./modules/identity/PasswordResetRequestPage.tsx'),
 );
@@ -83,6 +84,7 @@ export function App() {
       />
       <Route path="c/:workspace" element={<WorkspaceApp />}>
         <Route path="settings/members" element={<MembersPage />} />
+        <Route path="settings/members/:memberId/delete" element={<ErasurePage />} />
         <Route path="settings/security-log" element={<SecurityLogPage />} />
         <Route path="settings/company" element={<CompanySettingsPage />} />
         {navItems.map((item) =>

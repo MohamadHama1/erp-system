@@ -67,7 +67,7 @@ export function registerSignupRoutes(app: FastifyInstance, options: SignupRouteO
       schema: { querystring: z.object({ address: z.string().max(64) }).strict() },
     },
     async (request): Promise<{ status: WorkspaceStatus }> => ({
-      status: await workspaceStatus(db, request.query.address),
+      status: await workspaceStatus(db, request.query.address, now()),
     }),
   );
 

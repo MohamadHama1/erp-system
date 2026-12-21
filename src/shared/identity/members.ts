@@ -70,7 +70,8 @@ export interface PendingInvitation {
   id: string;
   email: string;
   role: SessionRole;
-  invitedBy: string;
+  /** The inviter's name; null once they've been deleted (SPEC-privacy §6). */
+  invitedBy: string | null;
   /** ISO 8601. */
   expiresAt: string;
   expired: boolean;
@@ -87,7 +88,8 @@ export interface InvitationInfo {
   company: { slug: string; name: string };
   role: SessionRole;
   email: string;
-  invitedBy: string;
+  /** The inviter's name; null once they've been deleted (SPEC-privacy §6). */
+  invitedBy: string | null;
   /**
    * Whether this email already has an account. An account belongs to one company (T23a), so then
    * the invitation can't be used, and the page asks for one to another address.

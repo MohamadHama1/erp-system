@@ -38,6 +38,7 @@ const messageByCode: Readonly<Record<string, string>> = {
   REAUTH_REQUIRED: 'Confirm it’s you first',
   ALREADY_MEMBER: 'That person is already a member',
   CANNOT_CHANGE_OWN: 'You can’t change your own membership',
+  CANNOT_DELETE_OWN: 'You can’t delete yourself',
   TWO_FACTOR_OFF: 'Two-step sign-in is already off',
   ACCOUNT_EXISTS: 'That email already has an account',
   COUNTRY_LOCKED: 'The country can no longer change',

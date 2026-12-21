@@ -189,7 +189,8 @@
       "notice": {
         "ended": "Ihre Sitzung ist abgelaufen. Melden Sie sich erneut an, um fortzufahren.",
         "signedOut": "Sie haben sich abgemeldet.",
-        "codeExpired": "Die Anmeldung hat zu lange gedauert oder es gab zu viele falsche Codes. Geben Sie Ihr Passwort erneut ein."
+        "codeExpired": "Die Anmeldung hat zu lange gedauert oder es gab zu viele falsche Codes. Geben Sie Ihr Passwort erneut ein.",
+        "companyDeleted": "Ihre Firma wurde gelöscht."
       },
       "notYourWorkspace": "Nicht Ihr Arbeitsbereich?",
       "otherWorkspace": "Andere Adresse eingeben",
@@ -360,6 +361,7 @@
       "expired": "Abgelaufen",
       "expires": "Läuft ab am {{date}}",
       "invitedBy": "Eingeladen von {{name}}",
+      "invitedByFormer": "Eingeladen von jemandem, der nicht mehr bei {{company}} ist",
       "invitationActionsFor": "Aktionen für die Einladung an {{email}}",
       "resend": "Erneut senden",
       "revoke": "Einladung zurückziehen",
@@ -419,6 +421,7 @@
         "passwords": "Passwörter",
         "protection": "Schutz",
         "company": "Firmendaten",
+        "privacy": "Export und Löschung",
         "signup": "Registrierung von Firmen",
         "alerts": "Hinweise"
       },
@@ -464,13 +467,22 @@
         "company_bank_details_changed": "Bankverbindung geändert",
         "company_country_changed": "Land geändert",
         "company_logo_changed": "Logo geändert",
-        "company_logo_rejected": "Logo abgelehnt"
+        "company_logo_rejected": "Logo abgelehnt",
+        "privacy_exported": "Daten exportiert",
+        "privacy_person_deleted": "Mitglied endgültig gelöscht",
+        "privacy_company_deleted": "Unternehmen gelöscht"
       },
       "alerts": {
         "owner-change": "Änderung bei den Inhabern",
         "two-factor-locked": "Anmeldung in zwei Schritten gesperrt",
         "new-sign-in": "Neue Anmeldung",
-        "bank-details": "Bankverbindung geändert"
+        "bank-details": "Bankverbindung geändert",
+        "company-export": "Unternehmensdaten exportiert",
+        "company-deleted": "Unternehmen gelöscht"
+      },
+      "scopes": {
+        "company": "Das ganze Unternehmen",
+        "member": "Ein Mitglied"
       }
     },
     "invitation": {
@@ -478,6 +490,7 @@
       "opening": "Ihre Einladung wird geprüft…",
       "title": "{{company}} beitreten",
       "invitedAs": "{{inviter}} hat Sie mit der Rolle {{role}} eingeladen.",
+      "invitedAsFormer": "Sie wurden mit der Rolle {{role}} eingeladen.",
       "newIntro": "Geben Sie Ihren Namen ein und wählen Sie ein Passwort. Danach richten Sie die Anmeldung in zwei Schritten ein.",
       "newPassword": "Passwort wählen",
       "nameInvalid": "Geben Sie Ihren Namen ein, höchstens 100 Zeichen.",
@@ -485,6 +498,7 @@
       "joining": "Beitritt läuft…",
       "takenTitle": "Diese E-Mail-Adresse hat bereits ein Konto",
       "takenBody": "Ein Konto gehört nur zu einem Unternehmen, daher kann diese Adresse {{company}} nicht beitreten. Bitten Sie {{inviter}}, eine andere E-Mail-Adresse einzuladen.",
+      "takenBodyFormer": "Ein Konto gehört nur zu einem Unternehmen, daher kann diese Adresse {{company}} nicht beitreten. Bitten Sie einen Inhaber von {{company}}, eine andere E-Mail-Adresse einzuladen.",
       "invalidTitle": "Diese Einladung funktioniert nicht",
       "invalidBody": "Sie ist abgelaufen, wurde zurückgezogen oder bereits verwendet. Bitten Sie die Person, die Sie eingeladen hat, um eine neue.",
       "missingBody": "Hier ist keine Einladung. Öffnen Sie den Link aus Ihrer E-Mail."
@@ -668,6 +682,84 @@
       "cancel": "Abbrechen",
       "reauthIntro": "Der Wechsel nach {{country}} ändert die Regeln für alle Dokumente. Bestätigen Sie deshalb zuerst, dass Sie es sind.",
       "changed": "{{company}} arbeitet jetzt nach den Regeln von {{country}}. Tragen Sie die Steuer- und Bankangaben neu ein."
+    }
+  },
+  "privacy": {
+    "exporting": "Datei wird vorbereitet…",
+    "exported": "Heruntergeladen.",
+    "tables": {
+      "users": "Konto: Name und E-Mail",
+      "accounts": "Passwort",
+      "two_factors": "Anmeldung in zwei Schritten und Backup-Codes",
+      "sessions": "Sitzungen, überall abgemeldet",
+      "memberships": "Mitgliedschaft und Rolle",
+      "known_devices": "Bekannte Geräte",
+      "owner_countries": "Anmeldeländer",
+      "password_reset_tokens": "Links zum Zurücksetzen des Passworts",
+      "invitations": "Einladungen",
+      "signup_requests": "Registrierungen",
+      "verifications": "Laufende Anmeldungen",
+      "notifications": "Benachrichtigungen",
+      "security_events": "Einträge im Sicherheitsprotokoll"
+    },
+    "member": {
+      "export": "Daten der Person exportieren",
+      "delete": "Endgültig löschen",
+      "exported": "Die Daten von {{name}} wurden heruntergeladen.",
+      "deleted": "{{name}} wurde gelöscht."
+    },
+    "erase": {
+      "titleLoading": "Mitglied löschen",
+      "title": "{{name}} endgültig löschen",
+      "loading": "Was gelöscht wird, wird geladen…",
+      "back": "Mitglieder",
+      "intro": "Damit werden das Konto der Person bei {{company}} und alles gelöscht, was ERP System über sie speichert. Das lässt sich nicht rückgängig machen.",
+      "own": "Sie können sich nicht selbst löschen. Ein anderer Inhaber kann Sie löschen, oder Sie löschen ganz {{company}} in den Firmendaten.",
+      "gone": "Diese Person ist kein Mitglied mehr. Sie wurde vielleicht schon gelöscht.",
+      "loadFailed": "Beim Laden ist etwas schiefgelaufen. Gehen Sie zurück zu den Mitgliedern und versuchen Sie es erneut.",
+      "failed": "Etwas ist schiefgelaufen. Versuchen Sie es erneut.",
+      "whatTitle": "Was mit den Daten geschieht",
+      "deleted": "Gelöscht",
+      "anonymised": "Anonymisiert",
+      "anonymisedHint": "Diese bleiben für den Rest der Firma erhalten, aber ohne den Namen der Person. Sie erscheinen als von „Ein ehemaliges Mitglied“.",
+      "kept": "Vorerst unverändert aufbewahrt",
+      "why": {
+        "security-log": "Bis zum {{day}}. Das Sicherheitsprotokoll bewahrt jeden Eintrag 90 Tage auf, um Missbrauch aufklären zu können, und löscht ihn dann."
+      },
+      "exportTitle": "Zuerst die Daten exportieren",
+      "exportIntro": "Eine ZIP-Datei mit allem, was ERP System über {{name}} speichert, zum Aufbewahren oder zur Weitergabe an die Person.",
+      "exportButton": "Daten der Person exportieren",
+      "exportReauth": "Geben Sie einen Code aus Ihrer Authenticator-App ein, um die Daten von {{name}} zu exportieren.",
+      "confirmTitle": "Endgültig löschen",
+      "confirmIntro": "{{name}} wird überall abgemeldet und kann sich nicht mehr anmelden. Die E-Mail-Adresse kann danach wieder verwendet werden.",
+      "typeLabel": "Geben Sie zur Bestätigung die E-Mail-Adresse der Person ein",
+      "mismatch": "Das ist nicht die E-Mail-Adresse der Person. Geben Sie sie wie angezeigt ein.",
+      "reauth": "Geben Sie einen Code aus Ihrer Authenticator-App ein, um {{name}} zu löschen.",
+      "submit": "{{name}} löschen",
+      "deleting": "Wird gelöscht…",
+      "limit": "Das sind die meisten Löschungen für eine Stunde. Versuchen Sie es in {{time}} erneut."
+    },
+    "company": {
+      "exportTitle": "Daten Ihrer Firma",
+      "exportIntro": "Laden Sie alles, was ERP System für {{company}} speichert, als ZIP-Datei herunter: Mitglieder, Sitzungen, das Sicherheitsprotokoll, Benachrichtigungen, die Firmendaten mit Steuernummern und Bankverbindung, und das Logo. Jeder Inhaber erhält eine E-Mail, wenn sie heruntergeladen wird.",
+      "exportButton": "Alle Firmendaten exportieren",
+      "exportReauth": "Geben Sie einen Code aus Ihrer Authenticator-App ein, um alle Daten von {{company}} zu exportieren.",
+      "exportLimit": "Das sind die meisten Exporte für eine Stunde. Versuchen Sie es in {{time}} erneut.",
+      "deleteTitle": "Diese Firma löschen",
+      "deleteIntro": "Damit werden {{company}}, die Konten aller Mitglieder und alle Daten der Firma aus ERP System gelöscht. Jedes Mitglied erhält vorher eine E-Mail. Das lässt sich nicht rückgängig machen.",
+      "deleteRecords": "Was eine Firma laut Gesetz aufbewahren muss, zum Beispiel Rechnungen und Bücher, bewahrt sie selbst auf. Laden Sie es zuerst herunter: ERP System hat es danach nicht mehr.",
+      "stepExport": "Daten Ihrer Firma herunterladen",
+      "downloadButton": "Export herunterladen",
+      "stepConfirm": "Löschen bestätigen",
+      "tick": "Ich habe den Export heruntergeladen oder brauche ihn nicht.",
+      "tickRequired": "Setzen Sie das Häkchen, um fortzufahren.",
+      "typeLabel": "Geben Sie zur Bestätigung die Adresse des Arbeitsbereichs ein",
+      "mismatch": "Das ist nicht die Adresse dieses Arbeitsbereichs. Geben Sie sie wie angezeigt ein.",
+      "deleteReauth": "Geben Sie einen Code aus Ihrer Authenticator-App ein, um {{company}} zu löschen.",
+      "deleteButton": "{{company}} löschen",
+      "deleting": "Wird gelöscht…",
+      "deleteLimit": "Zu viele Versuche. Versuchen Sie es in {{time}} erneut.",
+      "failed": "Etwas ist schiefgelaufen. Versuchen Sie es erneut."
     }
   }
 }

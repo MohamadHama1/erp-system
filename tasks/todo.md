@@ -516,7 +516,7 @@ Phase 2 can run alongside Phase 1, and it only touches `src/shared/jurisdiction/
   - Logo upload (INP-5): PNG or JPEG up to 1 MB, metadata removed, stored under `STORAGE_DIR/uploads`.
   - The country locks once the first quote or invoice exists, drafts included.
   - **Before the deploy that brings it:** you set `DATA_KEY` in hPanel.
-- [ ] **T28 · Export and deletion framework** (SPEC-privacy §4–§7).
+- [x] **T28 · Export and deletion framework** (SPEC-privacy §4–§7). Built 2026-12-21. Customers' export and deletion come with T32.
   - Each module registers its own export and delete handlers, and a test fails the build for any table that isn't declared.
   - ZIP export for one person or the whole company, built while it downloads, with spreadsheet formulas defused.
   - Deletion with anonymisation and re-authentication (DB-5), showing what's kept by law first.

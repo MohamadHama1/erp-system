@@ -7,6 +7,7 @@
 //   server answers REAUTH_REQUIRED, the part asks for a code, then repeats what was asked.
 // - Local terms (Organisationsnummer, F-skatt, Steuernummer, USt-IdNr.) stay as the country writes
 //   them, in every language, with a plain explanation in the page's language.
+// - Last come the company's data and its deletion, from `privacy` (SPEC-privacy §5, §7, T28).
 import { ImageUp, Trash2 } from 'lucide-react';
 import { useCallback, useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -28,6 +29,7 @@ import { CodeForm, type CodeProblem } from '../identity/CodeForm.tsx';
 import { minutesAndSeconds, useCountdown } from '../identity/countdown.ts';
 import { loginHref } from '../identity/paths.ts';
 import { useSession, type LoginState } from '../identity/session.tsx';
+import { CompanyDataSections } from '../privacy/CompanyDataSections.tsx';
 import {
   bankBodyOf,
   bankDraftOf,
@@ -955,6 +957,14 @@ export default function CompanySettingsPage() {
           </div>
         )}
       </section>
+
+      <CompanyDataSections
+        apiBase={apiBase}
+        workspace={workspace}
+        company={company}
+        onSessionEnded={sessionEnded}
+        onForbidden={() => setLoad('forbidden')}
+      />
     </div>
   );
 }

@@ -1,8 +1,9 @@
 // Sign-in, step 1 (SPEC-identity §7, T19): the workspace address. An unknown address says so,
 // because addresses are public anyway, like a URL. "Forgot it?" leads to the reminder email.
+// After an Owner deletes their company, they land here with "Your company was deleted" (T28).
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link, useNavigate } from 'react-router';
+import { Link, useLocation, useNavigate } from 'react-router';
 import type { WorkspaceInfo } from '../../../shared/identity/session.ts';
 import { checkWorkspaceAddress } from '../../../shared/identity/workspace-address.ts';
 import { ApiError, api } from '../../lib/api.ts';
@@ -16,6 +17,7 @@ export default function WorkspaceStepPage() {
   const { t } = useTranslation();
   const id = useId();
   const navigate = useNavigate();
+  const { notice } = (useLocation().state ?? {}) as LoginState;
   const input = useRef<HTMLInputElement>(null);
   const [address, setAddress] = useState('');
   const [error, setError] = useState<FieldError | undefined>();
@@ -63,6 +65,12 @@ export default function WorkspaceStepPage() {
         {t('identity.login.workspaceTitle')}
       </h1>
       <p className="auth-intro">{t('identity.login.workspaceIntro')}</p>
+
+      {notice === 'companyDeleted' && alert === undefined && (
+        <p className="form-notice" role="status">
+          {t('identity.login.notice.companyDeleted')}
+        </p>
+      )}
 
       {alert !== undefined && (
         <p className="form-alert" role="alert">

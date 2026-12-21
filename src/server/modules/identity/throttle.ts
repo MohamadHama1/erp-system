@@ -35,8 +35,13 @@ export interface LoginThrottle {
   reset(email: string): Promise<void>;
 }
 
+/** The row of failures for `email`: a keyed hash, so the address isn't stored. */
+export function throttleKeyFor(key: Buffer, email: string): string {
+  return keyedHash(key, email.trim().toLowerCase());
+}
+
 export function createLoginThrottle(db: Database, key: Buffer, now: () => Date): LoginThrottle {
-  const keyFor = (email: string) => keyedHash(key, email.trim().toLowerCase());
+  const keyFor = (email: string) => throttleKeyFor(key, email);
   let counted = 0;
 
   return {

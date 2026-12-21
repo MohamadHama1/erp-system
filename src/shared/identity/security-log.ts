@@ -65,7 +65,16 @@ export interface SecurityLogPage {
 }
 
 export type ShownDetail =
-  'alert' | 'email' | 'from' | 'limit' | 'method' | 'permission' | 'role' | 'sessionsEnded' | 'to';
+  | 'alert'
+  | 'email'
+  | 'from'
+  | 'limit'
+  | 'method'
+  | 'permission'
+  | 'role'
+  | 'scope'
+  | 'sessionsEnded'
+  | 'to';
 
 /**
  * The details an Owner sees for each event. Anything else stays in the operator's view only. A
@@ -89,4 +98,7 @@ export const shownDetails: Partial<Record<SecurityEvent, readonly ShownDetail[]>
   two_factor_reset: ['sessionsEnded'],
   password_reset_completed: ['sessionsEnded'],
   alert_sent: ['alert', 'email'],
+  privacy_exported: ['scope'],
+  // The deleted person's masked email: their name is gone with their account.
+  privacy_person_deleted: ['email'],
 };

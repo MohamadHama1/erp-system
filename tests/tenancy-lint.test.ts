@@ -4,10 +4,16 @@
 import { ESLint } from 'eslint';
 import { describe, expect, it } from 'vitest';
 
-const eslint = new ESLint({ cwd: process.cwd() });
+// The project's own config, running only the rule under test. That rule needs no type information,
+// so the TypeScript program isn't built: for a .ts path like app.ts it covers the whole server, and
+// building it took over 30 s in CI once T28 added the privacy module.
+const eslint = new ESLint({
+  cwd: process.cwd(),
+  overrideConfig: { languageOptions: { parserOptions: { projectService: false } } },
+  ruleFilter: ({ ruleId }) => ruleId === 'no-restricted-imports',
+});
 
 async function tenancyMessages(code: string, filePath: string): Promise<string[]> {
-  // A .js path gets the project rules without needing type information.
   const [result] = await eslint.lintText(code, { filePath });
   return (result?.messages ?? [])
     .filter((message) => message.ruleId === 'no-restricted-imports')

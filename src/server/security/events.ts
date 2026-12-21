@@ -30,6 +30,8 @@ export const detailKeys = [
   'reason',
   'result',
   'role',
+  /** An export's scope: `company` or `member` (SPEC-privacy §5.3). */
+  'scope',
   'sessionsEnded',
   'step',
   'to',

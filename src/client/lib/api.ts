@@ -1,7 +1,8 @@
 // The browser's API client (SPEC-platform §8.5). Same-origin cookies only, JSON in and out, the
 // CSRF token on every write request (SES-3), and errors as a typed ApiError that forms can show
 // next to the right field. It never logs request or response bodies. A file, such as the company
-// logo (T27), goes as itself with its own type, never inside JSON.
+// logo (T27), goes as itself with its own type, never inside JSON. A file can come back too, such
+// as a data export (T28): as a Blob, with the name the server gave it.
 
 export class ApiError extends Error {
   readonly status: number;
@@ -69,14 +70,15 @@ export function createApiClient(fetchImpl: FetchLike = (url, init) => fetch(url,
     return csrfToken;
   }
 
-  async function request<T>(
+  async function send(
     method: string,
     path: string,
     body?: unknown,
+    accept = 'application/json',
     retried = false,
-  ): Promise<T> {
+  ): Promise<Response> {
     const write = method !== 'GET';
-    const headers = new Headers({ accept: 'application/json' });
+    const headers = new Headers({ accept });
     const file = body instanceof Blob ? body : undefined;
     if (file !== undefined) headers.set('content-type', file.type);
     else if (body !== undefined) headers.set('content-type', 'application/json');
@@ -91,16 +93,27 @@ export function createApiClient(fetchImpl: FetchLike = (url, init) => fetch(url,
       credentials: 'same-origin',
       ...sent,
     });
-    if (response.ok) {
-      return (response.status === 204 ? undefined : await response.json()) as T;
-    }
+    if (response.ok) return response;
     const error = await toApiError(response);
     // The token expired or the cookie went missing: get a new one and try once more.
     if (error.code === 'CSRF_INVALID' && write && !retried) {
       csrfToken = undefined;
-      return request<T>(method, path, body, true);
+      return send(method, path, body, accept, true);
     }
     throw error;
+  }
+
+  async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
+    const response = await send(method, path, body);
+    return (response.status === 204 ? undefined : await response.json()) as T;
+  }
+
+  /** A POST whose answer is a file: its bytes, and the name the server gave it. */
+  async function postForFile(path: string, body: unknown, fallbackName: string) {
+    const response = await send('POST', path, body, 'application/octet-stream, application/json');
+    const disposition = response.headers.get('content-disposition') ?? '';
+    const named = /filename="([A-Za-z0-9._-]+)"/.exec(disposition)?.[1];
+    return { file: await response.blob(), name: named ?? fallbackName };
   }
 
   return {
@@ -111,6 +124,8 @@ export function createApiClient(fetchImpl: FetchLike = (url, init) => fetch(url,
     /** Sends a file as the body, with its own type, such as `image/png`. */
     putFile: <T>(path: string, file: Blob) => request<T>('PUT', path, file),
     delete: <T = void>(path: string) => request<T>('DELETE', path),
+    /** Sends JSON and takes a file back, such as a data export (T28). */
+    postForFile,
   };
 }
 
