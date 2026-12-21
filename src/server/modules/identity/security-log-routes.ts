@@ -5,7 +5,7 @@
 //   (no company), never appear (TEN-1).
 // - Names are given only for members of this company, and each event shows only the details
 //   `shownDetails` allows it.
-import { and, desc, eq, gte, inArray, lt, or, type SQL } from 'drizzle-orm';
+import { and, desc, eq, gte, lt, or, type SQL } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import {
   cursorOf,
@@ -21,37 +21,13 @@ import {
 import { workspaceParams } from '../../../shared/identity/session.ts';
 import type { SecurityEvent, SecurityOutcome } from '../../../shared/security-events.ts';
 import type { Database } from '../../db/client.ts';
-import { memberships, securityEvents, users } from '../../db/schema/index.ts';
+import { securityEvents } from '../../db/schema/index.ts';
 import type { ZodTypeProvider } from '../../http/validation.ts';
-import type { CompanyScope } from './scope.ts';
+import { namesInCompany } from './members.ts';
 import { signedIn } from './tenant.ts';
 
 export interface SecurityLogRouteOptions {
   db: Database;
-}
-
-/** The names of the people among `ids` who are members of this company, and no one else's. */
-async function namesInCompany(
-  scope: CompanyScope,
-  db: Database,
-  ids: readonly string[],
-): Promise<Map<string, string>> {
-  if (ids.length === 0) return new Map();
-  const members = await scope
-    .select({ userId: memberships.userId })
-    .from(memberships)
-    .where(inArray(memberships.userId, [...ids]));
-  if (members.length === 0) return new Map();
-  const people = await db
-    .select({ id: users.id, name: users.name })
-    .from(users)
-    .where(
-      inArray(
-        users.id,
-        members.map((member) => member.userId),
-      ),
-    );
-  return new Map(people.map((person) => [person.id, person.name]));
 }
 
 /** Only the details this event shows the Owner. */

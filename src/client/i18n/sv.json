@@ -79,9 +79,7 @@
       "design": "Design",
       "theme": "Tema",
       "language": "Språk",
-      "notifications": "Aviseringar",
-      "account": "Konto",
-      "comingLater": "Kommer senare"
+      "account": "Konto"
     },
     "designs": {
       "soft": "Mjuk",
@@ -482,6 +480,25 @@
       "invalidTitle": "Inbjudan fungerar inte",
       "invalidBody": "Den har gått ut, återkallats eller redan använts. Be personen som bjöd in dig att skicka en ny.",
       "missingBody": "Det finns ingen inbjudan här. Öppna länken i ditt mejl."
+    }
+  },
+  "notifications": {
+    "bell": "Aviseringar",
+    "bellUnread": "Aviseringar, olästa: {{unread}}",
+    "announce": "Nya aviseringar: {{added}}",
+    "markAllRead": "Markera alla som lästa",
+    "empty": "Inga aviseringar",
+    "failed": "Det gick inte att hämta dina aviseringar.",
+    "retry": "Försök igen",
+    "older": "Visa äldre",
+    "unread": "Oläst",
+    "gone": "Det här är inte längre tillgängligt",
+    "types": {
+      "member": {
+        "joined_owner": "{{name}} gick med som ägare",
+        "joined_manager": "{{name}} gick med som chef",
+        "joined_employee": "{{name}} gick med som anställd"
+      }
     }
   }
 }

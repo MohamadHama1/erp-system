@@ -65,6 +65,9 @@ Update it in the same change as any schema change. A schema change isn't done un
 | `known_devices` | `id`, `created_at`, `last_seen_at` | Personal (activity times) | When the device was first and last used to sign in | Same row |
 | `owner_countries` | `user_id`, `country` | Personal: the countries an Owner has signed in from, as two-letter codes from DB-IP's data, looked up in memory (`data/README.md`). The IP isn't kept here | Telling an Owner when they sign in from a new country (LOG-3, T24). Legal basis: legitimate interest in the account's security | Same as `known_devices` |
 | `owner_countries` | `id`, `created_at`, `last_seen_at` | Personal (activity times) | When the country was first and last seen | Same row |
+| `notifications` | `user_id`, `actor_user_id` | Personal (identifiers) | Whom a notification is for, and who did what it's about, so the bell can show people what needs them (SPEC-notifications, T26). The actor's name is looked up when the list is shown, never copied | **90 days** after the last update, read or not, then deleted. At most 500 per person, the oldest read ones going first. A person's own go with their account |
+| `notifications` | `type`, `subject_kind`, `subject_id`, `params` | Personal (activity linked to a person) | What it's about: a registered type, the item's kind and ID, and its params, which are IDs and enums only, never free text, at most 1 KB. Labels come from the item's own module when shown, with an access check | Same row |
+| `notifications` | `id`, `company_id`, `count`, `created_at`, `updated_at`, `read_at` | Personal (activity times) | Which company, how many times it was grouped, when it arrived, was last grouped and was read | Same row |
 
 Only the company's Owners see its events, on the security log page, and only the operator sees events before sign-in, which have no company (T24). That includes the operator's own alerts (`alert_sent` with no company).
 

@@ -36,6 +36,11 @@ interface SessionValue {
   signOut: () => Promise<void>;
   /** The server couldn't be reached to sign out, so the session may still be open. */
   signOutFailed: boolean;
+  /**
+   * Checks the session again now, as when something else found it ended (a 401 from the
+   * notification count, T26): an ended session goes to the login page with a message.
+   */
+  recheck: () => void;
 }
 
 const SessionContext = createContext<SessionValue | null>(null);
@@ -138,8 +143,8 @@ export function WorkspaceGate({ children, twoFactorSetup = false }: WorkspaceGat
   }, [sessionPath, toLogin]);
 
   const value = useMemo(
-    () => (session === undefined ? null : { session, signOut, signOutFailed }),
-    [session, signOut, signOutFailed],
+    () => (session === undefined ? null : { session, signOut, signOutFailed, recheck: check }),
+    [session, signOut, signOutFailed, check],
   );
 
   if (value === null) {

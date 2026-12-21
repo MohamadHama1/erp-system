@@ -49,6 +49,7 @@ const companyTables = allTables.filter(isCompanyTable);
 const attemptedChanges: Record<string, Record<string, unknown>> = {
   invitations: { role: 'owner' },
   memberships: { status: 'disabled' },
+  notifications: { count: 99 },
   security_events: { outcome: 'changed by the sweep' },
   sessions: { userAgent: 'changed by the sweep' },
 };
@@ -68,6 +69,21 @@ const sweepRows: Record<string, (companyId: string, userId: string, at: Date) =>
     language: 'en',
     expiresAt: new Date(at.getTime() + 7 * 24 * 60 * 60_000),
     createdAt: at,
+  }),
+  // The seed sends no notifications, so the sweep stores one per company (T26).
+  notifications: (companyId, userId, at) => ({
+    id: randomUUID(),
+    companyId,
+    userId,
+    type: 'member.joined',
+    subjectKind: 'member',
+    subjectId: randomUUID(),
+    actorUserId: userId,
+    count: 1,
+    params: { role: 'employee' },
+    createdAt: at,
+    updatedAt: at,
+    readAt: null,
   }),
   // The seed logs no events, so the sweep stores one per company (T24).
   security_events: (companyId, userId, at) => ({
@@ -324,6 +340,9 @@ describe('routes', () => {
     peopleOfB: readonly { id: string; email: string }[];
     /** A person's 2FA row, if they have one. */
     twoFactorOf(userId: string): Promise<(typeof schema.twoFactors.$inferSelect)[]>;
+    /** A's Employee, signed in to A with a code: a session for the routes everyone may use. */
+    employeeOfA(): Promise<string>;
+    notificationsOf(companyId: string): Promise<(typeof schema.notifications.$inferSelect)[]>;
   }
 
   /**
@@ -584,6 +603,65 @@ describe('routes', () => {
     },
   } satisfies Record<string, (t: Sweep) => Promise<void>>);
 
+  // The notification routes (T26): A's Employee sees only their own, never B's, whose notification
+  // names B's person. B's workspace refuses A's session, and B's notification is 404 in A.
+  Object.assign(companyRouteSweeps, {
+    'GET /api/c/:workspace/notifications/count': async (t: Sweep) => {
+      const cookie = await t.employeeOfA();
+      const res = await t.request('GET', `/api/c/${t.b.slug}/notifications/count`, { cookie });
+      expect(res.statusCode).toBe(401);
+      const own = await t.request('GET', `/api/c/${t.a.slug}/notifications/count`, { cookie });
+      expect([own.statusCode, own.json()]).toEqual([200, { unread: 0 }]);
+    },
+    'HEAD /api/c/:workspace/notifications/count': async (t: Sweep) => {
+      const cookie = await t.employeeOfA();
+      const res = await t.request('HEAD', `/api/c/${t.b.slug}/notifications/count`, { cookie });
+      expect(res.statusCode).toBe(401);
+      expect(res.body).toBe('');
+    },
+    'GET /api/c/:workspace/notifications': async (t: Sweep) => {
+      const cookie = await t.employeeOfA();
+      const res = await t.request('GET', `/api/c/${t.b.slug}/notifications`, { cookie });
+      expect(res.statusCode).toBe(401);
+      await t.expectNoDataOfB(res);
+      const own = await t.request('GET', `/api/c/${t.a.slug}/notifications`, { cookie });
+      expect([own.statusCode, own.json()]).toEqual([200, { items: [], next: null }]);
+    },
+    'HEAD /api/c/:workspace/notifications': async (t: Sweep) => {
+      const cookie = await t.employeeOfA();
+      const res = await t.request('HEAD', `/api/c/${t.b.slug}/notifications`, { cookie });
+      expect(res.statusCode).toBe(401);
+      expect(res.body).toBe('');
+    },
+    'POST /api/c/:workspace/notifications/:id/read': async (t: Sweep) => {
+      const cookie = await t.employeeOfA();
+      const [notification] = await t.notificationsOf(t.b.id);
+      for (const workspace of [t.a.slug, t.b.slug]) {
+        const res = await t.request(
+          'POST',
+          `/api/c/${workspace}/notifications/${notification?.id ?? ''}/read`,
+          { cookie },
+        );
+        expect([workspace, res.statusCode]).toEqual([
+          workspace,
+          workspace === t.a.slug ? 404 : 401,
+        ]);
+        await t.expectNoDataOfB(res);
+      }
+      expect((await t.notificationsOf(t.b.id))[0]).toEqual(notification);
+    },
+    'POST /api/c/:workspace/notifications/read-all': async (t: Sweep) => {
+      const cookie = await t.employeeOfA();
+      const before = await t.notificationsOf(t.b.id);
+      expect(before[0]?.readAt).toBeNull();
+      const res = await t.request('POST', `/api/c/${t.b.slug}/notifications/read-all`, { cookie });
+      expect(res.statusCode).toBe(401);
+      const own = await t.request('POST', `/api/c/${t.a.slug}/notifications/read-all`, { cookie });
+      expect(own.statusCode).toBe(204);
+      expect(await t.notificationsOf(t.b.id)).toEqual(before);
+    },
+  } satisfies Record<string, (t: Sweep) => Promise<void>>);
+
   /** The only routes a session may use before 2FA is on (SPEC-identity §8). */
   const openBeforeTwoFactor = [
     'GET /api/c/:workspace/session',
@@ -730,6 +808,17 @@ describe('routes', () => {
           .from(schema.memberships)
           .where(eq(schema.memberships.companyId, companyId))
           .orderBy(schema.memberships.id),
+      async employeeOfA() {
+        const email = memberOfA?.email ?? '';
+        await sweep.withTwoFactor(email);
+        return sweep.signIn(sweep.a.slug, email);
+      },
+      notificationsOf: (companyId) =>
+        handle.db
+          .select()
+          .from(schema.notifications)
+          .where(eq(schema.notifications.companyId, companyId))
+          .orderBy(schema.notifications.id),
     };
     // B gets an invitation to aim at; the seed has none.
     const [inviter] = await handle.db
@@ -743,6 +832,16 @@ describe('routes', () => {
     // B gets security events to aim at (T24): one in B, and one before sign-in, with no company,
     // that names B's person. A's Owner must see neither.
     const personOfB = peopleOfB[0]?.id ?? '';
+    // B gets a notification to aim at (T26), about B's person.
+    const [membershipOfB] = await sweep.membershipsOf(b.id);
+    await handle.db.insert(schema.notifications).values({
+      ...(sweepRows.notifications!(
+        b.id,
+        personOfB,
+        at,
+      ) as typeof schema.notifications.$inferInsert),
+      subjectId: membershipOfB?.id ?? '',
+    });
     await handle.db
       .insert(schema.securityEvents)
       .values([

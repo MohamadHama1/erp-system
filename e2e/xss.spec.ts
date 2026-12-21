@@ -136,6 +136,14 @@ test('script text in every text field shows as plain text, and never runs (INP-2
   await expect(people.getByText(ownerName, { exact: true })).toBeVisible();
   await expectNothingInjected(page);
 
+  // The bell, which tells the Owner the new member joined (T26).
+  await page.getByRole('button', { name: 'Notifications, 1 unread' }).click();
+  await expect(
+    page.getByRole('menuitem').getByText(`${memberName} joined as Employee`, { exact: true }),
+  ).toBeVisible();
+  await expectNothingInjected(page);
+  await page.keyboard.press('Escape');
+
   await page.goto(`${home}/settings/security-log`);
   await expect(page.getByRole('heading', { level: 2, name: 'Security log' })).toBeVisible();
   const events = page.getByRole('region', { name: 'Events' });

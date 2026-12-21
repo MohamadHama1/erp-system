@@ -1,10 +1,11 @@
-// The top bar: the page title, and the tools (appearance, language, a placeholder for the
-// notification bell, which `notifications` fills in, and the account menu).
-import { Bell, ChevronRight, Menu } from 'lucide-react';
+// The top bar: the page title, and the tools (appearance, language, the notification bell from
+// `notifications`, and the account menu).
+import { ChevronRight, Menu } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Link, useParams } from 'react-router';
 import { AccountMenu } from '../../modules/identity/AccountMenu.tsx';
 import { workspaceHome } from '../../modules/identity/paths.ts';
+import { NotificationBell } from '../../modules/notifications/NotificationBell.tsx';
 import { IconButton } from '../ui/icon-button.tsx';
 import type { NavItem } from './nav.ts';
 import { AppearanceMenu, LanguageMenu } from './PreferenceMenus.tsx';
@@ -22,7 +23,6 @@ export function TopBar({
   const description = page
     ? t(`platform.modules.${page.key}.description`)
     : t('platform.notFound.body');
-  const later = t('platform.header.comingLater');
 
   return (
     <header className="topbar">
@@ -41,9 +41,7 @@ export function TopBar({
       <div className="topbar-tools">
         <AppearanceMenu />
         <LanguageMenu />
-        <IconButton label={`${t('platform.header.notifications')}: ${later}`} disabled>
-          <Bell className="size-5" aria-hidden="true" />
-        </IconButton>
+        <NotificationBell />
         <AccountMenu />
       </div>
     </header>

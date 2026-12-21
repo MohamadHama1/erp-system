@@ -1,0 +1,91 @@
+// The registered notification types (SPEC-notifications §3), shared by the server, which checks
+// what other modules send, and the browser, which shows it. A module adds its own types here when
+// it's built, each with:
+// - `subject`: the kind of item it's about, whose module resolves it when the list is shown (§4)
+// - `icon`: the list's icon, by name (the browser maps it to an icon)
+// - `params`: a schema for what's stored with it, IDs and enums only, never free text (§12)
+// Its text lives in the i18n files, at `notifications.types.<type>` (with a context per role, etc.,
+// where a language needs it), with the params, the item's label and the actor's name filled in.
+import { z } from 'zod';
+
+const role = z.enum(['owner', 'manager', 'employee']);
+
+export const notificationTypes = {
+  /** Someone you invited joined, with the role they were invited with (identity, T26). */
+  'member.joined': {
+    subject: 'member',
+    icon: 'user-plus',
+    params: z.object({ role }).strict(),
+  },
+} as const satisfies Record<
+  string,
+  { subject: string; icon: string; params: z.ZodType<Record<string, string | number>> }
+>;
+
+export type NotificationType = keyof typeof notificationTypes;
+export type SubjectKind = (typeof notificationTypes)[NotificationType]['subject'];
+export type NotificationIcon = (typeof notificationTypes)[NotificationType]['icon'];
+export type NotificationParams<T extends NotificationType> = z.output<
+  (typeof notificationTypes)[T]['params']
+>;
+
+/** Stored params are at most this many bytes of JSON (§5). */
+export const maxParamsBytes = 1024;
+
+/** The list's page size (§7). */
+export const notificationPageSize = 20;
+
+const cursor = z.string().regex(/^\d{1,15}\.[0-9a-f-]{36}$/);
+
+/** `?before=<cursor>` for the next page: the last line's time and ID. */
+export const notificationListQuery = z.object({ before: cursor.optional() }).strict();
+
+/** One notification, by its ID, in the workspace from the URL. */
+export const notificationParams = z
+  .object({ workspace: z.string().min(3).max(40), id: z.uuid() })
+  .strict();
+
+/** A page's cursor from its last line. */
+export function notificationCursor(item: { at: string; id: string }): string {
+  return `${Date.parse(item.at)}.${item.id}`;
+}
+
+/** The time and ID in a cursor. The schema has already checked its shape. */
+export function parseNotificationCursor(value: string): { at: Date; id: string } {
+  const [ms = '', id = ''] = value.split('.');
+  return { at: new Date(Number(ms)), id };
+}
+
+/** `GET …/notifications/count`. */
+export interface UnreadCount {
+  unread: number;
+}
+
+/** One line of the list, resolved for the person looking at it (§4). */
+export interface NotificationItem {
+  id: string;
+  type: NotificationType;
+  params: Readonly<Record<string, string | number>>;
+  /** How many times it was grouped (§3): "Anna and 9 others…" is 10. */
+  count: number;
+  /**
+   * Who did it, by their current name: `null` for the system, and a name of `null` for a person
+   * who has since been deleted ("A former member").
+   */
+  actor: { name: string | null } | null;
+  /**
+   * The item's current label and its page in the workspace (such as `/settings/members`), or
+   * `'gone'` when the person can no longer open it. Then there's no label either.
+   */
+  subject: { label: string; path: string } | 'gone';
+  /** When it last arrived or was grouped, as ISO 8601. */
+  at: string;
+  read: boolean;
+}
+
+/** `GET …/notifications`: the newest first. */
+export interface NotificationPage {
+  items: NotificationItem[];
+  /** The cursor for the next page, or null when there's nothing older. */
+  next: string | null;
+}

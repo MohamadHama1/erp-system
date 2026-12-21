@@ -10,6 +10,7 @@ import type { DatabaseHandle } from './db/client.ts';
 import { registerAccessGuard, requireAccessDeclarations } from './http/access.ts';
 import { registerErrorHandling } from './http/errors.ts';
 import { createIdentity, type IdentityOptions } from './modules/identity/index.ts';
+import { registerNotificationRoutes } from './modules/notifications/routes.ts';
 import { listStaticFiles, registerClient } from './http/static.ts';
 import { registerValidation } from './http/validation.ts';
 import { pathOnly, registerRequestLogging } from './logger.ts';
@@ -130,6 +131,12 @@ export async function buildApp(
   registerRequestLogging(app);
 
   identity?.register(app);
+  if (identity !== undefined) {
+    registerNotificationRoutes(app, {
+      sources: identity.notificationSources,
+      now: options.identity?.now ?? (() => new Date()),
+    });
+  }
 
   registerErrorHandling(app, clientDir);
   if (clientDir !== undefined) {

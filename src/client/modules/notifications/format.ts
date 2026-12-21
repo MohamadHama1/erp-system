@@ -1,0 +1,51 @@
+// What a notification says (SPEC-notifications §4, §8): each type's sentence in the person's
+// language, filled with the label its module resolved, the relative time, and the badge. Labels
+// are plain text, which React shows as text (INP-2). An item the person can no longer open says
+// only that, whatever it was.
+import type { TFunction } from 'i18next';
+import type {
+  NotificationItem,
+  NotificationParams,
+  NotificationType,
+} from '../../../shared/notifications/types.ts';
+
+/** What a sentence is filled with: the item's label, and the type's own params. */
+interface Line<T extends NotificationType> {
+  label: string;
+  params: NotificationParams<T>;
+  count: number;
+}
+
+/** Each type's sentence. A module adds its own when it adds a type. */
+const sentences: { [T in NotificationType]: (line: Line<T>, t: TFunction) => string } = {
+  'member.joined': ({ label, params }, t) =>
+    t('notifications.types.member.joined', { context: params.role, name: label }),
+};
+
+/** The line's text for the person looking. */
+export function notificationText(item: NotificationItem, t: TFunction): string {
+  if (item.subject === 'gone') return t('notifications.gone');
+  // The server checked the params against the type's schema when they were stored (notify.ts).
+  const line = { label: item.subject.label, params: item.params, count: item.count };
+  return sentences[item.type](line as Line<typeof item.type>, t);
+}
+
+/** The badge on the bell: nothing at 0, and "99+" past 99. */
+export function badgeText(unread: number): string | null {
+  if (unread <= 0) return null;
+  return unread > 99 ? '99+' : String(unread);
+}
+
+const minute = 60_000;
+const hour = 60 * minute;
+const day = 24 * hour;
+
+/** "now", "5 min ago", "3 hr ago", "yesterday", "12 days ago", in `language`. */
+export function timeAgo(at: string, now: number, language: string): string {
+  const format = new Intl.RelativeTimeFormat(language, { numeric: 'auto', style: 'short' });
+  const ago = Math.max(0, now - Date.parse(at));
+  if (ago < minute) return format.format(0, 'second');
+  if (ago < hour) return format.format(-Math.floor(ago / minute), 'minute');
+  if (ago < day) return format.format(-Math.floor(ago / hour), 'hour');
+  return format.format(-Math.floor(ago / day), 'day');
+}

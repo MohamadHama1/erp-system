@@ -79,9 +79,7 @@
       "design": "Design",
       "theme": "Farbschema",
       "language": "Sprache",
-      "notifications": "Benachrichtigungen",
-      "account": "Konto",
-      "comingLater": "Folgt später"
+      "account": "Konto"
     },
     "designs": {
       "soft": "Sanft",
@@ -482,6 +480,25 @@
       "invalidTitle": "Diese Einladung funktioniert nicht",
       "invalidBody": "Sie ist abgelaufen, wurde zurückgezogen oder bereits verwendet. Bitten Sie die Person, die Sie eingeladen hat, um eine neue.",
       "missingBody": "Hier ist keine Einladung. Öffnen Sie den Link aus Ihrer E-Mail."
+    }
+  },
+  "notifications": {
+    "bell": "Benachrichtigungen",
+    "bellUnread": "Benachrichtigungen, ungelesen: {{unread}}",
+    "announce": "Neue Benachrichtigungen: {{added}}",
+    "markAllRead": "Alle als gelesen markieren",
+    "empty": "Keine Benachrichtigungen",
+    "failed": "Ihre Benachrichtigungen konnten nicht geladen werden.",
+    "retry": "Erneut versuchen",
+    "older": "Ältere anzeigen",
+    "unread": "Ungelesen",
+    "gone": "Dieser Eintrag ist nicht mehr verfügbar",
+    "types": {
+      "member": {
+        "joined_owner": "{{name}} ist beigetreten (Rolle: Inhaber)",
+        "joined_manager": "{{name}} ist beigetreten (Rolle: Manager)",
+        "joined_employee": "{{name}} ist beigetreten (Rolle: Mitarbeiter)"
+      }
     }
   }
 }

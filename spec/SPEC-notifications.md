@@ -2,6 +2,7 @@
 
 - **Module:** `notifications` (app.md §4). Task T26 in `tasks/todo.md`.
 - **Status:** approved by the owner on 2026-12-20 ("Approve them"), with the recommendations for Open questions 1 and 2. No GEN-2 items: it adds no login flow, no new kind of personal data, no third-party service, and no change to CORS, rate limits or uploads.
+- **Built:** T26, on 2026-12-21. The bell, `notify()`, the four routes and identity's "joined" event. The other events come with their modules (§14).
 - **Builds on:** SPEC-identity (sessions and their idle limits, memberships, the scoped data layer) and SPEC-platform (the app shell, languages and right-to-left).
 
 ## 1. Objective
@@ -26,14 +27,13 @@ Tell people in the app when something needs them, or when something they're wait
 
 ```ts
 // Called inside the module's own transaction, so a notification exists only if the action happened.
-notify(tx, {
-  companyId,                       // from the session, never the request (TEN-1)
+notify(scope, {                    // the transaction's company scope: the company comes from it (TEN-1)
   recipients: [userId, ...],       // active members of that company
   type: 'task.assigned',           // from the registered list
   subject: { kind: 'task', id },   // what opening it leads to
   actorUserId,                     // who did it, or none for the system (an overdue invoice)
   params: { ... },                 // small and checked by the type's schema: IDs and enums, never free text
-});
+}, now);
 ```
 
 - **Types are registered in code,** one file per module (`src/shared/notifications/types.ts` lists them). Each type has a params schema, an icon, its text in four languages (i18n keys with the params filled in), and the module whose resolver it uses (§4).
@@ -49,7 +49,7 @@ A notification stores IDs, not text. When the list is shown, each module's **res
 resolve(scope, viewer, subjectIds) → Map<id, { label: string; path: string } | 'gone'>
 ```
 
-- **If the viewer can no longer open the item** (it was deleted, or their role changed), the line says "This item is no longer available", with no title.
+- **If the viewer can no longer open the item** (it was deleted, or their role changed), the line says "This item is no longer available", with no title. The answer carries nothing else about it either: no params and no actor.
 - **Names and titles are always current,** so a renamed task shows its new name, and a deleted person shows as "A former member" (SPEC-privacy §6).
 - **Nothing personal is copied** into the notification, so deleting a person or a record needs no clean-up here beyond §7.
 - **Labels are plain text** (INP-2).
@@ -155,7 +155,8 @@ Both were decided on 2026-12-20, with the recommendations.
 
 ## 14. Acceptance criteria (app.md §5, notifications)
 
-- [ ] A bell shows the unread count. The list opens the related item, and items can be marked as read one at a time or all at once.
-- [ ] Events: someone you invited joined (T26), task assigned to you, comment on your task, leave request waiting for you, leave approved or rejected, invoice overdue. Each is added by its module and tested there.
-- [ ] The app checks for new notifications every 60 seconds. There are no websockets on shared hosting.
-- [ ] Checking doesn't keep a session alive, and nobody sees a notification about an item they can't open.
+- [x] A bell shows the unread count. The list opens the related item, and items can be marked as read one at a time or all at once.
+- [x] Event: someone you invited joined (T26).
+- [ ] Events: task assigned to you, comment on your task, leave request waiting for you, leave approved or rejected, invoice overdue. Each is added by its module and tested there.
+- [x] The app checks for new notifications every 60 seconds. There are no websockets on shared hosting.
+- [x] Checking doesn't keep a session alive, and nobody sees a notification about an item they can't open.
