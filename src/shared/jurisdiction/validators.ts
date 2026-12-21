@@ -131,3 +131,38 @@ export function validateBankgiro(input: string): Validation {
   if (!passesMod10(digits)) return fail('check-digit');
   return pass(`${digits.slice(0, -4)}-${digits.slice(-4)}`);
 }
+
+const plusgiroPattern = /^\d{1,9}-?\d$/;
+
+/**
+ * Plusgiro: up to 10 digits, the last a mod-10 check digit, often written in pairs with a hyphen
+ * before it, like 12 34 56-6. Bankgirot's "Bankernas kontonummer" (2024-02-22), type 2, comment 3:
+ * "Kontonumret består av upp till 10 siffror", checked "som regel" by 10-modul. Leading zeros don't
+ * change a mod-10 sum, so the number's own digits are checked. A one-digit number is too short to
+ * hold a check digit.
+ */
+export function validatePlusgiro(input: string): Validation {
+  const compacted = input.replace(/\s+/g, '');
+  if (!plusgiroPattern.test(compacted)) return fail('format');
+  const digits = compacted.replace('-', '');
+  if (!passesMod10(digits)) return fail('check-digit');
+  return pass(`${digits.slice(0, -1)}-${digits.slice(-1)}`);
+}
+
+const postalCodePattern = /^\d{5}$/;
+
+/**
+ * A Swedish postal code: 5 digits, written with a space after the third, like 111 22 (PostNord,
+ * "Postnummersystemet i Sverige").
+ */
+export function validateSwedishPostalCode(input: string): Validation {
+  const digits = input.replace(/\s+/g, '');
+  if (!postalCodePattern.test(digits)) return fail('format');
+  return pass(`${digits.slice(0, 3)} ${digits.slice(3)}`);
+}
+
+/** A German Postleitzahl: 5 digits since 1993 (Deutsche Post, "25 Jahre fünfstellige Postleitzahlen"). */
+export function validateGermanPostalCode(input: string): Validation {
+  const digits = input.replace(/\s+/g, '');
+  return postalCodePattern.test(digits) ? pass(digits) : fail('format');
+}

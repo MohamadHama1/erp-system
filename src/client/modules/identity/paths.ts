@@ -35,6 +35,11 @@ export function securityLogHref(workspace: string): string {
   return `${workspaceHome(workspace)}/settings/security-log`;
 }
 
+/** The Owner's company details page (T27): what quotes and invoices say about the company. */
+export function companySettingsHref(workspace: string): string {
+  return `${workspaceHome(workspace)}/settings/company`;
+}
+
 /** The page inside the workspace: `/c/nordvik-lund/customers/42` → `/customers/42`. */
 export function pathInWorkspace(pathname: string): string {
   const match = /^\/c\/[^/]+(\/.*)?$/.exec(pathname);

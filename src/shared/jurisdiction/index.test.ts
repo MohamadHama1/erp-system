@@ -63,10 +63,19 @@ describe('Sweden', () => {
     ]);
   });
 
-  it('checks the organisationsnummer, the momsregistreringsnummer and Bankgiro', () => {
+  it('checks the organisationsnummer, the momsregistreringsnummer, Bankgiro and Plusgiro', () => {
     expect(se.validators.taxNumber('2021005448')).toEqual({ ok: true, normalized: '202100-5448' });
     expect(se.validators.vatNumber('SE202100544801')).toMatchObject({ ok: true });
     expect(se.validators.bankgiro?.('9912346')).toEqual({ ok: true, normalized: '991-2346' });
+    expect(se.validators.plusgiro?.('1234566')).toEqual({ ok: true, normalized: '123456-6' });
+  });
+
+  it('writes postal codes as 123 45', () => {
+    expect(se.validators.postalCode('11122')).toEqual({ ok: true, normalized: '111 22' });
+  });
+
+  it('numbers quotes O-2027-0001 and invoices F-2027-0001 by default', () => {
+    expect(se.numbering).toEqual({ quote: 'O-{YYYY}-{0001}', invoice: 'F-{YYYY}-{0001}' });
   });
 
   it('keeps every record for 7 years (BFL 7 kap. 2 §)', () => {
@@ -129,6 +138,16 @@ describe('Germany', () => {
     });
     expect(de.validators.vatNumber('DE123456789')).toMatchObject({ ok: true });
     expect(de.validators.bankgiro).toBeUndefined();
+    expect(de.validators.plusgiro).toBeUndefined();
+  });
+
+  it('writes postal codes as five digits', () => {
+    expect(de.validators.postalCode('01067')).toEqual({ ok: true, normalized: '01067' });
+    expect(de.validators.postalCode('111 22')).toEqual({ ok: true, normalized: '11122' });
+  });
+
+  it('numbers quotes AN-2027-0001 and invoices RE-2027-0001 by default', () => {
+    expect(de.numbering).toEqual({ quote: 'AN-{YYYY}-{0001}', invoice: 'RE-{YYYY}-{0001}' });
   });
 
   it('keeps vouchers 8 years, books 10 and letters 6 (§ 147 Abs. 3 AO)', () => {

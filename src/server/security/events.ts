@@ -20,6 +20,8 @@ export const detailKeys = [
   'alert',
   'email',
   'failures',
+  /** The names of the fields that changed, never their values (SPEC-company §9.3). */
+  'fields',
   'from',
   'invitationId',
   'limit',

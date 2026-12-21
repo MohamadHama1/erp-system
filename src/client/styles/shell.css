@@ -617,6 +617,136 @@
     }
   }
 
+  /* ---------- Company details (T27): profile, logo, bank details, numbers and country ---------- */
+  /* Fields sit two to a row where there's room, one on a phone; long ones take the whole row. */
+  .company-fields {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
+    align-items: start;
+    column-gap: 16px;
+    margin-block-start: 16px;
+  }
+
+  .company-fields .field-wide {
+    grid-column: 1 / -1;
+  }
+
+  .company-numbering {
+    display: contents;
+  }
+
+  .company-page textarea.input {
+    min-block-size: 96px;
+    resize: vertical;
+  }
+
+  .company-save {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 16px;
+  }
+
+  .company-save .button-primary,
+  .company-move-confirm {
+    inline-size: auto;
+  }
+
+  .company-saved {
+    color: var(--success);
+    font-size: 0.875rem;
+    font-weight: 600;
+  }
+
+  .company-saved:empty {
+    display: none;
+  }
+
+  /* A switch's explanation lines up with its label, past the box. */
+  .company-check-hint {
+    padding-inline-start: 30px;
+  }
+
+  .company-missing {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 20px;
+  }
+
+  .company-missing .text-link {
+    margin-block-start: 8px;
+    text-align: start;
+  }
+
+  .company-logo-field {
+    display: grid;
+    gap: 6px;
+    margin-block: 16px 4px;
+  }
+
+  .company-logo-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px 16px;
+  }
+
+  /* Logos come in every shape: shown whole in a fixed frame, on the card's own colour. */
+  .company-logo-frame {
+    display: grid;
+    box-sizing: border-box;
+    inline-size: 168px;
+    block-size: 84px;
+    padding: 8px;
+    place-items: center;
+    border: 1px solid var(--border);
+    border-radius: var(--corner-control);
+    background: var(--card);
+  }
+
+  .company-logo {
+    max-inline-size: 100%;
+    max-block-size: 100%;
+    object-fit: contain;
+  }
+
+  .company-logo-none {
+    color: var(--muted-foreground);
+    font-size: 0.8125rem;
+  }
+
+  .company-logo-actions {
+    margin-block-start: 0;
+  }
+
+  .company-reauth {
+    display: grid;
+    max-inline-size: 400px;
+    margin-block-start: 16px;
+    gap: 4px;
+  }
+
+  .company-reauth-title {
+    font-weight: 600;
+  }
+
+  .company-reauth > .text-link {
+    justify-self: start;
+  }
+
+  .company-country {
+    margin-block-start: 8px;
+  }
+
+  .company-locked-value {
+    font-variant-numeric: tabular-nums;
+    font-weight: 600;
+  }
+
+  .company-move .button-row {
+    margin-block-start: 16px;
+  }
+
   /* ---------- Members (T21): the Owner's invitations, roles and accounts ---------- */
   .members-page {
     display: grid;

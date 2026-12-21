@@ -37,6 +37,11 @@ export interface AppConfig {
    */
   cookieSecret: string;
   /**
+   * The key for encrypted fields (DB-3, SPEC-company §9.2): 32 random bytes in base64. A key of its
+   * own, so rotating COOKIE_SECRET after a leak doesn't lose company data. Required outside tests.
+   */
+  dataKey: string;
+  /**
    * Outgoing email (SPEC-identity §9): an SMTP server and the sender. Required in production,
    * Mailpit on this machine in development. Tests without it inject their own mailer.
    */
@@ -135,10 +140,16 @@ const schema = z.object({
     .string()
     .regex(/^\S{32,}$/)
     .optional(),
+  DATA_KEY: z.string().refine(isDataKey).optional(),
   SMTP_URL: z.string().refine(isSmtpUrl).optional(),
   MAIL_FROM: z.string().max(200).regex(mailFromPattern).optional(),
   OPS_ALERT_EMAIL: z.string().max(254).regex(addressPattern).optional(),
 });
+
+/** 32 bytes in base64 or base64url, with or without its padding. */
+function isDataKey(value: string): boolean {
+  return /^[A-Za-z0-9+/_-]{43}=?$/.test(value) && Buffer.from(value, 'base64').length === 32;
+}
 
 function port() {
   return z
@@ -165,6 +176,7 @@ const expected: Record<Key, string> = {
   DB_USER: 'letters, digits and underscores',
   DB_PASSWORD: 'at least 32 characters with no spaces (DB-2)',
   COOKIE_SECRET: 'at least 32 random characters with no spaces',
+  DATA_KEY: '32 random bytes in base64',
   SMTP_URL: 'an smtp:// or smtps:// URL',
   MAIL_FROM: 'an email address, optionally as "Name <address>"',
   OPS_ALERT_EMAIL: 'one email address, with no name',
@@ -226,6 +238,9 @@ export function loadConfig(env: Readonly<Record<string, string | undefined>>): A
   if (values.NODE_ENV !== 'test' && given.COOKIE_SECRET === undefined) {
     problems.push('missing COOKIE_SECRET');
   }
+  if (values.NODE_ENV !== 'test' && given.DATA_KEY === undefined) {
+    problems.push('missing DATA_KEY');
+  }
   if (problems.length > 0) throw new ConfigError(problems);
 
   const database =
@@ -264,5 +279,6 @@ export function loadConfig(env: Readonly<Record<string, string | undefined>>): A
     ...(values.OPS_ALERT_EMAIL === undefined ? {} : { opsAlertEmail: values.OPS_ALERT_EMAIL }),
     // Tests without a secret get a fresh random one, so nothing secret ever lives in test code.
     cookieSecret: values.COOKIE_SECRET ?? randomBytes(32).toString('base64url'),
+    dataKey: values.DATA_KEY ?? randomBytes(32).toString('base64'),
   };
 }

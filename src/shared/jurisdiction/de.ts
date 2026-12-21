@@ -3,7 +3,13 @@ import { germanHolidays } from './holidays.ts';
 import { germanInvoiceRules } from './invoice-rules.ts';
 import { germanLeave } from './leave.ts';
 import type { Dated, Jurisdiction, SmallBusinessExemption, Source, VatRate } from './types.ts';
-import { validateBic, validateIban, validateSteuernummer, validateUstIdNr } from './validators.ts';
+import {
+  validateBic,
+  validateIban,
+  validateSteuernummer,
+  validateUstIdNr,
+  validateGermanPostalCode,
+} from './validators.ts';
 import { vatRules } from './vat.ts';
 
 const checked = '2026-11-29';
@@ -72,6 +78,7 @@ export const de: Jurisdiction = {
   validators: {
     taxNumber: validateSteuernummer,
     vatNumber: validateUstIdNr,
+    postalCode: validateGermanPostalCode,
     iban: validateIban,
     bic: validateBic,
   },
@@ -91,4 +98,5 @@ export const de: Jurisdiction = {
       },
     },
   ],
+  numbering: { quote: 'AN-{YYYY}-{0001}', invoice: 'RE-{YYYY}-{0001}' },
 };

@@ -111,6 +111,7 @@ describe('devices', () => {
       DB_USER: 'erp_app',
       DB_PASSWORD: 'x'.repeat(32),
       COOKIE_SECRET: 'y'.repeat(32),
+      DATA_KEY: `${'B'.repeat(43)}=`,
     });
     expect(deviceCookieName(production)).toBe('__Host-erp_device');
   });

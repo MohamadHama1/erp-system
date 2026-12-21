@@ -1,7 +1,7 @@
 // The contract every country pack implements (SPEC-jurisdiction §2). Adding a country means adding
 // one pack that satisfies `Jurisdiction`, and TypeScript reports anything it's missing (§10).
-// T13 added currency, time zone and VAT, T14 the validators, T15 the holidays, and T16 the invoice
-// rules, leave, retention and legal pages.
+// T13 added currency, time zone and VAT, T14 the validators, T15 the holidays, T16 the invoice
+// rules, leave, retention and legal pages, and T27 postal codes, Plusgiro and number patterns.
 
 export type CountryCode = 'SE' | 'DE';
 
@@ -80,8 +80,11 @@ export interface Validators {
   readonly taxNumber: Validator;
   /** The VAT number: the momsregistreringsnummer in Sweden, the USt-IdNr. in Germany (format only). */
   readonly vatNumber: Validator;
-  /** Bankgiro, in Sweden. Germany has no giro system, so its pack has none. Plusgiro isn't checked. */
+  /** Bankgiro and Plusgiro, in Sweden. Germany has no giro system, so its pack has neither. */
   readonly bankgiro?: Validator;
+  readonly plusgiro?: Validator;
+  /** The postal code, in the form an address prints it. */
+  readonly postalCode: Validator;
   /** Any country's IBAN, and any BIC: both are international standards. */
   readonly iban: Validator;
   readonly bic: Validator;
@@ -282,4 +285,16 @@ export interface Jurisdiction {
   readonly retention: RetentionRules;
   /** The pages the company's public site must have (§8). */
   readonly legalPages: readonly LegalPage[];
+  /** The default number patterns for quotes and invoices (SPEC-company §5). */
+  readonly numbering: NumberingDefaults;
+}
+
+/**
+ * Number patterns: `{YYYY}` is the year, `{0001}` the counter, as wide as its digits, and the rest
+ * is printed as it stands. These are conventions, not law: the law asks only for a unique number
+ * in one or more series (ML 17 kap. 24 § 2, § 14 Abs. 4 Nr. 4 UStG).
+ */
+export interface NumberingDefaults {
+  readonly quote: string;
+  readonly invoice: string;
 }

@@ -248,6 +248,7 @@
       },
       "signOut": "Abmelden",
       "signOutFailed": "Sie sind noch angemeldet: Der Server hat nicht geantwortet. Melden Sie sich erneut ab, bevor Sie diesen Computer verlassen.",
+      "company": "Firmendaten",
       "members": "Mitglieder",
       "twoFactor": "Anmeldung in zwei Schritten",
       "securityLog": "Sicherheitsprotokoll"
@@ -417,6 +418,7 @@
         "members": "Mitglieder und Einladungen",
         "passwords": "Passwörter",
         "protection": "Schutz",
+        "company": "Firmendaten",
         "signup": "Registrierung von Firmen",
         "alerts": "Hinweise"
       },
@@ -457,12 +459,18 @@
         "password_reset_requested": "Passwort-Zurücksetzung angefordert",
         "password_reset_completed": "Passwort über Zurücksetzung geändert",
         "password_reset_link_invalid": "Link zum Zurücksetzen hat nicht funktioniert",
-        "alert_sent": "Sicherheitshinweis gesendet"
+        "alert_sent": "Sicherheitshinweis gesendet",
+        "company_updated": "Firmendaten geändert",
+        "company_bank_details_changed": "Bankverbindung geändert",
+        "company_country_changed": "Land geändert",
+        "company_logo_changed": "Logo geändert",
+        "company_logo_rejected": "Logo abgelehnt"
       },
       "alerts": {
         "owner-change": "Änderung bei den Inhabern",
         "two-factor-locked": "Anmeldung in zwei Schritten gesperrt",
-        "new-sign-in": "Neue Anmeldung"
+        "new-sign-in": "Neue Anmeldung",
+        "bank-details": "Bankverbindung geändert"
       }
     },
     "invitation": {
@@ -499,6 +507,167 @@
         "joined_manager": "{{name}} ist beigetreten (Rolle: Manager)",
         "joined_employee": "{{name}} ist beigetreten (Rolle: Mitarbeiter)"
       }
+    }
+  },
+  "company": {
+    "title": "Firmendaten",
+    "intro": "Was Angebote und Rechnungen über {{company}} sagen: Name und Anschrift, Steuerangaben, Bankverbindung und Nummern.",
+    "loading": "Firmendaten werden geladen…",
+    "failed": "Die Firmendaten konnten nicht geladen werden. Versuchen Sie es erneut.",
+    "retry": "Erneut versuchen",
+    "ownerOnlyTitle": "Nur Inhaber können die Firmendaten ändern",
+    "ownerOnlyBody": "Bitten Sie einen Inhaber von {{company}}, sie zu ändern.",
+    "choose": "Bitte wählen…",
+    "save": "Speichern",
+    "saving": "Wird gespeichert…",
+    "saved": "Gespeichert.",
+    "ready": {
+      "title": "Bevor Sie eine Rechnung schreiben",
+      "intro": "Rechnungen müssen diese Angaben gesetzlich enthalten. Füllen Sie sie aus und speichern Sie:",
+      "taxIds": "Steuernummer oder USt-IdNr.",
+      "bankAccount": "Bankgiro, Plusgiro oder IBAN"
+    },
+    "sections": {
+      "company": "Firma",
+      "taxes": "Steuern",
+      "bank": "Bankverbindung",
+      "numbers": "Nummern",
+      "country": "Land"
+    },
+    "fields": {
+      "name": "Firmenname",
+      "street": "Straße und Hausnummer",
+      "street2": "Adresszusatz (optional)",
+      "postalCode": "Postleitzahl",
+      "city": "Ort",
+      "paymentTermsDays": "Zahlungsziel (Tage)",
+      "privacyContact": "Kontakt für Datenschutz (optional)",
+      "iban": "IBAN",
+      "bic": "BIC (optional)",
+      "quoteNumbering": "Angebotsnummern",
+      "invoiceNumbering": "Rechnungsnummern"
+    },
+    "hints": {
+      "name": "Wie eingetragen. Angebote und Rechnungen zeigen ihn.",
+      "postalCode": {
+        "SE": "5 Ziffern, zum Beispiel 111 47.",
+        "DE": "5 Ziffern, zum Beispiel 50667."
+      },
+      "paymentTermsDays": "Wie viele Tage Kunden zum Zahlen haben, von 0 bis 120. Neue Rechnungen beginnen damit.",
+      "privacyContact": "Wohin man sich wegen der eigenen Daten wendet. Die Datenschutzhinweise nennen diese Adresse.",
+      "iban": "Die internationale Kontonummer, von Ihrer Bank.",
+      "bic": "Der Code Ihrer Bank, zum Beispiel DEUTDEFF. Wird nur zusammen mit einer IBAN gespeichert.",
+      "numbering": "{YYYY} ist das Jahr und {0001} der Zähler, mit so vielen Stellen, wie Sie möchten, von 3 bis 6. Mit {YYYY} beginnt der Zähler jedes Jahr neu. Bis zu 30 Zeichen: Buchstaben A–Z, Ziffern und - / _ ."
+    },
+    "terms": {
+      "SE": {
+        "taxNumber": "Organisationsnummer",
+        "vatNumber": "Momsregistreringsnummer",
+        "smallBusinessExempt": "Momsbefrielse",
+        "fSkatt": "F-skatt",
+        "bankgiro": "Bankgiro",
+        "plusgiro": "Plusgiro"
+      },
+      "DE": {
+        "taxNumber": "Steuernummer",
+        "vatNumber": "USt-IdNr.",
+        "smallBusinessExempt": "Kleinunternehmer (§ 19 UStG)",
+        "state": "Bundesland",
+        "legalForm": "Rechtsform",
+        "seat": "Sitz der Gesellschaft",
+        "registerCourt": "Registergericht",
+        "registerNumber": "Handelsregisternummer",
+        "directors": "Geschäftsführer",
+        "supervisoryChair": "Vorsitz des Aufsichtsrats"
+      }
+    },
+    "explain": {
+      "SE": {
+        "taxNumber": "Die schwedische Registernummer des Unternehmens, zum Beispiel 556123-4567. Bei Einzelunternehmern ist es die Personennummer.",
+        "vatNumber": "Die schwedische Umsatzsteuernummer: SE, die 10 Ziffern der Organisationsnummer, dann 01.",
+        "smallBusinessExempt": "Von der Umsatzsteuer befreit, bei Umsätzen bis 120.000 Kronen im Jahr. Rechnungen haben dann weder Umsatzsteuer noch Umsatzsteuernummer.",
+        "fSkatt": "Vom Skatteverket für F-skatt zugelassen: Kunden zahlen den vollen Betrag, und Sie zahlen Ihre Steuern selbst. Rechnungen weisen darauf hin.",
+        "bankgiro": "7 oder 8 Ziffern, zum Beispiel 991-2346.",
+        "plusgiro": "Bis zu 10 Ziffern, zum Beispiel 123456-6."
+      },
+      "DE": {
+        "taxNumber": "Die Steuernummer vom Finanzamt, zum Beispiel 21/815/08150. Rechnungen brauchen sie oder die USt-IdNr.",
+        "vatNumber": "Die Umsatzsteuer-Identifikationsnummer vom Bundeszentralamt für Steuern, zum Beispiel DE123456789.",
+        "smallBusinessExempt": "Kleinunternehmer nach § 19 UStG berechnen keine Umsatzsteuer. Rechnungen weisen dann darauf hin.",
+        "state": "Wo das Unternehmen seinen Sitz hat. Davon hängen die Feiertage ab.",
+        "legalForm": "Eine GmbH oder UG nennt zusätzlich ihre Registerangaben und Geschäftsführer.",
+        "seat": "Der Ort laut Gesellschaftsvertrag.",
+        "registerCourt": "Das Gericht, das das Handelsregister führt, zum Beispiel Amtsgericht Köln.",
+        "registerNumber": "Zum Beispiel HRB 12345.",
+        "directors": "Alle Geschäftsführer, ein Name pro Zeile. Geschäftsbriefe und Rechnungen müssen alle nennen.",
+        "supervisoryChair": "Nur, wenn das Unternehmen einen Aufsichtsrat hat."
+      }
+    },
+    "legalForms": {
+      "sole-trader": "Einzelunternehmen",
+      "gbr": "GbR",
+      "gmbh": "GmbH",
+      "ug": "UG (haftungsbeschränkt)",
+      "other": "Andere Rechtsform"
+    },
+    "errors": {
+      "required": "Bitte ausfüllen.",
+      "tooLong": "Das ist zu lang.",
+      "format": "Das sieht nicht richtig aus. Vergleichen Sie es mit dem Beispiel.",
+      "check-digit": "Die Prüfziffer stimmt nicht. Prüfen Sie auf Tippfehler.",
+      "length": "Die Anzahl der Ziffern stimmt nicht.",
+      "mismatch": "Das muss SE sein, dann die 10 Ziffern der Organisationsnummer, dann 01.",
+      "plainText": "Bitte nur einfachen Text, ohne Zeilenumbrüche.",
+      "invalid": "Bitte prüfen Sie dieses Feld.",
+      "paymentTerms": "Geben Sie eine ganze Zahl von Tagen ein, von 0 bis 120.",
+      "email": "Geben Sie eine E-Mail-Adresse ein, zum Beispiel name@example.com.",
+      "directors": "Höchstens 10 Namen, einer pro Zeile.",
+      "numbering": {
+        "length": "Höchstens 30 Zeichen.",
+        "characters": "Neben {YYYY} und dem Zähler nur Buchstaben A–Z, Ziffern und - / _ .",
+        "counter": "Fügen Sie einen Zähler ein, zum Beispiel {0001}, mit 3 bis 6 Stellen.",
+        "year": "Schreiben Sie das Jahr als {YYYY}."
+      },
+      "failed": "Etwas ist schiefgelaufen, es wurde nichts gespeichert. Versuchen Sie es erneut.",
+      "numberingLocked": "Dieses Nummernformat kann nicht mehr geändert werden: Das erste Dokument damit wurde schon ausgestellt."
+    },
+    "bank": {
+      "intro": "Rechnungen zeigen sie, also zahlen Kunden hierhin. Zum Speichern brauchen Sie einen Code aus Ihrer Authenticator-App, und alle Inhaber bekommen eine E-Mail dazu.",
+      "save": "Bankverbindung speichern",
+      "saved": "Gespeichert. Alle Inhaber haben eine E-Mail dazu bekommen.",
+      "reauthIntro": "Die Bankverbindung entscheidet, wohin das Geld der Kunden geht. Bestätigen Sie deshalb zuerst, dass Sie es sind."
+    },
+    "logo": {
+      "label": "Logo",
+      "none": "Kein Logo",
+      "alt": "Logo von {{company}}",
+      "uploading": "Wird hochgeladen…",
+      "upload": "Logo hochladen",
+      "replace": "Logo ersetzen",
+      "remove": "Entfernen",
+      "hint": "PNG oder JPEG, höchstens 1 MB und 16 bis 4.096 Pixel pro Seite. Angebote und Rechnungen zeigen es.",
+      "errors": {
+        "type": "Das ist kein PNG- oder JPEG-Bild.",
+        "size": "Die Datei ist größer als 1 MB.",
+        "dimensions": "Das Bild muss auf jeder Seite 16 bis 4.096 Pixel groß sein.",
+        "structure": "Die Datei ist beschädigt oder enthält mehr als ein Bild. Speichern Sie sie erneut als PNG oder JPEG und versuchen Sie es noch einmal.",
+        "failed": "Das Logo konnte nicht gespeichert werden. Versuchen Sie es erneut.",
+        "limit": "Das waren 20 Uploads in dieser Stunde. Versuchen Sie es in {{time}} erneut."
+      }
+    },
+    "numbering": {
+      "locked": "Kann nicht mehr geändert werden: Das erste wurde schon ausgestellt.",
+      "next": "Nächste: {{number}}"
+    },
+    "country": {
+      "current": "{{company}} arbeitet nach den Regeln von {{country}} für Steuern, Rechnungen und freie Tage.",
+      "locked": "Das Land kann nicht mehr geändert werden: {{company}} hat schon ein Angebot oder eine Rechnung, Entwürfe eingeschlossen.",
+      "change": "Land ändern",
+      "explain": "Dann gelten die Regeln von {{country}} für Steuern, Rechnungen und freie Tage. Steuer- und Bankangaben werden geleert, und die Nummernformate gehen auf die von {{country}} zurück. Anschrift und Zahlungsziel bleiben.",
+      "confirm": "Nach {{country}} wechseln",
+      "cancel": "Abbrechen",
+      "reauthIntro": "Der Wechsel nach {{country}} ändert die Regeln für alle Dokumente. Bestätigen Sie deshalb zuerst, dass Sie es sind.",
+      "changed": "{{company}} arbeitet jetzt nach den Regeln von {{country}}. Tragen Sie die Steuer- und Bankangaben neu ein."
     }
   }
 }

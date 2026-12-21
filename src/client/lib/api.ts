@@ -1,6 +1,7 @@
 // The browser's API client (SPEC-platform §8.5). Same-origin cookies only, JSON in and out, the
 // CSRF token on every write request (SES-3), and errors as a typed ApiError that forms can show
-// next to the right field. It never logs request or response bodies.
+// next to the right field. It never logs request or response bodies. A file, such as the company
+// logo (T27), goes as itself with its own type, never inside JSON.
 
 export class ApiError extends Error {
   readonly status: number;
@@ -76,14 +77,19 @@ export function createApiClient(fetchImpl: FetchLike = (url, init) => fetch(url,
   ): Promise<T> {
     const write = method !== 'GET';
     const headers = new Headers({ accept: 'application/json' });
-    if (body !== undefined) headers.set('content-type', 'application/json');
+    const file = body instanceof Blob ? body : undefined;
+    if (file !== undefined) headers.set('content-type', file.type);
+    else if (body !== undefined) headers.set('content-type', 'application/json');
     if (write) headers.set('x-csrf-token', await token());
 
+    let sent: { body?: BodyInit } = {};
+    if (file !== undefined) sent = { body: file };
+    else if (body !== undefined) sent = { body: JSON.stringify(body) };
     const response = await fetchImpl(path, {
       method,
       headers,
       credentials: 'same-origin',
-      ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
+      ...sent,
     });
     if (response.ok) {
       return (response.status === 204 ? undefined : await response.json()) as T;
@@ -101,6 +107,9 @@ export function createApiClient(fetchImpl: FetchLike = (url, init) => fetch(url,
     get: <T>(path: string) => request<T>('GET', path),
     /** A POST with no body sends no Content-Type, as for actions like starting 2FA setup. */
     post: <T>(path: string, body?: unknown) => request<T>('POST', path, body),
+    put: <T>(path: string, body: unknown) => request<T>('PUT', path, body),
+    /** Sends a file as the body, with its own type, such as `image/png`. */
+    putFile: <T>(path: string, file: Blob) => request<T>('PUT', path, file),
     delete: <T = void>(path: string) => request<T>('DELETE', path),
   };
 }

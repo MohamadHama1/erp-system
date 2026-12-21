@@ -9,7 +9,7 @@ import { buildApp } from '../app.ts';
 import { loadConfig } from '../config/env.ts';
 import { loggerOptions } from '../logger.ts';
 import { repeatedInput } from './errors.ts';
-import { noBody, type ZodTypeProvider } from './validation.ts';
+import { fieldErrors, noBody, type ZodTypeProvider } from './validation.ts';
 
 const config = loadConfig({ NODE_ENV: 'test' });
 const sentinel = 'SENTINEL-<script>-4c1d';
@@ -104,6 +104,25 @@ describe('validation (INP-1)', () => {
     expect(
       (await post({ name: 'a', quantity: 1 }, '/api/test/items/7?notify=maybe')).json(),
     ).toMatchObject({ error: { fields: { 'querystring.notify': 'invalid_value' } } });
+  });
+
+  it('gives a custom check’s reason code, but never a message that could hold input', () => {
+    const schema = z.object({
+      vat: z.string().superRefine((_value, context) => {
+        context.addIssue({ code: 'custom', message: 'check-digit' });
+      }),
+      name: z.string().refine(() => false),
+      note: z.string().superRefine((value, context) => {
+        context.addIssue({ code: 'custom', message: `bad ${value}` });
+      }),
+    });
+    const result = schema.safeParse({ vat: 'x', name: 'y', note: sentinel });
+    if (result.success) throw new Error('expected a failure');
+    expect(fieldErrors(result.error, 'body')).toEqual({
+      'body.vat': 'check-digit',
+      'body.name': 'custom',
+      'body.note': 'custom',
+    });
   });
 
   it('never echoes the submitted value back', async () => {

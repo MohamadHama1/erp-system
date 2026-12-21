@@ -47,6 +47,7 @@ const companyTables = allTables.filter(isCompanyTable);
  * the seed gives it rows in both companies.
  */
 const attemptedChanges: Record<string, Record<string, unknown>> = {
+  company_profiles: { city: 'changed by the sweep' },
   invitations: { role: 'owner' },
   memberships: { status: 'disabled' },
   notifications: { count: 99 },
@@ -59,6 +60,19 @@ const attemptedChanges: Record<string, Record<string, unknown>> = {
  * exist once someone signs in, so the sweep makes one per company.
  */
 const sweepRows: Record<string, (companyId: string, userId: string, at: Date) => object> = {
+  // A profile exists once a company first saves its settings page (T27).
+  company_profiles: (companyId, _userId, at) => ({
+    id: randomUUID(),
+    companyId,
+    paymentTermsDays: 14,
+    quoteNumbering: 'Q-{0001}',
+    invoiceNumbering: 'I-{0001}',
+    smallBusinessExempt: false,
+    fSkatt: false,
+    directors: [],
+    createdAt: at,
+    updatedAt: at,
+  }),
   invitations: (companyId, userId, at) => ({
     id: randomUUID(),
     companyId,
@@ -343,6 +357,8 @@ describe('routes', () => {
     /** A's Employee, signed in to A with a code: a session for the routes everyone may use. */
     employeeOfA(): Promise<string>;
     notificationsOf(companyId: string): Promise<(typeof schema.notifications.$inferSelect)[]>;
+    /** A company's profile row and its own row in `companies` (T27). */
+    profileOf(companyId: string): Promise<unknown[]>;
   }
 
   /**
@@ -662,6 +678,46 @@ describe('routes', () => {
     },
   } satisfies Record<string, (t: Sweep) => Promise<void>>);
 
+  // The company profile (T27): A's Owner, with a fresh code, is refused on B's workspace before
+  // anything is read or written; B's profile and country stay as they were.
+  const companyWrite =
+    (method: 'PUT' | 'DELETE', path: string, payload?: object) => async (t: Sweep) => {
+      const cookie = await t.ownerOfA();
+      const before = await t.profileOf(t.b.id);
+      const res = await t.request(method, `/api/c/${t.b.slug}/company${path}`, {
+        cookie,
+        ...(payload === undefined ? {} : { payload }),
+      });
+      expect(res.statusCode).toBe(401);
+      await t.expectNoDataOfB(res);
+      expect(await t.profileOf(t.b.id)).toEqual(before);
+    };
+  const companyRead = (method: 'GET' | 'HEAD', path: string) => async (t: Sweep) => {
+    const cookie = path === '' ? await t.ownerOfA() : await t.employeeOfA();
+    const res = await t.request(method, `/api/c/${t.b.slug}/company${path}`, { cookie });
+    expect(res.statusCode).toBe(401);
+    if (method === 'HEAD') expect(res.body).toBe('');
+    await t.expectNoDataOfB(res);
+  };
+  Object.assign(companyRouteSweeps, {
+    'GET /api/c/:workspace/company': async (t: Sweep) => {
+      await companyRead('GET', '')(t);
+      const own = await t.request('GET', `/api/c/${t.a.slug}/company`, {
+        cookie: await t.ownerOfA(),
+      });
+      expect(own.json()).toMatchObject({ profile: { name: t.a.name } });
+      await t.expectNoDataOfB(own);
+    },
+    'HEAD /api/c/:workspace/company': companyRead('HEAD', ''),
+    'PUT /api/c/:workspace/company': companyWrite('PUT', '', { name: 'Taken over' }),
+    'PUT /api/c/:workspace/company/bank': companyWrite('PUT', '/bank', { iban: null, bic: null }),
+    'PUT /api/c/:workspace/company/country': companyWrite('PUT', '/country', { country: 'SE' }),
+    'GET /api/c/:workspace/company/logo': companyRead('GET', '/logo'),
+    'HEAD /api/c/:workspace/company/logo': companyRead('HEAD', '/logo'),
+    'PUT /api/c/:workspace/company/logo': companyWrite('PUT', '/logo', {}),
+    'DELETE /api/c/:workspace/company/logo': companyWrite('DELETE', '/logo'),
+  } satisfies Record<string, (t: Sweep) => Promise<void>>);
+
   /** The only routes a session may use before 2FA is on (SPEC-identity §8). */
   const openBeforeTwoFactor = [
     'GET /api/c/:workspace/session',
@@ -819,6 +875,16 @@ describe('routes', () => {
           .from(schema.notifications)
           .where(eq(schema.notifications.companyId, companyId))
           .orderBy(schema.notifications.id),
+      profileOf: async (companyId) => [
+        ...(await handle.db
+          .select()
+          .from(schema.companyProfiles)
+          .where(eq(schema.companyProfiles.companyId, companyId))),
+        ...(await handle.db
+          .select()
+          .from(schema.companies)
+          .where(eq(schema.companies.id, companyId))),
+      ],
     };
     // B gets an invitation to aim at; the seed has none.
     const [inviter] = await handle.db

@@ -10,6 +10,8 @@ const database = {
   DB_USER: 'erp_app',
   DB_PASSWORD: placeholderPassword,
   COOKIE_SECRET: 'y'.repeat(32),
+  // 32 zero bytes in base64: the right shape, and plainly not a key.
+  DATA_KEY: `${'A'.repeat(43)}=`,
 };
 
 const production = {
@@ -116,7 +118,32 @@ describe('loadConfig', () => {
       'missing DB_USER',
       'missing DB_PASSWORD',
       'missing COOKIE_SECRET',
+      'missing DATA_KEY',
     ]);
+  });
+
+  describe('DATA_KEY, the field encryption key (DB-3)', () => {
+    it('is 32 bytes in base64', () => {
+      expect(loadConfig(production).dataKey).toBe(`${'A'.repeat(43)}=`);
+      expect(loadConfig({ ...production, DATA_KEY: '_'.repeat(43) }).dataKey).toBe('_'.repeat(43));
+    });
+
+    it.each([
+      ['16 bytes', `${'A'.repeat(22)}==`],
+      ['33 bytes', 'A'.repeat(44)],
+      ['not base64', `${'*'.repeat(43)}=`],
+    ])('refuses %s', (_, value) => {
+      expect(problemsOf({ ...production, DATA_KEY: value })).toEqual([
+        'invalid DATA_KEY (expected 32 random bytes in base64)',
+      ]);
+    });
+
+    it('is a fresh random key in tests', () => {
+      const first = Buffer.from(loadConfig({ NODE_ENV: 'test' }).dataKey, 'base64');
+      const second = Buffer.from(loadConfig({ NODE_ENV: 'test' }).dataKey, 'base64');
+      expect(first).toHaveLength(32);
+      expect(first.equals(second)).toBe(false);
+    });
   });
 
   describe('database login', () => {
@@ -126,6 +153,7 @@ describe('loadConfig', () => {
         'missing DB_USER',
         'missing DB_PASSWORD',
         'missing COOKIE_SECRET',
+        'missing DATA_KEY',
       ]);
     });
 

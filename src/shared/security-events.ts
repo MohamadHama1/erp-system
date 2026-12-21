@@ -49,6 +49,12 @@ export const securityEventNames = [
   'password_reset_link_invalid',
   // Security alerts sent by email (LOG-3, SPEC-identity "T24: design")
   'alert_sent',
+  // The company profile (SPEC-company §9.3, T27): which fields changed, never their values
+  'company_updated',
+  'company_bank_details_changed',
+  'company_country_changed',
+  'company_logo_changed',
+  'company_logo_rejected',
 ] as const;
 
 export type SecurityEvent = (typeof securityEventNames)[number];

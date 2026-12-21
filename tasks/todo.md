@@ -510,7 +510,7 @@ Phase 2 can run alongside Phase 1, and it only touches `src/shared/jurisdiction/
   - A bell with the unread count, polling every 60 s while the tab is visible, on a route that doesn't keep the session alive (SES-2).
   - Mark as read, one or all.
   - The first event, from `identity`: "<name> joined as <role>", to the person who invited them.
-- [ ] **T27 · Company profile** (SPEC-company).
+- [x] **T27 · Company profile** (SPEC-company). Built 2026-12-21.
   - Fields per country, validated by `jurisdiction`, including a GmbH's or UG's register details. `jurisdiction` gains postal codes, a Plusgiro check and the number format defaults.
   - ID numbers and bank details encrypted with `DATA_KEY` (DB-3). Bank details change only with a fresh 2FA code, and every Owner is emailed.
   - Logo upload (INP-5): PNG or JPEG up to 1 MB, metadata removed, stored under `STORAGE_DIR/uploads`.

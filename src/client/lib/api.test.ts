@@ -114,4 +114,23 @@ describe('createApiClient', () => {
     expect(header(calls[1], 'x-csrf-token')).toBe('t-1');
     expect(header(calls[1], 'content-type')).toBeNull();
   });
+
+  it('sends PUT as JSON, and a file as itself with its own type (T27)', async () => {
+    const { calls, fetchImpl } = fakeFetch([
+      csrf('t-1'),
+      json(200, { ok: true }),
+      json(200, { logo: 'abc' }),
+    ]);
+    const api = createApiClient(fetchImpl);
+    await api.put('/api/c/nordvik-lund/company', { city: 'Malmö' });
+    expect(calls[1]?.init.method).toBe('PUT');
+    expect(header(calls[1], 'content-type')).toBe('application/json');
+    expect(calls[1]?.init.body).toBe('{"city":"Malmö"}');
+
+    const logo = new Blob([new Uint8Array([0x89, 0x50, 0x4e, 0x47])], { type: 'image/png' });
+    expect(await api.putFile('/api/c/nordvik-lund/company/logo', logo)).toEqual({ logo: 'abc' });
+    expect(header(calls[2], 'content-type')).toBe('image/png');
+    expect(header(calls[2], 'x-csrf-token')).toBe('t-1');
+    expect(calls[2]?.init.body).toBe(logo);
+  });
 });

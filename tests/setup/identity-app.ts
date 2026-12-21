@@ -22,6 +22,7 @@ import {
 } from '../../src/server/db/schema/index.ts';
 import { loggerOptions } from '../../src/server/logger.ts';
 import { memoryMailer } from '../../src/server/mail/mailer.ts';
+import type { CompanyDocuments } from '../../src/server/modules/company/documents.ts';
 import { hashPassword } from '../../src/server/modules/identity/passwords.ts';
 import type { CountryLookup } from '../../src/server/security/geo.ts';
 import { csrfHeaders } from './csrf.ts';
@@ -32,11 +33,16 @@ import { giveTwoFactor } from './two-factor.ts';
 /** Everyone's password in these tests: random for each run, so no password sits in the code. */
 export const testPassword = randomBytes(18).toString('base64url');
 
-type Method = 'GET' | 'HEAD' | 'POST' | 'DELETE';
+type Method = 'GET' | 'HEAD' | 'POST' | 'PUT' | 'DELETE';
 interface RequestOptions {
   /** `name=value` cookies, such as a session. */
   cookies?: string[];
   payload?: object;
+  /** A raw body, such as an image, sent with `contentType`. */
+  body?: Buffer;
+  contentType?: string;
+  /** More headers, such as If-None-Match. */
+  headers?: Record<string, string>;
   /** The client's address. Each request gets a fresh private one if not given. */
   ip?: string;
 }
@@ -67,7 +73,7 @@ export interface IdentityApp {
   /** Empties every table, the logs and the sent emails. */
   reset(): Promise<void>;
   close(): Promise<void>;
-  addCompany(slug: string, name: string): Promise<string>;
+  addCompany(slug: string, name: string, country?: 'SE' | 'DE'): Promise<string>;
   addPerson(name: string, email: string, options?: { twoFactor?: boolean }): Promise<Person>;
   addMember(companyId: string, userId: string, role: Role): Promise<string>;
   /** A request as a browser makes it: a write carries the CSRF token and Origin (SES-3). */
@@ -94,10 +100,18 @@ function cookieFrom(res: LightMyRequestResponse, name: string): string | undefin
 export interface IdentityAppOptions {
   /** The country of an IP address. DB-IP's committed data if not given. */
   countryOf?: CountryLookup;
+  /** Where uploads are kept: a fresh temporary folder in tests that upload. */
+  storageDir?: string;
+  /** What the company profile hears about quotes and invoices (until `sales`, T43). */
+  documents?: CompanyDocuments;
 }
 
 export async function createIdentityApp(options: IdentityAppOptions = {}): Promise<IdentityApp> {
-  const config = loadConfig({ NODE_ENV: 'test', APP_ORIGIN: 'https://erp.example.com' });
+  const config = loadConfig({
+    NODE_ENV: 'test',
+    APP_ORIGIN: 'https://erp.example.com',
+    ...(options.storageDir === undefined ? {} : { STORAGE_DIR: options.storageDir }),
+  });
   const handle = createDatabase(testAppLogin());
   const mailer = memoryMailer();
   const clock = { now: Date.now() };
@@ -117,6 +131,7 @@ export async function createIdentityApp(options: IdentityAppOptions = {}): Promi
       ...(options.countryOf === undefined ? {} : { countryOf: options.countryOf }),
     },
     securityLog: { db: handle.db, now: () => new Date(clock.now) },
+    ...(options.documents === undefined ? {} : { company: { documents: options.documents } }),
   });
   await app.ready();
   const passwordHash = await hashPassword(testPassword);
@@ -132,18 +147,21 @@ export async function createIdentityApp(options: IdentityAppOptions = {}): Promi
   const request: IdentityApp['request'] = async (
     method,
     url,
-    { cookies = [], payload, ip = freshIp() } = {},
+    { cookies = [], payload, body, contentType, headers: extra = {}, ip = freshIp() } = {},
   ) => {
     const headers: Record<string, string> =
       method === 'GET' || method === 'HEAD' ? {} : await csrfHeaders(app, config.appOrigin, ip);
     const cookie = [headers.cookie, ...cookies].filter(Boolean).join('; ');
     if (cookie !== '') headers.cookie = cookie;
+    if (contentType !== undefined) headers['content-type'] = contentType;
+    Object.assign(headers, extra);
     return app.inject({
       method,
       url,
       remoteAddress: ip,
       headers,
       ...(payload === undefined ? {} : { payload }),
+      ...(body === undefined ? {} : { body }),
     });
   };
 
@@ -165,14 +183,14 @@ export async function createIdentityApp(options: IdentityAppOptions = {}): Promi
       await truncateAllTables(testMigrateLogin());
       await handle.close();
     },
-    async addCompany(slug, name) {
+    async addCompany(slug, name, country = 'SE') {
       const id = randomUUID();
       await handle.db.insert(companies).values({
         id,
         slug,
         slugSkeleton: slug,
         name,
-        country: 'SE',
+        country,
         createdAt: new Date(clock.now),
       });
       return id;

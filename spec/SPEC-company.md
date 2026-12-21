@@ -2,6 +2,7 @@
 
 - **Module:** `company` (app.md §4). Task T27 in `tasks/todo.md`.
 - **Status:** approved by the owner on 2026-12-20 ("Approve them"), with the recommendations for Open questions 1 and 2. This is the GEN-2 approval for §9.4: storing ID numbers and bank details, which are a new kind of sensitive data, the app's first file upload (the logo), and `DATA_KEY`.
+- **Built:** 2026-12-21 (T27). The details reach quotes and invoices with T43 and T44.
 - **Builds on:** SPEC-identity (the `companies` table, workspaces, the Owner role, re-authentication), SPEC-jurisdiction (validators, invoice rules, holidays) and SPEC-platform (storage, CSP, errors).
 
 ## 1. Objective
@@ -230,7 +231,8 @@ Everything else falls under the general 100 per minute per IP.
 ```
 src/shared/company/            the schemas and missingForInvoicing (shared by server and browser)
 src/shared/jurisdiction/       + postal codes, Plusgiro and number format defaults, with their tests
-src/server/modules/company/    routes, profile service, logo checks, field encryption
+src/server/modules/company/    routes, profile store, logo checks and files, the bank email
+src/server/security/field-crypto.ts   field encryption (DB-3), beside the other security code, for later modules too
 src/server/db/schema/company.ts
 src/client/modules/company/    CompanySettingsPage and its parts
 ```
@@ -250,10 +252,10 @@ Both were decided on 2026-12-20, with the recommendations.
 
 ## 18. Acceptance criteria (app.md §5, company)
 
-- [ ] **Basics:** the Owner edits company name, logo, address and default payment terms (14 days unless changed).
-- [ ] **Sweden:** org. number, VAT number, F-skatt yes/no (printed on invoices as "Godkänd för F-skatt"), Bankgiro or Plusgiro, IBAN, and momsbefrielse on or off.
-- [ ] **Germany:** Steuernummer and/or USt-IdNr., IBAN and BIC, Kleinunternehmer on or off, and federal state. A GmbH or UG adds its register details.
-- [ ] **Number formats:** invoice and quote numbers default by country (SE `F-{YYYY}-{0001}` / `O-…`, DE `RE-{YYYY}-{0001}` / `AN-…`).
-- [ ] **Validation:** every ID and bank field is checked by `jurisdiction`.
-- [ ] These details appear on every quote and invoice (checked in T43 and T44).
-- [ ] ID numbers and bank details are encrypted at rest, and bank details change only with a fresh 2FA code and an email to every Owner.
+- [x] **Basics:** the Owner edits company name, logo, address and default payment terms (14 days unless changed).
+- [x] **Sweden:** org. number, VAT number, F-skatt yes/no (printed on invoices as "Godkänd för F-skatt"), Bankgiro or Plusgiro, IBAN, and momsbefrielse on or off.
+- [x] **Germany:** Steuernummer and/or USt-IdNr., IBAN and BIC, Kleinunternehmer on or off, and federal state. A GmbH or UG adds its register details.
+- [x] **Number formats:** invoice and quote numbers default by country (SE `F-{YYYY}-{0001}` / `O-…`, DE `RE-{YYYY}-{0001}` / `AN-…`).
+- [x] **Validation:** every ID and bank field is checked by `jurisdiction`.
+- [ ] These details appear on every quote and invoice (checked in T43 and T44, when quotes and invoices exist).
+- [x] ID numbers and bank details are encrypted at rest, and bank details change only with a fresh 2FA code and an email to every Owner.

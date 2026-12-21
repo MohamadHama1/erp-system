@@ -47,6 +47,13 @@ export const eventGroups = {
     'origin_rejected',
     'validation_failed_repeatedly',
   ],
+  company: [
+    'company_updated',
+    'company_bank_details_changed',
+    'company_country_changed',
+    'company_logo_changed',
+    'company_logo_rejected',
+  ],
   signup: ['signup_requested', 'signup_blocked', 'signup_completed', 'signup_link_invalid'],
   alerts: ['alert_sent'],
 } as const satisfies Record<string, readonly SecurityEvent[]>;
@@ -64,7 +71,12 @@ export const signInMethods = [
 export type SignInMethod = (typeof signInMethods)[number];
 
 /** The alerts an Owner can see in the log. The operator's own alerts have no company. */
-export const alertKinds = ['owner-change', 'two-factor-locked', 'new-sign-in'] as const;
+export const alertKinds = [
+  'owner-change',
+  'two-factor-locked',
+  'new-sign-in',
+  'bank-details',
+] as const;
 export type AlertKind = (typeof alertKinds)[number];
 
 /** Local midnight at the start of a `YYYY-MM-DD` day, plus `days`. */

@@ -6,8 +6,11 @@ import {
   validateBankgiro,
   validateBic,
   validateIban,
+  validateGermanPostalCode,
   validateOrganisationsnummer,
+  validatePlusgiro,
   validateSteuernummer,
+  validateSwedishPostalCode,
   validateSwedishVatNumber,
   validateUstIdNr,
 } from './validators.ts';
@@ -138,6 +141,47 @@ describe('validateBankgiro (7 or 8 digits, mod-10)', () => {
   ]);
 });
 
+describe('validatePlusgiro (2–10 digits, mod-10)', () => {
+  // Made up, with check digits from an independent Luhn calculation.
+  check(validatePlusgiro, [
+    ['123456-6', valid('123456-6')],
+    ['12 34 56-6', valid('123456-6')],
+    ['1234566', valid('123456-6')],
+    ['4-2', valid('4-2')],
+    ['28-1', valid('28-1')],
+    ['4 78 56 34-9', valid('4785634-9')],
+    ['987654321-7', valid('987654321-7')],
+    ['123456-7', invalid('check-digit')],
+    ['2', invalid('format')],
+    ['1234567890-1', invalid('format')],
+    ['12-34-56', invalid('format')],
+    ['12a456-6', invalid('format')],
+  ]);
+});
+
+describe('validateSwedishPostalCode (5 digits, written 123 45)', () => {
+  check(validateSwedishPostalCode, [
+    ['11122', valid('111 22')],
+    ['111 22', valid('111 22')],
+    [' 98499 ', valid('984 99')],
+    ['1112', invalid('format')],
+    ['111223', invalid('format')],
+    ['111-22', invalid('format')],
+    ['S-111 22', invalid('format')],
+  ]);
+});
+
+describe('validateGermanPostalCode (5 digits)', () => {
+  check(validateGermanPostalCode, [
+    ['20095', valid('20095')],
+    [' 01067 ', valid('01067')],
+    ['2009', invalid('format')],
+    ['200951', invalid('format')],
+    ['D-20095', invalid('format')],
+    ['2O095', invalid('format')],
+  ]);
+});
+
 describe('every validator', () => {
   const validators = [
     validateOrganisationsnummer,
@@ -147,6 +191,9 @@ describe('every validator', () => {
     validateIban,
     validateBic,
     validateBankgiro,
+    validatePlusgiro,
+    validateSwedishPostalCode,
+    validateGermanPostalCode,
   ];
   const odd = ['', ' ', '\u0000', '😀'.repeat(50), '9'.repeat(10_000), '<script>', 'NaN'];
 

@@ -70,7 +70,7 @@ function attempts(route: RouteEntry, at = workspace) {
   const url = route.url.replace(':workspace', at).replace(/:[a-zA-Z]+/g, () => randomUUID());
   return route.methods
     .filter((method) => method !== 'HEAD')
-    .map((method) => ({ method: method as 'GET' | 'POST' | 'DELETE', url }));
+    .map((method) => ({ method: method as 'GET' | 'POST' | 'PUT' | 'DELETE', url }));
 }
 
 const codeOf = (res: LightMyRequestResponse) =>
@@ -107,6 +107,12 @@ const takesNoInput = new Set([
 ]);
 
 /**
+ * Routes whose body is a file read by its own content-type parser, and checked by its bytes rather
+ * than by fields (INP-5): the company logo (T27).
+ */
+const takesAFile = new Set(['PUT /api/c/:workspace/company/logo']);
+
+/**
  * A Zod schema that refuses fields it doesn't name: a strict object, no body at all (`noBody`),
  * or a union or pipe of them.
  */
@@ -134,6 +140,7 @@ describe('every route parses its input (INP-1, security pass 1)', () => {
           continue;
         }
         for (const [part, schema] of parts) {
+          if (part === 'body' && takesAFile.has(name)) continue;
           if (!refusesUnknownFields(schema)) problems.push(`${name}: its ${part} isn't strict`);
         }
         if (route.url.includes('/:') && route.inputs.params === undefined) {
@@ -154,6 +161,7 @@ describe('every route parses its input (INP-1, security pass 1)', () => {
     // The page routes exist only once the client is built.
     const api = [...takesNoInput].filter((name) => name.includes(' /api/'));
     expect(api.filter((name) => !names.has(name))).toEqual([]);
+    expect([...takesAFile].filter((name) => !names.has(name))).toEqual([]);
   });
 });
 

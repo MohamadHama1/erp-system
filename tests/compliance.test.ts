@@ -36,7 +36,7 @@ function classifiedRows(): { table: string; columns: string[] }[] {
     const columns =
       named === 'all columns'
         ? ['*']
-        : [...named.matchAll(/`([a-z_*]+)`/g)].map((match) => match[1] ?? '');
+        : [...named.matchAll(/`([a-z0-9_*]+)`/g)].map((match) => match[1] ?? '');
     rows.push({ table, columns });
   }
   return rows;

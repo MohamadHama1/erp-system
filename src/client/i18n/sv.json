@@ -248,6 +248,7 @@
       },
       "signOut": "Logga ut",
       "signOutFailed": "Du är fortfarande inloggad: servern svarade inte. Försök logga ut igen innan du lämnar datorn.",
+      "company": "Företagsuppgifter",
       "members": "Medlemmar",
       "twoFactor": "Inloggning i två steg",
       "securityLog": "Säkerhetslogg"
@@ -417,6 +418,7 @@
         "members": "Medlemmar och inbjudningar",
         "passwords": "Lösenord",
         "protection": "Skydd",
+        "company": "Företagsuppgifter",
         "signup": "Registrering av företag",
         "alerts": "Varningar"
       },
@@ -457,12 +459,18 @@
         "password_reset_requested": "Återställning av lösenord begärd",
         "password_reset_completed": "Lösenord ändrat via återställning",
         "password_reset_link_invalid": "Länken för lösenordsåterställning fungerade inte",
-        "alert_sent": "Säkerhetsvarning skickad"
+        "alert_sent": "Säkerhetsvarning skickad",
+        "company_updated": "Företagsuppgifter ändrade",
+        "company_bank_details_changed": "Bankuppgifter ändrade",
+        "company_country_changed": "Land ändrat",
+        "company_logo_changed": "Logotyp ändrad",
+        "company_logo_rejected": "Logotyp nekad"
       },
       "alerts": {
         "owner-change": "Ändring bland ägarna",
         "two-factor-locked": "Inloggning i två steg låst",
-        "new-sign-in": "Ny inloggning"
+        "new-sign-in": "Ny inloggning",
+        "bank-details": "Bankuppgifter ändrade"
       }
     },
     "invitation": {
@@ -499,6 +507,167 @@
         "joined_manager": "{{name}} gick med som chef",
         "joined_employee": "{{name}} gick med som anställd"
       }
+    }
+  },
+  "company": {
+    "title": "Företagsuppgifter",
+    "intro": "Det offerter och fakturor säger om {{company}}: namn och adress, skatteuppgifter, bankuppgifter och nummer.",
+    "loading": "Hämtar företagsuppgifter…",
+    "failed": "Företagsuppgifterna kunde inte hämtas. Försök igen.",
+    "retry": "Försök igen",
+    "ownerOnlyTitle": "Bara en ägare kan ändra företagsuppgifterna",
+    "ownerOnlyBody": "Be en ägare av {{company}} att ändra dem.",
+    "choose": "Välj…",
+    "save": "Spara",
+    "saving": "Sparar…",
+    "saved": "Sparat.",
+    "ready": {
+      "title": "Innan du skickar en faktura",
+      "intro": "Enligt lag ska fakturor visa de här uppgifterna. Fyll i dem och spara:",
+      "taxIds": "Steuernummer eller USt-IdNr.",
+      "bankAccount": "Bankgiro, Plusgiro eller IBAN"
+    },
+    "sections": {
+      "company": "Företag",
+      "taxes": "Skatt",
+      "bank": "Bankuppgifter",
+      "numbers": "Nummer",
+      "country": "Land"
+    },
+    "fields": {
+      "name": "Företagsnamn",
+      "street": "Gatuadress",
+      "street2": "Adressrad 2 (valfritt)",
+      "postalCode": "Postnummer",
+      "city": "Ort",
+      "paymentTermsDays": "Betalningsvillkor (dagar)",
+      "privacyContact": "Kontakt för personuppgifter (valfritt)",
+      "iban": "IBAN",
+      "bic": "BIC (valfritt)",
+      "quoteNumbering": "Offertnummer",
+      "invoiceNumbering": "Fakturanummer"
+    },
+    "hints": {
+      "name": "Som det är registrerat. Offerter och fakturor visar det.",
+      "postalCode": {
+        "SE": "5 siffror, till exempel 111 47.",
+        "DE": "5 siffror, till exempel 50667."
+      },
+      "paymentTermsDays": "Hur många dagar kunden har på sig att betala, från 0 till 120. Nya fakturor börjar med det.",
+      "privacyContact": "Dit man skriver om sina personuppgifter. Integritetsmeddelandet visar den.",
+      "iban": "Kontots internationella nummer, från banken.",
+      "bic": "Bankens kod, till exempel NDEASESS. Sparas bara tillsammans med IBAN.",
+      "numbering": "{YYYY} är året och {0001} löpnumret, med så många siffror du vill, från 3 till 6. Med {YYYY} börjar löpnumret om varje år. Högst 30 tecken: bokstäverna A–Z, siffror och - / _ ."
+    },
+    "terms": {
+      "SE": {
+        "taxNumber": "Organisationsnummer",
+        "vatNumber": "Momsregistreringsnummer",
+        "smallBusinessExempt": "Momsbefrielse",
+        "fSkatt": "F-skatt",
+        "bankgiro": "Bankgiro",
+        "plusgiro": "Plusgiro"
+      },
+      "DE": {
+        "taxNumber": "Steuernummer",
+        "vatNumber": "USt-IdNr.",
+        "smallBusinessExempt": "Kleinunternehmer (§ 19 UStG)",
+        "state": "Bundesland",
+        "legalForm": "Rechtsform",
+        "seat": "Sitz der Gesellschaft",
+        "registerCourt": "Registergericht",
+        "registerNumber": "Handelsregisternummer",
+        "directors": "Geschäftsführer",
+        "supervisoryChair": "Vorsitz des Aufsichtsrats"
+      }
+    },
+    "explain": {
+      "SE": {
+        "taxNumber": "Företagets registreringsnummer, till exempel 556123-4567. För en enskild firma är det ägarens personnummer.",
+        "vatNumber": "Momsregistreringsnumret: SE, organisationsnumrets 10 siffror och sedan 01.",
+        "smallBusinessExempt": "Befriad från moms, för försäljning upp till 120 000 kronor om året. Fakturorna har då ingen moms och inget momsnummer.",
+        "fSkatt": "Godkänd för F-skatt av Skatteverket: kunden betalar hela beloppet och du betalar din egen skatt. Fakturorna visar det.",
+        "bankgiro": "7 eller 8 siffror, till exempel 991-2346.",
+        "plusgiro": "Upp till 10 siffror, till exempel 123456-6."
+      },
+      "DE": {
+        "taxNumber": "Skattenumret från Finanzamt, till exempel 21/815/08150. Fakturor behöver det eller USt-IdNr.",
+        "vatNumber": "Momsnumret från Bundeszentralamt für Steuern, till exempel DE123456789.",
+        "smallBusinessExempt": "Ett litet företag enligt § 19 UStG tar inte ut moms. Fakturorna säger det i stället.",
+        "state": "Där företaget har sitt säte. Det avgör helgdagarna.",
+        "legalForm": "Ett GmbH eller UG visar också registeruppgifter och verkställande direktörer.",
+        "seat": "Orten som står i bolagsordningen.",
+        "registerCourt": "Domstolen som för handelsregistret, till exempel Amtsgericht Köln.",
+        "registerNumber": "Till exempel HRB 12345.",
+        "directors": "Alla verkställande direktörer, ett namn per rad. Brev och fakturor ska nämna alla.",
+        "supervisoryChair": "Bara om företaget har en tillsynsstyrelse."
+      }
+    },
+    "legalForms": {
+      "sole-trader": "Einzelunternehmen (enskild firma)",
+      "gbr": "GbR (enkelt bolag)",
+      "gmbh": "GmbH (aktiebolag)",
+      "ug": "UG (haftungsbeschränkt)",
+      "other": "Annan bolagsform"
+    },
+    "errors": {
+      "required": "Fyll i det här.",
+      "tooLong": "Det här är för långt.",
+      "format": "Det här ser inte rätt ut. Jämför med exemplet.",
+      "check-digit": "Kontrollsiffran stämmer inte. Leta efter ett skrivfel.",
+      "length": "Det här har fel antal siffror.",
+      "mismatch": "Det ska vara SE, organisationsnumrets 10 siffror och sedan 01.",
+      "plainText": "Skriv vanlig text, utan radbrytningar.",
+      "invalid": "Kontrollera det här fältet.",
+      "paymentTerms": "Skriv ett helt antal dagar, från 0 till 120.",
+      "email": "Skriv en e-postadress, till exempel namn@example.com.",
+      "directors": "Högst 10 namn, ett per rad.",
+      "numbering": {
+        "length": "Högst 30 tecken.",
+        "characters": "Använd bokstäverna A–Z, siffror och - / _ . utöver {YYYY} och löpnumret.",
+        "counter": "Lägg in ett löpnummer, till exempel {0001}, med 3 till 6 siffror.",
+        "year": "Skriv året som {YYYY}."
+      },
+      "failed": "Något gick fel, så inget sparades. Försök igen.",
+      "numberingLocked": "Den nummerserien kan inte ändras längre: det första dokumentet med den har utfärdats."
+    },
+    "bank": {
+      "intro": "Fakturorna visar dem, så kunderna betalar hit. När du sparar behövs en kod från din autentiseringsapp, och alla ägare får ett mejl om det.",
+      "save": "Spara bankuppgifter",
+      "saved": "Sparat. Alla ägare har fått ett mejl om det.",
+      "reauthIntro": "Bankuppgifterna avgör vart kundernas pengar går, så bekräfta först att det är du."
+    },
+    "logo": {
+      "label": "Logotyp",
+      "none": "Ingen logotyp",
+      "alt": "Logotyp för {{company}}",
+      "uploading": "Laddar upp…",
+      "upload": "Ladda upp en logotyp",
+      "replace": "Byt logotyp",
+      "remove": "Ta bort",
+      "hint": "PNG eller JPEG, högst 1 MB och 16 till 4 096 pixlar per sida. Offerter och fakturor visar den.",
+      "errors": {
+        "type": "Det är ingen PNG- eller JPEG-bild.",
+        "size": "Filen är större än 1 MB.",
+        "dimensions": "Bilden måste vara 16 till 4 096 pixlar på varje sida.",
+        "structure": "Filen är skadad eller innehåller mer än en bild. Spara den igen som PNG eller JPEG och försök på nytt.",
+        "failed": "Logotypen kunde inte sparas. Försök igen.",
+        "limit": "Det är 20 uppladdningar den här timmen. Försök igen om {{time}}."
+      }
+    },
+    "numbering": {
+      "locked": "Kan inte ändras längre: det första har utfärdats.",
+      "next": "Nästa: {{number}}"
+    },
+    "country": {
+      "current": "{{company}} följer reglerna i {{country}} för skatt, fakturor och lediga dagar.",
+      "locked": "Landet kan inte ändras längre: {{company}} har en offert eller en faktura, utkast inräknade.",
+      "change": "Byt land",
+      "explain": "Då gäller reglerna i {{country}} för skatt, fakturor och lediga dagar. Skatte- och bankuppgifterna töms, och nummerserierna går tillbaka till dem som gäller för {{country}}. Adressen och betalningsvillkoren finns kvar.",
+      "confirm": "Flytta till {{country}}",
+      "cancel": "Avbryt",
+      "reauthIntro": "Att flytta till {{country}} ändrar reglerna som alla dokument följer, så bekräfta först att det är du.",
+      "changed": "{{company}} följer nu reglerna i {{country}}. Fyll i skatte- och bankuppgifterna igen."
     }
   }
 }

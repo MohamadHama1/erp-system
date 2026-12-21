@@ -78,6 +78,7 @@ describe('migrations', () => {
       '__drizzle_migrations',
       'accounts',
       'companies',
+      'company_profiles',
       'invitations',
       'known_devices',
       'login_throttles',

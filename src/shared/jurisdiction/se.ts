@@ -8,6 +8,8 @@ import {
   validateBic,
   validateIban,
   validateOrganisationsnummer,
+  validatePlusgiro,
+  validateSwedishPostalCode,
   validateSwedishVatNumber,
 } from './validators.ts';
 import { vatRules } from './vat.ts';
@@ -92,6 +94,8 @@ export const se: Jurisdiction = {
     taxNumber: validateOrganisationsnummer,
     vatNumber: validateSwedishVatNumber,
     bankgiro: validateBankgiro,
+    plusgiro: validatePlusgiro,
+    postalCode: validateSwedishPostalCode,
     iban: validateIban,
     bic: validateBic,
   },
@@ -110,4 +114,5 @@ export const se: Jurisdiction = {
       },
     },
   ],
+  numbering: { quote: 'O-{YYYY}-{0001}', invoice: 'F-{YYYY}-{0001}' },
 };
