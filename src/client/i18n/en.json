@@ -248,6 +248,7 @@
       },
       "signOut": "Sign out",
       "signOutFailed": "You're still signed in: the server didn't answer. Try signing out again before you leave this computer.",
+      "company": "Company details",
       "members": "Members",
       "twoFactor": "Two-step sign-in",
       "securityLog": "Security log"
@@ -417,6 +418,7 @@
         "members": "Members and invitations",
         "passwords": "Passwords",
         "protection": "Protection",
+        "company": "Company details",
         "signup": "Company sign-up",
         "alerts": "Alerts"
       },
@@ -457,12 +459,18 @@
         "password_reset_requested": "Password reset asked for",
         "password_reset_completed": "Password changed by reset",
         "password_reset_link_invalid": "Password reset link didn't work",
-        "alert_sent": "Security alert sent"
+        "alert_sent": "Security alert sent",
+        "company_updated": "Company details changed",
+        "company_bank_details_changed": "Bank details changed",
+        "company_country_changed": "Country changed",
+        "company_logo_changed": "Logo changed",
+        "company_logo_rejected": "Logo refused"
       },
       "alerts": {
         "owner-change": "Owner change",
         "two-factor-locked": "Two-step sign-in locked",
-        "new-sign-in": "New sign-in"
+        "new-sign-in": "New sign-in",
+        "bank-details": "Bank details changed"
       }
     },
     "invitation": {
@@ -499,6 +507,167 @@
         "joined_manager": "{{name}} joined as Manager",
         "joined_employee": "{{name}} joined as Employee"
       }
+    }
+  },
+  "company": {
+    "title": "Company details",
+    "intro": "What quotes and invoices say about {{company}}: its name and address, tax details, bank details and numbers.",
+    "loading": "Loading company details…",
+    "failed": "The company details couldn't be loaded. Try again.",
+    "retry": "Try again",
+    "ownerOnlyTitle": "Only an Owner can change the company details",
+    "ownerOnlyBody": "Ask an Owner of {{company}} to change them.",
+    "choose": "Choose…",
+    "save": "Save",
+    "saving": "Saving…",
+    "saved": "Saved.",
+    "ready": {
+      "title": "Before you send an invoice",
+      "intro": "Invoices must show these by law. Fill them in and save:",
+      "taxIds": "Steuernummer or USt-IdNr.",
+      "bankAccount": "Bankgiro, Plusgiro or IBAN"
+    },
+    "sections": {
+      "company": "Company",
+      "taxes": "Taxes",
+      "bank": "Bank details",
+      "numbers": "Numbers",
+      "country": "Country"
+    },
+    "fields": {
+      "name": "Company name",
+      "street": "Street address",
+      "street2": "Address line 2 (optional)",
+      "postalCode": "Postal code",
+      "city": "City",
+      "paymentTermsDays": "Payment terms (days)",
+      "privacyContact": "Privacy contact (optional)",
+      "iban": "IBAN",
+      "bic": "BIC (optional)",
+      "quoteNumbering": "Quote numbers",
+      "invoiceNumbering": "Invoice numbers"
+    },
+    "hints": {
+      "name": "As registered. Quotes and invoices print it.",
+      "postalCode": {
+        "SE": "5 digits, like 111 47.",
+        "DE": "5 digits, like 50667."
+      },
+      "paymentTermsDays": "How many days customers have to pay, from 0 to 120. New invoices start with this.",
+      "privacyContact": "Where people write about their personal data. The privacy notice shows it.",
+      "iban": "The account's international number, from your bank.",
+      "bic": "Your bank's code, like NDEASESS. Kept only with an IBAN.",
+      "numbering": "{YYYY} is the year and {0001} the counter, with as many digits as you want, from 3 to 6. With {YYYY}, the counter starts again each year. Up to 30 characters: letters A–Z, digits and - / _ ."
+    },
+    "terms": {
+      "SE": {
+        "taxNumber": "Organisationsnummer",
+        "vatNumber": "Momsregistreringsnummer",
+        "smallBusinessExempt": "Momsbefrielse",
+        "fSkatt": "F-skatt",
+        "bankgiro": "Bankgiro",
+        "plusgiro": "Plusgiro"
+      },
+      "DE": {
+        "taxNumber": "Steuernummer",
+        "vatNumber": "USt-IdNr.",
+        "smallBusinessExempt": "Kleinunternehmer (§ 19 UStG)",
+        "state": "Bundesland",
+        "legalForm": "Rechtsform",
+        "seat": "Sitz der Gesellschaft",
+        "registerCourt": "Registergericht",
+        "registerNumber": "Handelsregisternummer",
+        "directors": "Geschäftsführer",
+        "supervisoryChair": "Vorsitz des Aufsichtsrats"
+      }
+    },
+    "explain": {
+      "SE": {
+        "taxNumber": "The company's registration number, like 556123-4567. A sole trader's is their personnummer.",
+        "vatNumber": "The VAT registration number: SE, the Organisationsnummer's 10 digits, then 01.",
+        "smallBusinessExempt": "Exempt from VAT, for sales up to 120,000 kronor a year. Invoices then carry no VAT and no VAT number.",
+        "fSkatt": "Approved for F-skatt by Skatteverket: customers pay the whole amount and you pay your own tax. Invoices say so.",
+        "bankgiro": "7 or 8 digits, like 991-2346.",
+        "plusgiro": "Up to 10 digits, like 123456-6."
+      },
+      "DE": {
+        "taxNumber": "The tax number from the Finanzamt, like 21/815/08150. Invoices need it or the USt-IdNr.",
+        "vatNumber": "The VAT ID from the Bundeszentralamt für Steuern, like DE123456789.",
+        "smallBusinessExempt": "A small business under § 19 UStG charges no VAT. Invoices then say so instead.",
+        "state": "Where the company is based. It decides the public holidays.",
+        "legalForm": "A GmbH or UG also prints its register details and managing directors.",
+        "seat": "The town named in the articles of association.",
+        "registerCourt": "The court that keeps the commercial register, like Amtsgericht Köln.",
+        "registerNumber": "Like HRB 12345.",
+        "directors": "Every managing director, one name per line. Letters and invoices must name them all.",
+        "supervisoryChair": "Only if the company has a supervisory board."
+      }
+    },
+    "legalForms": {
+      "sole-trader": "Einzelunternehmen (sole trader)",
+      "gbr": "GbR (partnership)",
+      "gmbh": "GmbH (limited company)",
+      "ug": "UG (haftungsbeschränkt)",
+      "other": "Another legal form"
+    },
+    "errors": {
+      "required": "Fill this in.",
+      "tooLong": "This is too long.",
+      "format": "This doesn't look right. Check it against the example.",
+      "check-digit": "The check digit doesn't match. Look for a typo.",
+      "length": "This has the wrong number of digits.",
+      "mismatch": "This must be SE, the Organisationsnummer's 10 digits, then 01.",
+      "plainText": "Use plain text, without line breaks.",
+      "invalid": "Check this field.",
+      "paymentTerms": "Enter a whole number of days, from 0 to 120.",
+      "email": "Enter an email address, like name@example.com.",
+      "directors": "Up to 10 names, one per line.",
+      "numbering": {
+        "length": "Up to 30 characters.",
+        "characters": "Use letters A–Z, digits and - / _ . besides {YYYY} and the counter.",
+        "counter": "Put in one counter, like {0001}, with 3 to 6 digits.",
+        "year": "Write the year as {YYYY}."
+      },
+      "failed": "Something went wrong, so nothing was saved. Try again.",
+      "numberingLocked": "That number pattern can't change any more: the first document with it has been issued."
+    },
+    "bank": {
+      "intro": "Invoices print these, so customers pay here. Saving asks for a code from your authenticator app, and every Owner gets an email about it.",
+      "save": "Save bank details",
+      "saved": "Saved. Every Owner got an email about it.",
+      "reauthIntro": "Bank details decide where customers' money goes, so confirm it's you first."
+    },
+    "logo": {
+      "label": "Logo",
+      "none": "No logo",
+      "alt": "{{company}} logo",
+      "uploading": "Uploading…",
+      "upload": "Upload a logo",
+      "replace": "Replace logo",
+      "remove": "Remove",
+      "hint": "PNG or JPEG, up to 1 MB and 16 to 4,096 pixels a side. Quotes and invoices show it.",
+      "errors": {
+        "type": "That's not a PNG or JPEG image.",
+        "size": "That file is over 1 MB.",
+        "dimensions": "The image must be 16 to 4,096 pixels on each side.",
+        "structure": "That file is damaged or holds more than an image. Save it again as PNG or JPEG and try again.",
+        "failed": "The logo couldn't be saved. Try again.",
+        "limit": "That's 20 uploads this hour. Try again in {{time}}."
+      }
+    },
+    "numbering": {
+      "locked": "This can't change any more: the first one has been issued.",
+      "next": "Next: {{number}}"
+    },
+    "country": {
+      "current": "{{company}} follows {{country}}'s rules for taxes, invoices and days off.",
+      "locked": "The country can't change any more: {{company}} has a quote or an invoice, drafts included.",
+      "change": "Change country",
+      "explain": "{{country}}'s rules then apply to taxes, invoices and days off. The tax and bank details are cleared, and the number patterns go back to {{country}}'s. The address and payment terms stay.",
+      "confirm": "Move to {{country}}",
+      "cancel": "Cancel",
+      "reauthIntro": "Moving to {{country}} changes the rules every document follows, so confirm it's you first.",
+      "changed": "{{company}} now follows {{country}}'s rules. Fill in its tax and bank details again."
     }
   }
 }

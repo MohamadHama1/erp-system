@@ -20,6 +20,16 @@ function isZodSchema(value: unknown): value is z.ZodType {
  */
 export const noBody = z.null();
 
+/**
+ * Parses a body with a schema chosen while the request runs, such as the company's country's. It
+ * fails the way a route's own schema does: 422 with the fields' codes (INP-1).
+ */
+export function parseBody<T extends z.ZodType>(schema: T, body: unknown): z.output<T> {
+  const result = schema.safeParse(body);
+  if (result.success) return result.data;
+  throw Object.assign(result.error, { validationContext: 'body' });
+}
+
 export function registerValidation(app: FastifyInstance): void {
   app.setValidatorCompiler(({ schema }) => {
     if (!isZodSchema(schema)) throw new Error('Route schemas must be Zod schemas');
@@ -32,16 +42,22 @@ export function registerValidation(app: FastifyInstance): void {
   app.setSerializerCompiler(() => (data) => JSON.stringify(data));
 }
 
+/** A reason code our own checks give a custom issue, such as `check-digit`: never free text. */
+const reasonCode = /^[a-z][a-z0-9-]{0,31}$/;
+
 /**
  * Field errors for a 422 response: `{ "body.name": "too_big" }`.
  * Values are Zod issue codes, never messages, and unknown field names aren't repeated either,
- * so nothing the client sent is echoed back. Known paths come from our own schemas.
+ * so nothing the client sent is echoed back. Known paths come from our own schemas. A custom
+ * issue gives its reason instead when it's a code like `check-digit` (the jurisdiction checks,
+ * T27), so the page can say what's wrong; any other message stays `custom`.
  */
 export function fieldErrors(error: ZodError, context: string | undefined): Record<string, string> {
   const fields: Record<string, string> = {};
   for (const issue of error.issues) {
     const path = [context, ...issue.path.map(String)].filter(Boolean).join('.');
-    fields[path || 'request'] = issue.code;
+    const reason = issue.code === 'custom' && reasonCode.test(issue.message) ? issue.message : null;
+    fields[path || 'request'] = reason ?? issue.code;
   }
   return fields;
 }

@@ -3,6 +3,7 @@
 // - A change to who is an Owner: every active Owner of the company, and the person concerned.
 // - Two-step sign-in locked after 10 wrong codes: that person.
 // - An Owner's sign-in on a new device or from a new country: that Owner (sign-in-places.ts).
+// - What other modules tell every Owner, in their own words: changed bank details (SPEC-company §8).
 // Sending doesn't hold up the answer (delivery.ts); finding the recipients does, briefly.
 import { and, eq } from 'drizzle-orm';
 import type { FastifyRequest } from 'fastify';
@@ -22,7 +23,13 @@ import type { Deliver } from './delivery.ts';
 import type { EmailLanguage } from './emails.ts';
 
 /** Which alert was sent, as `alert_sent` records it. */
-export type AlertKind = 'owner-change' | 'two-factor-locked' | 'new-sign-in';
+export type AlertKind = 'owner-change' | 'two-factor-locked' | 'new-sign-in' | 'bank-details';
+
+/** Who an alert from another module goes to, for writing it in their language. */
+export interface AlertRecipient {
+  readonly name: string;
+  readonly language: EmailLanguage;
+}
 
 interface Recipient {
   id: string;
@@ -57,6 +64,15 @@ export interface Alerts {
       workspace: string;
     },
   ) => Promise<void>;
+  /** An email to every active Owner, written by the module that sends it. */
+  toOwners: (
+    request: FastifyRequest,
+    input: {
+      companyId: string;
+      kind: AlertKind;
+      message: (to: AlertRecipient) => Omit<MailMessage, 'to'>;
+    },
+  ) => Promise<void>;
 }
 
 export interface AlertOptions {
@@ -84,6 +100,7 @@ export function createAlerts(options: AlertOptions): Alerts {
     ownerChange: safely(alerts.ownerChange),
     twoFactorLocked: safely(alerts.twoFactorLocked),
     newSignIn: safely(alerts.newSignIn),
+    toOwners: safely(alerts.toOwners),
   };
 }
 
@@ -112,19 +129,22 @@ function unsafeAlerts({ config, db, delivererFor }: AlertOptions): Alerts {
     });
   }
 
+  const activeOwners = (companyId: string) =>
+    db
+      .select(people)
+      .from(memberships)
+      .innerJoin(users, eq(users.id, memberships.userId))
+      .where(
+        and(
+          eq(memberships.companyId, companyId),
+          eq(memberships.role, 'owner'),
+          eq(memberships.status, 'active'),
+        ),
+      );
+
   return {
     async ownerChange(request, input) {
-      const owners = await db
-        .select(people)
-        .from(memberships)
-        .innerJoin(users, eq(users.id, memberships.userId))
-        .where(
-          and(
-            eq(memberships.companyId, input.companyId),
-            eq(memberships.role, 'owner'),
-            eq(memberships.status, 'active'),
-          ),
-        );
+      const owners = await activeOwners(input.companyId);
       const recipients = new Map(owners.map((owner) => [owner.id, owner]));
       if (input.personId !== undefined && !recipients.has(input.personId)) {
         const [person] = await db
@@ -170,6 +190,13 @@ function unsafeAlerts({ config, db, delivererFor }: AlertOptions): Alerts {
         logLink: logLink(input.workspace),
       });
       send(request, to, message, 'new-sign-in', input.companyId);
+    },
+
+    async toOwners(request, input) {
+      for (const to of await activeOwners(input.companyId)) {
+        const message = input.message({ name: to.name, language: to.emailLanguage });
+        send(request, to, message, input.kind, input.companyId);
+      }
     },
   };
 }

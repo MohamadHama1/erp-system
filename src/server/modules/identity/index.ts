@@ -15,7 +15,8 @@ import type { NotificationSources } from '../notifications/resolve.ts';
 import { authSecret, createAuth } from './auth.ts';
 import { createBackupCodeCipher } from './backup-codes.ts';
 import { createAfterAnswer, createDelivery } from './delivery.ts';
-import { createAlerts } from './alerts.ts';
+import { createAlerts, type Alerts } from './alerts.ts';
+import { companyTransaction, type CompanyTransaction } from './company-record.ts';
 import { registerInvitationRoutes } from './invitation-routes.ts';
 import { registerMemberRoutes } from './members-routes.ts';
 import { identityNotificationSources } from './notification-sources.ts';
@@ -52,6 +53,10 @@ export interface Identity {
   readonly authorize: Authorize;
   /** Names and members for the notification list (SPEC-notifications §4). */
   readonly notificationSources: NotificationSources;
+  /** The company's own row with its scope, for the company module's settings (T27). */
+  readonly companyTransaction: CompanyTransaction;
+  /** Emails to people about security (LOG-3), such as every Owner hearing of new bank details. */
+  readonly alerts: Alerts;
   /** Adds identity's routes. */
   register(app: FastifyInstance): void;
 }
@@ -63,24 +68,27 @@ export function createIdentity(config: AppConfig, options: IdentityOptions): Ide
   const { db, mailer } = options;
   const now = options.now ?? (() => new Date());
   const auth = createAuth({ config, db, now });
+  // Emails handed over but not yet sent; closing the app waits for them.
+  const pending = new Set<Promise<void>>();
+  const delivererFor = createDelivery(mailer, pending);
+  const alerts = createAlerts({ config, db, delivererFor });
 
   return {
     authenticate: createSessionGuard({ auth, config, db, now }),
     authorize: (request, permission) =>
       request.identity !== null && can(request.identity.role, permission),
     notificationSources: identityNotificationSources(db),
+    companyTransaction: companyTransaction(db),
+    alerts,
     register(app) {
       app.decorateRequest('identity', null);
       app.decorateRequest('company', null);
-      const pending = new Set<Promise<void>>();
-      const delivererFor = createDelivery(mailer, pending);
       const afterAnswerFor = createAfterAnswer(pending);
       const throttle = createLoginThrottle(
         db,
         deriveKey(config.cookieSecret, 'login-throttle'),
         now,
       );
-      const alerts = createAlerts({ config, db, delivererFor });
       const signInPlace = createSignInPlaces({ config, db, alerts, countryOf, now });
       registerSignupRoutes(app, { auth, config, db, mailer, now, pending, signInPlace });
       registerWorkspaceRoutes(app, { config, db, now, delivererFor });

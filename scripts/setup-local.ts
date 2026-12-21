@@ -3,7 +3,7 @@
 //   erp_app      SELECT, INSERT, UPDATE, DELETE only: what the running app uses
 //   erp_migrate  schema rights too: used only by `pnpm db:migrate` and the test setup. TRIGGER is
 //                for the security log's lock (LOG-4, T24), which erp_app can't remove.
-// Also generates the local COOKIE_SECRET (T08) if .env doesn't have one.
+// Also generates the local COOKIE_SECRET (T08) and DATA_KEY (T27) if .env doesn't have them.
 // Secrets are random, written to the gitignored .env and never printed.
 // Safe to run again: existing values in .env are kept and re-applied.
 // Needs the local MariaDB root login from T01: %USERPROFILE%\.erp-dev\root.cnf (or ERP_ROOT_CNF).
@@ -79,6 +79,8 @@ async function main(): Promise<void> {
   const appPassword = env.get('DB_PASSWORD') || newPassword();
   const migratePassword = env.get('DB_MIGRATION_PASSWORD') || newPassword();
   const cookieSecret = env.get('COOKIE_SECRET') || randomBytes(32).toString('base64url');
+  // The field encryption key (DB-3). Kept once made: a new one couldn't read what the old one wrote.
+  const dataKey = env.get('DATA_KEY') || randomBytes(32).toString('base64');
   // The Origin check (T08) needs the address the Vite dev server really uses.
   const appOrigin =
     !env.get('APP_ORIGIN') || env.get('APP_ORIGIN') === 'http://localhost:5173'
@@ -132,6 +134,7 @@ async function main(): Promise<void> {
     DB_MIGRATION_USER: 'erp_migrate',
     DB_MIGRATION_PASSWORD: migratePassword,
     COOKIE_SECRET: cookieSecret,
+    DATA_KEY: dataKey,
     APP_ORIGIN: appOrigin,
   });
 
@@ -140,7 +143,7 @@ async function main(): Promise<void> {
   console.log(
     'erp_migrate: SELECT, INSERT, UPDATE, DELETE, CREATE, ALTER, DROP, INDEX, REFERENCES, TRIGGER',
   );
-  console.log('Passwords and COOKIE_SECRET written to .env (not printed).');
+  console.log('Passwords, COOKIE_SECRET and DATA_KEY written to .env (not printed).');
 }
 
 main().catch((error: unknown) => {

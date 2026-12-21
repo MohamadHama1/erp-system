@@ -1084,3 +1084,28 @@ The 7 open questions in app.md §16:
 - **Not ticked yet:** app.md's other notification events (tasks, comments, leave, overdue invoices). Each comes with its module.
 - **Checks:** 2,314 unit and database tests and 145 browser tests pass, with lint, formatting, the type check and knip clean. The new browser tests run axe-core on the open list in English and Arabic at 1440 and 375 px.
 - **Next:** commit and open a PR, on the owner's word.
+
+### T27: the company profile built (2026-12-21)
+- **Asked:** "Start T27", after T26's merge.
+- **Built to SPEC-company:**
+  - the `company_profiles` table (migration 0010), one row per company, with the country's fields
+  - the Owner's page at `/c/<workspace>/settings/company`, from the account menu: Company (with the logo), Taxes, Bank details, Numbers and Country, each saved on its own
+  - "Before you send an invoice" on top, listing what the law needs that's still empty, each a link to its field. The spec calls it "Ready to invoice"; the page says what it's for in plain words.
+  - Organisationsnummer, F-skatt, Steuernummer, USt-IdNr. and the other local terms stay as the country writes them in every language, with a plain explanation in the page's language
+  - ID numbers and bank details encrypted with `DATA_KEY` (AES-256-GCM, the company and column bound in, `v1:` first). A value copied to another company or field doesn't decrypt.
+  - bank details and the country change only with a code from the last 5 minutes. A bank change emails every Owner, naming the fields but never the numbers.
+  - the logo: PNG or JPEG up to 1 MB and 16–4,096 px, read chunk by chunk, keeping only what draws the image (so EXIF, GPS, XMP and comments go), stored under a random name, 20 uploads an hour per company
+  - the country locks at the first quote or invoice, drafts included, and each number pattern at the first issued document of its kind. Until `sales` exists (T43), a stand-in says there are none.
+  - `jurisdiction` gained postal codes, a Plusgiro check digit, the number format defaults and the German states' names. SPEC-jurisdiction §5 shows them.
+- **Decided along the way:**
+  - The field encryption lives in `src/server/security/field-crypto.ts`, beside the other security code, rather than in the company module (SPEC-company §15 now says so), because later modules will encrypt fields too.
+  - `DATA_KEY` works like `COOKIE_SECRET`: required everywhere but the tests. `pnpm setup:local` adds it to `.env` if it's missing.
+  - `identity` hands the company module a narrow handle on the company's own row (its name and country, locked while saving), and a general "email every Owner" alert. Nothing else in `identity` is reachable.
+  - `company_profiles` has its own UUID key plus a unique `company_id`, like every other company table, so the tenancy sweep covers it.
+- **Your step before the deploy that brings T27:** set `DATA_KEY` in hPanel (32 random bytes, base64). The site won't start without it. Keep a copy in your password manager: without it the saved ID numbers and bank details can't be read.
+- **Checks:** 2,488 unit and database tests and 149 browser tests pass, with lint, formatting, the type check, knip and the bundle secrets check clean.
+  - The new browser tests: a Swedish Owner in English at 1440 px and a German Owner in Arabic at 375 px (and 360) fill the page until nothing's missing, bank details ask for a code, the logo goes up and comes off, the country moves, and a Manager has no page. axe-core passes on each.
+  - INP-5's Done when, through the upload route: a 6 MB file, an `.exe` and a PDF sent as PNG, and an SVG are refused, and a JPEG comes back without its GPS position.
+  - Found while checking the page: focus was lost after removing the logo (it now returns to the upload button), and fields in one row didn't line up.
+- **Not ticked yet:** the details on quotes and invoices, which comes with T43 and T44.
+- **Next:** commit and open a PR, on your word.

@@ -40,6 +40,8 @@ const messageByCode: Readonly<Record<string, string>> = {
   CANNOT_CHANGE_OWN: 'You can’t change your own membership',
   TWO_FACTOR_OFF: 'Two-step sign-in is already off',
   ACCOUNT_EXISTS: 'That email already has an account',
+  COUNTRY_LOCKED: 'The country can no longer change',
+  NUMBERING_LOCKED: 'This number pattern can no longer change',
   PAYLOAD_TOO_LARGE: 'Request too large',
   VALIDATION_FAILED: 'Some fields are invalid',
   RATE_LIMITED: 'Too many requests',

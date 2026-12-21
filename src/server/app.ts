@@ -9,6 +9,8 @@ import type { AppConfig } from './config/env.ts';
 import type { DatabaseHandle } from './db/client.ts';
 import { registerAccessGuard, requireAccessDeclarations } from './http/access.ts';
 import { registerErrorHandling } from './http/errors.ts';
+import { noDocumentsYet, type CompanyDocuments } from './modules/company/documents.ts';
+import { logoUploads, registerCompanyRoutes } from './modules/company/routes.ts';
 import { createIdentity, type IdentityOptions } from './modules/identity/index.ts';
 import { registerNotificationRoutes } from './modules/notifications/routes.ts';
 import { listStaticFiles, registerClient } from './http/static.ts';
@@ -17,7 +19,7 @@ import { pathOnly, registerRequestLogging } from './logger.ts';
 import { registerCsrf } from './security/csrf.ts';
 import { registerSecurityHeaders } from './security/headers.ts';
 import { deriveKey } from './security/keys.ts';
-import { registerRateLimit } from './security/rate-limit.ts';
+import { overLimitFor, registerRateLimit } from './security/rate-limit.ts';
 import { registerOpsAlerts } from './security/ops-alerts.ts';
 import { registerSecurityLog, type SecurityLogOptions } from './security/security-log.ts';
 
@@ -53,6 +55,11 @@ export interface AppOptions {
    * without a database leave them out, and then the identity routes don't exist.
    */
   identity?: IdentityOptions;
+  /**
+   * What the company profile needs to know about quotes and invoices (SPEC-company §5, §7). None
+   * exist until `sales` (T37, T43); tests pass their own.
+   */
+  company?: { documents?: CompanyDocuments };
 }
 
 /** How long /api/health waits for the database before answering 503. */
@@ -116,8 +123,9 @@ export async function buildApp(
   const staticFiles = clientDir ? listStaticFiles(clientDir) : new Set<string>();
 
   await registerSecurityHeaders(app);
+  const bucketKey = deriveKey(config.cookieSecret, 'rate-limit-bucket');
   await registerRateLimit(app, {
-    hashKey: deriveKey(config.cookieSecret, 'rate-limit-bucket'),
+    hashKey: bucketKey,
     ...(options.rateLimitStore ? { store: options.rateLimitStore } : {}),
     isExempt: (request) =>
       (request.method === 'GET' || request.method === 'HEAD') &&
@@ -131,10 +139,21 @@ export async function buildApp(
   registerRequestLogging(app);
 
   identity?.register(app);
-  if (identity !== undefined) {
-    registerNotificationRoutes(app, {
-      sources: identity.notificationSources,
-      now: options.identity?.now ?? (() => new Date()),
+  if (identity !== undefined && options.identity !== undefined) {
+    const { db, now = () => new Date() } = options.identity;
+    registerNotificationRoutes(app, { sources: identity.notificationSources, now });
+    registerCompanyRoutes(app, {
+      config,
+      transaction: identity.companyTransaction,
+      alerts: identity.alerts,
+      documents: options.company?.documents ?? noDocumentsYet,
+      logoLimit: (companyId, at) =>
+        overLimitFor(
+          db,
+          { scope: 'company-logo', value: companyId, ...logoUploads, hashKey: bucketKey },
+          at,
+        ),
+      now,
     });
   }
 

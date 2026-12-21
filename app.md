@@ -206,13 +206,13 @@ These are the headline criteria. Each module's own spec adds detail before it's 
 - [x] Checking doesn't keep a session alive, and nobody sees a notification about an item they can't open.
 
 ### company
-- [ ] **Basics:** the Owner edits company name, logo, address and default payment terms (14 days unless changed).
-- [ ] **Sweden:** org. number, VAT number, F-skatt yes/no (printed on invoices as "Godkänd för F-skatt"), Bankgiro or Plusgiro, IBAN, and momsbefrielse on or off.
-- [ ] **Germany:** Steuernummer and/or USt-IdNr., IBAN and BIC, Kleinunternehmer on or off, and federal state. A GmbH or UG adds its register details (§ 35a GmbHG).
-- [ ] **Number formats:** invoice and quote numbers default by country (SE `F-{YYYY}-{0001}` / `O-…`, DE `RE-{YYYY}-{0001}` / `AN-…`).
-- [ ] **Validation:** every ID and bank field is checked by `jurisdiction`.
+- [x] **Basics:** the Owner edits company name, logo, address and default payment terms (14 days unless changed).
+- [x] **Sweden:** org. number, VAT number, F-skatt yes/no (printed on invoices as "Godkänd för F-skatt"), Bankgiro or Plusgiro, IBAN, and momsbefrielse on or off.
+- [x] **Germany:** Steuernummer and/or USt-IdNr., IBAN and BIC, Kleinunternehmer on or off, and federal state. A GmbH or UG adds its register details (§ 35a GmbHG).
+- [x] **Number formats:** invoice and quote numbers default by country (SE `F-{YYYY}-{0001}` / `O-…`, DE `RE-{YYYY}-{0001}` / `AN-…`).
+- [x] **Validation:** every ID and bank field is checked by `jurisdiction`.
 - [ ] These details appear on every quote and invoice.
-- [ ] ID numbers and bank details are encrypted at rest, and bank details change only with a fresh 2FA code and an email to every Owner.
+- [x] ID numbers and bank details are encrypted at rest, and bank details change only with a fresh 2FA code and an email to every Owner.
 
 ### customers
 - [ ] List with search, tag filter and sorting. Customers can be a person or a company, with contact details, address and VAT ID.

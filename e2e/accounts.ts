@@ -109,11 +109,28 @@ export async function freshPerson(
   }
 }
 
+/** The fictional company and Owner `freshCompany` makes in each country. */
+const freshNames = {
+  SE: {
+    slug: 'ljungby',
+    company: 'Ljungby Måleri AB',
+    owner: 'Maja Ljung',
+    domain: 'ljungby-maleri',
+  },
+  DE: {
+    slug: 'rheinblick',
+    company: 'Rheinblick Tischlerei GmbH',
+    owner: 'Jonas Albrecht',
+    domain: 'rheinblick-tischlerei',
+  },
+} as const;
+
 /**
- * A new, fictional company of its own, with an Owner who has the test password and 2FA key. For a
- * test whose counts another test's actions mustn't touch, such as the Owner's notifications (T26).
+ * A new, fictional company of its own (Swedish unless another country is named), with an Owner who
+ * has the test password and 2FA key. For a test whose counts or settings another test's actions
+ * mustn't touch, such as the Owner's notifications (T26) or the company details (T27).
  */
-export async function freshCompany(): Promise<{
+export async function freshCompany(options: { country?: 'SE' | 'DE' } = {}): Promise<{
   slug: string;
   name: string;
   owner: { name: string; email: string };
@@ -124,15 +141,18 @@ export async function freshCompany(): Promise<{
   try {
     const at = new Date();
     const suffix = randomUUID().slice(0, 8);
-    const company = { id: randomUUID(), slug: `ljungby-${suffix}`, name: 'Ljungby Måleri AB' };
+    const country = options.country ?? 'SE';
+    const names = freshNames[country];
+    const company = { id: randomUUID(), slug: `${names.slug}-${suffix}`, name: names.company };
     await handle.db.insert(companies).values({
       ...company,
       slugSkeleton: company.slug,
-      country: 'SE',
+      country,
       createdAt: at,
     });
     const id = randomUUID();
-    const owner = { name: 'Maja Ljung', email: `maja.${suffix}@ljungby-maleri.example` };
+    const first = names.owner.split(' ')[0]?.toLowerCase() ?? 'owner';
+    const owner = { name: names.owner, email: `${first}.${suffix}@${names.domain}.example` };
     await handle.db
       .insert(users)
       .values({ id, ...owner, emailVerified: true, createdAt: at, updatedAt: at });

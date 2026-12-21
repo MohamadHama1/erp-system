@@ -120,7 +120,7 @@ This matches what both laws require the invoice to show: the taxable amount and 
 
 Each validator returns `{ ok: true, normalized }` or `{ ok: false, reason }`, never throws, and never echoes the input in the reason. The reason is a code: `format`, `length` or `check-digit`.
 
-Each pack's `validators` has `taxNumber` (SE organisationsnummer, DE Steuernummer), `vatNumber` (SE momsregistreringsnummer, DE USt-IdNr.), `bankgiro` (SE only), and `iban` and `bic` (both).
+Each pack's `validators` has `taxNumber` (SE organisationsnummer, DE Steuernummer), `vatNumber` (SE momsregistreringsnummer, DE USt-IdNr.), `bankgiro` and `plusgiro` (SE only), and `postalCode`, `iban` and `bic` (both). Plusgiro and the postal codes came with the company profile (T27, SPEC-company §3).
 
 | Validator | Rule | Source |
 |---|---|---|
@@ -131,7 +131,12 @@ Each pack's `validators` has `taxNumber` (SE organisationsnummer, DE Steuernumme
 | **IBAN** | ISO 13616: the country's fixed length (SE 24, DE 22), check digits 02–98, and the mod-97 checksum. Any IBAN country is accepted. Other countries are held to ISO 13616's 15–34 characters, since SWIFT's site refuses automated downloads of the registry; the checksum still catches typing errors. | [SWIFT IBAN registry](https://www.swift.com/sites/default/files/files/IBAN_Registry.pdf) |
 | **BIC** | ISO 9362: 8 or 11 characters: a 4-character party prefix, a 2-letter country, a 2-character location and an optional 3-character branch. The prefix may hold digits, which is the more permissive reading of ISO 9362:2014. | ISO 9362 |
 | **Bankgiro** | 7 or 8 digits, with an optional hyphen. Modulus-10 check digit, weighted 2-1 from the right. | [Bankgirot: beräkning av kontrollsiffra](https://www.bankgirot.se/globalassets/dokument/anvandarmanualer/10-modul.pdf) (examples 991-2346 and 5555-5551) |
-| **Plusgiro** | Stored as given, with no check in V1, because no official check-digit spec was found | none |
+| **Plusgiro** | Up to 10 digits, written with spaces or a hyphen before the last, like 12 34 56-6. Modulus-10 check digit on the number's own digits (leading zeros don't change the sum). Normalized to `123456-6`. Added in T27. | Bankgirot, "Bankernas kontonummer" (2024-02-22), type 2, comment 3 |
+| **Postal codes** | SE: 5 digits, normalized with a space after the third (`111 47`). DE: 5 digits (`50667`). Format only. Added in T27. | PostNord, "Postnummersystemet i Sverige"; Deutsche Post, "25 Jahre fünfstellige Postleitzahlen" |
+
+**Number formats (T27):** each pack's `numbering` gives the default quote and invoice patterns: SE `O-{YYYY}-{0001}` and `F-{YYYY}-{0001}`, DE `AN-{YYYY}-{0001}` and `RE-{YYYY}-{0001}`. `src/shared/company/numbering.ts` reads and formats them.
+
+**German states (T27):** `states.ts` names the 16 states as their own governments write them (Baden-Württemberg … Thüringen), in German in every language, for the company page's state list.
 
 **Personal data:** a Swedish sole trader's organisationsnummer is their personnummer, which is personal data. The demo only ever holds fictional numbers (app.md §2), and COMPLIANCE.md records the field as personal (Open question 1).
 
@@ -285,7 +290,6 @@ No other module changes. That's the point of the interface.
 - A product catalogue that maps goods to VAT rates; users pick the rate per line
 - Live checks against VIES or Bolagsverket, which would mean new third-party services (GEN-2)
 - A check digit for the USt-IdNr. and per-state Steuernummer checks
-- Plusgiro check digits
 
 ## 14. Open questions
 
