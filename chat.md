@@ -1195,3 +1195,17 @@ The 7 open questions in app.md §16:
   - The browser suite ran five times in a row without a failure after the lock fix. Two of the five runs before it had failed.
   - `pnpm db:restore` was run by hand on the test database: it restored a backup, then refused a database with data, and the wrong key.
 - **Next:** commit and open a PR, on your word.
+
+### Checkpoint D: privacy, notifications and company (approved 2026-12-21)
+- **Asked:** "Start Checkpoint D", after T30's merge (PR #48).
+- **What it covers:** the T25 specs and T26 to T30, merged as PRs #43 to #48: the bell, the company page, export and deletion, the legal pages and staff notice, and the nightly job with backups and retention.
+- **How it was checked:** each security rule and threat-model row phase 4 touches was matched to the test that proves it. The five main screens were then walked through in the running app, in four languages, at 1440 and 375 px, light and dark.
+- **Found: no vulnerability, and one missing proof.** SPEC-company §12 says script text in the name or address shows as plain text, but no test typed any into the company page. A new browser test does, in all nine free-text fields, and follows them to the staff notice and the export and delete sections. It also checks a member's name on the page that deletes them (INP-2).
+- **Two layout fixes from the walkthrough:**
+  - The privacy contact field takes the full width, as the IBAN does. It cut off an ordinary email address at 1440 px.
+  - The notification list is 400 px wide instead of 380, so the German "Alle als gelesen markieren" stays on one line. The bell's test had the old width; it now has the new one, and checks the line. On a phone the button still takes two lines in German.
+- **Also checked:** `pnpm audit --prod` finds no known vulnerabilities, GitHub has no open dependency alerts, and gitleaks finds no secrets in the 114 commits it scanned.
+- **Tests:** 2,851 unit and database tests, 172 browser tests and the 4 website speed tests pass, with lint, formatting, the type check, knip, the bundle secrets check and the website budget clean. The new checks fail when the staff notice prints its address as HTML, and when the list goes back to 380 px.
+- **Still open, by design:** what waits for later modules (tasks/todo.md, Checkpoint D), and what waits for the first deploy: security pass 2, the nightly job on Hostinger and the first restore test (DB-4).
+- **Approved by the owner** ("Approve Checkpoint D"). The approval covers phase 4 as built, not a deploy: the owner still decides when the first one happens.
+- **Next:** T31, the specs for customers and staff, which the owner approves before anything is built.

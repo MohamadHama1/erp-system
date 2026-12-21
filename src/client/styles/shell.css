@@ -497,7 +497,7 @@
 
   .notifications-panel {
     display: flex;
-    inline-size: min(380px, calc(100vw - 16px));
+    inline-size: min(400px, calc(100vw - 16px));
     max-block-size: min(520px, var(--radix-dropdown-menu-content-available-height, 70vh));
     flex-direction: column;
     overflow-y: auto;
@@ -522,6 +522,7 @@
     color: var(--link);
     font-size: 0.8125rem;
     font-weight: 600;
+    text-align: end;
   }
 
   .notifications-mark-all[data-disabled] {

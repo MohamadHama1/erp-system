@@ -758,6 +758,7 @@ export default function CompanySettingsPage() {
             })}
             {text('privacyContact', {
               maxLength: 254,
+              wide: true,
               ltr: true,
               type: 'email',
               hint: t('company.hints.privacyContact'),

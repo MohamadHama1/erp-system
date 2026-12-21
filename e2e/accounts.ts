@@ -75,13 +75,16 @@ async function givePassword(db: Database, userId: string, hash: string, at: Date
  * key like everyone else. One per test, so tests don't share a person.
  */
 export async function freshPerson(
-  options: { workspace?: string; twoFactor?: boolean } = {},
+  options: { workspace?: string; twoFactor?: boolean; name?: string } = {},
 ): Promise<{ name: string; email: string }> {
   const handle = createDatabase(testAppLogin());
   try {
     const at = new Date();
     const id = randomUUID();
-    const person = { name: 'Elin Sandberg', email: `elin.${id.slice(0, 8)}@nordvik-lund.example` };
+    const person = {
+      name: options.name ?? 'Elin Sandberg',
+      email: `elin.${id.slice(0, 8)}@nordvik-lund.example`,
+    };
     const [company] = await handle.db
       .select({ id: companies.id })
       .from(companies)

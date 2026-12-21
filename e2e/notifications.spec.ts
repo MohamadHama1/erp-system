@@ -167,7 +167,7 @@ test.describe('the notification bell', () => {
     await joiner.dispose();
   });
 
-  test('sits under the bell in Arabic at 1440 px, and is a sheet in English at 375 px', async ({
+  test('sits under the bell in Arabic and German at 1440 px, and is a sheet in English at 375 px', async ({
     page,
     baseURL,
     playwright,
@@ -189,9 +189,24 @@ test.describe('the notification bell', () => {
     const bellBox = await bell.boundingBox();
     const menuBox = await menu.boundingBox();
     expect(menuBox?.y ?? 0).toBeGreaterThan((bellBox?.y ?? 0) + (bellBox?.height ?? 0));
-    expect(menuBox?.width ?? 0).toBeLessThanOrEqual(380);
+    expect(menuBox?.width ?? 0).toBeLessThanOrEqual(400);
     expect(await axeViolations(page)).toEqual([]);
     await page.screenshot({ path: test.info().outputPath('bell-desktop-ar.png') });
+    await page.keyboard.press('Escape');
+
+    // German has the longest header: its button stays on one line (Checkpoint D).
+    await withPreferences(page, { language: 'de' });
+    await page.goto(home);
+    await page.getByRole('button', { name: /^Benachrichtigungen/ }).click();
+    const markAll = menu.getByRole('menuitem', { name: 'Alle als gelesen markieren' });
+    await expect(markAll).toBeVisible();
+    expect(
+      await markAll.evaluate((button) => {
+        const text = document.createRange();
+        text.selectNodeContents(button);
+        return text.getClientRects().length;
+      }),
+    ).toBe(1);
     await page.keyboard.press('Escape');
 
     await page.setViewportSize({ width: 375, height: 812 });
