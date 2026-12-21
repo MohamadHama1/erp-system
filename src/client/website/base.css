@@ -1,0 +1,266 @@
+/* The website's base, shared with the legal pages (SPEC-privacy §8.1): the fonts and their
+   fallbacks, the colours and the type. Each page adds its own layout on top. */
+@import '@fontsource-variable/manrope/wght.css';
+@import '@fontsource-variable/readex-pro/wght.css';
+
+/* Fallbacks shaped like the web fonts, for text shown before they arrive: without script, or when
+   they take longer than the 3 seconds /website-init.js waits (§7). Each is Arial (or the
+   metric-compatible Liberation Sans), scaled to the web font's average width over the page's own
+   text and given its ascent and descent (hhea). Measured 2026-12-19: Manrope is 101.83% of Arial at
+   400 and 99.82% of Arial Bold at 700; Readex Pro is 107.95% of Arial at 400, 110.17% at 500 and
+   104.31% of Arial Bold at 600. Ascent and descent are Manrope's 1066 and 300, and Readex Pro's 1000
+   and 250, per 1000 units, divided by the size adjustment. */
+@font-face {
+  font-family: 'Manrope Fallback';
+  font-weight: 200 599;
+  src: local('Arial'), local('ArialMT'), local('Liberation Sans');
+  size-adjust: 101.83%;
+  ascent-override: 104.68%;
+  descent-override: 29.46%;
+  line-gap-override: 0%;
+}
+
+@font-face {
+  font-family: 'Manrope Fallback';
+  font-weight: 600 800;
+  src: local('Arial Bold'), local('Arial-BoldMT'), local('Liberation Sans Bold');
+  size-adjust: 99.82%;
+  ascent-override: 106.79%;
+  descent-override: 30.05%;
+  line-gap-override: 0%;
+}
+
+@font-face {
+  font-family: 'Readex Pro Fallback';
+  font-weight: 100 449;
+  src: local('Arial'), local('ArialMT'), local('Liberation Sans');
+  size-adjust: 107.95%;
+  ascent-override: 92.64%;
+  descent-override: 23.16%;
+  line-gap-override: 0%;
+}
+
+@font-face {
+  font-family: 'Readex Pro Fallback';
+  font-weight: 450 549;
+  src: local('Arial'), local('ArialMT'), local('Liberation Sans');
+  size-adjust: 110.17%;
+  ascent-override: 90.77%;
+  descent-override: 22.69%;
+  line-gap-override: 0%;
+}
+
+@font-face {
+  font-family: 'Readex Pro Fallback';
+  font-weight: 550 900;
+  src: local('Arial Bold'), local('Arial-BoldMT'), local('Liberation Sans Bold');
+  size-adjust: 104.31%;
+  ascent-override: 95.87%;
+  descent-override: 23.97%;
+  line-gap-override: 0%;
+}
+
+:root {
+  --canvas: #0b1222;
+  --surface: #121b2f;
+  --ink: #eef2f8;
+  --ink-soft: #b6c1d4;
+  --accent: #ffc46b;
+  --accent-ink: #1a1408;
+  --line: rgb(238 242 248 / 0.16);
+  --font-display:
+    'Manrope Variable', 'Readex Pro Variable', 'Manrope Fallback', 'Segoe UI', system-ui, sans-serif;
+  --font-text: 'Readex Pro Variable', 'Readex Pro Fallback', 'Segoe UI', system-ui, sans-serif;
+  --bar-h: 4.25rem;
+  --gutter: clamp(1rem, 4vw, 4rem);
+  --lift-w: 11rem;
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  color-scheme: dark;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  background: var(--canvas);
+  color: var(--ink);
+  font: 400 1rem/1.6 var(--font-text);
+  -webkit-font-smoothing: antialiased;
+  scroll-padding-block-start: calc(var(--bar-h) + 1rem);
+  scrollbar-color: rgb(238 242 248 / 0.28) var(--canvas);
+}
+
+::selection {
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+
+body {
+  margin: 0;
+  overflow-x: clip;
+}
+
+h1,
+h2 {
+  font-family: var(--font-display);
+  font-weight: 700;
+  margin: 0 0 1.1rem;
+  text-wrap: balance;
+}
+
+h1 {
+  font-size: clamp(2.3rem, 5vw, 4.6rem);
+  line-height: 1.03;
+  letter-spacing: -0.035em;
+  max-inline-size: 15ch;
+}
+
+h2 {
+  font-size: clamp(1.75rem, 3vw, 2.75rem);
+  line-height: 1.08;
+  letter-spacing: -0.028em;
+  max-inline-size: 18ch;
+}
+
+h1:focus,
+h2:focus {
+  outline: none;
+}
+
+p,
+li,
+dd,
+dt {
+  text-wrap: pretty;
+}
+
+:lang(ar) h1,
+:lang(ar) h2 {
+  letter-spacing: 0;
+  line-height: 1.3;
+}
+
+.visually-hidden {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* Shared with the legal pages: the skip link, focus, the wordmark, the language menu, the
+   bar's links and the footer. */
+.skip {
+  position: fixed;
+  inset-block-start: 0.75rem;
+  inset-inline-start: 0.75rem;
+  z-index: 50;
+  padding: 0.6rem 0.9rem;
+  border-radius: 0.6rem;
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-weight: 600;
+  transform: translateY(-200%);
+}
+
+.skip:focus-visible {
+  transform: none;
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+  border-radius: 0.4rem;
+}
+
+.wordmark {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-block-size: 2.5rem;
+  white-space: nowrap;
+  color: var(--ink);
+  text-decoration: none;
+  font: 750 1.15rem/1 var(--font-display);
+  letter-spacing: -0.02em;
+}
+
+/* The app's mark, drawn as the app draws it (BrandMark): ledger lines on a filled tile. Bare lines
+   would read as a menu button. */
+.wordmark__mark {
+  display: grid;
+  place-items: center;
+  inline-size: 2rem;
+  block-size: 2rem;
+  flex: none;
+  border-radius: 0.6rem;
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+
+.wordmark__mark svg {
+  inline-size: 1.15rem;
+  block-size: 1.15rem;
+}
+
+.bar__link {
+  white-space: nowrap;
+  color: var(--ink);
+  font-weight: 500;
+  text-decoration: none;
+  padding: 0.55rem 0.4rem;
+}
+
+.bar__link:hover {
+  color: var(--accent);
+}
+
+.lang select {
+  appearance: none;
+  background: transparent;
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 0.55rem 0.95rem;
+  min-block-size: 2.25rem;
+  font: 500 0.875rem/1 var(--font-text);
+  cursor: pointer;
+}
+
+.lang option {
+  background: var(--surface);
+}
+
+/* ---------- The footer: after the close in the calm layout, along the bottom edge at the close in the world ---------- */
+.foot {
+  position: relative;
+  padding: 2rem var(--gutter) 2.5rem;
+  border-block-start: 1px solid var(--line);
+  font-size: 0.875rem;
+}
+
+.foot ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1.75rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.foot a {
+  display: inline-block;
+  padding-block: 0.4rem;
+  color: var(--ink-soft);
+  text-decoration: none;
+}
+
+.foot a:hover {
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}

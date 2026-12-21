@@ -68,6 +68,7 @@ type Outcome =                                              // rows: how many of
   | { table: string; action: 'kept'; rows: number; until: IsoDate; why: LegalReason }; // a record the law requires, unchanged
 ```
 
+- **As built in T29 (2026-12-21):** `noticeSections` names sections from one list in `src/shared/privacy/notice.ts`, in the notice's order. The registry refuses a section two handlers claim, and a test checks the registered handlers name every one.
 - **As built in T28 (2026-12-21):** a handler gets a context rather than the transaction. `ctx.scope` is the transaction's company scope (TEN-1), and `ctx.afterCommit(task)` deletes files once the transaction has committed. `identity`'s handler lives in `src/server/modules/identity/personal-data.ts`, since only `identity` may reach the tables without `company_id`. It runs first in an export and last in a deletion, after every table that points at its users. A table with none of the person's rows isn't listed.
 
 - **Nothing can be forgotten.** A test checks that every table in the schema belongs to exactly one handler, or to a short list of tables that hold nothing tied to a person: the migration history, `rate_limit_counters` (keyed hashes that can't be traced back), `job_runs` and `retired_workspaces`. A new module's table fails the build until it's declared. Another test checks every column appears in COMPLIANCE.md (DB-6).
@@ -174,6 +175,11 @@ The website's footer links to them: `/legal/privacy`, `/legal/imprint` and `/leg
   - how to delete a company
 - **Imprint:** your name, the mailbox, the non-commercial purpose, and the source code's address.
 - **They go live with the website** (SPEC-website §13). Each shows the date it last changed.
+- **As built in T29 (2026-12-21):**
+  - **The mailbox is a setting, `CONTACT_EMAIL`**, required in production like `OPS_ALERT_EMAIL`: one address, with no name. Each built page holds a placeholder; at startup the server fills it in (escaped, and percent-encoded in the `mailto:` link) and keeps the page in memory with its br and gzip copies. A page without the placeholder stops the start. The built files under `/legal/` are never served as they are (404, however the path is spelled), and the pages count toward the general rate limit.
+  - The pages share the website's base styles (`website/base.css`), fonts and early language script, and use the same language menu. A language picked there is remembered; one from `?lang=` in the address isn't.
+  - German titles carry soft hyphens (`Datenschutz&shy;erklärung`, `Nutzungs&shy;bedingungen`), since a browser without a German hyphenation dictionary would otherwise break them anywhere on a narrow phone.
+  - The data centre is in the EU, as the privacy page says (the owner's answer, 2026-12-21).
 
 ### 8.2 The staff privacy notice (each company's)
 
@@ -183,6 +189,13 @@ The website's footer links to them: `/legal/privacy`, `/legal/imprint` and `/leg
 - **Built from parts:** each handler names its sections (§4). Each says what the app stores about staff, why, on what legal basis (the employment contract, a legal duty, or the company's legitimate interest) and for how long. The notice grows as modules arrive, and a test checks that every handler's sections exist in both languages.
 - **Who to complain to:** in Sweden, IMY. In Germany, the data protection authority of the company's federal state: `jurisdiction` gains the 16 authorities, with their addresses and sources.
 - **The company answers for it.** Owners see a note above it: "ERP System wrote this from your company's details. Check it fits how your company works." It isn't legal advice, and in V1 it can't be edited (§19).
+- **As built in T29 (2026-12-21):**
+  - **The page** sits in the frame of the sign-in pages, like "Two-step sign-in" beside it in the account menu: it's the account's own page, not one of the sidebar's modules. The Owner's note also lists what the company details don't give the notice yet (the address, the privacy contact, the federal state), with a link to them.
+  - **The server sends facts, the browser has the words.** `GET /api/c/:ws/privacy/notice` (any member) and `POST /api/invitations/notice` (a working invitation token) both answer the company's name, address and privacy contact, the authority, the official list of authorities, and the sections. Only those columns are read, and nothing encrypted. The words are typed modules per language (`src/client/modules/privacy/notice-text/`), loaded with the notice only.
+  - **No privacy contact:** the notice says to ask one of the company's Owners. **A German company without its federal state:** the notice links the Datenschutzkonferenz's list of the authorities instead.
+  - **The invitation link's notice** shares the lookup's counter: both routes count in the same bucket, so 10 per 15 minutes covers the two together. A link that doesn't work answers 410, as the lookup does, and is logged without the token. The notice opens in place of the invitation's card and going back keeps what was typed; its links open in a new tab, since the invitation's link has already left the address bar.
+  - **"The company's details" differs by country:** only a German GmbH or UG names managing directors and a supervisory board chair (§ 35a GmbHG), so the English words for a Swedish company mention the privacy contact only.
+  - **The authorities** (`src/shared/jurisdiction/authorities.ts`): IMY and the 16 German states', each with its postal address and website, and a source checked on 2026-12-21: IMY's contact page, BfDI's page for each state, and the BayLDA's, Bremen's and NRW's own imprints where they differ. The freshness test covers them like every other source.
 
 ## 9. Backups (T30, DB-4)
 
@@ -258,6 +271,8 @@ Hostinger has no long-running worker, so the daily job needs a trigger. T30's fi
 | Information disclosure | A deleted company's address taken over | Reserved for 90 days | Sign-up refuses it until then |
 | Denial of service | Exports or deletions in a loop | The rate limits; exports streamed, not stored | The 11th export in an hour gets 429 |
 | Elevation of privilege | A Manager or Employee exporting or deleting | `privacy:export` and `privacy:delete` are the Owner's | 403 for both, logged |
+| Spoofing | Guessing invitation tokens through the notice instead of the lookup | The lookup's counter, shared; 410 whatever the reason; logged without the token | The two routes together get 429 on the 11th try; an unknown and an expired token both get 410 |
+| Information disclosure | The notice showing ID numbers, or another company's details | It reads only the address, privacy contact and state, never the encrypted columns, through the member's own company scope | The notice has no org. number or VAT ID; the tenancy sweep covers it |
 | Elevation of privilege | An Owner deleting themselves and the company by accident | Not yourself through person deletion; the company only through §7's three steps | Refused |
 
 ## 15. GEN-2 items and the exception
@@ -328,7 +343,7 @@ All three were decided on 2026-12-20, with the recommendations.
 
 ## 22. Acceptance criteria (app.md §5, privacy)
 
-- [ ] **Legal pages:** ERP System's privacy notice, imprint and terms, in four languages, linked from the website's footer. Each company's staff notice, in its country's language and English, filled from its profile.
+- [x] **Legal pages:** ERP System's privacy notice, imprint and terms, in four languages, linked from the website's footer. Each company's staff notice, in its country's language and English, filled from its profile. (T29)
 - [ ] The Owner can export all data about one customer, one employee, or the whole company as a ZIP of JSON and CSV files (GDPR Art. 15 and 20).
 - [ ] The Owner can delete a customer or employee after re-authenticating. Personal data is erased, and records that must be kept are anonymised and kept for the country's retention period (DB-5).
 - [x] The Owner can delete the company after the export step and re-authenticating. Every member is told, and its address is reserved for 90 days. (T28)

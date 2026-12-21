@@ -37,6 +37,8 @@ export function companyPersonalData(options: {
   return {
     module: 'company',
     tables: [companyProfiles],
+    // A director, the supervisory board's chair or the privacy contact can be one of the staff.
+    noticeSections: ['company.details'],
 
     async exportCompany({ scope, company }, out) {
       const stored = await store.read(scope, company);

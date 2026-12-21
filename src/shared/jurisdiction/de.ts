@@ -1,4 +1,5 @@
 // Germany (SPEC-jurisdiction §3). Every value links to the official page it comes from.
+import { germanAuthorities, germanDirectory } from './authorities.ts';
 import { germanHolidays } from './holidays.ts';
 import { germanInvoiceRules } from './invoice-rules.ts';
 import { germanLeave } from './leave.ts';
@@ -72,6 +73,7 @@ const gdpr: Source = {
 
 export const de: Jurisdiction = {
   code: 'DE',
+  language: 'de',
   currency: { code: 'EUR', minorUnits: 2 },
   timeZone: 'Europe/Berlin',
   vat: vatRules(rateTable, smallBusinessExemption),
@@ -86,17 +88,10 @@ export const de: Jurisdiction = {
   invoiceRules: germanInvoiceRules,
   leave: germanLeave,
   retention: { years: { vouchers: 8, books: 10, correspondence: 6 }, source: abgabenordnung },
-  legalPages: [
-    { id: 'privacy-notice', name: 'Datenschutzerklärung', source: gdpr },
-    {
-      id: 'impressum',
-      name: 'Impressum',
-      source: {
-        title: '§ 5 DDG (Allgemeine Informationspflichten)',
-        url: 'https://www.gesetze-im-internet.de/ddg/__5.html',
-        checked,
-      },
-    },
-  ],
+  legalPages: [{ id: 'privacy-notice', name: 'Datenschutzerklärung', source: gdpr }],
+  dataProtection: {
+    authorityFor: (state) => (state === null ? undefined : germanAuthorities[state]),
+    directory: germanDirectory,
+  },
   numbering: { quote: 'AN-{YYYY}-{0001}', invoice: 'RE-{YYYY}-{0001}' },
 };

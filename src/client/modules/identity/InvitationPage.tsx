@@ -5,10 +5,14 @@
 // belongs to one company (SPEC-identity §2, T23a), so an address that already has one can't join:
 // the page says so and asks for an invitation to another address, naming no other company.
 // A link works once and for 7 days; one that doesn't work says so, whatever the reason.
-import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
+// Before joining, the person can read the company's staff privacy notice through the same link
+// (SPEC-privacy §8.2, T29): it takes the card's place, and going back keeps what they typed.
+import { ArrowLeft } from 'lucide-react';
+import { Suspense, lazy, useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router';
 import type { InvitationAccepted, InvitationInfo } from '../../../shared/identity/members.ts';
+import type { StaffNotice } from '../../../shared/privacy/notice.ts';
 import { ApiError, api } from '../../lib/api.ts';
 import { browserStorage } from '../../lib/PreferencesProvider.tsx';
 import { minutesAndSeconds, useCountdown } from './countdown.ts';
@@ -27,6 +31,17 @@ type Stage =
 type Alert = 'throttled' | 'failed';
 type FieldName = 'name' | 'password';
 
+/** The privacy notice, read before joining. */
+type Reading =
+  | { kind: 'closed' }
+  | { kind: 'loading' }
+  | { kind: 'ready'; notice: StaffNotice }
+  | { kind: 'failed' }
+  | { kind: 'throttled' };
+
+// Its words come with it, only for those who open it.
+const StaffNoticeDocument = lazy(() => import('../privacy/StaffNoticeDocument.tsx'));
+
 const tokenPattern = /^[A-Za-z0-9_-]{43}$/;
 const passwordProblems = new Set(['too-short', 'too-long', 'breached', 'personal']);
 
@@ -42,7 +57,12 @@ export default function InvitationPage() {
   const [errors, setErrors] = useState<Partial<Record<FieldName, string>>>({});
   const [alert, setAlert] = useState<Alert | undefined>();
   const [submitting, setSubmitting] = useState(false);
+  const [reading, setReading] = useState<Reading>({ kind: 'closed' });
   const token = useRef<string | undefined>(undefined);
+  const readButton = useRef<HTMLButtonElement>(null);
+  const noticeTitle = useRef<HTMLHeadingElement>(null);
+  const noticeBack = useRef<HTMLButtonElement>(null);
+  const wasReading = useRef(false);
   const started = useRef(false);
   const heading = useRef<HTMLHeadingElement>(null);
   const fields = useRef<Record<FieldName, HTMLInputElement | null>>({
@@ -73,6 +93,36 @@ export default function InvitationPage() {
   useEffect(() => {
     if (stage.kind !== 'working') heading.current?.focus();
   }, [stage.kind]);
+
+  // Opening the notice moves to it once it's there; closing it returns to the button that opened it.
+  useEffect(() => {
+    if (reading.kind === 'closed') {
+      if (wasReading.current) readButton.current?.focus();
+      wasReading.current = false;
+      return;
+    }
+    wasReading.current = true;
+    if (reading.kind === 'failed' || reading.kind === 'throttled') noticeBack.current?.focus();
+  }, [reading.kind]);
+
+  function readNotice(): void {
+    setReading({ kind: 'loading' });
+    api
+      .post<StaffNotice>('/api/invitations/notice', { token: token.current })
+      .then((notice) => setReading({ kind: 'ready', notice }))
+      .catch((error: unknown) => {
+        if (linkGone(error)) {
+          setReading({ kind: 'closed' });
+          return;
+        }
+        if (error instanceof ApiError && error.status === 429) {
+          wait(error.retryAfterSeconds ?? 60);
+          setReading({ kind: 'throttled' });
+          return;
+        }
+        setReading({ kind: 'failed' });
+      });
+  }
 
   function lookUp(): void {
     const value = token.current;
@@ -287,6 +337,73 @@ export default function InvitationPage() {
       </p>
     );
 
+  if (reading.kind !== 'closed') {
+    const back = (
+      <button
+        type="button"
+        className="text-link privacy-back"
+        onClick={() => setReading({ kind: 'closed' })}
+      >
+        <ArrowLeft className="button-icon" aria-hidden="true" />
+        {t('privacy.notice.backToInvitation')}
+      </button>
+    );
+    const loading = (
+      <p className="page-loading" role="status">
+        {t('privacy.notice.loading')}
+      </p>
+    );
+    return (
+      <div className="notice-page">
+        {reading.kind === 'ready' ? (
+          <>
+            {back}
+            <Suspense fallback={loading}>
+              <StaffNoticeDocument
+                notice={reading.notice}
+                titleId={`${id}-notice`}
+                titleRef={(element) => {
+                  // Once, when the notice first appears.
+                  if (element !== null && noticeTitle.current === null) element.focus();
+                  noticeTitle.current = element;
+                }}
+              />
+            </Suspense>
+            {back}
+          </>
+        ) : reading.kind === 'loading' ? (
+          loading
+        ) : (
+          <section className="card auth-card" aria-labelledby={`${id}-notice`}>
+            <h1 id={`${id}-notice`} className="auth-title">
+              {t('privacy.notice.title')}
+            </h1>
+            <p className="form-alert" role="alert">
+              {reading.kind === 'throttled'
+                ? t('privacy.notice.throttled', { time: minutesAndSeconds(secondsLeft) })
+                : t('privacy.notice.failed')}
+            </p>
+            <div className="button-row">
+              <button
+                ref={noticeBack}
+                type="button"
+                className="button-secondary"
+                onClick={() => setReading({ kind: 'closed' })}
+              >
+                {t('privacy.notice.backToInvitation')}
+              </button>
+              {reading.kind === 'failed' && (
+                <button type="button" className="button-secondary" onClick={readNotice}>
+                  {t('identity.verify.retry')}
+                </button>
+              )}
+            </div>
+          </section>
+        )}
+      </div>
+    );
+  }
+
   let buttonLabel = t('identity.invitation.join', { company: info.company.name });
   if (submitting) buttonLabel = t('identity.invitation.joining');
   else if (waiting) buttonLabel = waitLabel;
@@ -297,6 +414,12 @@ export default function InvitationPage() {
       {address}
       {invitedAs}
       <p className="auth-intro">{t('identity.invitation.newIntro')}</p>
+      <p className="auth-intro invite-notice">
+        {t('privacy.notice.beforeJoining', { company: info.company.name })}{' '}
+        <button ref={readButton} type="button" className="text-link" onClick={readNotice}>
+          {t('privacy.notice.read')}
+        </button>
+      </p>
       {formAlert}
 
       <form noValidate onSubmit={(event) => void submit(event, info)}>

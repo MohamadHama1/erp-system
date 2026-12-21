@@ -1,0 +1,163 @@
+{
+  "meta": {
+    "privacy": {
+      "title": "Privacy notice · ERP System",
+      "description": "What ERP System collects about you, why, how long it keeps it, and what you can ask for."
+    },
+    "imprint": {
+      "title": "Imprint · ERP System",
+      "description": "Who runs ERP System, and how to reach them."
+    },
+    "terms": {
+      "title": "Terms of use · ERP System",
+      "description": "The terms for using ERP System, and for the data companies keep in it."
+    }
+  },
+  "skip": "Skip to the text",
+  "language": "Language",
+  "login": "Log in",
+  "changed": "Last changed",
+  "translation": "ERP System's legal texts are written in English and translated into Swedish, German and Arabic. If a translation and the English text differ, the English text applies.",
+  "contact": {
+    "name": "Run by",
+    "email": "Email",
+    "source": "Source code"
+  },
+  "foot": {
+    "label": "Legal",
+    "privacy": "Privacy",
+    "imprint": "Imprint",
+    "terms": "Terms",
+    "source": "Source code"
+  },
+  "privacy": {
+    "title": "Privacy notice",
+    "lede": "What ERP System collects about you, why, how long it keeps it, and what you can ask for.",
+    "who": {
+      "title": "Who is responsible",
+      "text": "ERP System is a free, non-commercial portfolio project, run from Sweden by Mohamad Hama. For the service itself (the website, sign-up, accounts, sign-in and the security records that protect them), Mohamad Hama is the controller under the GDPR."
+    },
+    "companies": {
+      "title": "Your company's data",
+      "text": "Each company that uses ERP System decides what it keeps about its staff, customers and business, and answers for it: the company is the controller, and ERP System processes the data on its behalf (GDPR Article 28). Each company shows its staff its own privacy notice in the app, in the account menu. Questions about that data go to the company first."
+    },
+    "collect": {
+      "title": "What ERP System collects, and why",
+      "why": "Why",
+      "basis": "Legal basis",
+      "kept": "Kept",
+      "account": {
+        "title": "Your account",
+        "what": "Your name, your email address, the language of the emails you get, and the companies you belong to, with your role in each.",
+        "why": "To give you an account, sign you in, and send the emails the service needs: confirming a sign-up, invitations, password resets and security warnings.",
+        "basis": "Providing the service you signed up for (GDPR Article 6(1)(b)).",
+        "kept": "As long as the account exists. When a company's Owner deletes it, or deletes the company, it's deleted straight away."
+      },
+      "credentials": {
+        "title": "Your password and two-step sign-in",
+        "what": "Your password, stored only as a hash that can't be turned back into it, and your authenticator app's key and backup codes, stored encrypted.",
+        "why": "To check that it's you when you sign in.",
+        "basis": "Providing the service (Article 6(1)(b)).",
+        "kept": "As long as the account exists. They're never shown again, written to a log or included in an export."
+      },
+      "signup": {
+        "title": "A sign-up in progress",
+        "what": "When you create a company: its name and workspace address, your name, your email address and your password's hash, until you follow the link in the email.",
+        "why": "To create the company once you've shown the email address is yours.",
+        "basis": "Steps you asked for before an agreement (Article 6(1)(b)).",
+        "kept": "24 hours at most."
+      },
+      "sessions": {
+        "title": "Being signed in",
+        "what": "While you're signed in: when the session started and was last used, your IP address and your browser's description (its user agent).",
+        "why": "To keep you signed in, sign you out when you've been away, and look into misuse.",
+        "basis": "Providing the service (Article 6(1)(b)), and the legitimate interest in keeping it secure (Article 6(1)(f)).",
+        "kept": "Until you sign out, and 12 hours at most."
+      },
+      "log": {
+        "title": "The security log",
+        "what": "Security events, such as sign-ins, refused sign-ins, role changes, exports and deletions: when they happened, who acted, whom they were about, the IP address, the browser and a masked email address such as a***@example.com.",
+        "why": "To spot and investigate misuse, and to show a company's Owners what happened in their company.",
+        "basis": "The legitimate interest in keeping the service and its companies secure (Article 6(1)(f)).",
+        "kept": "90 days, then deleted. Nothing can change or delete an entry before then, not even deleting the account, so nobody can cover their tracks. A deleted person's entries stay until they're 90 days old, with nothing left that links them to a name."
+      },
+      "abuse": {
+        "title": "Protection against attacks",
+        "what": "Counts of requests per IP address, and of failed sign-ins per email address, stored only as keyed hashes. The IP address and the email address themselves aren't stored.",
+        "why": "To stop password guessing and floods of requests.",
+        "basis": "The legitimate interest in keeping the service secure (Article 6(1)(f)).",
+        "kept": "Request counts for an hour at most, and failed sign-ins for 24 hours after the last one."
+      },
+      "owners": {
+        "title": "Warnings for Owners",
+        "what": "For a company's Owners only: the countries they've signed in from, and a random identifier for each browser they've signed in with. The country is looked up from the IP address on ERP System's own server, in DB-IP's data, so the address goes to nobody.",
+        "why": "To warn an Owner by email when someone signs in to their account from a new country or a new browser.",
+        "basis": "The legitimate interest in keeping accounts secure (Article 6(1)(f)).",
+        "kept": "400 days after the country or browser was last used."
+      }
+    },
+    "emails": {
+      "title": "Emails",
+      "text": "ERP System's emails go out through Hostinger's mail server. They have no tracking pixels or tracked links, so ERP System doesn't know whether you open them."
+    },
+    "cookies": {
+      "title": "Cookies and your browser's storage",
+      "text": "ERP System sets only the cookies it needs to work: one that keeps you signed in, one that protects your forms against cross-site request forgery and, for Owners, one that recognises the browser for the new-browser warning. Your browser also remembers your language, theme and design on this device. There's no analytics, no advertising and no tracking, so there's nothing to agree to."
+    },
+    "others": {
+      "title": "Who else handles the data",
+      "text": "Hostinger (Hostinger International Ltd., Cyprus) hosts ERP System's server, database and email in a data centre in the EU, under its data processing agreement. Nobody else receives personal data: ERP System loads no fonts, scripts or images from other sites, and the data stays in the EU."
+    },
+    "rights": {
+      "title": "Your rights",
+      "text": "You can ask for a copy of the data about you, have it corrected or deleted, limit how it's used, get it in a file you can take elsewhere, and object to uses that rest on legitimate interest (GDPR Articles 15 to 21).",
+      "how": "Write to the email address under Who is responsible. For the data your company keeps, ask its Owner first: they can export or delete it in the app.",
+      "complain": "If you think your data is handled wrongly, you can complain to the data protection authority where you live or work, or to the one in Sweden, where ERP System is run:",
+      "imy": "Integritetsskyddsmyndigheten (IMY), the Swedish Authority for Privacy Protection"
+    },
+    "changes": {
+      "title": "Changes",
+      "text": "When this notice changes, the date at the top changes too."
+    }
+  },
+  "imprint": {
+    "title": "Imprint",
+    "lede": "Who runs ERP System, and how to reach them.",
+    "about": "ERP System is a free, non-commercial portfolio project: it sells nothing, carries no advertising and isn't a business. It shows how a system for running a small company is designed and built."
+  },
+  "terms": {
+    "title": "Terms of use",
+    "lede": "The terms for using ERP System, and for the data companies keep in it.",
+    "project": {
+      "title": "A portfolio project",
+      "text": "ERP System is free, and run by Mohamad Hama as a non-commercial portfolio project. It's provided as it is, with no promise that it will be available, keep working or keep your data. Don't run a real company's books in it, and don't treat anything it shows as accounting, tax or legal advice."
+    },
+    "data": {
+      "title": "Use made-up data",
+      "text": "Please fill ERP System with made-up companies, people and numbers. Never enter health information or any other special category of personal data (GDPR Article 9), real people's ID numbers or real bank details."
+    },
+    "processing": {
+      "title": "When a company keeps personal data here",
+      "intro": "A company that keeps personal data in ERP System, such as its staff's or its customers', is the controller for it, and ERP System processes it on the company's behalf (GDPR Article 28). For that data, ERP System:",
+      "instructions": "uses it only to run the service for the company, as the company directs through the app",
+      "confidential": "keeps it confidential: only the operator can reach the server, and only to run and repair the service",
+      "security": "protects it with encrypted connections, two-step sign-in for every account, encrypted ID numbers and bank details, each company's data kept apart, a security log and limits on repeated attempts",
+      "subprocessor": "uses Hostinger as its only sub-processor, for the server, the database and email, in the EU",
+      "requests": "helps the company answer people's requests: its Owners can export one person's data or the whole company's, and delete a person",
+      "breach": "tells the company's Owners without undue delay if a personal data breach affects their company",
+      "deletion": "deletes the company's data when the company is deleted, and copies in Hostinger's backups go as those backups age out",
+      "evidence": "shows how it does this: its source code and security rules are public"
+    },
+    "delete": {
+      "title": "Deleting a company",
+      "text": "An Owner can delete their company in the account menu, under Company details, then Delete this company. ERP System asks them to download the company's data first, then for the workspace address and a code from their authenticator app. Every member gets an email, and the company's data is deleted. Its workspace address stays reserved for 90 days."
+    },
+    "questions": {
+      "title": "Questions"
+    },
+    "changes": {
+      "title": "Changes",
+      "text": "When these terms change, the date at the top changes too."
+    }
+  }
+}

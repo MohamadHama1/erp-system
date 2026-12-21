@@ -1,0 +1,163 @@
+{
+  "meta": {
+    "privacy": {
+      "title": "Datenschutzerklärung · ERP System",
+      "description": "Was ERP System über Sie erhebt, warum, wie lange es gespeichert bleibt und was Sie verlangen können."
+    },
+    "imprint": {
+      "title": "Impressum · ERP System",
+      "description": "Wer ERP System betreibt und wie Sie Kontakt aufnehmen."
+    },
+    "terms": {
+      "title": "Nutzungsbedingungen · ERP System",
+      "description": "Die Bedingungen für die Nutzung von ERP System und für die Daten, die Unternehmen darin speichern."
+    }
+  },
+  "skip": "Zum Text springen",
+  "language": "Sprache",
+  "login": "Anmelden",
+  "changed": "Zuletzt geändert am",
+  "translation": "Die rechtlichen Texte von ERP System werden auf Englisch verfasst und ins Schwedische, Deutsche und Arabische übersetzt. Weicht eine Übersetzung vom englischen Text ab, gilt der englische Text.",
+  "contact": {
+    "name": "Betrieben von",
+    "email": "E-Mail",
+    "source": "Quellcode"
+  },
+  "foot": {
+    "label": "Rechtliches",
+    "privacy": "Datenschutz",
+    "imprint": "Impressum",
+    "terms": "Nutzungsbedingungen",
+    "source": "Quellcode"
+  },
+  "privacy": {
+    "title": "Datenschutz­erklärung",
+    "lede": "Was ERP System über Sie erhebt, warum, wie lange es gespeichert bleibt und was Sie verlangen können.",
+    "who": {
+      "title": "Wer verantwortlich ist",
+      "text": "ERP System ist ein kostenloses, nicht kommerzielles Portfolio-Projekt, das Mohamad Hama von Schweden aus betreibt. Für den Dienst selbst (die Website, die Registrierung, die Konten, die Anmeldung und die Sicherheitsaufzeichnungen, die sie schützen) ist Mohamad Hama Verantwortlicher im Sinne der DSGVO."
+    },
+    "companies": {
+      "title": "Die Daten Ihres Unternehmens",
+      "text": "Jedes Unternehmen, das ERP System nutzt, entscheidet selbst, was es über seine Beschäftigten, Kunden und Geschäfte speichert, und steht dafür ein: Das Unternehmen ist Verantwortlicher, und ERP System verarbeitet die Daten in seinem Auftrag (Art. 28 DSGVO). Jedes Unternehmen zeigt seinen Beschäftigten in der App eine eigene Datenschutzerklärung, im Kontomenü. Fragen zu diesen Daten richten Sie zuerst an das Unternehmen."
+    },
+    "collect": {
+      "title": "Was ERP System erhebt und warum",
+      "why": "Zweck",
+      "basis": "Rechtsgrundlage",
+      "kept": "Speicherdauer",
+      "account": {
+        "title": "Ihr Konto",
+        "what": "Ihr Name, Ihre E-Mail-Adresse, die Sprache der E-Mails, die Sie erhalten, und die Unternehmen, denen Sie angehören, mit Ihrer Rolle in jedem.",
+        "why": "Um Ihnen ein Konto zu geben, Sie anzumelden und die E-Mails zu senden, die der Dienst braucht: die Bestätigung einer Registrierung, Einladungen, das Zurücksetzen von Passwörtern und Sicherheitswarnungen.",
+        "basis": "Die Bereitstellung des Dienstes, für den Sie sich registriert haben (Art. 6 Abs. 1 lit. b DSGVO).",
+        "kept": "Solange das Konto besteht. Löscht ein Inhaber des Unternehmens das Konto oder das Unternehmen, wird es sofort gelöscht."
+      },
+      "credentials": {
+        "title": "Ihr Passwort und die Anmeldung in zwei Schritten",
+        "what": "Ihr Passwort, nur als Hash gespeichert, aus dem es sich nicht zurückrechnen lässt, sowie der Schlüssel und die Backup-Codes Ihrer Authenticator-App, verschlüsselt gespeichert.",
+        "why": "Um bei der Anmeldung zu prüfen, dass Sie es sind.",
+        "basis": "Die Bereitstellung des Dienstes (Art. 6 Abs. 1 lit. b DSGVO).",
+        "kept": "Solange das Konto besteht. Sie werden nie wieder angezeigt, nie in ein Protokoll geschrieben und nie in einen Export aufgenommen."
+      },
+      "signup": {
+        "title": "Eine begonnene Registrierung",
+        "what": "Wenn Sie ein Unternehmen anlegen: sein Name und die Adresse seines Arbeitsbereichs, Ihr Name, Ihre E-Mail-Adresse und der Hash Ihres Passworts, bis Sie dem Link in der E-Mail folgen.",
+        "why": "Um das Unternehmen anzulegen, sobald Sie gezeigt haben, dass die E-Mail-Adresse Ihnen gehört.",
+        "basis": "Maßnahmen auf Ihre Anfrage vor einem Vertragsschluss (Art. 6 Abs. 1 lit. b DSGVO).",
+        "kept": "Höchstens 24 Stunden."
+      },
+      "sessions": {
+        "title": "Während Sie angemeldet sind",
+        "what": "Solange Sie angemeldet sind: wann die Sitzung begann und zuletzt genutzt wurde, Ihre IP-Adresse und die Beschreibung Ihres Browsers (sein User-Agent).",
+        "why": "Um Sie angemeldet zu halten, Sie nach einer Pause abzumelden und Missbrauch aufzuklären.",
+        "basis": "Die Bereitstellung des Dienstes (Art. 6 Abs. 1 lit. b DSGVO) und das berechtigte Interesse an seiner Sicherheit (Art. 6 Abs. 1 lit. f DSGVO).",
+        "kept": "Bis Sie sich abmelden, höchstens 12 Stunden."
+      },
+      "log": {
+        "title": "Das Sicherheitsprotokoll",
+        "what": "Sicherheitsereignisse wie Anmeldungen, abgelehnte Anmeldungen, Rollenänderungen, Exporte und Löschungen: wann sie geschahen, wer handelte, wen sie betrafen, die IP-Adresse, der Browser und eine maskierte E-Mail-Adresse wie a***@example.com.",
+        "why": "Um Missbrauch zu erkennen und aufzuklären und den Inhabern eines Unternehmens zu zeigen, was in ihrem Unternehmen geschehen ist.",
+        "basis": "Das berechtigte Interesse an der Sicherheit des Dienstes und seiner Unternehmen (Art. 6 Abs. 1 lit. f DSGVO).",
+        "kept": "90 Tage, danach werden die Einträge gelöscht. Vorher kann nichts einen Eintrag ändern oder löschen, auch nicht das Löschen des Kontos, damit niemand seine Spuren verwischen kann. Die Einträge einer gelöschten Person bleiben, bis sie 90 Tage alt sind, ohne etwas, das sie noch mit einem Namen verbindet."
+      },
+      "abuse": {
+        "title": "Schutz vor Angriffen",
+        "what": "Die Zahl der Anfragen je IP-Adresse und der fehlgeschlagenen Anmeldungen je E-Mail-Adresse, nur als Hashes mit einem geheimen Schlüssel gespeichert. Die IP-Adresse und die E-Mail-Adresse selbst werden nicht gespeichert.",
+        "why": "Um das Erraten von Passwörtern und Anfragefluten zu stoppen.",
+        "basis": "Das berechtigte Interesse an der Sicherheit des Dienstes (Art. 6 Abs. 1 lit. f DSGVO).",
+        "kept": "Die Zahl der Anfragen höchstens eine Stunde, fehlgeschlagene Anmeldungen 24 Stunden nach der letzten."
+      },
+      "owners": {
+        "title": "Warnungen für Inhaber",
+        "what": "Nur für die Inhaber eines Unternehmens: die Länder, aus denen sie sich angemeldet haben, und eine zufällige Kennung für jeden Browser, mit dem sie sich angemeldet haben. Das Land wird auf dem eigenen Server von ERP System aus der IP-Adresse ermittelt, in den Daten von DB-IP, sodass die Adresse an niemanden geht.",
+        "why": "Um einen Inhaber per E-Mail zu warnen, wenn sich jemand aus einem neuen Land oder mit einem neuen Browser bei dem Konto anmeldet.",
+        "basis": "Das berechtigte Interesse an der Sicherheit der Konten (Art. 6 Abs. 1 lit. f DSGVO).",
+        "kept": "400 Tage nach der letzten Nutzung des Landes oder Browsers."
+      }
+    },
+    "emails": {
+      "title": "E-Mails",
+      "text": "Die E-Mails von ERP System werden über den Mailserver von Hostinger versendet. Sie enthalten keine Zählpixel und keine nachverfolgten Links, sodass ERP System nicht weiß, ob Sie sie öffnen."
+    },
+    "cookies": {
+      "title": "Cookies und der Speicher Ihres Browsers",
+      "text": "ERP System setzt nur die Cookies, die es zum Funktionieren braucht: eines, das Sie angemeldet hält, eines, das Ihre Formulare vor gefälschten Anfragen anderer Websites schützt, und für Inhaber eines, das den Browser für die Warnung vor neuen Browsern wiedererkennt. Ihr Browser merkt sich außerdem Ihre Sprache, Ihr Farbschema und Ihr Design auf diesem Gerät. Es gibt keine Analyse, keine Werbung und kein Tracking, also gibt es nichts, dem Sie zustimmen müssten."
+    },
+    "others": {
+      "title": "Wer die Daten außerdem verarbeitet",
+      "text": "Hostinger (Hostinger International Ltd., Zypern) betreibt den Server, die Datenbank und die E-Mails von ERP System in einem Rechenzentrum in der EU, auf Grundlage seines Auftragsverarbeitungsvertrags. Sonst erhält niemand personenbezogene Daten: ERP System lädt keine Schriften, Skripte oder Bilder von anderen Websites, und die Daten bleiben in der EU."
+    },
+    "rights": {
+      "title": "Ihre Rechte",
+      "text": "Sie können eine Kopie der Daten über Sie verlangen, sie berichtigen oder löschen lassen, ihre Verarbeitung einschränken, sie in einer Datei erhalten, die Sie mitnehmen können, und einer Verarbeitung widersprechen, die auf berechtigtem Interesse beruht (Art. 15 bis 21 DSGVO).",
+      "how": "Schreiben Sie an die E-Mail-Adresse unter Wer verantwortlich ist. Für die Daten, die Ihr Unternehmen speichert, fragen Sie zuerst seine Inhaber: Diese können sie in der App exportieren oder löschen.",
+      "complain": "Wenn Sie meinen, dass Ihre Daten falsch behandelt werden, können Sie sich bei der Datenschutzaufsichtsbehörde beschweren, wo Sie wohnen oder arbeiten, oder bei der in Schweden, von wo aus ERP System betrieben wird:",
+      "imy": "Integritetsskyddsmyndigheten (IMY), die schwedische Datenschutzbehörde"
+    },
+    "changes": {
+      "title": "Änderungen",
+      "text": "Wenn sich diese Erklärung ändert, ändert sich auch das Datum oben."
+    }
+  },
+  "imprint": {
+    "title": "Impressum",
+    "lede": "Wer ERP System betreibt und wie Sie Kontakt aufnehmen.",
+    "about": "ERP System ist ein kostenloses, nicht kommerzielles Portfolio-Projekt: Es verkauft nichts, zeigt keine Werbung und ist kein Unternehmen. Es zeigt, wie ein System für die Führung eines kleinen Unternehmens entworfen und gebaut wird."
+  },
+  "terms": {
+    "title": "Nutzungs­bedingungen",
+    "lede": "Die Bedingungen für die Nutzung von ERP System und für die Daten, die Unternehmen darin speichern.",
+    "project": {
+      "title": "Ein Portfolio-Projekt",
+      "text": "ERP System ist kostenlos und wird von Mohamad Hama als nicht kommerzielles Portfolio-Projekt betrieben. Es wird so bereitgestellt, wie es ist, ohne Zusage, dass es verfügbar ist, weiter funktioniert oder Ihre Daten behält. Führen Sie darin nicht die Bücher eines echten Unternehmens, und verstehen Sie nichts, was es anzeigt, als Buchhaltungs-, Steuer- oder Rechtsberatung."
+    },
+    "data": {
+      "title": "Erfundene Daten verwenden",
+      "text": "Füllen Sie ERP System bitte mit erfundenen Unternehmen, Personen und Zahlen. Geben Sie nie Gesundheitsdaten oder andere besondere Kategorien personenbezogener Daten (Art. 9 DSGVO), Identifikationsnummern echter Personen oder echte Bankverbindungen ein."
+    },
+    "processing": {
+      "title": "Wenn ein Unternehmen hier personenbezogene Daten speichert",
+      "intro": "Ein Unternehmen, das in ERP System personenbezogene Daten speichert, etwa über seine Beschäftigten oder Kunden, ist dafür Verantwortlicher, und ERP System verarbeitet sie in seinem Auftrag (Art. 28 DSGVO). Für diese Daten gilt, dass ERP System:",
+      "instructions": "sie nur nutzt, um den Dienst für das Unternehmen zu betreiben, so wie das Unternehmen es in der App anweist",
+      "confidential": "sie vertraulich behandelt: Nur der Betreiber kann auf den Server zugreifen, und nur, um den Dienst zu betreiben und zu reparieren",
+      "security": "sie schützt, mit verschlüsselten Verbindungen, der Anmeldung in zwei Schritten für jedes Konto, verschlüsselten Identifikationsnummern und Bankverbindungen, getrennten Daten für jedes Unternehmen, einem Sicherheitsprotokoll und Grenzen für wiederholte Versuche",
+      "subprocessor": "Hostinger als einzigen Unterauftragsverarbeiter einsetzt, für den Server, die Datenbank und die E-Mails, in der EU",
+      "requests": "dem Unternehmen hilft, Anfragen von Personen zu beantworten: Seine Inhaber können die Daten einer Person oder des ganzen Unternehmens exportieren und eine Person löschen",
+      "breach": "die Inhaber des Unternehmens unverzüglich informiert, wenn eine Verletzung des Schutzes personenbezogener Daten ihr Unternehmen betrifft",
+      "deletion": "die Daten des Unternehmens löscht, wenn das Unternehmen gelöscht wird; Kopien in den Backups von Hostinger verschwinden, wenn diese Backups ablaufen",
+      "evidence": "zeigt, wie es das tut: Sein Quellcode und seine Sicherheitsregeln sind öffentlich"
+    },
+    "delete": {
+      "title": "Ein Unternehmen löschen",
+      "text": "Ein Inhaber kann das Unternehmen im Kontomenü löschen, unter Firmendaten und dann Diese Firma löschen. ERP System bittet zuerst darum, die Daten des Unternehmens herunterzuladen, dann um die Adresse des Arbeitsbereichs und einen Code aus der Authenticator-App. Alle Mitglieder erhalten eine E-Mail, und die Daten des Unternehmens werden gelöscht. Die Adresse des Arbeitsbereichs bleibt 90 Tage lang reserviert."
+    },
+    "questions": {
+      "title": "Fragen"
+    },
+    "changes": {
+      "title": "Änderungen",
+      "text": "Wenn sich diese Bedingungen ändern, ändert sich auch das Datum oben."
+    }
+  }
+}

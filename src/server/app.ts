@@ -174,6 +174,7 @@ export async function buildApp(
       registry: privacy,
       transaction: identity.personalData.erasureTransaction,
       memberById: identity.personalData.memberById,
+      invitationCompany: identity.personalData.invitationCompany,
       alerts: identity.alerts,
       limits: {
         exports: companyLimit('privacy-exports', exportsPerHour),
@@ -186,7 +187,7 @@ export async function buildApp(
 
   registerErrorHandling(app, clientDir);
   if (clientDir !== undefined) {
-    await registerClient(app, clientDir);
+    await registerClient(app, clientDir, config.contactEmail);
   }
 
   // ok, or 503 when the database doesn't answer. No version and no details either way (§5.7).

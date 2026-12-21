@@ -25,6 +25,7 @@ import {
 } from '../../../../tests/setup/identity-app.ts';
 import { workspaceSkeleton } from '../../../shared/identity/workspace-address.ts';
 import type { ErasurePreview, Outcome } from '../../../shared/privacy/api.ts';
+import { noticeSectionIds, type StaffNotice } from '../../../shared/privacy/notice.ts';
 import * as schema from '../../db/schema/index.ts';
 import {
   accounts,
@@ -45,10 +46,12 @@ import {
 } from '../../db/schema/index.ts';
 import { deriveKey } from '../../security/keys.ts';
 import { identityPersonalData } from '../identity/personal-data.ts';
+import { hashLinkToken } from '../identity/tokens.ts';
 import { throttleKeyFor } from '../identity/throttle.ts';
 import { formerMember } from '../notifications/personal-data.ts';
 import { eraseCompany, erasePerson } from './erasure.ts';
 import { createPrivacyRegistry, tablesWithoutPersonalData } from './handlers.ts';
+import { noticeSections } from './notice.ts';
 import type { PersonalDataHandler } from './types.ts';
 
 const workspace = 'nordvik-lund';
@@ -211,6 +214,7 @@ describe('the handlers (§4)', () => {
     const greedy: PersonalDataHandler = {
       module: 'greedy',
       tables: [users],
+      noticeSections: [],
       exportCompany: () => Promise.resolve(),
       exportPerson: () => Promise.resolve(),
       describeErasure: () => Promise.resolve([]),
@@ -218,6 +222,14 @@ describe('the handlers (§4)', () => {
       eraseCompany: () => Promise.resolve(),
     };
     expect(() => registry.register(greedy)).toThrow(/users belongs to identity/);
+    expect(() =>
+      registry.register({ ...greedy, tables: [], noticeSections: ['identity.account'] }),
+    ).toThrow(/identity.account belongs to identity/);
+  });
+
+  it('name every section of the staff notice between them (§8.2)', () => {
+    const registry = createPrivacyRegistry(t.config, personalData().handler);
+    expect(noticeSections(registry)).toEqual([...noticeSectionIds]);
   });
 });
 
@@ -823,5 +835,138 @@ describe('deleting the company (§7)', () => {
     ).rejects.toThrow('the database went away');
     expect(await everyRow()).toEqual(before);
     expect(existsSync(join(storageDir, 'uploads', 'company', companyA))).toBe(true);
+  });
+});
+
+describe('the staff notice (§8.2, T29)', () => {
+  const notice = (session: string, ws = workspace) =>
+    t.request('GET', `/api/c/${ws}/privacy/notice`, { cookies: [session] });
+
+  /** An invitation to company A, as identity stores it, and the token its link carries. */
+  async function invitationLink(expiresInDays = 7) {
+    const token = randomUUID().replaceAll('-', '').padEnd(43, 'x');
+    await t.db.insert(invitations).values({
+      id: randomUUID(),
+      companyId: companyA,
+      email: 'new@nordvik-lund.example',
+      role: 'employee',
+      tokenHash: hashLinkToken(token),
+      invitedBy: people.astrid.id,
+      language: 'en',
+      expiresAt: new Date(t.clock.now + expiresInDays * day),
+      createdAt: new Date(t.clock.now),
+    });
+    return token;
+  }
+
+  it('shows every member the company, its contact and IMY, with no ID numbers', async () => {
+    const owner = await signedIn('astrid', true);
+    await t.request('PUT', `${api}/company`, { cookies: [owner], payload: swedish });
+    for (const key of ['astrid', 'johan', 'layla'] as const) {
+      const res = await notice(await signedIn(key));
+      expect([key, res.statusCode, res.headers['cache-control']]).toEqual([key, 200, 'no-store']);
+      expect(res.json<StaffNotice>()).toEqual({
+        company: {
+          name: 'Nordvik & Lund AB',
+          address: ['Hamngatan 12', '111 47 Stockholm'],
+          privacyContact: 'integritet@nordvik-lund.example',
+        },
+        country: 'SE',
+        languages: ['sv', 'en'],
+        authority: {
+          name: 'Integritetsskyddsmyndigheten (IMY)',
+          address: ['Box 8114', '104 20 Stockholm'],
+          url: 'https://www.imy.se/',
+        },
+        authorityList: 'https://www.imy.se/om-oss/kontakta-oss/',
+        sections: [...noticeSectionIds],
+      });
+      expect(res.body).not.toMatch(/5591234561|SE559123456101/);
+    }
+  });
+
+  it('works before the company details are saved, with nothing made up', async () => {
+    const res = await notice(await signedIn('layla'));
+    expect(res.json<StaffNotice>().company).toEqual({
+      name: 'Nordvik & Lund AB',
+      address: [],
+      privacyContact: null,
+    });
+  });
+
+  it('sends a German company to its state’s authority, and to the list without a state', async () => {
+    const greta = await signedIn('greta');
+    const withoutState = (await notice(greta, other)).json<StaffNotice>();
+    expect(withoutState).toMatchObject({ country: 'DE', languages: ['de', 'en'], authority: null });
+    expect(withoutState.authorityList).toContain('datenschutzkonferenz-online.de');
+
+    await t.db.insert(companyProfiles).values({
+      id: randomUUID(),
+      companyId: companyB,
+      street: 'Lindenstraße 4',
+      postalCode: '50667',
+      city: 'Köln',
+      paymentTermsDays: 14,
+      quoteNumbering: 'AN-{YYYY}-{0001}',
+      invoiceNumbering: 'RE-{YYYY}-{0001}',
+      smallBusinessExempt: false,
+      fSkatt: false,
+      state: 'NW',
+      directors: ['Greta Bergmann'],
+      createdAt: new Date(t.clock.now),
+      updatedAt: new Date(t.clock.now),
+    });
+    const withState = (await notice(greta, other)).json<StaffNotice>();
+    expect(withState.company.address).toEqual(['Lindenstraße 4', '50667 Köln']);
+    expect(withState.authority?.name).toBe(
+      'Landesbeauftragte für Datenschutz und Informationsfreiheit Nordrhein-Westfalen',
+    );
+  });
+
+  it('refuses a signed-out request', async () => {
+    expect((await t.request('GET', `${api}/privacy/notice`)).statusCode).toBe(401);
+  });
+
+  it('shows the invited person the company’s notice through their link, and nothing else', async () => {
+    const token = await invitationLink();
+    const res = await t.request('POST', '/api/invitations/notice', { payload: { token } });
+    expect([res.statusCode, res.headers['cache-control']]).toEqual([200, 'no-store']);
+    const own = await notice(await signedIn('layla'));
+    expect(res.json()).toEqual(own.json());
+  });
+
+  it('answers a link that doesn’t work as the lookup does, and logs it without the token', async () => {
+    const expired = await invitationLink(-1);
+    for (const token of ['x'.repeat(43), expired]) {
+      const res = await t.request('POST', '/api/invitations/notice', { payload: { token } });
+      expect([res.statusCode, res.json<{ error: { code: string } }>().error.code]).toEqual([
+        410,
+        'LINK_INVALID',
+      ]);
+      expect(res.body).not.toContain('Nordvik');
+    }
+    expect(t.events('invitation_link_invalid')).toHaveLength(2);
+    expect(t.logText()).not.toContain(expired);
+  });
+
+  it('shares the invitation lookup’s 10 per 15 minutes per IP (§13, RATE-1)', async () => {
+    // Production's store: the test app's in-memory one keeps a count per route.
+    const shared = await createIdentityApp({ storageDir, databaseLimits: true });
+    try {
+      const token = await invitationLink();
+      const ip = '10.99.0.1';
+      const post = (path: string) =>
+        shared.request('POST', `/api/invitations/${path}`, { payload: { token }, ip });
+      for (let n = 0; n < 5; n += 1) {
+        expect([(await post('lookup')).statusCode, (await post('notice')).statusCode]).toEqual([
+          200, 200,
+        ]);
+      }
+      expect([(await post('lookup')).statusCode, (await post('notice')).statusCode]).toEqual([
+        429, 429,
+      ]);
+    } finally {
+      await shared.close();
+    }
   });
 });

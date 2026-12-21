@@ -1,7 +1,8 @@
 // The contract every country pack implements (SPEC-jurisdiction §2). Adding a country means adding
 // one pack that satisfies `Jurisdiction`, and TypeScript reports anything it's missing (§10).
 // T13 added currency, time zone and VAT, T14 the validators, T15 the holidays, T16 the invoice
-// rules, leave, retention and legal pages, and T27 postal codes, Plusgiro and number patterns.
+// rules, leave, retention and legal pages, T27 postal codes, Plusgiro and number patterns, and T29
+// the language and the data protection authorities (SPEC-privacy §8.2).
 
 export type CountryCode = 'SE' | 'DE';
 
@@ -266,14 +267,37 @@ export interface RetentionRules {
 }
 
 export interface LegalPage {
-  readonly id: 'privacy-notice' | 'impressum';
+  /** Companies have no public pages in V1, so no Impressum either (SPEC-privacy §8, T29). */
+  readonly id: 'privacy-notice';
   /** Its name in the country's language. */
   readonly name: string;
   readonly source: Source;
 }
 
+/** A data protection authority people can complain to (GDPR Art. 77), as its own pages give it. */
+export interface SupervisoryAuthority {
+  /** Its official name, in the country's language. */
+  readonly name: string;
+  /** One line each: the street or postbox, then the postcode and city. */
+  readonly address: readonly string[];
+  readonly url: string;
+  readonly source: Source;
+}
+
+export interface DataProtection {
+  /**
+   * The authority a company's staff can complain to (SPEC-privacy §8.2): IMY in Sweden, the federal
+   * state's in Germany. Undefined for a German company that hasn't said which state it's in.
+   */
+  authorityFor(state: GermanState | null): SupervisoryAuthority | undefined;
+  /** The official list of the country's authorities, for when the state isn't known. */
+  readonly directory: Source;
+}
+
 export interface Jurisdiction {
   readonly code: CountryCode;
+  /** The country's language: the staff privacy notice's, beside English (SPEC-privacy §8.2). */
+  readonly language: 'sv' | 'de';
   readonly currency: { readonly code: 'SEK' | 'EUR'; readonly minorUnits: 2 };
   readonly timeZone: 'Europe/Stockholm' | 'Europe/Berlin';
   readonly vat: VatRules;
@@ -285,6 +309,7 @@ export interface Jurisdiction {
   readonly retention: RetentionRules;
   /** The pages the company's public site must have (§8). */
   readonly legalPages: readonly LegalPage[];
+  readonly dataProtection: DataProtection;
   /** The default number patterns for quotes and invoices (SPEC-company §5). */
   readonly numbering: NumberingDefaults;
 }

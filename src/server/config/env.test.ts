@@ -22,6 +22,7 @@ const production = {
   SMTP_URL: `smtps://mailer:${placeholderPassword}@smtp.example.com:465`,
   MAIL_FROM: 'ERP System <no-reply@erp.example.com>',
   OPS_ALERT_EMAIL: 'ops@erp.example.com',
+  CONTACT_EMAIL: 'privacy@erp.example.com',
   ...database,
 };
 
@@ -114,12 +115,34 @@ describe('loadConfig', () => {
       'missing SMTP_URL (required in production)',
       'missing MAIL_FROM (required in production)',
       'missing OPS_ALERT_EMAIL (required in production)',
+      'missing CONTACT_EMAIL (required in production)',
       'missing DB_NAME',
       'missing DB_USER',
       'missing DB_PASSWORD',
       'missing COOKIE_SECRET',
       'missing DATA_KEY',
     ]);
+  });
+
+  describe("CONTACT_EMAIL, the legal pages' mailbox (SPEC-privacy §8.1)", () => {
+    it('is read in production, and is a placeholder elsewhere', () => {
+      expect(loadConfig(production).contactEmail).toBe('privacy@erp.example.com');
+      expect(loadConfig({ NODE_ENV: 'development', ...database }).contactEmail).toBe(
+        'privacy@erp.localhost',
+      );
+      expect(loadConfig({ NODE_ENV: 'test' }).contactEmail).toBe('privacy@erp.localhost');
+    });
+
+    it.each([
+      ['with a name', 'Privacy <privacy@x.se>'],
+      ['with a line break', 'privacy@x.se\r\nBcc: y@z.se'],
+      ['with markup', 'privacy@x.se"><script>'],
+      ['as a list', 'a@x.se,b@x.se'],
+    ])('refuses an address %s', (_, value) => {
+      expect(problemsOf({ ...production, CONTACT_EMAIL: value })).toEqual([
+        'invalid CONTACT_EMAIL (expected one email address, with no name)',
+      ]);
+    });
   });
 
   describe('DATA_KEY, the field encryption key (DB-3)', () => {

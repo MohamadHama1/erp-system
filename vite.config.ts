@@ -107,6 +107,11 @@ export default defineConfig({
       input: {
         index: resolve('src/client/index.html'),
         website: resolve('src/client/website.html'),
+        // The legal pages (SPEC-privacy §8.1): plain pages like the website, served by the server
+        // with the contact address filled in (src/server/http/legal.ts).
+        'legal/privacy': resolve('src/client/legal/privacy.html'),
+        'legal/imprint': resolve('src/client/legal/imprint.html'),
+        'legal/terms': resolve('src/client/legal/terms.html'),
       },
     },
   },

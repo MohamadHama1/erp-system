@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Outcome } from '../../../shared/privacy/api.ts';
-import { formatDay, groupOutcomes } from './outcomes.ts';
+import { groupOutcomes } from './outcomes.ts';
 
 describe('the deletion page’s outcomes', () => {
   it('groups them as deleted, anonymised and kept, in table order, leaving out empty ones', () => {
@@ -27,12 +27,5 @@ describe('the deletion page’s outcomes', () => {
       anonymised: [{ table: 'notifications', rows: 1 }],
       kept: [{ table: 'security_events', rows: 12, until: '2027-03-21', why: 'security-log' }],
     });
-  });
-
-  it('writes the day it ends as the reader writes dates, on the same day everywhere', () => {
-    expect(formatDay('2027-03-21', 'en')).toBe('March 21, 2027');
-    expect(formatDay('2027-03-21', 'sv')).toBe('21 mars 2027');
-    expect(formatDay('2027-03-21', 'de')).toBe('21. März 2027');
-    expect(formatDay('not a day', 'en')).toBe('not a day');
   });
 });

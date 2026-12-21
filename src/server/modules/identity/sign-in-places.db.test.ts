@@ -107,6 +107,7 @@ describe('devices', () => {
       SMTP_URL: 'smtps://smtp.example.com:465',
       MAIL_FROM: 'no-reply@erp.example.com',
       OPS_ALERT_EMAIL: 'ops@erp.example.com',
+      CONTACT_EMAIL: 'privacy@erp.example.com',
       DB_NAME: 'erp',
       DB_USER: 'erp_app',
       DB_PASSWORD: 'x'.repeat(32),

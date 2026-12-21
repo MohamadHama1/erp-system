@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title data-i18n="meta.imprint.title">Imprint · ERP System</title>
+    <meta
+      name="description"
+      content="Who runs ERP System, and how to reach them."
+      data-i18n-content="meta.imprint.description"
+    />
+    <meta name="theme-color" content="#0b1222" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <!-- The website's script: the language before the first paint. A file: the CSP forbids inline. -->
+    <script src="/website-init.js"></script>
+    <script type="module" src="./main.ts"></script>
+  </head>
+  <body>
+    <a class="skip" href="#text" data-i18n="skip">Skip to the text</a>
+    <header class="bar">
+      <a class="wordmark" href="/">
+        <span class="wordmark__mark" aria-hidden="true">
+          <svg
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2.25"
+            stroke-linecap="round"
+          >
+            <path d="M7 6h10M7 12h6M7 18h10" />
+          </svg>
+        </span>
+        <span class="wordmark__name">ERP System</span>
+      </a>
+      <div class="bar__end">
+        <label class="lang">
+          <span class="visually-hidden" data-i18n="language">Language</span>
+          <select data-lang>
+            <option value="en" lang="en" selected>English</option>
+            <option value="sv" lang="sv">Svenska</option>
+            <option value="de" lang="de">Deutsch</option>
+            <option value="ar" lang="ar">العربية</option>
+          </select>
+        </label>
+        <a class="bar__link" href="/login" data-i18n="login">Log in</a>
+      </div>
+    </header>
+    <main id="text" class="legal" tabindex="-1">
+      <article>
+        <header class="legal__head">
+          <h1 data-i18n="imprint.title">Imprint</h1>
+          <p class="lede" data-i18n="imprint.lede">Who runs ERP System, and how to reach them.</p>
+          <p class="changed">
+            <span data-i18n="changed">Last changed</span>
+            <time datetime="2026-12-21" data-date>21 December 2026</time>
+          </p>
+        </header>
+        <p data-i18n="imprint.about">
+          ERP System is a free, non-commercial portfolio project: it sells nothing, carries no
+          advertising and isn't a business. It shows how a system for running a small company is
+          designed and built.
+        </p>
+        <dl class="contact">
+          <div>
+            <dt data-i18n="contact.name">Run by</dt>
+            <dd>Mohamad Hama</dd>
+          </div>
+          <div>
+            <dt data-i18n="contact.email">Email</dt>
+            <dd><a href="mailto:__CONTACT_EMAIL__" dir="ltr">__CONTACT_EMAIL__</a></dd>
+          </div>
+          <div>
+            <dt data-i18n="contact.source">Source code</dt>
+            <dd>
+              <a href="https://github.com/MohamadHama1/erp-system" dir="ltr"
+                >github.com/<wbr />MohamadHama1/<wbr />erp-system</a
+              >
+            </dd>
+          </div>
+        </dl>
+        <p class="translation" data-i18n="translation">
+          ERP System's legal texts are written in English and translated into Swedish, German and
+          Arabic. If a translation and the English text differ, the English text applies.
+        </p>
+      </article>
+    </main>
+    <footer class="foot">
+      <nav aria-label="Legal" data-i18n-label="foot.label">
+        <ul>
+          <li><a href="/legal/privacy" data-i18n="foot.privacy">Privacy</a></li>
+          <li><a href="/legal/imprint" aria-current="page" data-i18n="foot.imprint">Imprint</a></li>
+          <li><a href="/legal/terms" data-i18n="foot.terms">Terms</a></li>
+          <li>
+            <a href="https://github.com/MohamadHama1/erp-system" data-i18n="foot.source"
+              >Source code</a
+            >
+          </li>
+        </ul>
+      </nav>
+    </footer>
+  </body>
+</html>

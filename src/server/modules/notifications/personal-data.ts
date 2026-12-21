@@ -20,6 +20,7 @@ const about = {
 export const notificationsPersonalData: PersonalDataHandler = {
   module: 'notifications',
   tables: [notifications],
+  noticeSections: ['notifications.bell'],
 
   async exportCompany({ scope }, out) {
     await write(out, await scope.select().from(notifications).orderBy(notifications.createdAt));

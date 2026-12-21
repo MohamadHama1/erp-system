@@ -1,0 +1,121 @@
+// Integritetsmeddelandet för personalen på svenska (SPEC-privacy §8.2, T29), för svenska företag.
+// Den engelska versionen gäller om de skiljer sig åt.
+import type { NoticeText } from './types.ts';
+
+const sv: NoticeText = {
+  language: 'sv',
+  name: 'Svenska',
+  title: 'Integritetsmeddelande för personalen',
+  intro: (company) =>
+    `${company} använder ERP System i sitt dagliga arbete. Här står vad appen sparar om dig som ` +
+    'arbetar där, varför, med vilken rättslig grund och hur länge, och vad du kan begära.',
+  controller: {
+    title: 'Vem som ansvarar',
+    text: (company) =>
+      `${company} bestämmer vad appen sparar om dig och ansvarar för det: företaget är ` +
+      'personuppgiftsansvarigt enligt GDPR.',
+    contact: 'Frågor om dina uppgifter:',
+    noContact:
+      'Företaget har inte angett någon kontakt för personuppgifter än. Fråga någon av dess ägare.',
+  },
+  sections: {
+    title: 'Vad appen sparar om dig',
+    intro:
+      'Bara det som de delar av appen som ditt företag använder behöver. Varje del säger vad den ' +
+      'sparar.',
+    why: 'Varför',
+    basis: 'Rättslig grund',
+    kept: 'Sparas',
+    parts: {
+      'identity.account': {
+        title: 'Ditt konto',
+        what:
+          'Ditt namn, din e-postadress i jobbet, din roll i företaget, språket i e-postmeddelandena ' +
+          'du får och ditt lösenord, sparat bara som en hash som inte går att räkna tillbaka. Om ' +
+          'du blev inbjuden: inbjudan, med din e-postadress, din roll och vem som skickade den.',
+        why:
+          'För att ge dig ett konto, logga in dig, visa ditt namn för dina kollegor och skicka de ' +
+          'e-postmeddelanden som appen behöver, som inbjudningar och nya lösenord.',
+        basis:
+          'Din anställning: företaget behöver uppgifterna för att organisera ditt arbete (GDPR ' +
+          'artikel 6.1 b).',
+        kept:
+          'Så länge du hör till företaget. När en ägare raderar dig ur appen, eller raderar ' +
+          'företaget, raderas det direkt. En inbjudan raderas 30 dagar efter att den har ' +
+          'använts, dragits tillbaka eller gått ut.',
+      },
+      'identity.security': {
+        title: 'Inloggning och säkerhet',
+        what:
+          'Nyckeln och reservkoderna för inloggning i två steg, sparade krypterade eller som ' +
+          'hashar. Medan du är inloggad: när sessionen började, din IP-adress och din ' +
+          'webbläsares beskrivning. En säkerhetslogg över händelser som inloggningar, nekade ' +
+          'inloggningar, ändrade roller, exporter och raderingar, med tid, IP-adress och ' +
+          'webbläsare. För ägare dessutom länderna de har loggat in från och en slumpmässig ' +
+          'identifierare för varje webbläsare, för att varna dem om nya.',
+        why:
+          'För att skydda företagets uppgifter: kontrollera att det är du, logga ut dig när du ' +
+          'har varit borta och upptäcka och utreda missbruk. Företagets ägare kan läsa ' +
+          'säkerhetsloggen.',
+        basis:
+          'Företagets skyldighet att skydda personuppgifter (GDPR artikel 6.1 c och artikel 32) ' +
+          'och dess berättigade intresse av att upptäcka missbruk (artikel 6.1 f).',
+        kept:
+          'Sessioner tills du loggar ut, och högst 12 timmar. Händelser i säkerhetsloggen 90 ' +
+          'dagar, och inget kan ändra eller radera dem innan dess. Misslyckade inloggningar 24 ' +
+          'timmar efter den senaste. En ägares länder och webbläsare 400 dagar efter att de ' +
+          'senast användes.',
+      },
+      'notifications.bell': {
+        title: 'Aviseringar',
+        what:
+          'Meddelandena i klockan om sådant som rör dig, till exempel att en kollega har gått ' +
+          'med, med vem som gjorde det och om du har läst dem.',
+        why: 'För att berätta om ditt arbete i appen.',
+        basis: 'Din anställning (GDPR artikel 6.1 b).',
+        kept: '90 dagar efter den senaste ändringen, och bara de 500 senaste.',
+      },
+      'company.details': {
+        title: 'Företagsuppgifterna',
+        what:
+          'Om företaget anger dig som kontakt för personuppgifter i sina företagsuppgifter: din ' +
+          'e-postadress.',
+        why: 'Kontakten är hur personal och kunder når företaget om sina personuppgifter.',
+        basis:
+          'Företagets berättigade intresse av att gå att nå om personuppgifter (GDPR artikel ' +
+          '6.1 f).',
+        kept: 'Så länge företaget anger dig där.',
+      },
+    },
+  },
+  processor: {
+    title: 'Vem som driver appen',
+    text: (company) =>
+      `ERP System driver appen åt ${company} och behandlar uppgifterna bara enligt företagets ` +
+      'instruktioner (GDPR artikel 28). Hostinger står för appens server, databas och e-post i ' +
+      'ett datacenter i EU. Ingen annan får dina uppgifter, och de stannar i EU.',
+    link: 'ERP Systems egen integritetspolicy',
+  },
+  rights: {
+    title: 'Dina rättigheter',
+    text:
+      'Du kan begära en kopia av uppgifterna om dig, få dem rättade eller raderade, begränsa hur ' +
+      'de används, få dem i en fil som du kan ta med dig och invända mot användning som bygger ' +
+      'på berättigat intresse (GDPR artiklarna 15–21).',
+    how:
+      'Fråga företaget, via kontakten ovan, eller någon av dess ägare: de kan exportera och ' +
+      'radera dina uppgifter i appen.',
+  },
+  complaint: {
+    title: 'Klagomål',
+    text:
+      'Om du tycker att företaget hanterar dina uppgifter fel kan du klaga hos ' +
+      'tillsynsmyndigheten:',
+    noAuthority:
+      'Om du tycker att företaget hanterar dina uppgifter fel kan du klaga hos ' +
+      'tillsynsmyndigheten i det förbundsland där företaget finns. Den här listan tar upp alla:',
+    list: 'Tysklands dataskyddsmyndigheter',
+  },
+};
+
+export default sv;

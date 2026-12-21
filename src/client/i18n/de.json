@@ -252,6 +252,7 @@
       "company": "Firmendaten",
       "members": "Mitglieder",
       "twoFactor": "Anmeldung in zwei Schritten",
+      "privacyNotice": "Datenschutzhinweise",
       "securityLog": "Sicherheitsprotokoll"
     },
     "twoFactor": {
@@ -760,6 +761,25 @@
       "deleting": "Wird gelöscht…",
       "deleteLimit": "Zu viele Versuche. Versuchen Sie es in {{time}} erneut.",
       "failed": "Etwas ist schiefgelaufen. Versuchen Sie es erneut."
+    },
+    "notice": {
+      "title": "Datenschutz­hinweise",
+      "loading": "Datenschutzhinweise werden geöffnet …",
+      "failed": "Die Datenschutzhinweise konnten nicht geöffnet werden. Versuchen Sie es gleich noch einmal.",
+      "throttled": "Zu viele Versuche aus diesem Netzwerk. Sie können es in {{time}} erneut versuchen.",
+      "languages": "Sprache der Hinweise",
+      "newTab": "(öffnet in einem neuen Tab)",
+      "ownerLabel": "Für Inhaber",
+      "ownerNote": "ERP System hat diese Hinweise aus den Daten Ihrer Firma erstellt. Prüfen Sie, ob sie zu den Abläufen in Ihrer Firma passen.",
+      "missing": "In den Firmendaten fehlt noch:",
+      "missingAddress": "die Adresse der Firma",
+      "missingContact": "ein Kontakt für Datenschutz, deshalb verweisen die Hinweise Beschäftigte an einen Inhaber",
+      "missingState": "das Bundesland, damit die Hinweise die zuständige Aufsichtsbehörde nennen",
+      "fix": "Firmendaten öffnen",
+      "back": "Zurück zu {{company}}",
+      "beforeJoining": "Bevor Sie beitreten, können Sie lesen, wie {{company}} mit Ihren personenbezogenen Daten umgeht.",
+      "read": "Datenschutzhinweise lesen",
+      "backToInvitation": "Zurück zur Einladung"
     }
   }
 }

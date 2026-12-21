@@ -521,11 +521,12 @@ Phase 2 can run alongside Phase 1, and it only touches `src/shared/jurisdiction/
   - ZIP export for one person or the whole company, built while it downloads, with spreadsheet formulas defused.
   - Deletion with anonymisation and re-authentication (DB-5), showing what's kept by law first.
   - Deleting the whole company, after the export step: every member is told, and its address is reserved for 90 days. T24d reuses it.
-- [ ] **T29 · Legal pages** (SPEC-privacy §8):
-  - ERP System's own privacy notice, imprint and terms, in four languages: the pages the website's footer links to. Your name and a mailbox on the domain (you create it in hPanel), with no postal address. **The website goes live only once they exist** (SPEC-website §13, question 3).
+- [x] **T29 · Legal pages** (SPEC-privacy §8). Built 2026-12-21.
+  - ERP System's own privacy notice, imprint and terms, in four languages: the pages the website's footer links to. Your name and a mailbox on the domain, with no postal address. **The website goes live only once they exist** (SPEC-website §13, question 3).
   - the credit "IP Geolocation by DB-IP", linked to db-ip.com: its CC BY 4.0 licence asks for it wherever a country is used (T24, `data/README.md`)
-  - each company's staff privacy notice: SE in Swedish and English, DE in German and English, filled from the company's profile, with the right data protection authority (`jurisdiction` gains the 16 German states' authorities and IMY)
+  - each company's staff privacy notice: SE in Swedish and English, DE in German and English, filled from the company's profile, with the right data protection authority (`jurisdiction` gains the 16 German states' authorities and IMY). From the account menu, and from an invitation link before joining.
   - `jurisdiction`'s German Impressum entry goes: companies have no public page in V1
+  - **Before the deploy that brings it:** you create the mailbox in hPanel and set `CONTACT_EMAIL` to it. The site won't start without it.
 - [ ] **T30 · Backups and retention** (SPEC-privacy §9–§11).
   - First: test on the real plan how Hostinger's cron triggers the daily job (option A, an HTTP call with `JOBS_TOKEN`).
   - Nightly database dump, encrypted with `BACKUP_KEY`, and an uploads snapshot of hard links, kept for 30 days.

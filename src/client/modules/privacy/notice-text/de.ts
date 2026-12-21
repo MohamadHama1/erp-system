@@ -1,0 +1,135 @@
+// Die Datenschutzhinweise für Beschäftigte auf Deutsch (SPEC-privacy §8.2, T29), für deutsche
+// Firmen. Weichen die Sprachen voneinander ab, gilt die englische Fassung.
+import type { NoticeText } from './types.ts';
+
+const de: NoticeText = {
+  language: 'de',
+  name: 'Deutsch',
+  // A soft hyphen, so the title breaks well on a narrow phone.
+  title: 'Datenschutz\u00adhinweise für Beschäftigte',
+  intro: (company) =>
+    `${company} nutzt ERP System für die tägliche Arbeit. Diese Hinweise erklären, was die App ` +
+    'über Sie speichert, wenn Sie dort arbeiten, warum, auf welcher Rechtsgrundlage und wie ' +
+    'lange, und welche Rechte Sie haben.',
+  controller: {
+    title: 'Verantwortlich',
+    text: (company) =>
+      `${company} entscheidet, was die App über Sie speichert, und ist dafür verantwortlich: ` +
+      'Die Firma ist Verantwortlicher im Sinne der DSGVO.',
+    contact: 'Fragen zu Ihren Daten:',
+    noContact:
+      'Die Firma hat noch keinen Kontakt für Datenschutz angegeben. Fragen Sie einen ihrer ' +
+      'Inhaber.',
+  },
+  sections: {
+    title: 'Was die App über Sie speichert',
+    intro:
+      'Nur, was die Teile der App brauchen, die Ihre Firma nutzt. Jeder Teil sagt, was er ' +
+      'speichert.',
+    why: 'Zweck',
+    basis: 'Rechtsgrundlage',
+    kept: 'Speicherdauer',
+    parts: {
+      'identity.account': {
+        title: 'Ihr Konto',
+        what:
+          'Ihr Name, Ihre dienstliche E-Mail-Adresse, Ihre Rolle in der Firma, die Sprache der ' +
+          'E-Mails, die Sie bekommen, und Ihr Passwort, gespeichert nur als Hash, aus dem es ' +
+          'sich nicht zurückrechnen lässt. Wenn Sie eingeladen wurden: die Einladung, mit Ihrer ' +
+          'E-Mail-Adresse, Ihrer Rolle und wer sie geschickt hat.',
+        why:
+          'Um Ihnen ein Konto zu geben, Sie anzumelden, Ihren Namen Ihren Kolleginnen und ' +
+          'Kollegen zu zeigen und die E-Mails zu schicken, die die App braucht, etwa ' +
+          'Einladungen und neue Passwörter.',
+        basis:
+          'Ihr Beschäftigungsverhältnis: Die Firma braucht die Daten, um Ihre Arbeit zu ' +
+          'organisieren (Art. 6 Abs. 1 lit. b DSGVO).',
+        kept:
+          'Solange Sie zur Firma gehören. Löscht ein Inhaber Sie aus der App oder löscht er die ' +
+          'Firma, wird es sofort gelöscht. Eine Einladung wird 30 Tage gelöscht, nachdem sie ' +
+          'benutzt, zurückgezogen oder abgelaufen ist.',
+      },
+      'identity.security': {
+        title: 'Anmeldung und Sicherheit',
+        what:
+          'Der Schlüssel und die Backup-Codes für die Anmeldung in zwei Schritten, verschlüsselt ' +
+          'oder als Hash gespeichert. Solange Sie angemeldet sind: wann die Sitzung begann, Ihre ' +
+          'IP-Adresse und die Kennung Ihres Browsers. Ein Sicherheitsprotokoll mit Ereignissen ' +
+          'wie Anmeldungen, abgelehnten Anmeldungen, Rollenwechseln, Exporten und Löschungen, ' +
+          'mit Zeit, IP-Adresse und Browser. Bei Inhabern außerdem die Länder, aus denen sie ' +
+          'sich angemeldet haben, und eine zufällige Kennung für jeden Browser, um sie vor neuen ' +
+          'zu warnen.',
+        why:
+          'Um die Daten der Firma zu schützen: zu prüfen, dass Sie es sind, Sie abzumelden, wenn ' +
+          'Sie länger weg waren, und Missbrauch zu erkennen und aufzuklären. Die Inhaber der ' +
+          'Firma können das Sicherheitsprotokoll lesen.',
+        basis:
+          'Die Pflicht der Firma, personenbezogene Daten zu schützen (Art. 6 Abs. 1 lit. c und ' +
+          'Art. 32 DSGVO), und ihr berechtigtes Interesse, Missbrauch zu erkennen (Art. 6 Abs. 1 ' +
+          'lit. f DSGVO).',
+        kept:
+          'Sitzungen bis zur Abmeldung, höchstens 12 Stunden. Einträge im Sicherheitsprotokoll ' +
+          '90 Tage; vorher kann sie nichts ändern oder löschen. Fehlgeschlagene Anmeldungen 24 ' +
+          'Stunden nach der letzten. Länder und Browser eines Inhabers 400 Tage nach der letzten ' +
+          'Nutzung.',
+      },
+      'notifications.bell': {
+        title: 'Benachrichtigungen',
+        what:
+          'Die Meldungen in der Glocke zu Dingen, die Sie betreffen, etwa dass jemand Neues ' +
+          'dazugekommen ist, mit der Person, die es ausgelöst hat, und ob Sie sie gelesen haben.',
+        why: 'Um Sie über Ihre Arbeit in der App zu informieren.',
+        basis: 'Ihr Beschäftigungsverhältnis (Art. 6 Abs. 1 lit. b DSGVO).',
+        kept: '90 Tage nach der letzten Änderung, und nur die neuesten 500.',
+      },
+      'company.details': {
+        title: 'Die Firmendaten',
+        what:
+          'Wenn die Firma Sie in ihren Firmendaten nennt, als Kontakt für Datenschutz oder, bei ' +
+          'einer GmbH oder UG, als Geschäftsführer oder Vorsitz des Aufsichtsrats: Ihren Namen ' +
+          'oder Ihre E-Mail-Adresse.',
+        why:
+          'Über den Kontakt für Datenschutz erreichen Beschäftigte und Kunden die Firma zu ihren ' +
+          'Daten. Die Geschäftsbriefe einer GmbH oder UG, etwa ihre Angebote und Rechnungen, ' +
+          'müssen die Geschäftsführer und den Vorsitz des Aufsichtsrats nennen.',
+        basis:
+          'Für die Namen auf Geschäftsbriefen eine rechtliche Pflicht (Art. 6 Abs. 1 lit. c ' +
+          'DSGVO mit § 35a GmbHG). Für den Kontakt das berechtigte Interesse der Firma, zu ' +
+          'Datenschutzfragen erreichbar zu sein (Art. 6 Abs. 1 lit. f DSGVO).',
+        kept: 'Solange die Firma Sie dort nennt.',
+      },
+    },
+  },
+  processor: {
+    title: 'Wer die App betreibt',
+    text: (company) =>
+      `ERP System betreibt die App für ${company} und verarbeitet die Daten nur nach deren ` +
+      'Weisung (Art. 28 DSGVO). Hostinger stellt Server, Datenbank und E-Mail der App in einem ' +
+      'Rechenzentrum in der EU bereit. Niemand sonst erhält Ihre Daten, und sie bleiben in der EU.',
+    link: 'Die Datenschutzerklärung von ERP System',
+  },
+  rights: {
+    title: 'Ihre Rechte',
+    text:
+      'Sie können Auskunft über Ihre Daten verlangen, sie berichtigen oder löschen lassen, ihre ' +
+      'Verarbeitung einschränken, sie in einer Datei erhalten, die Sie mitnehmen können, und ' +
+      'Verarbeitungen widersprechen, die auf berechtigtem Interesse beruhen (Art. 15 bis 21 ' +
+      'DSGVO).',
+    how:
+      'Wenden Sie sich an die Firma, über den Kontakt oben, oder an einen ihrer Inhaber. Die ' +
+      'Inhaber können Ihre Daten in der App exportieren und löschen.',
+  },
+  complaint: {
+    title: 'Beschwerde',
+    text:
+      'Wenn Sie meinen, dass die Firma mit Ihren Daten falsch umgeht, können Sie sich bei der ' +
+      'Datenschutzaufsichtsbehörde beschweren:',
+    noAuthority:
+      'Wenn Sie meinen, dass die Firma mit Ihren Daten falsch umgeht, können Sie sich bei der ' +
+      'Datenschutzaufsichtsbehörde des Bundeslands beschweren, in dem die Firma ihren Sitz hat. ' +
+      'Diese Liste nennt jede:',
+    list: 'Die Datenschutzaufsichtsbehörden in Deutschland',
+  },
+};
+
+export default de;

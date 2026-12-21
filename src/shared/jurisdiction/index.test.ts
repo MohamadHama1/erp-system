@@ -1,5 +1,6 @@
 // The country packs behind getJurisdiction (SPEC-jurisdiction §2–3).
 import { describe, expect, it } from 'vitest';
+import { germanStates } from './holidays.ts';
 import { countryCodes, getJurisdiction } from './index.ts';
 import type { IsoDate, Jurisdiction } from './types.ts';
 
@@ -89,6 +90,18 @@ describe('Sweden', () => {
     ]);
   });
 
+  it('writes in Swedish, and sends staff to IMY (SPEC-privacy §8.2)', () => {
+    expect(se.language).toBe('sv');
+    expect(se.dataProtection.authorityFor(null)).toEqual(
+      expect.objectContaining({
+        name: 'Integritetsskyddsmyndigheten (IMY)',
+        address: ['Box 8114', '104 20 Stockholm'],
+      }),
+    );
+    // A state means nothing in Sweden.
+    expect(se.dataProtection.authorityFor('BY')).toBe(se.dataProtection.authorityFor(null));
+  });
+
   it('has the Swedish invoice rules and 25 days of leave', () => {
     expect(se.invoiceRules.fSkattNote?.text.sv).toBe('Godkänd för F-skatt');
     expect(se.leave.minimumDays(5)).toBe(25);
@@ -155,12 +168,33 @@ describe('Germany', () => {
     expect(de.retention.source.url).toContain('ao_1977/__147');
   });
 
-  it('needs a privacy notice and an Impressum', () => {
+  it('needs a privacy notice, and no Impressum while companies have no public pages (T29)', () => {
     expect(de.legalPages.map((page) => [page.id, page.name])).toEqual([
       ['privacy-notice', 'Datenschutzerklärung'],
-      ['impressum', 'Impressum'],
     ]);
-    expect(de.legalPages[1]?.source.url).toContain('ddg/__5');
+  });
+
+  it("writes in German, and sends staff to their federal state's authority (SPEC-privacy §8.2)", () => {
+    expect(de.language).toBe('de');
+    expect(de.dataProtection.authorityFor('BY')?.name).toBe(
+      'Bayerisches Landesamt für Datenschutzaufsicht',
+    );
+    expect(de.dataProtection.authorityFor('NW')?.address).toEqual([
+      'Kavalleriestr. 2-4',
+      '40213 Düsseldorf',
+    ]);
+    expect(de.dataProtection.authorityFor(null)).toBeUndefined();
+    expect(de.dataProtection.directory.url).toContain('datenschutzkonferenz-online.de');
+  });
+
+  it('knows an authority for each of the 16 states, each with a street and a German postcode', () => {
+    const authorities = germanStates.map((state) => de.dataProtection.authorityFor(state));
+    expect(new Set(authorities.map((authority) => authority?.name)).size).toBe(16);
+    for (const authority of authorities) {
+      expect(authority?.address).toHaveLength(2);
+      expect(authority?.address[1]).toMatch(/^\d{5} \S/);
+      expect(authority?.url).toMatch(/^https:\/\//);
+    }
   });
 
   it('has the German invoice rules and 20 days of leave on a 5-day week', () => {

@@ -12,6 +12,7 @@ import {
   type Language,
 } from '../lib/preferences.ts';
 import { h } from './dom.ts';
+import { loadFonts } from './fonts.ts';
 import { applyText, formatLocales, loadMessages, translator, type Messages } from './i18n.ts';
 import { asStop, chooseCountry, chooseLanguage, countries, readAddress } from './params.ts';
 import {
@@ -57,22 +58,6 @@ function canUseWebGL2(): boolean {
 // Whether WebGL2 really works is checked just after that paint (start), because making a WebGL
 // context holds the page up for a moment.
 let worldMode = root.classList.contains('world');
-
-/**
- * Loads the fonts the text is set in, and in Arabic Readex Pro's Arabic letters too, so the text
- * shows once, already in them (SPEC-website §7). If they fail, it shows in the fallback fonts.
- */
-async function loadFonts(language: Language): Promise<void> {
-  try {
-    await Promise.all([
-      document.fonts.load('700 1em "Manrope Variable"'),
-      document.fonts.load('400 1em "Readex Pro Variable"'),
-      ...(language === 'ar' ? [document.fonts.load('400 1em "Readex Pro Variable"', 'ع')] : []),
-    ]);
-  } catch {
-    // The fallback fonts have matching metrics.
-  }
-}
 
 const state: { language: Language; country: CountryCode; messages?: Messages } = {
   language: chooseLanguage(address, readStored(storage, storageKeys.language), navigator.languages),

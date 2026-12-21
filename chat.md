@@ -1139,3 +1139,28 @@ The 7 open questions in app.md §16:
   - Breaking the code on purpose (no fresh code for an export, `@` not defused, the failed sign-in counter left behind) fails the tests each time.
   - The new browser tests: an Owner exports an employee and opens the ZIP's list, reads what's kept and deletes them; a Swedish Owner exports the company and deletes it, landing on sign-in; the pages fit a phone in Arabic. axe-core passes on each, with no CSP violation.
 - **Next:** commit and open a PR, on your word.
+
+### T29: the legal pages and the staff privacy notice built (2026-12-21)
+- **Asked:** "Start T29", after T28's merge. Answers along the way: the name on the pages is Mohamad Hama; the mailbox is a setting in hPanel; the data centre is in Europe, so the pages say the data stays in the EU.
+- **Built to SPEC-privacy §8:**
+  - ERP System's own pages at `/legal/privacy`, `/legal/imprint` and `/legal/terms`: plain pages built with the website, with its header, footer, styles and language menu, in four languages with Arabic mirrored, each with the date it last changed. The privacy page credits DB-IP and names IMY.
+  - each company's staff privacy notice at `/c/<workspace>/privacy`, in the account menu for every member: Swedish and English, or German and English, filled from the company details (name, address, privacy contact; never an ID number). Arabic speakers read it in English first.
+  - the same notice from an invitation link, before joining. It takes the card's place, and going back keeps what was typed.
+  - Owners see "ERP System wrote this from your company's details. Check it fits how your company works.", and what the company details don't give the notice yet.
+  - `jurisdiction` gained IMY and the 16 German states' data protection authorities, each with its address, website and a source checked today, and lost the German Impressum entry.
+- **Decided along the way:**
+  - **`CONTACT_EMAIL`** holds the mailbox, required in production. The server fills it into each page at startup and keeps the pages in memory, compressed; the built files are never served as they are.
+  - The website's base styles moved to `website/base.css` so the legal pages share them, and `formatDay` moved to `src/client/lib/dates.ts`, fixing its range check on the way.
+  - German titles carry soft hyphens, since a browser without a German hyphenation dictionary broke "Datenschutzerklärung" mid-word on a 320 px phone.
+  - The notice is the account's own page, in the sign-in pages' frame like "Two-step sign-in", rather than a sidebar module.
+  - The server sends the facts; the words live in the browser, one typed file per language, loaded only with the notice.
+  - Without a privacy contact the notice says to ask an Owner. A German company without its federal state gets the official list of authorities instead.
+  - "The company's details" differs by country: only a German GmbH or UG names managing directors (§ 35a GmbHG).
+  - The invitation link's notice shares the lookup's counter, 10 per 15 minutes per IP for both routes together (SPEC-privacy §13). A test proves it against the database store production uses; the test app's in-memory store counts per route.
+- **Your step before the deploy that brings T29:** create the mailbox in hPanel and set `CONTACT_EMAIL` to it. The site won't start without it.
+- **Checks:** 2,780 unit and database tests and 170 browser tests pass, with lint, formatting, the type check, knip, the bundle secrets check and the website budget clean.
+  - The new API tests: every member gets their company's notice with no ID numbers, the German state's authority or none, the invitation link's notice, a dead link's 410 logged without the token, the shared limit, and the tenancy sweep and role checks over both routes.
+  - Breaking the code on purpose (the notice's own counter, a section claimed twice, the opening language) fails the tests each time.
+  - The new browser tests: a Swedish employee reads the notice in Swedish then English; a German Owner sees the note, reads it in German, and gets the NRW authority once the state is set; Arabic at 320 px; reading it from an invitation link. The legal pages in four languages, at 320 and 1280 px. axe-core passes on each, with no CSP violation.
+- **Not ticked yet:** app.md's other privacy criteria (customers' export and deletion with T32, backups and retention with T30).
+- **Next:** commit and open a PR, on your word.

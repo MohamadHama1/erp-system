@@ -11,6 +11,7 @@
 // - Deleting the company deletes every member's account, reserves its workspace address for 90 days,
 //   and runs last, after the modules whose rows point at accounts and the company.
 import { and, eq, gte, inArray, isNull, max, ne, or, sql, type SQL } from 'drizzle-orm';
+import type { CountryCode } from '../../../shared/jurisdiction/types.ts';
 import type { Database } from '../../db/client.ts';
 import {
   accounts,
@@ -39,6 +40,7 @@ import {
   type Outcome,
   type PersonalDataHandler,
 } from '../privacy/types.ts';
+import { invitationCompany } from './invitations.ts';
 import { forCompany, type CompanyScope } from './scope.ts';
 import { throttleKeyFor } from './throttle.ts';
 
@@ -114,6 +116,20 @@ export interface IdentityPersonalData {
     scope: CompanyScope,
     membershipId: string,
   ) => Promise<PrivacyMember | undefined>;
+  /**
+   * The company a working invitation link is for, with its scope, so the staff notice can be read
+   * before joining (§8.2). Undefined for a link that doesn't work.
+   */
+  readonly invitationCompany: (
+    token: string,
+    now: Date,
+  ) => Promise<{ scope: CompanyScope; company: InvitedCompany } | undefined>;
+}
+
+export interface InvitedCompany {
+  readonly id: string;
+  readonly name: string;
+  readonly country: CountryCode;
 }
 
 export function identityPersonalData(options: {
@@ -482,6 +498,7 @@ export function identityPersonalData(options: {
 
   const handler: PersonalDataHandler = {
     module: 'identity',
+    noticeSections: ['identity.account', 'identity.security'],
     tables: [
       users,
       accounts,
@@ -626,5 +643,10 @@ export function identityPersonalData(options: {
     return user;
   }
 
-  return { handler, erasureTransaction, memberById };
+  async function companyOfInvitation(token: string, now: Date) {
+    const company = await invitationCompany(db, token, now);
+    return company && { scope: forCompany(db, company.id), company };
+  }
+
+  return { handler, erasureTransaction, memberById, invitationCompany: companyOfInvitation };
 }

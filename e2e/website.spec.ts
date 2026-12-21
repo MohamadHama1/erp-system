@@ -258,7 +258,7 @@ for (const viewport of [desktop, phone]) {
     test('links its footer to the legal pages and the source code', async ({ page }) => {
       await page.goto('/?calm');
       const legal = page.getByRole('navigation', { name: 'Legal' });
-      // The legal pages themselves come with T29; the website goes live only once they exist.
+      // The pages themselves are tested in legal.spec.ts.
       for (const [name, href] of [
         ['Privacy', '/legal/privacy'],
         ['Imprint', '/legal/imprint'],

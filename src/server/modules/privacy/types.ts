@@ -2,10 +2,11 @@
 // registers one handler: which tables it owns, how it exports them, and what deleting a person or
 // the whole company does to them. A test checks that every table belongs to exactly one handler,
 // so a new module's table can't be forgotten.
-// - `expire` (the daily retention job) comes with T30, and `noticeSections` (the staff notice)
-//   with T29: each handler gains them then.
+// - `noticeSections` names the module's parts of the staff notice (§8.2, T29). `expire`, the daily
+//   retention job, comes with T30.
 import type { MySqlTable } from 'drizzle-orm/mysql-core';
 import type { Outcome } from '../../../shared/privacy/api.ts';
+import type { NoticeSectionId } from '../../../shared/privacy/notice.ts';
 import type { CompanyScope } from '../identity/scope.ts';
 import type { CsvValue } from './csv.ts';
 
@@ -60,6 +61,8 @@ export interface PersonalDataHandler {
   readonly module: string;
   /** Every table the module owns. */
   readonly tables: readonly MySqlTable[];
+  /** Its parts of the staff privacy notice: what it keeps about staff (§8.2). */
+  readonly noticeSections: readonly NoticeSectionId[];
   /** Its files for the whole company's export. */
   exportCompany(ctx: ExportContext, out: ExportOut): Promise<void>;
   /** Its files for one person's export. */
