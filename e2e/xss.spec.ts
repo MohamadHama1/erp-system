@@ -1,12 +1,17 @@
-// INP-2 (security pass 1, 2026-12-11): script text typed into every free-text field the app has
-// so far shows as plain text on every page that shows it, and never runs. The fields are the
-// company name and the Owner's name at sign-up, and a new member's name when they join. Emails
-// can't hold these: they must be valid addresses. The fixtures fail the test on any page error,
-// console error or CSP violation; here a dialog, an injected element or a script fails it too.
+// INP-2: script text typed into every free-text field the app has so far shows as plain text on
+// every page that shows it, and never runs.
+// - Security pass 1 (2026-12-11): the company name and the Owner's name at sign-up, and a new
+//   member's name when they join.
+// - Checkpoint D (2026-12-21): the company page's name, address and register details, read back on
+//   that page, in the staff privacy notice and in the sections that export and delete the company;
+//   and a member's name on the page that deletes them.
+// Emails, ID numbers and bank details can't hold these: they must be valid ones. The fixtures fail
+// the test on any page error, console error or CSP violation; here a dialog, an injected element or
+// a script fails it too.
 import { randomBytes } from 'node:crypto';
 import type { Page } from '@playwright/test';
 import { totpCode } from '../tests/setup/totp.ts';
-import { e2ePassword } from './accounts.ts';
+import { e2ePassword, freshCompany, freshPerson, signIn } from './accounts.ts';
 import { expect, test } from './fixtures.ts';
 import { latestEmailTo } from './mailpit.ts';
 
@@ -17,8 +22,12 @@ const memberName = `<script>alert(2)</script> Noah`;
 const workspace = `e2e-xss-${id}`;
 const home = `/c/${workspace}`;
 
-/** Dialogs and page errors, from any page this test opens. */
+/** Dialogs and page errors, from any page a test opens. */
 const problems: string[] = [];
+
+test.beforeEach(() => {
+  problems.length = 0;
+});
 
 function watch(page: Page): void {
   page.on('dialog', (dialog) => {
@@ -155,6 +164,84 @@ test('script text in every text field shows as plain text, and never runs (INP-2
   await page.context().clearCookies();
   await page.goto(`${home}/login`);
   await expect(page.getByText(companyName, { exact: false }).first()).toBeVisible();
+  await expectNothingInjected(page);
+
+  expect(problems).toEqual([]);
+});
+
+test('script text in the company details shows as plain text wherever they do (INP-2)', async ({
+  page,
+  baseURL,
+}) => {
+  watch(page);
+  const person = `<img src=x onerror=alert(9)> Elin`;
+  // A GmbH has every free-text field there is. The second one tries to leave its attribute.
+  const typed = {
+    name: `<script>alert(1)</script> Tischlerei`,
+    street: `"><img src=x onerror=alert(2)> Rheinufer 8`,
+    street2: `<img src=x onerror=alert(3)> Hof`,
+    city: `<script>alert(4)</script> Köln`,
+    seat: `<img src=x onerror=alert(5)> Köln`,
+    registerCourt: `<script>alert(6)</script> Amtsgericht`,
+    registerNumber: `<img src=x onerror=alert(7)> HRB`,
+    directors: `<script>alert(8)</script> Jonas\n<img src=x onerror=alert(8)> Lena`,
+    supervisoryChair: `<img src=x onerror=alert(10)> Vogt`,
+  };
+  const company = await freshCompany({ country: 'DE' });
+  const member = await freshPerson({ workspace: company.slug, name: person });
+  await signIn(page, baseURL ?? '', company.owner.email, company.slug);
+  await page.goto(`/c/${company.slug}/settings/company`);
+
+  const details = page.getByRole('region', { name: 'Company', exact: true });
+  await details.getByLabel('Company name').fill(typed.name);
+  await details.getByLabel('Street address').fill(typed.street);
+  await details.getByLabel('Address line 2').fill(typed.street2);
+  await details.getByLabel('Postal code').fill('50667');
+  await details.getByLabel('City').fill(typed.city);
+  await details.getByRole('button', { name: 'Save' }).click();
+  await expect(details.getByText('Saved.')).toBeVisible();
+
+  const taxes = page.getByRole('region', { name: 'Taxes' });
+  await taxes.getByLabel('Rechtsform').selectOption('gmbh');
+  await taxes.getByLabel('Sitz der Gesellschaft').fill(typed.seat);
+  await taxes.getByLabel('Registergericht').fill(typed.registerCourt);
+  await taxes.getByLabel('Handelsregisternummer').fill(typed.registerNumber);
+  await taxes.getByLabel('Geschäftsführer').fill(typed.directors);
+  await taxes.getByLabel('Vorsitz des Aufsichtsrats').fill(typed.supervisoryChair);
+  await taxes.getByRole('button', { name: 'Save' }).click();
+  await expect(taxes.getByText('Saved.')).toBeVisible();
+
+  // Read back from the server: in the fields, and in the sections that name the company.
+  await page.reload();
+  await expect(details.getByLabel('Company name')).toHaveValue(typed.name);
+  await expect(details.getByLabel('Street address')).toHaveValue(typed.street);
+  await expect(details.getByLabel('Address line 2')).toHaveValue(typed.street2);
+  await expect(details.getByLabel('City')).toHaveValue(typed.city);
+  await expect(taxes.getByLabel('Sitz der Gesellschaft')).toHaveValue(typed.seat);
+  await expect(taxes.getByLabel('Registergericht')).toHaveValue(typed.registerCourt);
+  await expect(taxes.getByLabel('Handelsregisternummer')).toHaveValue(typed.registerNumber);
+  await expect(taxes.getByLabel('Geschäftsführer')).toHaveValue(typed.directors);
+  await expect(taxes.getByLabel('Vorsitz des Aufsichtsrats')).toHaveValue(typed.supervisoryChair);
+  await expect(page.getByRole('region', { name: 'Country' })).toContainText(typed.name);
+  await expect(page.getByRole('button', { name: `Delete ${typed.name}` })).toBeVisible();
+  await expectNothingInjected(page);
+
+  // The staff notice prints the name and the address.
+  await page.goto(`/c/${company.slug}/privacy`);
+  const address = page.locator('.notice-address').first();
+  for (const line of [typed.name, typed.street, typed.street2, typed.city]) {
+    await expect(address).toContainText(line);
+  }
+  await expectNothingInjected(page);
+
+  // The page that deletes a member names them.
+  await page.goto(`/c/${company.slug}/settings/members`);
+  await page.getByRole('button', { name: `Actions for ${person}` }).click();
+  await page.getByRole('menuitem', { name: 'Delete permanently' }).click();
+  await expect(
+    page.getByRole('heading', { level: 2, name: `Delete ${person} permanently` }),
+  ).toBeVisible();
+  await expect(page.getByText(member.email).first()).toBeVisible();
   await expectNothingInjected(page);
 
   expect(problems).toEqual([]);

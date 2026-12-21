@@ -536,6 +536,15 @@ Phase 2 can run alongside Phase 1, and it only touches `src/shared/jurisdiction/
 - [ ] **After the first nightly backup: the first restore test (DB-4).** Restore it into a local database, and record the date and result in security_Rules.md's Report. Then add a line here with the next quarter's date.
 
 ### Checkpoint D
+- [x] Type check, lint, tests and build pass. CI passed on `main` at `1dc5d39`, which has all of phase 4.
+- [x] Phase 4's acceptance criteria (app.md §5) are met, except the ones that wait for something else:
+  - exporting and deleting a customer: T32, and records the law says to keep: T43
+  - the other notification events: each comes with its module
+  - company details on every quote and invoice: T43 and T44
+  - the backup criterion: a real nightly backup restored, after the first deploy
+- [x] The security rules phase 4 touches meet their Done when lines, except DB-4's restore test (after the first deploy). One missing proof is now written: script text in the company details (INP-2).
+- [x] The owner reviews (approved 2026-12-21)
+- **Security pass 2** still runs before the first deploy. The owner decides when that is.
 
 ## Phase 5: customers, staff
 - [ ] **T31 · Specs:** `SPEC-customers` and `SPEC-staff`, approved by the owner.
