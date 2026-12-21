@@ -1,0 +1,105 @@
+// The daily job's retention steps (SPEC-privacy §10, DB-5, LOG-4), after the backup. Each module
+// keeps its own deletions; this lists them in order. Each step deletes in batches, says how many
+// rows or files went, and the job goes on to the next step if one fails.
+//
+// Records the law says to keep (an issued invoice's buyer) come with T43: their module then adds a
+// step for when `jurisdiction.retention` ends.
+import { readdir, rm, rmdir, stat } from 'node:fs/promises';
+import { join } from 'node:path';
+import { isNotNull, lte } from 'drizzle-orm';
+import { deleteOldRows } from '../db/batches.ts';
+import type { Database } from '../db/client.ts';
+import { companies, companyProfiles, retiredWorkspaces } from '../db/schema/index.ts';
+import { identityRetention } from '../modules/identity/retention.ts';
+import { deleteExpiredNotifications } from '../modules/notifications/retention.ts';
+import { deleteExpiredCounters } from '../security/rate-limit.ts';
+import { deleteExpiredSecurityEvents } from '../security/security-log.ts';
+import { deleteOldBackups } from './backup.ts';
+
+export interface JobStep {
+  readonly name: string;
+  run(now: Date): Promise<number>;
+}
+
+/** An upload nothing points to is deleted once it's this old: one still being saved is younger. */
+export const orphanGraceMs = 24 * 60 * 60_000;
+
+const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+
+/**
+ * Deletes files under uploads/company/<company id>/ that no company profile points to, once they
+ * are over 24 hours old, and the folders of companies that no longer exist once they're empty.
+ * Only that layout is touched: anything else under uploads is left alone.
+ */
+export async function deleteOrphanUploads(
+  db: Database,
+  storageDir: string,
+  now: Date,
+): Promise<number> {
+  const root = join(storageDir, 'uploads', 'company');
+  const entries = await readdir(root, { withFileTypes: true }).catch((error: unknown) => {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return [];
+    throw error;
+  });
+  const folders = entries
+    .filter((entry) => entry.isDirectory() && uuid.test(entry.name))
+    .map((entry) => entry.name);
+  if (folders.length === 0) return 0;
+  const needed = new Set(
+    (
+      await db
+        .select({ companyId: companyProfiles.companyId, file: companyProfiles.logoFile })
+        .from(companyProfiles)
+        .where(isNotNull(companyProfiles.logoFile))
+    ).map((row) => `${row.companyId}/${row.file ?? ''}`),
+  );
+  const existing = new Set(
+    (await db.select({ id: companies.id }).from(companies)).map((row) => row.id),
+  );
+  let deleted = 0;
+  for (const companyId of folders) {
+    const folder = join(root, companyId);
+    const files = await readdir(folder, { withFileTypes: true });
+    let left = files.length;
+    for (const file of files) {
+      if (!file.isFile() || needed.has(`${companyId}/${file.name}`)) continue;
+      const path = join(folder, file.name);
+      if (now.getTime() - (await stat(path)).mtimeMs < orphanGraceMs) continue;
+      await rm(path, { force: true });
+      deleted += 1;
+      left -= 1;
+    }
+    if (left === 0 && !existing.has(companyId)) await rmdir(folder);
+  }
+  return deleted;
+}
+
+/** The retention steps, in the order the daily job runs them. */
+export function retentionSteps(options: { db: Database; storageDir: string }): JobStep[] {
+  const { db, storageDir } = options;
+  const identity = identityRetention(db);
+  return [
+    { name: 'security-log', run: () => deleteExpiredSecurityEvents(db) },
+    { name: 'sessions', run: identity.sessions },
+    { name: 'sign-in-steps', run: identity['sign-in-steps'] },
+    { name: 'sign-up-requests', run: identity['sign-up-requests'] },
+    { name: 'reset-links', run: identity['reset-links'] },
+    { name: 'invitations', run: identity.invitations },
+    { name: 'sign-in-throttles', run: identity['sign-in-throttles'] },
+    { name: 'devices-and-countries', run: identity['devices-and-countries'] },
+    { name: 'rate-limit-counters', run: (now) => deleteExpiredCounters(db, now) },
+    { name: 'notifications', run: (now) => deleteExpiredNotifications(db, now) },
+    {
+      name: 'reserved-addresses',
+      run: (now) =>
+        deleteOldRows(
+          db,
+          retiredWorkspaces,
+          [retiredWorkspaces.slugSkeleton],
+          lte(retiredWorkspaces.freeFrom, now),
+        ),
+    },
+    { name: 'orphan-uploads', run: (now) => deleteOrphanUploads(db, storageDir, now) },
+    { name: 'old-backups', run: (now) => deleteOldBackups(storageDir, now) },
+  ];
+}

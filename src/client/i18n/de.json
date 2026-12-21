@@ -471,7 +471,8 @@
         "company_logo_rejected": "Logo abgelehnt",
         "privacy_exported": "Daten exportiert",
         "privacy_person_deleted": "Mitglied endgültig gelöscht",
-        "privacy_company_deleted": "Unternehmen gelöscht"
+        "privacy_company_deleted": "Unternehmen gelöscht",
+        "job_trigger_refused": "Aufruf eines geplanten Jobs abgelehnt"
       },
       "alerts": {
         "owner-change": "Änderung bei den Inhabern",

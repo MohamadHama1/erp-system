@@ -320,17 +320,10 @@ describe('the lock (LOG-4)', () => {
     expect((await stored()).map((row) => row.id)).toEqual([kept]);
   });
 
-  it('cleans up when the app starts, when it’s set to', async () => {
-    await addEvent('role_changed', 91);
-    const kept = await addEvent('role_changed', 1);
-    const t = await appWithLog({ cleanupEveryMs: 60 * 60_000 });
-    await t.app.close();
-    expect((await stored()).map((row) => row.id)).toEqual([kept]);
-  });
-
-  it('doesn’t clean up unless it’s set to', async () => {
+  it('the app itself never deletes events: only the daily job does (T30)', async () => {
     await addEvent('role_changed', 91);
     const t = await appWithLog();
+    await t.app.ready();
     await t.app.close();
     expect(await stored()).toHaveLength(1);
   });

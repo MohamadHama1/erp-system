@@ -80,6 +80,7 @@ describe('migrations', () => {
       'companies',
       'company_profiles',
       'invitations',
+      'job_runs',
       'known_devices',
       'login_throttles',
       'memberships',

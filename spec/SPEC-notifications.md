@@ -71,7 +71,7 @@ resolve(scope, viewer, subjectIds) → Map<id, { label: string; path: string } |
 | `created_at`, `updated_at`, `read_at` | When it arrived, when it was last grouped, when it was read |
 
 - An index on (`company_id`, `user_id`, `read_at`, `updated_at`) keeps the count and the list fast.
-- **Kept 90 days** after the last update, read or not, then deleted by the daily retention job (SPEC-privacy §10). Until T30 brings that job, T26 adds the deletion to the clean-up `identity` already runs.
+- **Kept 90 days** after the last update, read or not, then deleted by the daily retention job (SPEC-privacy §10). T30 brought that job; until then `identity`'s own clean-up ran it.
 - **At most 500 per person.** Past that, the oldest read ones go first, so a flood can't grow the table without end.
 - **COMPLIANCE.md** gets a row per column: personal (identifiers and activity times), for showing people what needs them.
 

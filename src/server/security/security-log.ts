@@ -5,12 +5,14 @@
 //   goes out: the log mustn't take the app down.
 // - Refused requests can come in floods, so the noisy events store at most one row per event, IP,
 //   person and minute. The app log keeps every line.
-// - Events older than 90 days are deleted when the app starts and every few hours. The table's
+// - Events older than 90 days are deleted by the daily job (T30, SPEC-privacy §10). The table's
 //   triggers refuse any other delete, and every update (migration 0007).
 import { randomUUID } from 'node:crypto';
 import { lt, sql } from 'drizzle-orm';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
+import { deleteOldRows } from '../db/batches.ts';
 import type { Database } from '../db/client.ts';
+import { errorCode } from '../db/error-code.ts';
 import { securityEvents } from '../db/schema/index.ts';
 import { attachSecurityLog, type SecurityEvent, type SecurityEventRecord } from './events.ts';
 
@@ -18,8 +20,6 @@ export interface SecurityLogOptions {
   db: Database;
   /** The clock for `created_at`. Tests move it; everywhere else it's the real time. */
   now?: () => Date;
-  /** How often to delete events older than 90 days. Left out in tests, which call it themselves. */
-  cleanupEveryMs?: number;
 }
 
 /** Events a client can cause over and over, so each is stored once per IP, person and minute. */
@@ -47,31 +47,22 @@ export function createFloodGuard(): (key: string, at: Date) => boolean {
   };
 }
 
-/** MariaDB's error code, from the error or what caused it, without the query or its values. */
-function errorCode(error: unknown): string {
-  let current: unknown = error;
-  for (let depth = 0; depth < 5 && typeof current === 'object' && current !== null; depth += 1) {
-    const code = (current as { code?: unknown }).code;
-    if (typeof code === 'string') return code;
-    current = (current as { cause?: unknown }).cause;
-  }
-  return 'unknown';
-}
-
 /**
  * Deletes events more than 90 days old, by the database's own clock, so the triggers agree with
  * the cutoff. Returns how many went.
  */
-export async function deleteExpiredSecurityEvents(db: Database): Promise<number> {
-  const [result] = await db
-    .delete(securityEvents)
-    .where(lt(securityEvents.createdAt, sql`UTC_TIMESTAMP(3) - INTERVAL 90 DAY`));
-  return result.affectedRows;
+export function deleteExpiredSecurityEvents(db: Database): Promise<number> {
+  return deleteOldRows(
+    db,
+    securityEvents,
+    [securityEvents.id],
+    lt(securityEvents.createdAt, sql`UTC_TIMESTAMP(3) - INTERVAL 90 DAY`),
+  );
 }
 
 /** Stores every request's security events. buildApp calls it before any other hook. */
 export function registerSecurityLog(app: FastifyInstance, options: SecurityLogOptions): void {
-  const { db, cleanupEveryMs } = options;
+  const { db } = options;
   const now = options.now ?? (() => new Date());
   const firstThisMinute = createFloodGuard();
   const pending = new Set<Promise<void>>();
@@ -88,7 +79,7 @@ export function registerSecurityLog(app: FastifyInstance, options: SecurityLogOp
         () => undefined,
         (error: unknown) => {
           request.log.error(
-            { securityEvent: record.event, dbError: errorCode(error) },
+            { securityEvent: record.event, dbError: errorCode(error) ?? 'unknown' },
             `security event not stored: ${record.event}`,
           );
         },
@@ -112,25 +103,7 @@ export function registerSecurityLog(app: FastifyInstance, options: SecurityLogOp
     return payload;
   });
 
-  let timer: NodeJS.Timeout | undefined;
-  const cleanUp = async () => {
-    try {
-      const deleted = await deleteExpiredSecurityEvents(db);
-      if (deleted > 0) app.log.info({ deleted }, 'security log: events over 90 days old deleted');
-    } catch (error) {
-      app.log.error({ dbError: errorCode(error) }, 'security log: cleanup failed');
-    }
-  };
-  if (cleanupEveryMs !== undefined) {
-    app.addHook('onReady', async () => {
-      await cleanUp();
-      timer = setInterval(() => void cleanUp(), cleanupEveryMs);
-      timer.unref();
-    });
-  }
-
   app.addHook('onClose', async () => {
-    if (timer !== undefined) clearInterval(timer);
     await Promise.allSettled(pending);
   });
 }

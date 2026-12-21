@@ -51,7 +51,7 @@
         "what": "Your name, your email address, the language of the emails you get, and the companies you belong to, with your role in each.",
         "why": "To give you an account, sign you in, and send the emails the service needs: confirming a sign-up, invitations, password resets and security warnings.",
         "basis": "Providing the service you signed up for (GDPR Article 6(1)(b)).",
-        "kept": "As long as the account exists. When a company's Owner deletes it, or deletes the company, it's deleted straight away."
+        "kept": "As long as the account exists. When a company's Owner deletes it, or deletes the company, it's deleted straight away. A copy stays in ERP System's nightly encrypted backups until they're deleted after 30 days."
       },
       "credentials": {
         "title": "Your password and two-step sign-in",
@@ -145,7 +145,7 @@
       "subprocessor": "uses Hostinger as its only sub-processor, for the server, the database and email, in the EU",
       "requests": "helps the company answer people's requests: its Owners can export one person's data or the whole company's, and delete a person",
       "breach": "tells the company's Owners without undue delay if a personal data breach affects their company",
-      "deletion": "deletes the company's data when the company is deleted, and copies in Hostinger's backups go as those backups age out",
+      "deletion": "deletes the company's data when the company is deleted; copies in ERP System's own backups go after 30 days, and copies in Hostinger's backups as those age out",
       "evidence": "shows how it does this: its source code and security rules are public"
     },
     "delete": {

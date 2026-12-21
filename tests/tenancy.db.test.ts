@@ -817,7 +817,10 @@ describe('routes', () => {
   ];
 
   /** Non-public routes outside the workspace path, with why they hold no company data. */
-  const accountRoutes: Record<string, string> = {};
+  const accountRoutes: Record<string, string> = {
+    'POST /api/jobs/daily':
+      'The daily job for the whole service: hPanel’s cron with JOBS_TOKEN, no session. It answers step names and counts only (SPEC-privacy §11)',
+  };
 
   let handle: DatabaseHandle;
   let app: FastifyInstance;
@@ -847,6 +850,7 @@ describe('routes', () => {
       identity: { db: handle.db, mailer: memoryMailer() },
       // As in production, so A's own events are on its security log page too (T24).
       securityLog: { db: handle.db },
+      jobs: { exactConnection: handle.exactConnection },
     });
     await app.ready();
 
@@ -1041,8 +1045,9 @@ describe('routes', () => {
   it('refuses a session without 2FA on every other route that needs one (ADM-2)', async () => {
     const employee = seedA.people.find((p) => p.role === 'employee' && p !== memberOfA);
     const cookie = await sweep.signIn(sweep.a.slug, employee?.email ?? '');
+    // The daily job's route takes no session at all: its own token, or 404 (SPEC-privacy §11).
     const guarded = app.routeInventory.filter(
-      (route) => route.access !== 'public' && route.access !== 'two-factor-setup',
+      (route) => !['public', 'two-factor-setup', 'job'].includes(route.access),
     );
     expect(guarded.length).toBeGreaterThan(0);
     for (const route of guarded) {

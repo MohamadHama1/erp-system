@@ -57,6 +57,17 @@ export interface AppConfig {
    * nowhere.
    */
   contactEmail: string;
+  /**
+   * The key the nightly backups are encrypted with (DB-4, SPEC-privacy §9): 32 random bytes in
+   * base64, a key of its own, kept off the server too. Required in production. Without it here, the
+   * daily job's backup step fails.
+   */
+  backupKey?: string;
+  /**
+   * The token hPanel's cron sends to start the daily job (SPEC-privacy §11): at least 32 random
+   * bytes. Required in production. Without it here, the job's route answers 404 to everyone.
+   */
+  jobsToken?: string;
 }
 
 export interface MailConfig {
@@ -150,6 +161,11 @@ const schema = z.object({
   MAIL_FROM: z.string().max(200).regex(mailFromPattern).optional(),
   OPS_ALERT_EMAIL: z.string().max(254).regex(addressPattern).optional(),
   CONTACT_EMAIL: z.string().max(254).regex(addressPattern).optional(),
+  BACKUP_KEY: z.string().refine(isDataKey).optional(),
+  JOBS_TOKEN: z
+    .string()
+    .regex(/^[A-Za-z0-9_-]{43,256}$/)
+    .optional(),
 });
 
 /** 32 bytes in base64 or base64url, with or without its padding. */
@@ -187,6 +203,8 @@ const expected: Record<Key, string> = {
   MAIL_FROM: 'an email address, optionally as "Name <address>"',
   OPS_ALERT_EMAIL: 'one email address, with no name',
   CONTACT_EMAIL: 'one email address, with no name',
+  BACKUP_KEY: '32 random bytes in base64',
+  JOBS_TOKEN: 'at least 43 characters of base64url (32 random bytes)',
 };
 
 const keys = Object.keys(expected) as Key[];
@@ -200,6 +218,8 @@ const requiredInProduction: readonly Key[] = [
   'MAIL_FROM',
   'OPS_ALERT_EMAIL',
   'CONTACT_EMAIL',
+  'BACKUP_KEY',
+  'JOBS_TOKEN',
 ];
 
 /** The app's database login: required everywhere except tests, which bring their own. */
@@ -286,6 +306,8 @@ export function loadConfig(env: Readonly<Record<string, string | undefined>>): A
     ...(mail ? { mail } : {}),
     ...(values.OPS_ALERT_EMAIL === undefined ? {} : { opsAlertEmail: values.OPS_ALERT_EMAIL }),
     contactEmail: values.CONTACT_EMAIL ?? 'privacy@erp.localhost',
+    ...(values.BACKUP_KEY === undefined ? {} : { backupKey: values.BACKUP_KEY }),
+    ...(values.JOBS_TOKEN === undefined ? {} : { jobsToken: values.JOBS_TOKEN }),
     // Tests without a secret get a fresh random one, so nothing secret ever lives in test code.
     cookieSecret: values.COOKIE_SECRET ?? randomBytes(32).toString('base64url'),
     dataKey: values.DATA_KEY ?? randomBytes(32).toString('base64'),

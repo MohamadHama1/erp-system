@@ -46,8 +46,9 @@ const de: NoticeText = {
           'organisieren (Art. 6 Abs. 1 lit. b DSGVO).',
         kept:
           'Solange Sie zur Firma gehören. Löscht ein Inhaber Sie aus der App oder löscht er die ' +
-          'Firma, wird es sofort gelöscht. Eine Einladung wird 30 Tage gelöscht, nachdem sie ' +
-          'benutzt, zurückgezogen oder abgelaufen ist.',
+          'Firma, wird es sofort gelöscht. Eine Kopie bleibt in den verschlüsselten Backups der ' +
+          'App, bis diese nach 30 Tagen gelöscht werden. Eine Einladung wird 30 Tage nach ihrer ' +
+          'Annahme, ihrer Rücknahme oder ihrem Ablauf gelöscht.',
       },
       'identity.security': {
         title: 'Anmeldung und Sicherheit',

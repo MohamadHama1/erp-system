@@ -471,7 +471,8 @@
         "company_logo_rejected": "Logotyp nekad",
         "privacy_exported": "Uppgifter exporterade",
         "privacy_person_deleted": "Medlem raderad permanent",
-        "privacy_company_deleted": "Företaget raderat"
+        "privacy_company_deleted": "Företaget raderat",
+        "job_trigger_refused": "Anrop till schemalagt jobb nekat"
       },
       "alerts": {
         "owner-change": "Ändring bland ägarna",

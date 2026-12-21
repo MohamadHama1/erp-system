@@ -3,6 +3,7 @@
 import { randomUUID } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import type mysql from 'mysql2/promise';
 import type { FastifyRateLimitStoreCtor } from '@fastify/rate-limit';
 import Fastify, { type FastifyInstance, type FastifyServerOptions } from 'fastify';
 import type { AppConfig } from './config/env.ts';
@@ -19,6 +20,8 @@ import {
   exportsPerHour,
   registerPrivacyRoutes,
 } from './modules/privacy/routes.ts';
+import { runDailyJob } from './jobs/daily.ts';
+import { registerJobRoutes } from './jobs/routes.ts';
 import { listStaticFiles, registerClient } from './http/static.ts';
 import { registerValidation } from './http/validation.ts';
 import { pathOnly, registerRequestLogging } from './logger.ts';
@@ -67,6 +70,11 @@ export interface AppOptions {
    * exist until `sales` (T37, T43); tests pass their own.
    */
   company?: { documents?: CompanyDocuments };
+  /**
+   * What the daily job needs beyond identity's database (SPEC-privacy §9–§11, T30): a connection of
+   * its own for the lock and the dump. index.ts always passes it; without it the route doesn't exist.
+   */
+  jobs?: { exactConnection: () => Promise<mysql.Connection> };
 }
 
 /** How long /api/health waits for the database before answering 503. */
@@ -183,6 +191,30 @@ export async function buildApp(
       appVersion,
       now,
     });
+    // The daily job: backups, then retention (SPEC-privacy §9–§11, T30).
+    const { jobs } = options;
+    if (jobs !== undefined) {
+      const { mailer } = options.identity;
+      registerJobRoutes(app, {
+        config,
+        bucketKey,
+        runDaily: () =>
+          runDailyJob({
+            db,
+            exactConnection: jobs.exactConnection,
+            storageDir: config.storageDir,
+            backupKey: config.backupKey,
+            alert: async (email) => {
+              app.log.warn({ alert: 'ops-daily-job' }, email.subject);
+              if (config.opsAlertEmail !== undefined) {
+                await mailer.send({ to: config.opsAlertEmail, ...email });
+              }
+            },
+            log: app.log,
+            now,
+          }),
+      });
+    }
   }
 
   registerErrorHandling(app, clientDir);

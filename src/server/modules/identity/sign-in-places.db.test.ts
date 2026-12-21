@@ -12,12 +12,8 @@ import {
   type Person,
 } from '../../../../tests/setup/identity-app.ts';
 import { loadConfig } from '../../config/env.ts';
-import {
-  deleteStaleSignInPlaces,
-  deviceCookieName,
-  deviceDays,
-  devicesPerOwner,
-} from './sign-in-places.ts';
+import { identityRetention } from './retention.ts';
+import { deviceCookieName, deviceDays, devicesPerOwner } from './sign-in-places.ts';
 
 const day = 24 * 60 * 60_000;
 const newSignIn = 'Security alert: a new sign-in to your ERP System account';
@@ -113,6 +109,8 @@ describe('devices', () => {
       DB_PASSWORD: 'x'.repeat(32),
       COOKIE_SECRET: 'y'.repeat(32),
       DATA_KEY: `${'B'.repeat(43)}=`,
+      BACKUP_KEY: `${'C'.repeat(43)}=`,
+      JOBS_TOKEN: 'j'.repeat(43),
     });
     expect(deviceCookieName(production)).toBe('__Host-erp_device');
   });
@@ -260,11 +258,14 @@ describe('the other ways in', () => {
 });
 
 describe('clean-up', () => {
-  it('devices and countries unused for 400 days go; newer ones stay', async () => {
+  it('devices and countries unused for 400 days go in the daily job; newer ones stay', async () => {
     await t.signIn('nordvik-lund', astrid, { ip: sweden });
     t.clock.now += 300 * day;
     await t.signIn('nordvik-lund', astrid, { ip: germany, newDevice: true });
-    await deleteStaleSignInPlaces(t.db, new Date(t.clock.now + 101 * day));
+    const removed = await identityRetention(t.db)['devices-and-countries'](
+      new Date(t.clock.now + 101 * day),
+    );
+    expect(removed).toBe(2); // the old device and Sweden
     expect(await devicesOf(astrid)).toHaveLength(1);
     expect(await countriesOf(astrid)).toEqual(['DE']);
   });

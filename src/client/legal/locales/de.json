@@ -51,7 +51,7 @@
         "what": "Ihr Name, Ihre E-Mail-Adresse, die Sprache der E-Mails, die Sie erhalten, und die Unternehmen, denen Sie angehören, mit Ihrer Rolle in jedem.",
         "why": "Um Ihnen ein Konto zu geben, Sie anzumelden und die E-Mails zu senden, die der Dienst braucht: die Bestätigung einer Registrierung, Einladungen, das Zurücksetzen von Passwörtern und Sicherheitswarnungen.",
         "basis": "Die Bereitstellung des Dienstes, für den Sie sich registriert haben (Art. 6 Abs. 1 lit. b DSGVO).",
-        "kept": "Solange das Konto besteht. Löscht ein Inhaber des Unternehmens das Konto oder das Unternehmen, wird es sofort gelöscht."
+        "kept": "Solange das Konto besteht. Löscht ein Inhaber des Unternehmens das Konto oder das Unternehmen, wird es sofort gelöscht. Eine Kopie bleibt in den verschlüsselten nächtlichen Backups von ERP System, bis diese nach 30 Tagen gelöscht werden."
       },
       "credentials": {
         "title": "Ihr Passwort und die Anmeldung in zwei Schritten",
@@ -145,7 +145,7 @@
       "subprocessor": "Hostinger als einzigen Unterauftragsverarbeiter einsetzt, für den Server, die Datenbank und die E-Mails, in der EU",
       "requests": "dem Unternehmen hilft, Anfragen von Personen zu beantworten: Seine Inhaber können die Daten einer Person oder des ganzen Unternehmens exportieren und eine Person löschen",
       "breach": "die Inhaber des Unternehmens unverzüglich informiert, wenn eine Verletzung des Schutzes personenbezogener Daten ihr Unternehmen betrifft",
-      "deletion": "die Daten des Unternehmens löscht, wenn das Unternehmen gelöscht wird; Kopien in den Backups von Hostinger verschwinden, wenn diese Backups ablaufen",
+      "deletion": "die Daten des Unternehmens löscht, wenn das Unternehmen gelöscht wird; Kopien in den eigenen Backups von ERP System verschwinden nach 30 Tagen, Kopien in den Backups von Hostinger, wenn diese ablaufen",
       "evidence": "zeigt, wie es das tut: Sein Quellcode und seine Sicherheitsregeln sind öffentlich"
     },
     "delete": {

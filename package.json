@@ -28,6 +28,7 @@
     "db:generate": "drizzle-kit generate",
     "db:migrate": "node --env-file-if-exists=.env scripts/db-migrate.ts",
     "db:seed": "node --env-file-if-exists=.env scripts/db-seed.ts",
+    "db:restore": "node --env-file-if-exists=.env scripts/db-restore.ts",
     "geo:update": "node scripts/geo-update.ts"
   },
   "devDependencies": {

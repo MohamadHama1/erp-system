@@ -163,12 +163,13 @@ Every route must declare its access level in `config.access`:
 - `'public'`
 - `'authenticated'`
 - a permission name, such as `'customers:read'` (from `identity`)
+- `'job'`, for the daily job's route: its own token, never a session or cookie, so steps 6 and 8 skip it (T30, SPEC-privacy §11)
 
 A startup hook (`onRoute`) **refuses to start the app** if any route is missing the declaration. So a route can't be left unprotected by accident; forgetting the declaration crashes the app in tests, long before a deploy.
 
 In V1 the only public routes are `GET /api/health`, `GET /api/csrf-token` and the login and setup routes from `identity`.
 
-**The public routes (AUTH-1).** This is the full list. A test reads it and fails if the app's public routes differ from it in either direction, so a new public route has to be added here first (security pass 1, 2026-12-11). Every other route answers 401 without a session.
+**The public routes (AUTH-1).** This is the full list. A test reads it and fails if the app's public routes differ from it in either direction, so a new public route has to be added here first (security pass 1, 2026-12-11). Every other route answers 401 without a session. One is neither: `POST /api/jobs/daily` (access `job`) takes no session at all. It checks its own token and answers 404 without it (SPEC-privacy §11, T30).
 
 | Route | What it's for |
 |---|---|

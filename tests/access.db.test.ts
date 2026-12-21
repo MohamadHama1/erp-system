@@ -21,7 +21,8 @@ import { createIdentityApp, type IdentityApp, type Person } from './setup/identi
 
 const workspace = 'nordvik-lund';
 const roles = ['owner', 'manager', 'employee'] as const;
-const accessOnly = new Set(['public', 'two-factor-setup', 'authenticated']);
+// `job`: the daily job's route, which checks its own token (SPEC-privacy §11, src/server/jobs).
+const accessOnly = new Set(['public', 'job', 'two-factor-setup', 'authenticated']);
 
 let t: IdentityApp;
 const people = {} as Record<SessionRole, Person>;
@@ -89,7 +90,7 @@ describe('the routes and the matrix', () => {
     expect(adminRoutes().length).toBeGreaterThan(0);
   });
 
-  it('declares on every route public, a session, or a permission in the matrix', () => {
+  it('declares on every route public, a job, a session, or a permission in the matrix', () => {
     const unknown = permissionRoutes()
       .filter((route) => !Object.hasOwn(permissions, route.access))
       .map(key);

@@ -10,7 +10,6 @@ import type { Authenticate, Authorize } from '../../http/access.ts';
 import type { Mailer } from '../../mail/mailer.ts';
 import { loadCountryLookup, type CountryLookup } from '../../security/geo.ts';
 import { deriveKey } from '../../security/keys.ts';
-import { deleteExpiredNotifications } from '../notifications/retention.ts';
 import type { NotificationSources } from '../notifications/resolve.ts';
 import { authSecret, createAuth } from './auth.ts';
 import { createBackupCodeCipher } from './backup-codes.ts';
@@ -26,7 +25,7 @@ import { registerSecurityLogRoutes } from './security-log-routes.ts';
 import { loadBreachedPasswords } from './passwords.ts';
 import { registerSessionRoutes } from './session-routes.ts';
 import { registerSignupRoutes } from './signup-routes.ts';
-import { createSignInPlaces, deleteStaleSignInPlaces } from './sign-in-places.ts';
+import { createSignInPlaces } from './sign-in-places.ts';
 import { createSessionGuard } from './tenant.ts';
 import { createLoginThrottle } from './throttle.ts';
 import { registerTwoFactorRoutes } from './two-factor-routes.ts';
@@ -40,11 +39,6 @@ export interface IdentityOptions {
   now?: () => Date;
   /** The country of an IP address. DB-IP's committed data unless a test gives its own. */
   countryOf?: CountryLookup;
-  /**
-   * How often to delete Owners' devices and countries unused for 400 days, and notifications past
-   * their 90 days (until T30's retention job). None if not set.
-   */
-  cleanupEveryMs?: number;
 }
 
 export interface Identity {
@@ -117,29 +111,7 @@ export function createIdentity(config: AppConfig, options: IdentityOptions): Ide
       registerInvitationRoutes(app, { auth, config, db, now, signInPlace });
       registerPasswordResetRoutes(app, { config, db, now, throttle, delivererFor, afterAnswerFor });
       registerSecurityLogRoutes(app, { db });
-      let cleanup: NodeJS.Timeout | undefined;
-      const cleanUp = async () => {
-        try {
-          await deleteStaleSignInPlaces(db, now());
-        } catch (error) {
-          app.log.error({ err: error }, 'stale devices and countries not deleted');
-        }
-        try {
-          await deleteExpiredNotifications(db, now());
-        } catch (error) {
-          app.log.error({ err: error }, 'expired notifications not deleted');
-        }
-      };
-      const { cleanupEveryMs } = options;
-      if (cleanupEveryMs !== undefined) {
-        app.addHook('onReady', async () => {
-          await cleanUp();
-          cleanup = setInterval(() => void cleanUp(), cleanupEveryMs);
-          cleanup.unref();
-        });
-      }
       app.addHook('onClose', async () => {
-        clearInterval(cleanup);
         await Promise.allSettled(pending); // emails already handed over still go out
         mailer.close();
       });

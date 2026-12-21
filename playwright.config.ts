@@ -21,6 +21,10 @@ const testDatabase = {
   COOKIE_SECRET: (process.env.E2E_COOKIE_SECRET ??= randomBytes(32).toString('base64url')),
   // The field encryption key (DB-3): fresh per run too, since the run's data is deleted after it.
   DATA_KEY: (process.env.E2E_DATA_KEY ??= randomBytes(32).toString('base64')),
+  // The daily job's secrets (T30), fresh per run as well. e2e/jobs.spec.ts calls the job with the
+  // token, as hPanel's cron does.
+  BACKUP_KEY: (process.env.E2E_BACKUP_KEY ??= randomBytes(32).toString('base64')),
+  JOBS_TOKEN: (process.env.E2E_JOBS_TOKEN ??= randomBytes(32).toString('base64url')),
 };
 
 export default defineConfig({

@@ -12,6 +12,7 @@ import fastifyRateLimit, {
 } from '@fastify/rate-limit';
 import { and, eq, lt, sql } from 'drizzle-orm';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
+import { deleteOldRows } from '../db/batches.ts';
 import type { Database } from '../db/client.ts';
 import { rateLimitCounters } from '../db/schema/index.ts';
 import { logSecurityEvent } from './events.ts';
@@ -35,9 +36,14 @@ export function bucketFor(scope: string, ip: string, hashKey: Buffer): string {
   return `${scope}:${keyedHash(hashKey, normalizeIP(ip, 64))}`;
 }
 
-/** Deletes counters whose window has ended. Runs every 100th count, and from the retention job later. */
-export async function deleteExpiredCounters(db: Database, now: Date): Promise<void> {
-  await db.delete(rateLimitCounters).where(lt(rateLimitCounters.expiresAt, now));
+/** Deletes counters whose window has ended. Runs every 100th count, and in the daily job (T30). */
+export function deleteExpiredCounters(db: Database, now: Date): Promise<number> {
+  return deleteOldRows(
+    db,
+    rateLimitCounters,
+    [rateLimitCounters.bucket, rateLimitCounters.windowStart],
+    lt(rateLimitCounters.expiresAt, now),
+  );
 }
 
 /** Counts one hit in `bucket` for the window `current` falls in, and returns the window's count. */

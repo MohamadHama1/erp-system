@@ -10,7 +10,11 @@ import { createPersonalDataRegistry, type PersonalDataRegistry } from './registr
 import type { PersonalDataHandler } from './types.ts';
 
 /** Tables that hold nothing tied to a person, so no handler needs them (§4). */
-export const tablesWithoutPersonalData = ['rate_limit_counters', 'retired_workspaces'] as const;
+export const tablesWithoutPersonalData = [
+  'rate_limit_counters',
+  'retired_workspaces',
+  'job_runs',
+] as const;
 
 export function createPrivacyRegistry(
   config: Pick<AppConfig, 'dataKey' | 'storageDir'>,

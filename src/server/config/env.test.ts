@@ -23,6 +23,8 @@ const production = {
   MAIL_FROM: 'ERP System <no-reply@erp.example.com>',
   OPS_ALERT_EMAIL: 'ops@erp.example.com',
   CONTACT_EMAIL: 'privacy@erp.example.com',
+  BACKUP_KEY: `${'B'.repeat(43)}=`,
+  JOBS_TOKEN: 'j'.repeat(43),
   ...database,
 };
 
@@ -116,6 +118,8 @@ describe('loadConfig', () => {
       'missing MAIL_FROM (required in production)',
       'missing OPS_ALERT_EMAIL (required in production)',
       'missing CONTACT_EMAIL (required in production)',
+      'missing BACKUP_KEY (required in production)',
+      'missing JOBS_TOKEN (required in production)',
       'missing DB_NAME',
       'missing DB_USER',
       'missing DB_PASSWORD',
@@ -166,6 +170,44 @@ describe('loadConfig', () => {
       const second = Buffer.from(loadConfig({ NODE_ENV: 'test' }).dataKey, 'base64');
       expect(first).toHaveLength(32);
       expect(first.equals(second)).toBe(false);
+    });
+  });
+
+  describe("BACKUP_KEY and JOBS_TOKEN, the daily job's secrets (SPEC-privacy §9, §11)", () => {
+    it('are read in production, and left out elsewhere unless given', () => {
+      const config = loadConfig(production);
+      expect(config.backupKey).toBe(`${'B'.repeat(43)}=`);
+      expect(config.jobsToken).toBe('j'.repeat(43));
+      const development = loadConfig({ NODE_ENV: 'development', ...database });
+      expect(development.backupKey).toBeUndefined();
+      expect(development.jobsToken).toBeUndefined();
+    });
+
+    it.each([
+      [
+        'a 16-byte key',
+        { BACKUP_KEY: `${'A'.repeat(22)}==` },
+        'invalid BACKUP_KEY (expected 32 random bytes in base64)',
+      ],
+      [
+        'a short token',
+        { JOBS_TOKEN: 'j'.repeat(42) },
+        'invalid JOBS_TOKEN (expected at least 43 characters of base64url (32 random bytes))',
+      ],
+      [
+        'a token with a space',
+        { JOBS_TOKEN: `${'j'.repeat(43)} x` },
+        'invalid JOBS_TOKEN (expected at least 43 characters of base64url (32 random bytes))',
+      ],
+      [
+        'a token with a line break',
+        { JOBS_TOKEN: `${'j'.repeat(43)}\r\nX-Evil: 1` },
+        'invalid JOBS_TOKEN (expected at least 43 characters of base64url (32 random bytes))',
+      ],
+    ])('refuses %s, never printing it', (_, overrides, problem) => {
+      const problems = problemsOf({ ...production, ...overrides });
+      expect(problems).toEqual([problem]);
+      expect(problems.join()).not.toContain(Object.values(overrides)[0]);
     });
   });
 

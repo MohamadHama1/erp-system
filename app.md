@@ -195,8 +195,8 @@ These are the headline criteria. Each module's own spec adds detail before it's 
 - [ ] The Owner can export all data about one customer, one employee, or the whole company as a ZIP of JSON and CSV files (GDPR Art. 15 and 20).
 - [ ] The Owner can delete a customer or employee after re-authenticating. Personal data is erased, and records that must be kept are anonymised and kept for the country's retention period (DB-5).
 - [x] The Owner can delete the company after the export step and re-authenticating. Every member is told, and its address is reserved for 90 days (added 2026-12-20, built in T28).
-- [ ] A nightly database dump and a copy of uploaded files are kept for 30 days outside the web folder, alongside Hostinger's own backups. One restore has been tested (DB-4).
-- [ ] A daily job deletes data past its retention period, for example security logs after 90 days (LOG-4).
+- [ ] A nightly database dump and a copy of uploaded files are kept for 30 days outside the web folder, alongside Hostinger's own backups. One restore has been tested (DB-4). (Built in T30; open until a real nightly backup has been restored.)
+- [x] A daily job deletes data past its retention period, for example security logs after 90 days (LOG-4). (Built in T30)
 
 ### notifications
 - [x] A bell shows the unread count. The list opens the related item, and items can be marked as read one at a time or all at once.
@@ -341,7 +341,7 @@ Business/
 │   ├── server/
 │   │   ├── modules/<module-id>/   routes.ts, service.ts, db.ts, *.test.ts
 │   │   ├── security/              headers, CSRF, rate limits, env check
-│   │   └── jobs/                  cron scripts (backup, retention, overdue)
+│   │   └── jobs/                  the daily job that cron calls (backup, retention, later overdue)
 │   └── shared/
 │       ├── jurisdiction/          se.ts, de.ts, index.ts (+ tests)
 │       └── …                      Zod schemas, types, money helpers

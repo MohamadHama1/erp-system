@@ -471,7 +471,8 @@
         "company_logo_rejected": "Logo refused",
         "privacy_exported": "Data exported",
         "privacy_person_deleted": "Member deleted permanently",
-        "privacy_company_deleted": "Company deleted"
+        "privacy_company_deleted": "Company deleted",
+        "job_trigger_refused": "Scheduled job call refused"
       },
       "alerts": {
         "owner-change": "Owner change",

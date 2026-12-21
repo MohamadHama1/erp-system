@@ -41,8 +41,9 @@ const sv: NoticeText = {
           'artikel 6.1 b).',
         kept:
           'Så länge du hör till företaget. När en ägare raderar dig ur appen, eller raderar ' +
-          'företaget, raderas det direkt. En inbjudan raderas 30 dagar efter att den har ' +
-          'använts, dragits tillbaka eller gått ut.',
+          'företaget, raderas det direkt. En kopia finns kvar i appens krypterade ' +
+          'säkerhetskopior tills de raderas efter 30 dagar. En inbjudan raderas 30 dagar efter ' +
+          'att den har använts, dragits tillbaka eller gått ut.',
       },
       'identity.security': {
         title: 'Inloggning och säkerhet',
