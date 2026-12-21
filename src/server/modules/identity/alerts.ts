@@ -23,7 +23,13 @@ import type { Deliver } from './delivery.ts';
 import type { EmailLanguage } from './emails.ts';
 
 /** Which alert was sent, as `alert_sent` records it. */
-export type AlertKind = 'owner-change' | 'two-factor-locked' | 'new-sign-in' | 'bank-details';
+export type AlertKind =
+  | 'owner-change'
+  | 'two-factor-locked'
+  | 'new-sign-in'
+  | 'bank-details'
+  | 'company-export'
+  | 'company-deleted';
 
 /** Who an alert from another module goes to, for writing it in their language. */
 export interface AlertRecipient {
@@ -73,6 +79,18 @@ export interface Alerts {
       message: (to: AlertRecipient) => Omit<MailMessage, 'to'>;
     },
   ) => Promise<void>;
+  /**
+   * An email to every member, switched off or not, such as the company's deletion (SPEC-privacy
+   * §7). Their addresses are read when it's called, so call it before anything is deleted.
+   */
+  toMembers: (
+    request: FastifyRequest,
+    input: {
+      companyId: string;
+      kind: AlertKind;
+      message: (to: AlertRecipient) => Omit<MailMessage, 'to'>;
+    },
+  ) => Promise<void>;
 }
 
 export interface AlertOptions {
@@ -101,6 +119,7 @@ export function createAlerts(options: AlertOptions): Alerts {
     twoFactorLocked: safely(alerts.twoFactorLocked),
     newSignIn: safely(alerts.newSignIn),
     toOwners: safely(alerts.toOwners),
+    toMembers: safely(alerts.toMembers),
   };
 }
 
@@ -194,6 +213,18 @@ function unsafeAlerts({ config, db, delivererFor }: AlertOptions): Alerts {
 
     async toOwners(request, input) {
       for (const to of await activeOwners(input.companyId)) {
+        const message = input.message({ name: to.name, language: to.emailLanguage });
+        send(request, to, message, input.kind, input.companyId);
+      }
+    },
+
+    async toMembers(request, input) {
+      const members = await db
+        .select(people)
+        .from(memberships)
+        .innerJoin(users, eq(users.id, memberships.userId))
+        .where(eq(memberships.companyId, input.companyId));
+      for (const to of members) {
         const message = input.message({ name: to.name, language: to.emailLanguage });
         send(request, to, message, input.kind, input.companyId);
       }

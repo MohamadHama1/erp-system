@@ -182,7 +182,8 @@ export function registerMemberRoutes(app: FastifyInstance, options: MemberRouteO
           language: resent.row.language,
           role: resent.row.role,
           token: resent.token,
-          inviterName: resent.invitation.invitedBy,
+          // An inviter since deleted: the Owner resending it.
+          inviterName: resent.invitation.invitedBy ?? me.name,
         },
         me.companyName,
       );

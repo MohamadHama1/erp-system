@@ -115,6 +115,42 @@ describe('createApiClient', () => {
     expect(header(calls[1], 'content-type')).toBeNull();
   });
 
+  it('takes a file back from a POST, with the server’s name for it (T28)', async () => {
+    const zip = () =>
+      new Response(new Uint8Array([0x50, 0x4b, 3, 4]), {
+        status: 200,
+        headers: {
+          'content-type': 'application/zip',
+          'content-disposition': 'inline; filename="erp-system-acme-company-2026-12-21.zip"',
+        },
+      });
+    const { calls, fetchImpl } = fakeFetch([csrf('t1'), zip]);
+    const api = createApiClient(fetchImpl);
+    const got = await api.postForFile('/api/export', { scope: 'company' }, 'export.zip');
+    expect(got.name).toBe('erp-system-acme-company-2026-12-21.zip');
+    expect(new Uint8Array(await got.file.arrayBuffer())).toEqual(
+      new Uint8Array([0x50, 0x4b, 3, 4]),
+    );
+    expect(header(calls[1], 'x-csrf-token')).toBe('t1');
+    expect(calls[1]?.init.body).toBe('{"scope":"company"}');
+  });
+
+  it('keeps its own name for a file the server named oddly, and turns an error into an ApiError', async () => {
+    const odd = () =>
+      new Response('x', {
+        status: 200,
+        headers: { 'content-disposition': 'inline; filename="../../evil.exe"' },
+      });
+    const reauth = json(403, { error: { code: 'REAUTH_REQUIRED', message: 'x', requestId: 'r' } });
+    const { fetchImpl } = fakeFetch([csrf('t1'), odd, reauth]);
+    const api = createApiClient(fetchImpl);
+    expect((await api.postForFile('/api/export', {}, 'export.zip')).name).toBe('export.zip');
+    await expect(api.postForFile('/api/export', {}, 'export.zip')).rejects.toMatchObject({
+      status: 403,
+      code: 'REAUTH_REQUIRED',
+    });
+  });
+
   it('sends PUT as JSON, and a file as itself with its own type (T27)', async () => {
     const { calls, fetchImpl } = fakeFetch([
       csrf('t-1'),

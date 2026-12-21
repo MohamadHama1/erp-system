@@ -6,3 +6,4 @@ export * from './security-log.ts';
 export * from './sign-in-places.ts';
 export * from './notifications.ts';
 export * from './company.ts';
+export * from './privacy.ts';

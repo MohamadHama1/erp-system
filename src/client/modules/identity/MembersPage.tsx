@@ -5,12 +5,23 @@
 // REAUTH_REQUIRED, the page asks for a code, then repeats what was asked.
 //
 // Role changes and switching off sit in menus, so each one is a deliberate choice: a native select
-// would send a change for every arrow key pressed on it. Resetting 2FA asks first, and tells the
+// would send a change for every arrow key pressed on it. The same menu exports a member's data and
+// opens their deletion page (SPEC-privacy §5–§6, T28); after a deletion, the page says so once. Resetting 2FA asks first, and tells the
 // Owner to check who is asking, since someone with a stolen password would ask for exactly this.
-import { ChevronDown, Ellipsis, Send, ShieldOff, UserCheck, UserX, X } from 'lucide-react';
+import {
+  ChevronDown,
+  Download,
+  Ellipsis,
+  Send,
+  ShieldOff,
+  Trash2,
+  UserCheck,
+  UserX,
+  X,
+} from 'lucide-react';
 import { useCallback, useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useNavigate, useParams } from 'react-router';
+import { useLocation, useNavigate, useParams } from 'react-router';
 import {
   inviteBody,
   type MemberInfo,
@@ -26,6 +37,7 @@ import {
   DropdownMenuLabel,
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '../../components/ui/dropdown-menu.tsx';
 import { IconButton } from '../../components/ui/icon-button.tsx';
@@ -34,6 +46,8 @@ import { usePreferences } from '../../lib/PreferencesProvider.tsx';
 import { CodeForm, type CodeProblem } from './CodeForm.tsx';
 import { minutesAndSeconds, useCountdown } from './countdown.ts';
 import { loginHref } from './paths.ts';
+import { downloadExport } from '../privacy/download.ts';
+import { erasureHref, type MembersState } from '../privacy/paths.ts';
 import { useSession, type LoginState } from './session.tsx';
 
 const roles: readonly SessionRole[] = ['owner', 'manager', 'employee'];
@@ -44,6 +58,7 @@ type Action =
   | { kind: 'role'; member: MemberInfo; role: SessionRole }
   | { kind: 'status'; member: MemberInfo; status: MemberStatus }
   | { kind: 'twoFactor'; member: MemberInfo }
+  | { kind: 'export'; member: MemberInfo }
   | { kind: 'resend'; invitation: PendingInvitation }
   | { kind: 'revoke'; invitation: PendingInvitation };
 
@@ -52,8 +67,9 @@ type EmailError = 'required' | 'invalid' | 'alreadyMember';
 /** What the page says after an action. Kept as what happened, so it follows a language change. */
 type Message =
   | { tone: 'notice'; done: Action }
+  | { tone: 'notice'; deleted: string }
   | { tone: 'alert'; problem: 'failed' | 'changedMeanwhile' | 'throttled' }
-  | { tone: 'alert'; problem: 'limit'; retryAfterSeconds: number };
+  | { tone: 'alert'; problem: 'limit' | 'exportLimit'; retryAfterSeconds: number };
 
 /** What's being sent, so only that row or form shows it's busy. */
 function actionKey(action: Action): string {
@@ -63,6 +79,7 @@ function actionKey(action: Action): string {
     case 'role':
     case 'status':
     case 'twoFactor':
+    case 'export':
       return `member:${action.member.id}`;
     case 'resend':
     case 'revoke':
@@ -76,14 +93,18 @@ export default function MembersPage() {
   const { session } = useSession();
   const { workspace = '' } = useParams();
   const navigate = useNavigate();
+  const location = useLocation();
   const id = useId();
   const apiBase = `/api/c/${encodeURIComponent(workspace)}`;
   const company = session.workspace.name;
   const { secondsLeft, start: wait } = useCountdown();
+  const { deleted } = (location.state ?? {}) as MembersState;
 
   const [load, setLoad] = useState<Load>('loading');
   const [data, setData] = useState<MembersInfo>({ members: [], invitations: [] });
-  const [message, setMessage] = useState<Message | undefined>();
+  const [message, setMessage] = useState<Message | undefined>(
+    deleted === undefined ? undefined : { tone: 'notice', deleted },
+  );
   const [busy, setBusy] = useState<string | undefined>();
   const [pending, setPending] = useState<Action | undefined>();
   // The member whose 2FA the Owner is about to reset, while the page asks whether they're sure.
@@ -128,6 +149,13 @@ export default function MembersPage() {
     void refresh();
   }, [refresh]);
 
+  // "<name> was deleted" is said once: going back or reloading doesn't say it again.
+  useEffect(() => {
+    if (deleted !== undefined) {
+      void navigate(location.pathname, { replace: true, state: null });
+    }
+  }, [deleted, location.pathname, navigate]);
+
   useEffect(() => {
     if (focusMessage > 0) messageBox.current?.focus();
   }, [focusMessage]);
@@ -150,6 +178,8 @@ export default function MembersPage() {
           : t('identity.members.switchedOn', { name: action.member.name });
       case 'twoFactor':
         return t('identity.members.resetDone', { name: action.member.name });
+      case 'export':
+        return t('privacy.member.exported', { name: action.member.name });
       case 'resend':
         return t('identity.members.resent', { email: action.invitation.email });
       case 'revoke':
@@ -173,6 +203,8 @@ export default function MembersPage() {
         });
       case 'twoFactor':
         return api.post(`${apiBase}/members/${action.member.id}/two-factor-reset`, { language });
+      case 'export':
+        return downloadExport(apiBase, { scope: 'member', memberId: action.member.id, language });
       case 'resend':
         return api.post(`${apiBase}/invitations/${action.invitation.id}/resend`);
       case 'revoke':
@@ -195,7 +227,7 @@ export default function MembersPage() {
         setEmail('');
         setRole('employee');
       }
-      await refresh();
+      if (action.kind !== 'export') await refresh();
       // The control that was used has gone: the code prompt, the revoked row, the question.
       if (afterCode || action.kind === 'revoke' || action.kind === 'twoFactor') {
         setFocusMessage((count) => count + 1);
@@ -221,7 +253,7 @@ export default function MembersPage() {
         setPending(undefined);
         setMessage({
           tone: 'alert',
-          problem: 'limit',
+          problem: action.kind === 'export' ? 'exportLimit' : 'limit',
           retryAfterSeconds: error.retryAfterSeconds ?? 60,
         });
       } else if (error.status === 404) {
@@ -328,11 +360,15 @@ export default function MembersPage() {
   }
 
   let messageText = '';
-  if (message?.tone === 'notice') messageText = doneMessage(message.done);
-  else if (message?.problem === 'limit') {
-    messageText = t('identity.members.limit', {
-      time: minutesAndSeconds(message.retryAfterSeconds),
-    });
+  if (message?.tone === 'notice') {
+    messageText =
+      'deleted' in message
+        ? t('privacy.member.deleted', { name: message.deleted })
+        : doneMessage(message.done);
+  } else if (message?.problem === 'limit' || message?.problem === 'exportLimit') {
+    const key =
+      message.problem === 'limit' ? 'identity.members.limit' : 'privacy.company.exportLimit';
+    messageText = t(key, { time: minutesAndSeconds(message.retryAfterSeconds) });
   } else if (message?.problem === 'throttled') {
     messageText = t('identity.twoFactor.reauth.throttled');
   } else if (message !== undefined) messageText = t(`identity.members.${message.problem}`);
@@ -581,6 +617,18 @@ export default function MembersPage() {
                             {t('identity.members.resetTwoFactor')}
                           </DropdownMenuItem>
                         )}
+                        <DropdownMenuSeparator />
+                        <DropdownMenuItem onSelect={() => void perform({ kind: 'export', member })}>
+                          <Download className="menu-item-icon" aria-hidden="true" />
+                          {t('privacy.member.export')}
+                        </DropdownMenuItem>
+                        <DropdownMenuItem
+                          className="menu-item-danger"
+                          onSelect={() => void navigate(erasureHref(workspace, member.id))}
+                        >
+                          <Trash2 className="menu-item-icon" aria-hidden="true" />
+                          {t('privacy.member.delete')}
+                        </DropdownMenuItem>
                       </DropdownMenuContent>
                     </DropdownMenu>
                   </div>
@@ -617,7 +665,11 @@ export default function MembersPage() {
                     </p>
                     <p className="member-detail">
                       <span>{roleName(invitation.role)}</span>
-                      <span>{t('identity.members.invitedBy', { name: invitation.invitedBy })}</span>
+                      <span>
+                        {invitation.invitedBy === null
+                          ? t('identity.members.invitedByFormer', { company })
+                          : t('identity.members.invitedBy', { name: invitation.invitedBy })}
+                      </span>
                       {!invitation.expired && (
                         <span>
                           {t('identity.members.expires', {

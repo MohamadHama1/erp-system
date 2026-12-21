@@ -1,0 +1,78 @@
+// Export and deletion (SPEC-privacy §5–§7, T28), shared by the browser and the server so both check
+// the same shapes. The server has the final say (INP-1).
+import { z } from 'zod';
+
+const language = z.enum(['en', 'sv', 'de', 'ar']);
+
+/**
+ * An export: the whole company, or one member by their membership's ID (the ID the members page
+ * uses). `language` is the Owner's, for the README.
+ */
+export const exportBody = z.discriminatedUnion('scope', [
+  z.object({ scope: z.literal('company'), language }).strict(),
+  z.object({ scope: z.literal('member'), memberId: z.uuid(), language }).strict(),
+]);
+export type ExportRequest = z.infer<typeof exportBody>;
+
+/** Deleting a member: their email, typed by the Owner to confirm (§6, step 4). */
+export const eraseMemberBody = z.object({ email: z.string().max(254) }).strict();
+
+/**
+ * Deleting the company: the workspace address, typed to confirm, and the ticked "I've downloaded the
+ * export, or I don't need it" (§7, steps 2 and 3).
+ */
+export const deleteCompanyBody = z
+  .object({ workspace: z.string().max(40), exported: z.literal(true) })
+  .strict();
+
+/**
+ * Every table a deletion can touch, so the page can name each in the person's language. A module
+ * that brings a table adds it here and to the page's labels.
+ */
+export const personalTables = [
+  'users',
+  'accounts',
+  'two_factors',
+  'sessions',
+  'memberships',
+  'known_devices',
+  'owner_countries',
+  'password_reset_tokens',
+  'invitations',
+  'signup_requests',
+  'verifications',
+  'notifications',
+  'security_events',
+] as const;
+export type PersonalTable = (typeof personalTables)[number];
+
+/** Why a record stays unchanged after its person is deleted. */
+export const keptReasons = ['security-log'] as const;
+export type KeptBecause = (typeof keptReasons)[number];
+
+/** What deleting a person does to one table (§4). `rows` is how many of its rows are theirs. */
+export type Outcome =
+  | { readonly table: PersonalTable; readonly action: 'deleted'; readonly rows: number }
+  /** The records stay; nothing in them leads back to the person any more. */
+  | { readonly table: PersonalTable; readonly action: 'anonymised'; readonly rows: number }
+  /** The records stay unchanged, as the law or a security rule requires, until `until`. */
+  | {
+      readonly table: PersonalTable;
+      readonly action: 'kept';
+      readonly rows: number;
+      /** The day (YYYY-MM-DD, UTC) the last of them goes. */
+      readonly until: string;
+      readonly why: KeptBecause;
+    };
+
+/** What the deletion page shows before the Owner confirms (§6, step 2). */
+export interface ErasurePreview {
+  readonly name: string;
+  readonly email: string;
+  readonly outcomes: readonly Outcome[];
+}
+
+/** The answer to a person's deletion, for "<name> was deleted". */
+export interface ErasureDone {
+  readonly name: string;
+}

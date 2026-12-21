@@ -20,11 +20,13 @@ import { usePreferences } from '../../lib/PreferencesProvider.tsx';
 import { loginHref } from './paths.ts';
 import {
   alertKinds,
+  exportScopes,
   eventGroups,
   signInMethods,
   windowOf,
   type AlertKind,
   type EventGroup,
+  type ExportScopeName,
   type SignInMethod,
 } from './security-log-format.ts';
 import { useSession, type LoginState } from './session.tsx';
@@ -198,7 +200,7 @@ export default function SecurityLogPage() {
       const about = who(entry.subject, 'about');
       if (about !== undefined) out.push({ key: 'about', text: about });
     }
-    const { alert, email, from, to, role, method, permission, limit, sessionsEnded } =
+    const { alert, email, from, to, role, method, permission, limit, scope, sessionsEnded } =
       entry.details;
     if (alert !== undefined) {
       out.push({
@@ -206,6 +208,14 @@ export default function SecurityLogPage() {
         text: alertKinds.includes(alert as AlertKind)
           ? t(`identity.securityLog.alerts.${alert as AlertKind}`)
           : String(alert),
+      });
+    }
+    if (scope !== undefined) {
+      out.push({
+        key: 'scope',
+        text: exportScopes.includes(scope as ExportScopeName)
+          ? t(`identity.securityLog.scopes.${scope as ExportScopeName}`)
+          : String(scope),
       });
     }
     if (email !== undefined) out.push({ key: 'email', text: String(email), ltr: true });

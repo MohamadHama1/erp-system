@@ -676,8 +676,81 @@ describe('routes', () => {
       expect(own.statusCode).toBe(204);
       expect(await t.notificationsOf(t.b.id)).toEqual(before);
     },
+    // Export and deletion (SPEC-privacy, T28): B's member, by ID, is 404 in A's workspace, and B's
+    // workspace is refused before anything is read, exported or deleted.
+    'POST /api/c/:workspace/privacy/export': async (t: Sweep) => {
+      const cookie = await t.ownerOfA();
+      const [member] = await t.membershipsOf(t.b.id);
+      for (const workspace of [t.a.slug, t.b.slug]) {
+        const res = await t.request('POST', `/api/c/${workspace}/privacy/export`, {
+          cookie,
+          payload: { scope: 'member', memberId: member?.id ?? '', language: 'en' },
+        });
+        expect([workspace, res.statusCode]).toEqual([
+          workspace,
+          workspace === t.a.slug ? 404 : 401,
+        ]);
+        await t.expectNoDataOfB(res);
+      }
+      const whole = await t.request('POST', `/api/c/${t.b.slug}/privacy/export`, {
+        cookie,
+        payload: { scope: 'company', language: 'en' },
+      });
+      expect(whole.statusCode).toBe(401);
+      await t.expectNoDataOfB(whole);
+    },
+    'POST /api/c/:workspace/privacy/members/:id/erase': async (t: Sweep) => {
+      const cookie = await t.ownerOfA();
+      const before = await t.membershipsOf(t.b.id);
+      const [member] = before;
+      const person = t.peopleOfB.find((p) => p.id === member?.userId);
+      for (const workspace of [t.a.slug, t.b.slug]) {
+        const res = await t.request(
+          'POST',
+          `/api/c/${workspace}/privacy/members/${member?.id ?? ''}/erase`,
+          { cookie, payload: { email: person?.email ?? '' } },
+        );
+        expect([workspace, res.statusCode]).toEqual([
+          workspace,
+          workspace === t.a.slug ? 404 : 401,
+        ]);
+        await t.expectNoDataOfB(res);
+      }
+      expect(await t.membershipsOf(t.b.id)).toEqual(before);
+    },
+    'POST /api/c/:workspace/privacy/company/delete': async (t: Sweep) => {
+      const cookie = await t.ownerOfA();
+      const before = [await t.membershipsOf(t.b.id), await t.profileOf(t.b.id)];
+      const res = await t.request('POST', `/api/c/${t.b.slug}/privacy/company/delete`, {
+        cookie,
+        payload: { workspace: t.b.slug, exported: true },
+      });
+      expect(res.statusCode).toBe(401);
+      await t.expectNoDataOfB(res);
+      expect([await t.membershipsOf(t.b.id), await t.profileOf(t.b.id)]).toEqual(before);
+    },
   } satisfies Record<string, (t: Sweep) => Promise<void>>);
 
+  // The deletion preview (T28): B's member by ID is 404 in A's workspace, and B's workspace is
+  // refused, by GET and by HEAD alike.
+  const erasurePreview = (method: 'GET' | 'HEAD') => async (t: Sweep) => {
+    const cookie = await t.ownerOfA();
+    const [member] = await t.membershipsOf(t.b.id);
+    for (const workspace of [t.a.slug, t.b.slug]) {
+      const res = await t.request(
+        method,
+        `/api/c/${workspace}/privacy/members/${member?.id ?? ''}/erasure`,
+        { cookie },
+      );
+      expect([workspace, res.statusCode]).toEqual([workspace, workspace === t.a.slug ? 404 : 401]);
+      if (method === 'HEAD') expect(res.body).toBe('');
+      await t.expectNoDataOfB(res);
+    }
+  };
+  Object.assign(companyRouteSweeps, {
+    'GET /api/c/:workspace/privacy/members/:id/erasure': erasurePreview('GET'),
+    'HEAD /api/c/:workspace/privacy/members/:id/erasure': erasurePreview('HEAD'),
+  } satisfies Record<string, (t: Sweep) => Promise<void>>);
   // The company profile (T27): A's Owner, with a fresh code, is refused on B's workspace before
   // anything is read or written; B's profile and country stay as they were.
   const companyWrite =

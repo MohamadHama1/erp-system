@@ -136,10 +136,13 @@ export const invitations = mysqlTable(
     email: varchar('email', { length: 254 }).notNull(),
     role: mysqlEnum('role', roles).notNull(),
     tokenHash: char('token_hash', { length: 64 }).notNull(),
-    /** The Owner who sent it. */
-    invitedBy: varchar('invited_by', { length: 36 })
-      .notNull()
-      .references(() => users.id),
+    /**
+     * The Owner who sent it. Empty once they're deleted (SPEC-privacy §6): the invitation still
+     * works, and shows as sent by a former member.
+     */
+    invitedBy: varchar('invited_by', { length: 36 }).references(() => users.id, {
+      onDelete: 'set null',
+    }),
     /** The language of the email, the one the Owner was using, for resends too. */
     language: mysqlEnum('language', languages).notNull(),
     expiresAt: timestamp('expires_at').notNull(),

@@ -230,10 +230,14 @@ export default function InvitationPage() {
   const { info } = stage;
   const invitedAs = (
     <p className="auth-intro">
-      {t('identity.invitation.invitedAs', {
-        inviter: info.invitedBy,
-        role: t(`identity.account.roles.${info.role}`),
-      })}
+      {info.invitedBy === null
+        ? t('identity.invitation.invitedAsFormer', {
+            role: t(`identity.account.roles.${info.role}`),
+          })
+        : t('identity.invitation.invitedAs', {
+            inviter: info.invitedBy,
+            role: t(`identity.account.roles.${info.role}`),
+          })}
     </p>
   );
   const address = (
@@ -249,10 +253,12 @@ export default function InvitationPage() {
         {address}
         {invitedAs}
         <p className="auth-intro">
-          {t('identity.invitation.takenBody', {
-            company: info.company.name,
-            inviter: info.invitedBy,
-          })}
+          {info.invitedBy === null
+            ? t('identity.invitation.takenBodyFormer', { company: info.company.name })
+            : t('identity.invitation.takenBody', {
+                company: info.company.name,
+                inviter: info.invitedBy,
+              })}
         </p>
       </section>
     );

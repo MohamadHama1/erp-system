@@ -39,17 +39,28 @@ const usable = (now: Date) =>
 
 type InvitationRow = typeof invitations.$inferSelect;
 
-/** The names of these people, by ID. Users aren't company-owned, so they're read directly. */
-async function namesOf(db: Database, ids: readonly string[]): Promise<Map<string, string>> {
-  if (ids.length === 0) return new Map();
+/**
+ * The names of these people, by ID. Users aren't company-owned, so they're read directly. An empty
+ * ID is an inviter who has since been deleted (SPEC-privacy §6).
+ */
+async function namesOf(
+  db: Database,
+  ids: readonly (string | null)[],
+): Promise<Map<string, string>> {
+  const known = [...new Set(ids.filter((id) => id !== null))];
+  if (known.length === 0) return new Map();
   const rows = await db
     .select({ id: users.id, name: users.name })
     .from(users)
-    .where(inArray(users.id, [...new Set(ids)]));
+    .where(inArray(users.id, known));
   return new Map(rows.map((row) => [row.id, row.name]));
 }
 
-function asPending(row: InvitationRow, inviter: string, now: Date): PendingInvitation {
+/** The inviter's name, or null for a former member. */
+const inviterName = (names: Map<string, string>, id: string | null) =>
+  id === null ? null : (names.get(id) ?? null);
+
+function asPending(row: InvitationRow, inviter: string | null, now: Date): PendingInvitation {
   return {
     id: row.id,
     email: row.email,
@@ -76,7 +87,7 @@ export async function listInvitations(
   );
   return rows
     .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
-    .map((row) => asPending(row, names.get(row.invitedBy) ?? '', now));
+    .map((row) => asPending(row, inviterName(names, row.invitedBy), now));
 }
 
 export interface NewInvitation {
@@ -186,7 +197,7 @@ export async function resendInvitation(
   const row = await findOpenInvitation(scope, id);
   if (row === undefined) return undefined;
   const names = await namesOf(db, [row.invitedBy]);
-  return { token, row, invitation: asPending(row, names.get(row.invitedBy) ?? '', now) };
+  return { token, row, invitation: asPending(row, inviterName(names, row.invitedBy), now) };
 }
 
 /**
@@ -250,7 +261,7 @@ export async function lookUpInvitation(
     company: { slug: found.workspace, name: found.companyName },
     role: found.role,
     email: found.email,
-    invitedBy: names.get(found.invitedBy) ?? '',
+    invitedBy: inviterName(names, found.invitedBy),
     account: person === undefined ? 'new' : 'existing',
   };
 }
@@ -348,7 +359,7 @@ export async function acceptAsNewPerson(
       await notify(
         forCompany(tx, found.companyId),
         {
-          recipients: [found.invitedBy],
+          recipients: found.invitedBy === null ? [] : [found.invitedBy],
           type: 'member.joined',
           subject: { kind: 'member', id: membershipId },
           actorUserId: userId,

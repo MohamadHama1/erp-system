@@ -49,24 +49,26 @@ This decides what the legal pages say and what the tools must do.
 Every module that stores personal data registers one handler with `privacy`:
 
 ```ts
-registerPersonalData({
+registry.register({
   module: 'identity',
-  tables: ['users', 'accounts', 'memberships', /* … */],   // every table it owns
+  tables: [users, accounts, memberships, /* … */],         // every table it owns
   exportCompany(ctx, out),                                  // writes its files for the whole company
   exportPerson(ctx, subject, out),                          // writes its files for one person
   describeErasure(ctx, subject) → Outcome[],                // what will happen, before confirming
-  erasePerson(tx, subject) → Outcome[],                     // inside the shared transaction
-  eraseCompany(tx, companyId),                              // inside the company's deletion
-  expire(tx, now) → number,                                 // the daily retention job (§10)
-  noticeSections: ['identity.account', 'identity.security'], // its parts of the staff notice (§8.2)
+  erasePerson(ctx, subject) → Outcome[],                    // inside the shared transaction
+  eraseCompany(ctx),                                        // inside the company's deletion
+  expire(tx, now) → number,                                 // the daily retention job (§10), from T30
+  noticeSections: ['identity.account', 'identity.security'], // its parts of the staff notice (§8.2), from T29
 });
 
 type Subject = { kind: 'member'; userId: string } | { kind: 'customer'; customerId: string };
-type Outcome =
-  | { table: string; action: 'deleted' }
-  | { table: string; action: 'anonymised' }                // links to the person become "A former member"
-  | { table: string; action: 'kept'; until: IsoDate; why: LegalReason }; // a record the law requires, unchanged
+type Outcome =                                              // rows: how many of the table's rows are theirs
+  | { table: string; action: 'deleted'; rows: number }
+  | { table: string; action: 'anonymised'; rows: number }  // links to the person become "A former member"
+  | { table: string; action: 'kept'; rows: number; until: IsoDate; why: LegalReason }; // a record the law requires, unchanged
 ```
+
+- **As built in T28 (2026-12-21):** a handler gets a context rather than the transaction. `ctx.scope` is the transaction's company scope (TEN-1), and `ctx.afterCommit(task)` deletes files once the transaction has committed. `identity`'s handler lives in `src/server/modules/identity/personal-data.ts`, since only `identity` may reach the tables without `company_id`. It runs first in an export and last in a deletion, after every table that points at its users. A table with none of the person's rows isn't listed.
 
 - **Nothing can be forgotten.** A test checks that every table in the schema belongs to exactly one handler, or to a short list of tables that hold nothing tied to a person: the migration history, `rate_limit_counters` (keyed hashes that can't be traced back), `job_runs` and `retired_workspaces`. A new module's table fails the build until it's declared. Another test checks every column appears in COMPLIANCE.md (DB-6).
 - **One transaction.** A deletion runs every handler's `erasePerson` in one database transaction: it all happens or none of it does. Files are deleted after the commit; a file left behind by a crash is removed by the daily orphan sweep (§10).
@@ -222,6 +224,7 @@ Hostinger has no long-running worker, so the daily job needs a trigger. T30's fi
 ## 12. Data model and COMPLIANCE.md
 
 - **`retired_workspaces`:** a workspace address's skeleton and the date it frees up. It isn't personal. Identity's availability check reads it.
+- **`invitations.invited_by`** can be empty from T28 (migration 0011). When the person who sent an invitation is deleted, the invitation stays and still works, from "someone no longer at <company>". Without it, deleting an Owner who had invited anyone would fail on the foreign key.
 - **`job_runs`:** see §11.
 - **COMPLIANCE.md** gains rows for both, for `company_profiles` (SPEC-company) and `notifications` (SPEC-notifications), a retention line per kept record type, and the backups: what they hold, where, how they're encrypted, and 30 days.
 
@@ -328,6 +331,6 @@ All three were decided on 2026-12-20, with the recommendations.
 - [ ] **Legal pages:** ERP System's privacy notice, imprint and terms, in four languages, linked from the website's footer. Each company's staff notice, in its country's language and English, filled from its profile.
 - [ ] The Owner can export all data about one customer, one employee, or the whole company as a ZIP of JSON and CSV files (GDPR Art. 15 and 20).
 - [ ] The Owner can delete a customer or employee after re-authenticating. Personal data is erased, and records that must be kept are anonymised and kept for the country's retention period (DB-5).
-- [ ] The Owner can delete the company after the export step and re-authenticating. Every member is told, and its address is reserved for 90 days.
+- [x] The Owner can delete the company after the export step and re-authenticating. Every member is told, and its address is reserved for 90 days. (T28)
 - [ ] A nightly database dump and a copy of uploaded files are kept for 30 days outside the web folder, alongside Hostinger's own backups. One restore has been tested (DB-4).
 - [ ] A daily job deletes data past its retention period, for example security logs after 90 days (LOG-4).

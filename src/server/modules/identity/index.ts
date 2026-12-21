@@ -17,6 +17,7 @@ import { createBackupCodeCipher } from './backup-codes.ts';
 import { createAfterAnswer, createDelivery } from './delivery.ts';
 import { createAlerts, type Alerts } from './alerts.ts';
 import { companyTransaction, type CompanyTransaction } from './company-record.ts';
+import { identityPersonalData, type IdentityPersonalData } from './personal-data.ts';
 import { registerInvitationRoutes } from './invitation-routes.ts';
 import { registerMemberRoutes } from './members-routes.ts';
 import { identityNotificationSources } from './notification-sources.ts';
@@ -57,6 +58,8 @@ export interface Identity {
   readonly companyTransaction: CompanyTransaction;
   /** Emails to people about security (LOG-3), such as every Owner hearing of new bank details. */
   readonly alerts: Alerts;
+  /** Identity's personal data, and the transaction every deletion runs in (SPEC-privacy, T28). */
+  readonly personalData: IdentityPersonalData;
   /** Adds identity's routes. */
   register(app: FastifyInstance): void;
 }
@@ -80,6 +83,10 @@ export function createIdentity(config: AppConfig, options: IdentityOptions): Ide
     notificationSources: identityNotificationSources(db),
     companyTransaction: companyTransaction(db),
     alerts,
+    personalData: identityPersonalData({
+      db,
+      throttleKey: deriveKey(config.cookieSecret, 'login-throttle'),
+    }),
     register(app) {
       app.decorateRequest('identity', null);
       app.decorateRequest('company', null);

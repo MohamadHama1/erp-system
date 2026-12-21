@@ -22,8 +22,11 @@ import { forgetSignedIn, takeSessionEnded } from './session-marker.ts';
 
 /** What the login page (and 2FA setup) is told when the app sends someone there. */
 export interface LoginState {
-  /** `codeExpired`: the 2FA step ended (too many wrong codes or too long). */
-  notice?: 'ended' | 'signedOut' | 'codeExpired';
+  /**
+   * `codeExpired`: the 2FA step ended (too many wrong codes or too long). `companyDeleted`: the
+   * Owner deleted the company (SPEC-privacy §7), shown on /login.
+   */
+  notice?: 'ended' | 'signedOut' | 'codeExpired' | 'companyDeleted';
   /** The page to return to after signing in again, or after setting up 2FA. */
   from?: string;
   /** The workspace's name, when step 1 already looked it up. */

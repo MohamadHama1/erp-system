@@ -189,7 +189,8 @@
       "notice": {
         "ended": "Your session ended. Sign in again to continue.",
         "signedOut": "You've signed out.",
-        "codeExpired": "The sign-in took too long or had too many wrong codes. Enter your password again."
+        "codeExpired": "The sign-in took too long or had too many wrong codes. Enter your password again.",
+        "companyDeleted": "Your company was deleted."
       },
       "notYourWorkspace": "Not your workspace?",
       "otherWorkspace": "Enter another address",
@@ -360,6 +361,7 @@
       "expired": "Expired",
       "expires": "Expires {{date}}",
       "invitedBy": "Invited by {{name}}",
+      "invitedByFormer": "Invited by someone no longer at {{company}}",
       "invitationActionsFor": "Actions for the invitation to {{email}}",
       "resend": "Send again",
       "revoke": "Revoke invitation",
@@ -419,6 +421,7 @@
         "passwords": "Passwords",
         "protection": "Protection",
         "company": "Company details",
+        "privacy": "Export and deletion",
         "signup": "Company sign-up",
         "alerts": "Alerts"
       },
@@ -464,13 +467,22 @@
         "company_bank_details_changed": "Bank details changed",
         "company_country_changed": "Country changed",
         "company_logo_changed": "Logo changed",
-        "company_logo_rejected": "Logo refused"
+        "company_logo_rejected": "Logo refused",
+        "privacy_exported": "Data exported",
+        "privacy_person_deleted": "Member deleted permanently",
+        "privacy_company_deleted": "Company deleted"
       },
       "alerts": {
         "owner-change": "Owner change",
         "two-factor-locked": "Two-step sign-in locked",
         "new-sign-in": "New sign-in",
-        "bank-details": "Bank details changed"
+        "bank-details": "Bank details changed",
+        "company-export": "Company data exported",
+        "company-deleted": "Company deleted"
+      },
+      "scopes": {
+        "company": "The whole company",
+        "member": "One member"
       }
     },
     "invitation": {
@@ -478,6 +490,7 @@
       "opening": "Checking your invitation…",
       "title": "Join {{company}}",
       "invitedAs": "{{inviter}} invited you to join as {{role}}.",
+      "invitedAsFormer": "You’re invited to join as {{role}}.",
       "newIntro": "Choose your name and a password. After that, you'll set up two-step sign-in.",
       "newPassword": "Choose a password",
       "nameInvalid": "Enter your name, up to 100 characters.",
@@ -485,6 +498,7 @@
       "joining": "Joining…",
       "takenTitle": "This email already has an account",
       "takenBody": "An account belongs to one company only, so this address can’t join {{company}}. Ask {{inviter}} to invite another email address.",
+      "takenBodyFormer": "An account belongs to one company only, so this address can’t join {{company}}. Ask an Owner of {{company}} to invite another email address.",
       "invalidTitle": "This invitation doesn't work",
       "invalidBody": "It has expired, was revoked or was already used. Ask the person who invited you to send a new one.",
       "missingBody": "There's no invitation here. Open the link from your email."
@@ -668,6 +682,84 @@
       "cancel": "Cancel",
       "reauthIntro": "Moving to {{country}} changes the rules every document follows, so confirm it's you first.",
       "changed": "{{company}} now follows {{country}}'s rules. Fill in its tax and bank details again."
+    }
+  },
+  "privacy": {
+    "exporting": "Preparing the file…",
+    "exported": "Downloaded.",
+    "tables": {
+      "users": "Account: name and email",
+      "accounts": "Password",
+      "two_factors": "Two-step sign-in and backup codes",
+      "sessions": "Sessions, signed out everywhere",
+      "memberships": "Membership and role",
+      "known_devices": "Known devices",
+      "owner_countries": "Sign-in countries",
+      "password_reset_tokens": "Password reset links",
+      "invitations": "Invitations",
+      "signup_requests": "Sign-up requests",
+      "verifications": "Sign-ins in progress",
+      "notifications": "Notifications",
+      "security_events": "Security log entries"
+    },
+    "member": {
+      "export": "Export their data",
+      "delete": "Delete permanently",
+      "exported": "{{name}}’s data was downloaded.",
+      "deleted": "{{name}} was deleted."
+    },
+    "erase": {
+      "titleLoading": "Delete a member",
+      "title": "Delete {{name}} permanently",
+      "loading": "Loading what will be deleted…",
+      "back": "Members",
+      "intro": "This deletes their account at {{company}} and what ERP System holds about them. It can’t be undone.",
+      "own": "You can’t delete yourself. Another Owner can delete you, or you can delete all of {{company}} in its company details.",
+      "gone": "This person isn’t a member any more. They may have been deleted already.",
+      "loadFailed": "Something went wrong while loading. Go back to the members and try again.",
+      "failed": "Something went wrong. Try again.",
+      "whatTitle": "What happens to their data",
+      "deleted": "Deleted",
+      "anonymised": "Anonymised",
+      "anonymisedHint": "These stay for the rest of the company without their name. They show as from “A former member”.",
+      "kept": "Kept unchanged for now",
+      "why": {
+        "security-log": "Until {{day}}. The security log keeps each entry for 90 days, to look into misuse, then deletes it."
+      },
+      "exportTitle": "Export their data first",
+      "exportIntro": "A ZIP file of what ERP System holds about {{name}}, to keep or to give to them.",
+      "exportButton": "Export their data",
+      "exportReauth": "Enter a code from your authenticator app to export {{name}}’s data.",
+      "confirmTitle": "Delete permanently",
+      "confirmIntro": "{{name}} is signed out everywhere and can’t sign in again. Their email can be used again afterwards.",
+      "typeLabel": "Type their email to confirm",
+      "mismatch": "That isn’t their email. Type it as shown.",
+      "reauth": "Enter a code from your authenticator app to delete {{name}}.",
+      "submit": "Delete {{name}}",
+      "deleting": "Deleting…",
+      "limit": "That’s the most deletions for one hour. Try again in {{time}}."
+    },
+    "company": {
+      "exportTitle": "Your company’s data",
+      "exportIntro": "Download everything ERP System holds for {{company}} as a ZIP file: members, sessions, the security log, notifications, the company details with ID numbers and bank details, and the logo. Every Owner gets an email when it’s downloaded.",
+      "exportButton": "Export all company data",
+      "exportReauth": "Enter a code from your authenticator app to export all of {{company}}’s data.",
+      "exportLimit": "That’s the most exports for one hour. Try again in {{time}}.",
+      "deleteTitle": "Delete this company",
+      "deleteIntro": "This deletes {{company}}, every member’s account and all its data from ERP System. Every member gets an email first. It can’t be undone.",
+      "deleteRecords": "Records the law says a company must keep, such as invoices and ledgers, are the company’s own to keep. Download them first: ERP System won’t have them afterwards.",
+      "stepExport": "Download your company’s data",
+      "downloadButton": "Download the export",
+      "stepConfirm": "Confirm the deletion",
+      "tick": "I’ve downloaded the export, or I don’t need it.",
+      "tickRequired": "Tick this to go on.",
+      "typeLabel": "Type the workspace address to confirm",
+      "mismatch": "That isn’t this workspace’s address. Type it as shown.",
+      "deleteReauth": "Enter a code from your authenticator app to delete {{company}}.",
+      "deleteButton": "Delete {{company}}",
+      "deleting": "Deleting…",
+      "deleteLimit": "Too many tries. Try again in {{time}}.",
+      "failed": "Something went wrong. Try again."
     }
   }
 }

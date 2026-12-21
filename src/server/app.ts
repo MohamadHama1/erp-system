@@ -13,6 +13,12 @@ import { noDocumentsYet, type CompanyDocuments } from './modules/company/documen
 import { logoUploads, registerCompanyRoutes } from './modules/company/routes.ts';
 import { createIdentity, type IdentityOptions } from './modules/identity/index.ts';
 import { registerNotificationRoutes } from './modules/notifications/routes.ts';
+import { createPrivacyRegistry } from './modules/privacy/handlers.ts';
+import {
+  deletionsPerHour,
+  exportsPerHour,
+  registerPrivacyRoutes,
+} from './modules/privacy/routes.ts';
 import { listStaticFiles, registerClient } from './http/static.ts';
 import { registerValidation } from './http/validation.ts';
 import { pathOnly, registerRequestLogging } from './logger.ts';
@@ -22,6 +28,7 @@ import { deriveKey } from './security/keys.ts';
 import { overLimitFor, registerRateLimit } from './security/rate-limit.ts';
 import { registerOpsAlerts } from './security/ops-alerts.ts';
 import { registerSecurityLog, type SecurityLogOptions } from './security/security-log.ts';
+import { appVersion } from './version.ts';
 
 /** dist/client, the same path from src/server (development) and dist/server (production). */
 export const defaultClientDir = fileURLToPath(new URL('../../dist/client', import.meta.url));
@@ -153,6 +160,26 @@ export async function buildApp(
           { scope: 'company-logo', value: companyId, ...logoUploads, hashKey: bucketKey },
           at,
         ),
+      now,
+    });
+    // Export and deletion (SPEC-privacy, T28): every module that stores personal data registers
+    // its handler; identity's comes first and is erased last.
+    const privacy = createPrivacyRegistry(config, identity.personalData.handler);
+    const companyLimit =
+      (scope: string, limit: { max: number; timeWindow: number }) =>
+      (companyId: string, at: Date) =>
+        overLimitFor(db, { scope, value: companyId, ...limit, hashKey: bucketKey }, at);
+    registerPrivacyRoutes(app, {
+      config,
+      registry: privacy,
+      transaction: identity.personalData.erasureTransaction,
+      memberById: identity.personalData.memberById,
+      alerts: identity.alerts,
+      limits: {
+        exports: companyLimit('privacy-exports', exportsPerHour),
+        deletions: companyLimit('privacy-deletions', deletionsPerHour),
+      },
+      appVersion,
       now,
     });
   }

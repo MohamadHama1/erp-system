@@ -1,0 +1,290 @@
+// Export and deletion routes (SPEC-privacy §5–§7, §13, §14, T28). Owners only: `privacy:export`
+// and `privacy:delete` are theirs alone, and the access guard refuses everyone else with a logged
+// 403. Every one that hands out or deletes data needs a code confirmed in the last 5 minutes
+// (ADM-2), and goes through the company scope (TEN-1): another company's member answers 404. The
+// global CSRF and Origin checks cover every POST (SES-3); GET only reads.
+// - Exports are written into the response as they're made, never stored. 10 per hour per company.
+// - A person's deletion needs their email typed; 20 per hour per company. Not yourself.
+// - The company's deletion needs its workspace address typed and the export ticked. Every member
+//   is emailed first; then every row goes in one transaction, then the files, then the session.
+import { PassThrough } from 'node:stream';
+import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
+import { memberParams } from '../../../shared/identity/members.ts';
+import { workspaceParams } from '../../../shared/identity/session.ts';
+import { getJurisdiction } from '../../../shared/jurisdiction/index.ts';
+import {
+  deleteCompanyBody,
+  eraseMemberBody,
+  exportBody,
+  type ErasureDone,
+  type ErasurePreview,
+} from '../../../shared/privacy/api.ts';
+import type { AppConfig } from '../../config/env.ts';
+import { sendError } from '../../http/errors.ts';
+import type { ZodTypeProvider } from '../../http/validation.ts';
+import { logSecurityEvent, maskEmail } from '../../security/events.ts';
+import type { Alerts } from '../identity/alerts.ts';
+import { sessionCookieName } from '../identity/auth.ts';
+import type { PrivacyMember } from '../identity/personal-data.ts';
+import { requireRecentReauth } from '../identity/reauth.ts';
+import type { CompanyScope } from '../identity/scope.ts';
+import { signedIn, type RequestIdentity } from '../identity/tenant.ts';
+import { companyDeletedEmail, companyExportEmail } from './emails.ts';
+import { eraseCompany, erasePerson, previewErasure } from './erasure.ts';
+import { exportFileName, writeExport, type ExportScope } from './export.ts';
+import type { PersonalDataRegistry } from './registry.ts';
+import { CompanyGoneError, type ErasureTransaction, type ExportContext } from './types.ts';
+
+const hour = 60 * 60_000;
+/** Exports per company and hour (§13). */
+export const exportsPerHour = { max: 10, timeWindow: hour } as const;
+/** Person deletions per company and hour (§13). */
+export const deletionsPerHour = { max: 20, timeWindow: hour } as const;
+
+/** A per-company limit: the wait in ms when it's reached, otherwise undefined. */
+export type CompanyLimit = (companyId: string, at: Date) => Promise<number | undefined>;
+
+export interface PrivacyRouteOptions {
+  config: AppConfig;
+  registry: PersonalDataRegistry;
+  transaction: ErasureTransaction;
+  /** A member by their membership's ID, with their name and email (identity's). */
+  memberById: (scope: CompanyScope, membershipId: string) => Promise<PrivacyMember | undefined>;
+  alerts: Alerts;
+  limits: { exports: CompanyLimit; deletions: CompanyLimit };
+  appVersion: string;
+  now: () => Date;
+}
+
+/** The day in the company's own time zone, as YYYY-MM-DD, for the file's name. */
+function localDay(country: 'SE' | 'DE', at: Date): string {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: getJurisdiction(country).timeZone }).format(
+    at,
+  );
+}
+
+const sameEmail = (typed: string, email: string) =>
+  typed.trim().toLowerCase() === email.toLowerCase();
+
+export function registerPrivacyRoutes(app: FastifyInstance, options: PrivacyRouteOptions): void {
+  const { config, registry, transaction, memberById, alerts, limits, appVersion, now } = options;
+  const routes = app.withTypeProvider<ZodTypeProvider>();
+  const cookieName = sessionCookieName(config);
+  const logLink = (workspace: string) => `${config.appOrigin}/c/${workspace}/settings/security-log`;
+
+  const contextOf = (me: RequestIdentity & { company: CompanyScope }, at: Date): ExportContext => ({
+    scope: me.company,
+    company: {
+      id: me.companyId,
+      name: me.companyName,
+      workspace: me.workspace,
+      country: me.country,
+    },
+    now: at,
+  });
+
+  /** False, having answered 429, when the company has used this hour's allowance. */
+  async function withinLimit(
+    request: FastifyRequest,
+    reply: FastifyReply,
+    limit: { check: CompanyLimit; name: string },
+    companyId: string,
+    at: Date,
+  ): Promise<boolean> {
+    const waitMs = await limit.check(companyId, at);
+    if (waitMs === undefined) return true;
+    logSecurityEvent(request, 'rate_limit_exceeded', 'blocked', { companyId, limit: limit.name });
+    void reply.header('retry-after', Math.max(1, Math.ceil(waitMs / 1000)));
+    await sendError(request, reply, 429);
+    return false;
+  }
+
+  routes.post(
+    '/api/c/:workspace/privacy/export',
+    { config: { access: 'privacy:export' }, schema: { params: workspaceParams, body: exportBody } },
+    async (request, reply) => {
+      const me = signedIn(request);
+      const at = now();
+      const body = request.body;
+      let scope: ExportScope = { kind: 'company' };
+      if (body.scope === 'member') {
+        const member = await memberById(me.company, body.memberId);
+        if (member === undefined) return sendError(request, reply, 404);
+        scope = {
+          kind: 'member',
+          subject: { kind: 'member', userId: member.userId },
+          name: member.name,
+        };
+      }
+      if (!(await requireRecentReauth(request, reply, me, at))) return reply;
+      const limit = { check: limits.exports, name: 'privacy-exports' };
+      if (!(await withinLimit(request, reply, limit, me.companyId, at))) return reply;
+
+      // Logged, and the Owners told, before a byte goes out: a download stopped halfway has still
+      // handed over data.
+      logSecurityEvent(request, 'privacy_exported', 'succeeded', {
+        userId: me.userId,
+        companyId: me.companyId,
+        scope: scope.kind,
+        ...(scope.kind === 'member' ? { memberId: scope.subject.userId } : {}),
+      });
+      if (scope.kind === 'company') {
+        await alerts.toOwners(request, {
+          companyId: me.companyId,
+          kind: 'company-export',
+          message: (to) =>
+            companyExportEmail(to, {
+              actorName: me.name,
+              companyName: me.companyName,
+              at,
+              logLink: logLink(me.workspace),
+            }),
+        });
+      }
+
+      const stream = new PassThrough();
+      writeExport(stream, {
+        handlers: registry.forExport(),
+        ctx: contextOf(me, at),
+        scope,
+        language: body.language,
+        appVersion,
+      }).catch((error: unknown) => {
+        // The download breaks off rather than ending as a ZIP that looks whole.
+        request.log.error({ err: error }, 'export failed');
+        stream.destroy(error instanceof Error ? error : new Error('export failed'));
+      });
+      const name = exportFileName(me.workspace, scope, localDay(me.country, at));
+      // `inline`, not `attachment`: the page fetches the ZIP and saves it itself, under this name.
+      // A browser can take an `attachment` answer over as a download of its own, and the page then
+      // gets an empty 204 instead (seen in the browser tests).
+      return reply
+        .header('content-type', 'application/zip')
+        .header('content-disposition', `inline; filename="${name}"`)
+        .header('cache-control', 'no-store')
+        .send(stream);
+    },
+  );
+
+  routes.get(
+    '/api/c/:workspace/privacy/members/:id/erasure',
+    { config: { access: 'privacy:delete' }, schema: { params: memberParams } },
+    async (request, reply) => {
+      const me = signedIn(request);
+      const member = await memberById(me.company, request.params.id);
+      if (member === undefined) return sendError(request, reply, 404);
+      if (member.userId === me.userId) {
+        return sendError(request, reply, 403, { code: 'CANNOT_DELETE_OWN' });
+      }
+      const outcomes = await previewErasure(registry, contextOf(me, now()), {
+        kind: 'member',
+        userId: member.userId,
+      });
+      void reply.header('cache-control', 'no-store');
+      return { name: member.name, email: member.email, outcomes } satisfies ErasurePreview;
+    },
+  );
+
+  routes.post(
+    '/api/c/:workspace/privacy/members/:id/erase',
+    {
+      config: { access: 'privacy:delete' },
+      schema: { params: memberParams, body: eraseMemberBody },
+    },
+    async (request, reply) => {
+      const me = signedIn(request);
+      const at = now();
+      const member = await memberById(me.company, request.params.id);
+      if (member === undefined) return sendError(request, reply, 404);
+      if (member.userId === me.userId) {
+        return sendError(request, reply, 403, { code: 'CANNOT_DELETE_OWN' });
+      }
+      if (!sameEmail(request.body.email, member.email)) {
+        return sendError(request, reply, 422, { fields: { 'body.email': 'mismatch' } });
+      }
+      if (!(await requireRecentReauth(request, reply, me, at))) return reply;
+      const limit = { check: limits.deletions, name: 'privacy-deletions' };
+      if (!(await withinLimit(request, reply, limit, me.companyId, at))) return reply;
+
+      let result;
+      try {
+        result = await erasePerson(registry, transaction, {
+          companyId: me.companyId,
+          actorUserId: me.userId,
+          subject: { kind: 'member', userId: member.userId },
+          now: at,
+        });
+      } catch (error) {
+        if (error instanceof CompanyGoneError) return sendError(request, reply, 404);
+        throw error;
+      }
+      if (!result.ok) {
+        if (result.reason === 'own') {
+          return sendError(request, reply, 403, { code: 'CANNOT_DELETE_OWN' });
+        }
+        // Deleted meanwhile by another Owner, or the one asking was.
+        return sendError(request, reply, result.reason === 'gone' ? 404 : 403);
+      }
+      for (const leftover of result.leftovers) {
+        request.log.error({ err: leftover }, 'a deleted person’s file was left behind');
+      }
+      logSecurityEvent(request, 'privacy_person_deleted', 'succeeded', {
+        userId: me.userId,
+        companyId: me.companyId,
+        memberId: member.userId,
+        email: maskEmail(member.email),
+      });
+      void reply.header('cache-control', 'no-store');
+      return { name: member.name } satisfies ErasureDone;
+    },
+  );
+
+  routes.post(
+    '/api/c/:workspace/privacy/company/delete',
+    {
+      config: { access: 'privacy:delete' },
+      schema: { params: workspaceParams, body: deleteCompanyBody },
+    },
+    async (request, reply) => {
+      const me = signedIn(request);
+      const at = now();
+      if (request.body.workspace.trim().toLowerCase() !== me.workspace) {
+        return sendError(request, reply, 422, { fields: { 'body.workspace': 'mismatch' } });
+      }
+      // Its rate limit is re-authentication's own (§13).
+      if (!(await requireRecentReauth(request, reply, me, at))) return reply;
+
+      // Every member hears first, while their addresses still exist (§7).
+      await alerts.toMembers(request, {
+        companyId: me.companyId,
+        kind: 'company-deleted',
+        message: (to) =>
+          companyDeletedEmail(to, { actorName: me.name, companyName: me.companyName }),
+      });
+      let leftovers: unknown[];
+      try {
+        ({ leftovers } = await eraseCompany(registry, transaction, {
+          companyId: me.companyId,
+          now: at,
+        }));
+      } catch (error) {
+        if (error instanceof CompanyGoneError) return sendError(request, reply, 404);
+        throw error;
+      }
+      for (const leftover of leftovers) {
+        request.log.error({ err: leftover }, 'a deleted company’s files were left behind');
+      }
+      logSecurityEvent(request, 'privacy_company_deleted', 'succeeded', {
+        userId: me.userId,
+        companyId: me.companyId,
+      });
+      void reply.clearCookie(cookieName, {
+        path: '/',
+        httpOnly: true,
+        sameSite: 'strict',
+        secure: config.nodeEnv === 'production',
+      });
+      return reply.code(204).send();
+    },
+  );
+}

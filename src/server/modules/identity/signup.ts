@@ -14,6 +14,7 @@ import {
   accounts,
   companies,
   memberships,
+  retiredWorkspaces,
   signupRequests,
   users,
   type countries,
@@ -43,8 +44,37 @@ export interface SignupDeps {
   deliver: (message: MailMessage) => void;
 }
 
-/** Free, taken, too close to an existing workspace, or against the format and reserved-word rules. */
-export async function workspaceStatus(db: Database, typed: string): Promise<WorkspaceStatus> {
+/**
+ * True while a deleted company's address, or one that looks like it, is still reserved (SPEC-privacy
+ * §7): for 90 days, nobody can take it and receive the old company's bookmarks and links.
+ */
+async function isRetired(
+  db: Pick<Database, 'select'>,
+  address: string,
+  now: Date,
+): Promise<boolean> {
+  const [retired] = await db
+    .select({ freeFrom: retiredWorkspaces.freeFrom })
+    .from(retiredWorkspaces)
+    .where(
+      and(
+        eq(retiredWorkspaces.slugSkeleton, workspaceSkeleton(address)),
+        gt(retiredWorkspaces.freeFrom, now),
+      ),
+    )
+    .limit(1);
+  return retired !== undefined;
+}
+
+/**
+ * Free, taken, too close to an existing workspace, or against the format and reserved-word rules. A
+ * deleted company's reserved address counts as taken: nothing says a company was deleted.
+ */
+export async function workspaceStatus(
+  db: Database,
+  typed: string,
+  now: Date,
+): Promise<WorkspaceStatus> {
   const address = normalizeWorkspaceAddress(typed);
   const check = checkWorkspaceAddress(address);
   if (!check.ok) return check.reason;
@@ -53,8 +83,8 @@ export async function workspaceStatus(db: Database, typed: string): Promise<Work
     .from(companies)
     .where(or(eq(companies.slug, address), eq(companies.slugSkeleton, workspaceSkeleton(address))))
     .limit(1);
-  if (existing === undefined) return 'free';
-  return existing.slug === address ? 'taken' : 'look-alike';
+  if (existing !== undefined) return existing.slug === address ? 'taken' : 'look-alike';
+  return (await isRetired(db, address, now)) ? 'taken' : 'free';
 }
 
 export type StartSignupResult =
@@ -68,7 +98,7 @@ export async function startSignup(
 ): Promise<StartSignupResult> {
   const workspace = normalizeWorkspaceAddress(input.workspace);
   const fields: Record<string, string> = {};
-  const status = await workspaceStatus(deps.db, workspace);
+  const status = await workspaceStatus(deps.db, workspace, now);
   if (status !== 'free') fields['body.workspace'] = status;
   const passwordProblem = checkPassword(input.password, {
     email: input.email,
@@ -178,7 +208,9 @@ export async function verifySignup(
           ),
         )
         .limit(1);
-      if (takenBy !== undefined) return { ok: false, reason: 'workspace-taken' } as const;
+      if (takenBy !== undefined || (await isRetired(tx, request.slug, now))) {
+        return { ok: false, reason: 'workspace-taken' } as const;
+      }
 
       const companyId = randomUUID();
       const userId = randomUUID();

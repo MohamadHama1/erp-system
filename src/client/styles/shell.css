@@ -1414,4 +1414,117 @@
   [data-design='sky'] .breadcrumb [aria-current] {
     color: var(--foreground);
   }
+
+  /* ---------- Export and deletion (SPEC-privacy, T28) ---------- */
+
+  /* What can't be undone is the one red button on the page; it keeps its own width. */
+  .button-primary.button-danger {
+    inline-size: auto;
+    gap: 8px;
+    background: var(--destructive);
+    color: var(--destructive-foreground);
+  }
+
+  .menu-item-danger {
+    color: var(--danger);
+  }
+
+  .menu-item-danger[data-highlighted] {
+    background: var(--danger-soft);
+    color: var(--danger);
+  }
+
+  /* The card that deletes something is marked by its edge, not filled with alarm. */
+  .privacy-danger {
+    border-color: color-mix(in oklab, var(--destructive) 40%, var(--card-border));
+  }
+
+  .privacy-back {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    margin-block: 0 8px;
+  }
+
+  [dir='rtl'] .privacy-back .button-icon {
+    scale: -1 1;
+  }
+
+  .privacy-alert {
+    margin-block: 12px 0;
+  }
+
+  .privacy-actions {
+    margin-block-start: 12px;
+  }
+
+  /* Deleted, anonymised, kept: side by side where there's room, each a short list with counts. */
+  .privacy-outcomes {
+    display: grid;
+    margin-block-start: 12px;
+    gap: 16px 32px;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  }
+
+  .privacy-outcome-title {
+    font-weight: 600;
+  }
+
+  .privacy-outcome-list {
+    margin-block-start: 6px;
+    padding: 0;
+    list-style: none;
+  }
+
+  /* The label wraps beside its count, which stays on the first line; the reason goes below. */
+  .privacy-outcome-list > li {
+    display: grid;
+    align-items: baseline;
+    gap: 2px 12px;
+    grid-template-columns: minmax(0, 1fr) auto;
+    padding-block: 7px;
+    border-block-end: 1px solid var(--border);
+  }
+
+  .privacy-outcome-list > li:last-child {
+    border-block-end: 0;
+  }
+
+  .privacy-kept-why {
+    grid-column: 1 / -1;
+  }
+
+  .privacy-email {
+    margin-block-start: 2px;
+    color: var(--muted-foreground);
+    font-weight: 600;
+  }
+
+  .privacy-steps {
+    display: grid;
+    margin-block-start: 16px;
+    padding-inline-start: 1.25rem;
+    gap: 20px;
+    list-style: decimal;
+  }
+
+  .privacy-steps > li::marker {
+    font-weight: 600;
+  }
+
+  .privacy-step-title {
+    font-weight: 600;
+  }
+
+  .privacy-confirm {
+    display: grid;
+    max-inline-size: 440px;
+    margin-block-start: 12px;
+    gap: 4px;
+    justify-items: start;
+  }
+
+  .privacy-confirm .field {
+    inline-size: 100%;
+  }
 }

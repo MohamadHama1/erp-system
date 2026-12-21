@@ -87,6 +87,7 @@ describe('migrations', () => {
       'owner_countries',
       'password_reset_tokens',
       'rate_limit_counters',
+      'retired_workspaces',
       'security_events',
       'sessions',
       'signup_requests',
