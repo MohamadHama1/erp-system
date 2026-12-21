@@ -110,6 +110,48 @@ export async function freshPerson(
 }
 
 /**
+ * A new, fictional company of its own, with an Owner who has the test password and 2FA key. For a
+ * test whose counts another test's actions mustn't touch, such as the Owner's notifications (T26).
+ */
+export async function freshCompany(): Promise<{
+  slug: string;
+  name: string;
+  owner: { name: string; email: string };
+}> {
+  const cookieSecret = process.env.E2E_COOKIE_SECRET;
+  if (cookieSecret === undefined) throw new Error('E2E_COOKIE_SECRET isn’t set');
+  const handle = createDatabase(testAppLogin());
+  try {
+    const at = new Date();
+    const suffix = randomUUID().slice(0, 8);
+    const company = { id: randomUUID(), slug: `ljungby-${suffix}`, name: 'Ljungby Måleri AB' };
+    await handle.db.insert(companies).values({
+      ...company,
+      slugSkeleton: company.slug,
+      country: 'SE',
+      createdAt: at,
+    });
+    const id = randomUUID();
+    const owner = { name: 'Maja Ljung', email: `maja.${suffix}@ljungby-maleri.example` };
+    await handle.db
+      .insert(users)
+      .values({ id, ...owner, emailVerified: true, createdAt: at, updatedAt: at });
+    await handle.db.insert(memberships).values({
+      id: randomUUID(),
+      companyId: company.id,
+      userId: id,
+      role: 'owner',
+      createdAt: at,
+    });
+    await givePassword(handle.db, id, await hashPassword(e2ePassword), at);
+    await giveTwoFactor(handle.db, { cookieSecret }, { id, email: owner.email }, e2eTotpSecret);
+    return { slug: company.slug, name: company.name, owner };
+  } finally {
+    await handle.close();
+  }
+}
+
+/**
  * Signs the page's browser in through the API, the same requests the login page makes (the
  * password, then the code for someone with 2FA), and returns the workspace's home address. Cookies
  * are shared with the page.

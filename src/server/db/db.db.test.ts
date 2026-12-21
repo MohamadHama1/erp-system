@@ -60,7 +60,7 @@ const row = (bucket: string) => ({
 });
 
 describe('migrations', () => {
-  it('created the platform and identity tables in the test database', async () => {
+  it('created every table in the test database', async () => {
     const connection = await mysql.createConnection({
       host: migrateLogin.host,
       port: migrateLogin.port,
@@ -82,6 +82,7 @@ describe('migrations', () => {
       'known_devices',
       'login_throttles',
       'memberships',
+      'notifications',
       'owner_countries',
       'password_reset_tokens',
       'rate_limit_counters',

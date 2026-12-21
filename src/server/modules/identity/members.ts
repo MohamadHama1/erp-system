@@ -54,6 +54,30 @@ async function withPeople(db: Database, rows: readonly MembershipRow[]): Promise
   });
 }
 
+/** The names of the people among `ids` who are members of this company, and no one else's. */
+export async function namesInCompany(
+  scope: CompanyScope,
+  db: Database,
+  ids: readonly string[],
+): Promise<Map<string, string>> {
+  if (ids.length === 0) return new Map();
+  const members = await scope
+    .select({ userId: memberships.userId })
+    .from(memberships)
+    .where(inArray(memberships.userId, [...ids]));
+  if (members.length === 0) return new Map();
+  const people = await db
+    .select({ id: users.id, name: users.name })
+    .from(users)
+    .where(
+      inArray(
+        users.id,
+        members.map((member) => member.userId),
+      ),
+    );
+  return new Map(people.map((person) => [person.id, person.name]));
+}
+
 const roleOrder: Record<Role, number> = { owner: 0, manager: 1, employee: 2 };
 
 /** Everyone in the company: Owners first, then Managers and Employees, each by name. */

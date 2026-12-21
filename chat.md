@@ -1065,3 +1065,22 @@ The 7 open questions in app.md §16:
 - **Changed in app.md:** the country table's legal pages row, the privacy, notifications and company criteria, and the Deferred list (SPEC-privacy §21).
 - **todo.md:** T25 is done, and T26–T30 now match their specs, with what you set in hPanel before each deploy.
 - **Next:** T26, notifications.
+
+### T26: notifications built (2026-12-21)
+- **Asked:** "continue", after T25's merge: T26 is next in the plan.
+- **Built to SPEC-notifications:**
+  - the `notifications` table (migration 0009), and `notify()` for other modules, inside their own transaction
+  - grouped repeats, at most 500 per person, and deletion after 90 days
+  - the four routes, with the count passive, so polling never keeps a session alive (SES-2)
+  - labels resolved when shown, with an access check: an item someone can no longer open shows no name, params or actor
+  - the bell in the top bar: the badge, the list under it (a sheet from the bottom on phones), mark one or all read, checks every minute while the tab is visible
+  - identity's first event: "<name> joined as <role>", to the person who sent the invitation
+- **Small changes along the way:**
+  - `notify()` takes the transaction's company scope rather than a company ID, so the company always comes from the scope (TEN-1). SPEC-notifications §3 now shows it.
+  - The 90-day deletion runs across every company, so `notifications/retention.ts` joins the short list of files allowed the raw database client (eslint.config.js). It only deletes expired rows. T30's retention job takes it over.
+  - Zod's no-eval setting moved into `src/client/zod-setup.ts`, which `main.tsx` imports first. The bell loads a Zod schema with the app shell, before `main.tsx`'s own code ran, and the CSP reported Zod's eval probe.
+  - The bell's live region has no `role="status"`, so it can't be confused with a page's own status message.
+- **Found by the first axe-core check of the app's pages (WCAG 2.5.3, label in name):** the language button showed "EN" but was named only "Language". It's now "Language: EN", and the bell's name carries the badge's "99+" too.
+- **Not ticked yet:** app.md's other notification events (tasks, comments, leave, overdue invoices). Each comes with its module.
+- **Checks:** 2,314 unit and database tests and 145 browser tests pass, with lint, formatting, the type check and knip clean. The new browser tests run axe-core on the open list in English and Arabic at 1440 and 375 px.
+- **Next:** commit and open a PR, on the owner's word.

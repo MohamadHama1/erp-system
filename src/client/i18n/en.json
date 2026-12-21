@@ -79,9 +79,7 @@
       "design": "Design",
       "theme": "Theme",
       "language": "Language",
-      "notifications": "Notifications",
-      "account": "Account",
-      "comingLater": "Coming later"
+      "account": "Account"
     },
     "designs": {
       "soft": "Soft",
@@ -482,6 +480,25 @@
       "invalidTitle": "This invitation doesn't work",
       "invalidBody": "It has expired, was revoked or was already used. Ask the person who invited you to send a new one.",
       "missingBody": "There's no invitation here. Open the link from your email."
+    }
+  },
+  "notifications": {
+    "bell": "Notifications",
+    "bellUnread": "Notifications, {{unread}} unread",
+    "announce": "New notifications: {{added}}",
+    "markAllRead": "Mark all as read",
+    "empty": "No notifications",
+    "failed": "Couldn’t load your notifications.",
+    "retry": "Try again",
+    "older": "Show older",
+    "unread": "Unread",
+    "gone": "This item is no longer available",
+    "types": {
+      "member": {
+        "joined_owner": "{{name}} joined as Owner",
+        "joined_manager": "{{name}} joined as Manager",
+        "joined_employee": "{{name}} joined as Employee"
+      }
     }
   }
 }

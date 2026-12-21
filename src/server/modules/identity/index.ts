@@ -1,7 +1,7 @@
 // The identity module (spec/SPEC-identity.md). T18 added company sign-up, T19 sign-in, sessions
 // and the session guard, T20 two-factor authentication, T21 invitations and members, with the
 // first permission, T22 password reset, T23 the full permission matrix, and T24 the Owner's
-// security log page and the security alerts.
+// security log page and the security alerts. T26 gave the notifications its names and members.
 import type { FastifyInstance } from 'fastify';
 import type { AppConfig } from '../../config/env.ts';
 import type { Database } from '../../db/client.ts';
@@ -10,12 +10,15 @@ import type { Authenticate, Authorize } from '../../http/access.ts';
 import type { Mailer } from '../../mail/mailer.ts';
 import { loadCountryLookup, type CountryLookup } from '../../security/geo.ts';
 import { deriveKey } from '../../security/keys.ts';
+import { deleteExpiredNotifications } from '../notifications/retention.ts';
+import type { NotificationSources } from '../notifications/resolve.ts';
 import { authSecret, createAuth } from './auth.ts';
 import { createBackupCodeCipher } from './backup-codes.ts';
 import { createAfterAnswer, createDelivery } from './delivery.ts';
 import { createAlerts } from './alerts.ts';
 import { registerInvitationRoutes } from './invitation-routes.ts';
 import { registerMemberRoutes } from './members-routes.ts';
+import { identityNotificationSources } from './notification-sources.ts';
 import { registerPasswordResetRoutes } from './password-reset-routes.ts';
 import { registerSecurityLogRoutes } from './security-log-routes.ts';
 import { loadBreachedPasswords } from './passwords.ts';
@@ -35,7 +38,10 @@ export interface IdentityOptions {
   now?: () => Date;
   /** The country of an IP address. DB-IP's committed data unless a test gives its own. */
   countryOf?: CountryLookup;
-  /** How often to delete Owners' devices and countries unused for 400 days. None if not set. */
+  /**
+   * How often to delete Owners' devices and countries unused for 400 days, and notifications past
+   * their 90 days (until T30's retention job). None if not set.
+   */
   cleanupEveryMs?: number;
 }
 
@@ -44,6 +50,8 @@ export interface Identity {
   readonly authenticate: Authenticate;
   /** Whether the signed-in role holds a permission (the matrix in shared/identity/permissions). */
   readonly authorize: Authorize;
+  /** Names and members for the notification list (SPEC-notifications §4). */
+  readonly notificationSources: NotificationSources;
   /** Adds identity's routes. */
   register(app: FastifyInstance): void;
 }
@@ -60,6 +68,7 @@ export function createIdentity(config: AppConfig, options: IdentityOptions): Ide
     authenticate: createSessionGuard({ auth, config, db, now }),
     authorize: (request, permission) =>
       request.identity !== null && can(request.identity.role, permission),
+    notificationSources: identityNotificationSources(db),
     register(app) {
       app.decorateRequest('identity', null);
       app.decorateRequest('company', null);
@@ -99,6 +108,11 @@ export function createIdentity(config: AppConfig, options: IdentityOptions): Ide
           await deleteStaleSignInPlaces(db, now());
         } catch (error) {
           app.log.error({ err: error }, 'stale devices and countries not deleted');
+        }
+        try {
+          await deleteExpiredNotifications(db, now());
+        } catch (error) {
+          app.log.error({ err: error }, 'expired notifications not deleted');
         }
       };
       const { cleanupEveryMs } = options;

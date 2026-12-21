@@ -469,6 +469,154 @@
     overflow-wrap: anywhere;
   }
 
+  /* ---------- Notifications (SPEC-notifications §8, T26) ---------- */
+  .icon-button.bell {
+    position: relative;
+  }
+
+  /* The count on the bell. The button's name says it, so the badge is only for the eye. */
+  .bell-badge {
+    position: absolute;
+    inset-block-start: -5px;
+    inset-inline-end: -5px;
+    display: grid;
+    min-inline-size: 18px;
+    block-size: 18px;
+    place-items: center;
+    padding-inline: 5px;
+    border: 2px solid var(--background);
+    border-radius: 999px;
+    background: var(--destructive);
+    color: var(--destructive-foreground);
+    font-size: 11px;
+    font-variant-numeric: tabular-nums;
+    font-weight: 700;
+    line-height: 1;
+    box-sizing: content-box;
+  }
+
+  .notifications-panel {
+    display: flex;
+    inline-size: min(380px, calc(100vw - 16px));
+    max-block-size: min(520px, var(--radix-dropdown-menu-content-available-height, 70vh));
+    flex-direction: column;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
+  .notifications-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .notifications-title {
+    color: var(--popover-foreground);
+    font-size: 0.9375rem;
+  }
+
+  .notifications-mark-all {
+    min-height: 32px;
+    padding-inline: 10px;
+    color: var(--link);
+    font-size: 0.8125rem;
+    font-weight: 600;
+  }
+
+  .notifications-mark-all[data-disabled] {
+    color: var(--muted-foreground);
+    cursor: default;
+    opacity: 0.7;
+  }
+
+  .notifications-status {
+    padding: 20px 10px;
+    color: var(--muted-foreground);
+    font-size: 0.875rem;
+    font-weight: 400;
+    text-align: center;
+  }
+
+  /* One notification: icon, text and time, and a dot while it's unread. */
+  .menu-item.notification {
+    align-items: flex-start;
+    gap: 10px;
+    padding-block: 10px;
+    padding-inline: 10px;
+  }
+
+  .notification-icon {
+    flex: none;
+    inline-size: 18px;
+    block-size: 18px;
+    margin-block-start: 1px;
+    color: var(--muted-foreground);
+  }
+
+  .notification-body {
+    display: grid;
+    min-inline-size: 0;
+    flex: 1;
+    gap: 2px;
+  }
+
+  .notification-text {
+    font-size: 0.875rem;
+    line-height: 1.4;
+    overflow-wrap: anywhere;
+  }
+
+  .notification[data-read='false'] .notification-text {
+    font-weight: 600;
+  }
+
+  .notification-time {
+    color: var(--muted-foreground);
+    font-size: 0.75rem;
+  }
+
+  .menu-item[data-highlighted] .notification-time,
+  .menu-item[data-highlighted] .notification-icon {
+    color: inherit;
+  }
+
+  .notification-dot {
+    flex: none;
+    inline-size: 8px;
+    block-size: 8px;
+    margin-block-start: 6px;
+    border-radius: 50%;
+    background: var(--link);
+  }
+
+  .notifications-older {
+    justify-content: center;
+    color: var(--link);
+    font-size: 0.875rem;
+    font-weight: 600;
+  }
+
+  /* On phones the list is a sheet from the bottom, across the whole width. Radix places the
+     panel with inline styles on its wrapper, so the sheet needs !important to take over. */
+  @media (max-width: 639px) {
+    [data-radix-popper-content-wrapper]:has(> .notifications-panel) {
+      position: fixed !important;
+      inset: auto 0 0 !important;
+      min-inline-size: 0 !important;
+      transform: none !important;
+    }
+
+    .notifications-panel {
+      inline-size: 100%;
+      max-block-size: 75dvh;
+      padding-block-end: max(6px, env(safe-area-inset-bottom));
+      border-inline: 0;
+      border-block-end: 0;
+      border-radius: var(--corner-card) var(--corner-card) 0 0;
+    }
+  }
+
   /* ---------- Members (T21): the Owner's invitations, roles and accounts ---------- */
   .members-page {
     display: grid;
@@ -885,6 +1033,17 @@
       animation: menu-in 0.16s cubic-bezier(0.23, 1, 0.32, 1);
     }
 
+    /* The notifications panel fades and slides down from the bell; on phones the sheet slides up. */
+    .notifications-panel[data-state='open'] {
+      animation: panel-in 0.18s cubic-bezier(0.23, 1, 0.32, 1);
+    }
+
+    @media (max-width: 639px) {
+      .notifications-panel[data-state='open'] {
+        animation: sheet-in 0.24s cubic-bezier(0.32, 0.72, 0, 1);
+      }
+    }
+
     /* The drawer slides in from the reading-start edge: the left in LTR, the right in Arabic. */
     .drawer {
       translate: calc(-100% * var(--inline-sign)) 0;
@@ -935,6 +1094,19 @@
     from {
       opacity: 0;
       transform: scale(0.96);
+    }
+  }
+
+  @keyframes panel-in {
+    from {
+      opacity: 0;
+      transform: translateY(-6px);
+    }
+  }
+
+  @keyframes sheet-in {
+    from {
+      transform: translateY(100%);
     }
   }
 

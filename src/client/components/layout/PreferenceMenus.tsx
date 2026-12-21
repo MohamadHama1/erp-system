@@ -62,7 +62,11 @@ export function LanguageMenu() {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <IconButton label={t('platform.header.language')} className="language-button">
+        {/* The name holds the code the button shows, as WCAG 2.5.3 asks: "Language: EN". */}
+        <IconButton
+          label={`${t('platform.header.language')}: ${language.toUpperCase()}`}
+          className="language-button"
+        >
           <Languages className="size-5" aria-hidden="true" />
           <span className="language-code" aria-hidden="true">
             {language.toUpperCase()}

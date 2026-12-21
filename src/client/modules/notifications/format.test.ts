@@ -1,0 +1,125 @@
+// Every type's text in the four languages, "no longer available", the badge and the relative time
+// (SPEC-notifications §8, §10).
+import { createInstance, type TFunction } from 'i18next';
+import { beforeAll, describe, expect, it } from 'vitest';
+import {
+  notificationTypes,
+  type NotificationItem,
+  type NotificationType,
+} from '../../../shared/notifications/types.ts';
+import ar from '../../i18n/ar.json';
+import de from '../../i18n/de.json';
+import en from '../../i18n/en.json';
+import sv from '../../i18n/sv.json';
+import { badgeText, notificationText, timeAgo } from './format.ts';
+
+const languages = { en, sv, de, ar };
+const translators = {} as Record<keyof typeof languages, TFunction>;
+
+beforeAll(async () => {
+  for (const [language, messages] of Object.entries(languages)) {
+    const i18n = createInstance();
+    await i18n.init({
+      resources: { [language]: { translation: messages } },
+      lng: language,
+      interpolation: { escapeValue: false },
+    });
+    translators[language as keyof typeof languages] = i18n.t;
+  }
+});
+
+const item = (type: NotificationType, params: Record<string, string>): NotificationItem => ({
+  id: '4f6c2a7e-1b0d-4c55-9a3e-2d8f7b6e5c41',
+  type,
+  params,
+  count: 1,
+  actor: { name: 'Oskar Nyberg' },
+  subject: { label: 'Oskar Nyberg', path: '/settings/members' },
+  at: '2026-12-21T08:00:00.000Z',
+  read: false,
+});
+
+/** One example of each type, for every value its params can take that changes the text. */
+const examples: Record<NotificationType, NotificationItem[]> = {
+  'member.joined': ['owner', 'manager', 'employee'].map((role) => item('member.joined', { role })),
+};
+
+describe('notificationText', () => {
+  it('has examples for every registered type', () => {
+    expect(Object.keys(examples).sort()).toEqual(Object.keys(notificationTypes).sort());
+  });
+
+  it.each(Object.keys(languages))(
+    'says every type in %s, with the label and no key left',
+    (language) => {
+      const t = translators[language as keyof typeof languages];
+      const texts = Object.values(examples)
+        .flat()
+        .map((example) => notificationText(example, t));
+      for (const text of texts) {
+        expect(text).toContain('Oskar Nyberg');
+        expect(text).not.toMatch(/notifications\.|\{\{|undefined/);
+      }
+      // Each role reads differently.
+      expect(new Set(texts).size).toBe(texts.length);
+    },
+  );
+
+  it('reads as English expects', () => {
+    expect(notificationText(item('member.joined', { role: 'employee' }), translators.en)).toBe(
+      'Oskar Nyberg joined as Employee',
+    );
+  });
+
+  it('says only “no longer available” for an item that’s gone', () => {
+    const gone: NotificationItem = { ...item('member.joined', {}), subject: 'gone', actor: null };
+    expect(notificationText(gone, translators.en)).toBe('This item is no longer available');
+    expect(notificationText(gone, translators.ar)).toBe('هذا العنصر لم يعد متاحًا');
+  });
+
+  it('keeps a label with markup as plain text (INP-2)', () => {
+    const label = '<img src=x onerror=alert(1)>';
+    const text = notificationText(
+      { ...item('member.joined', { role: 'owner' }), subject: { label, path: '/' } },
+      translators.en,
+    );
+    expect(text).toBe(`${label} joined as Owner`);
+  });
+});
+
+describe('badgeText', () => {
+  it.each([
+    [0, null],
+    [1, '1'],
+    [99, '99'],
+    [100, '99+'],
+    [4000, '99+'],
+  ])('shows %i as %s', (unread, shown) => {
+    expect(badgeText(unread)).toBe(shown);
+  });
+});
+
+describe('timeAgo', () => {
+  const now = Date.parse('2026-12-21T12:00:00.000Z');
+  const before = (ms: number) => new Date(now - ms).toISOString();
+
+  it.each([
+    [10_000, 'now'],
+    [5 * 60_000, '5 min. ago'],
+    [3 * 3_600_000, '3 hr. ago'],
+    [26 * 3_600_000, 'yesterday'],
+    [12 * 86_400_000, '12 days ago'],
+  ])('says %i ms ago as “%s” in English', (ms, text) => {
+    expect(timeAgo(before(ms), now, 'en')).toBe(text);
+  });
+
+  it('speaks the person’s language', () => {
+    expect(timeAgo(before(5 * 60_000), now, 'sv')).toMatch(/5 min/);
+    expect(timeAgo(before(5 * 60_000), now, 'de')).toMatch(/5 Min/);
+    expect(timeAgo(before(5 * 60_000), now, 'ar')).not.toMatch(/ago/);
+  });
+
+  it('says “now” for a time a little ahead, as a clock running behind gives', () => {
+    expect(timeAgo(new Date(now + 5_000).toISOString(), now, 'en')).toBe('now');
+  });
+});

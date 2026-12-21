@@ -199,10 +199,11 @@ These are the headline criteria. Each module's own spec adds detail before it's 
 - [ ] A daily job deletes data past its retention period, for example security logs after 90 days (LOG-4).
 
 ### notifications
-- [ ] A bell shows the unread count. The list opens the related item, and items can be marked as read one at a time or all at once.
-- [ ] Events: someone you invited joined (added 2026-12-20), task assigned to you, comment on your task, leave request waiting for you, leave approved or rejected, invoice overdue.
-- [ ] The app checks for new notifications every 60 seconds. There are no websockets on shared hosting.
-- [ ] Checking doesn't keep a session alive, and nobody sees a notification about an item they can't open.
+- [x] A bell shows the unread count. The list opens the related item, and items can be marked as read one at a time or all at once.
+- [x] Event: someone you invited joined (added 2026-12-20, built in T26).
+- [ ] Events: task assigned to you, comment on your task, leave request waiting for you, leave approved or rejected, invoice overdue. Each comes with its module.
+- [x] The app checks for new notifications every 60 seconds. There are no websockets on shared hosting.
+- [x] Checking doesn't keep a session alive, and nobody sees a notification about an item they can't open.
 
 ### company
 - [ ] **Basics:** the Owner edits company name, logo, address and default payment terms (14 days unless changed).

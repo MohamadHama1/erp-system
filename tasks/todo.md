@@ -504,7 +504,7 @@ Phase 2 can run alongside Phase 1, and it only touches `src/shared/jurisdiction/
 
 ## Phase 4: privacy, notifications, company
 - [x] **T25 · Specs:** `SPEC-notifications`, `SPEC-company` and `SPEC-privacy`, approved by the owner on 2026-12-20 ("Approve them"), with the recommendations for all 7 open questions. This is the GEN-2 approval for the items in SPEC-company §9.4 and SPEC-privacy §15, and the DB-5 exception is in security_Rules.md (chat.md).
-- [ ] **T26 · Notifications** (SPEC-notifications).
+- [x] **T26 · Notifications** (SPEC-notifications). Built 2026-12-21.
   - A service other modules call: `notify()` inside their transaction, with registered types, grouped repeats, and at most 500 per person.
   - Labels resolved when shown, with an access check: nobody sees an item they can't open.
   - A bell with the unread count, polling every 60 s while the tab is visible, on a route that doesn't keep the session alive (SES-2).

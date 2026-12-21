@@ -4,6 +4,7 @@
 // Accepting creates the account and its membership in one transaction, with a compare-and-set on the
 // invitation, so a link used twice at once still gives one membership. An account belongs to one
 // company (T23a): an address that already has one can't accept, and nobody joins by signing in.
+// From T26, the same transaction tells the person who sent the invitation that they joined.
 import { randomUUID } from 'node:crypto';
 import { and, eq, gt, inArray, isNull, lt, or } from 'drizzle-orm';
 import type { InvitationInfo, PendingInvitation } from '../../../shared/identity/members.ts';
@@ -16,9 +17,10 @@ import {
   users,
   type Role,
 } from '../../db/schema/index.ts';
+import { notify } from '../notifications/notify.ts';
 import type { EmailLanguage } from './emails.ts';
 import { checkPassword, hashPassword, type PasswordProblem } from './passwords.ts';
-import type { CompanyScope } from './scope.ts';
+import { forCompany, type CompanyScope } from './scope.ts';
 import { hashLinkToken, newLinkToken } from './tokens.ts';
 
 const day = 24 * 60 * 60 * 1000;
@@ -332,14 +334,28 @@ export async function acceptAsNewPerson(
         createdAt: now,
         updatedAt: now,
       });
+      const membershipId = randomUUID();
       await tx.insert(memberships).values({
-        id: randomUUID(),
+        id: membershipId,
         companyId: found.companyId,
         userId,
         role: found.role,
         status: 'active',
         createdAt: now,
       });
+      // "Oskar Nyberg joined as Employee", to whoever sent the invitation, if they're still an
+      // active member (SPEC-notifications §13, question 1).
+      await notify(
+        forCompany(tx, found.companyId),
+        {
+          recipients: [found.invitedBy],
+          type: 'member.joined',
+          subject: { kind: 'member', id: membershipId },
+          actorUserId: userId,
+          params: { role: found.role },
+        },
+        now,
+      );
       return {
         ok: true,
         userId,

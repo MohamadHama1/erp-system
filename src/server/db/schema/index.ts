@@ -4,3 +4,4 @@ export * from './rate-limit.ts';
 export * from './identity.ts';
 export * from './security-log.ts';
 export * from './sign-in-places.ts';
+export * from './notifications.ts';
