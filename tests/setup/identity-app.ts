@@ -25,6 +25,7 @@ import { memoryMailer } from '../../src/server/mail/mailer.ts';
 import type { CompanyDocuments } from '../../src/server/modules/company/documents.ts';
 import { hashPassword } from '../../src/server/modules/identity/passwords.ts';
 import type { CountryLookup } from '../../src/server/security/geo.ts';
+import { databaseStore } from '../../src/server/security/rate-limit.ts';
 import { csrfHeaders } from './csrf.ts';
 import { testAppLogin, testMigrateLogin, truncateAllTables } from './db.ts';
 import { totpCode } from './totp.ts';
@@ -104,6 +105,11 @@ export interface IdentityAppOptions {
   storageDir?: string;
   /** What the company profile hears about quotes and invoices (until `sales`, T43). */
   documents?: CompanyDocuments;
+  /**
+   * Count limits in the database, as production does, rather than in memory per route: for a
+   * limit two routes share by its scope, such as the invitation link's (SPEC-privacy §13).
+   */
+  databaseLimits?: boolean;
 }
 
 export async function createIdentityApp(options: IdentityAppOptions = {}): Promise<IdentityApp> {
@@ -132,6 +138,9 @@ export async function createIdentityApp(options: IdentityAppOptions = {}): Promi
     },
     securityLog: { db: handle.db, now: () => new Date(clock.now) },
     ...(options.documents === undefined ? {} : { company: { documents: options.documents } }),
+    ...(options.databaseLimits === true
+      ? { rateLimitStore: databaseStore(handle.db, () => new Date(clock.now)) }
+      : {}),
   });
   await app.ready();
   const passwordHash = await hashPassword(testPassword);

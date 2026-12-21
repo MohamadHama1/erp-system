@@ -505,4 +505,165 @@
     block-size: 1px;
     overflow: hidden;
   }
+
+  /* ---------- The staff privacy notice (SPEC-privacy §8.2, T29): a document to read ---------- */
+  .notice-page {
+    display: grid;
+    inline-size: 100%;
+    max-inline-size: 720px;
+    align-self: flex-start;
+    gap: 16px;
+  }
+
+  .notice-page > .form-notice {
+    margin: 0;
+  }
+
+  .notice-page > .privacy-back {
+    justify-self: start;
+    margin: 0;
+  }
+
+  /* Read rather than scanned: a size and leading for long text, and long German words that break
+     where a narrow phone needs them to. */
+  .notice {
+    font-size: max(var(--size-body), 15px);
+    line-height: 1.6;
+    overflow-wrap: break-word;
+  }
+
+  .notice-header {
+    display: grid;
+    gap: 2px;
+    margin-block-end: 18px;
+    padding-block-end: 18px;
+    border-block-end: 1px solid var(--border);
+  }
+
+  .notice-company {
+    color: var(--muted-foreground);
+  }
+
+  /* The notice's two languages, as one control: the one shown is raised out of the track. */
+  .notice-languages {
+    display: inline-flex;
+    justify-self: start;
+    gap: 3px;
+    margin-block-start: 12px;
+    padding: 3px;
+    border: 1px solid var(--border);
+    border-radius: var(--corner-control);
+    background: var(--muted);
+  }
+
+  .notice-language {
+    min-block-size: 40px;
+    padding-inline: 16px;
+    border-radius: calc(var(--corner-control) - 2px);
+    color: var(--muted-foreground);
+    font-size: var(--size-body);
+    font-weight: 600;
+    cursor: pointer;
+    transition:
+      background-color 150ms ease,
+      color 150ms ease;
+  }
+
+  @media (hover: hover) {
+    .notice-language:hover {
+      color: var(--foreground);
+    }
+  }
+
+  .notice-language[aria-pressed='true'] {
+    background: var(--card);
+    box-shadow: var(--elevation-card);
+    color: var(--card-foreground);
+  }
+
+  .notice-language:focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+
+  .notice-heading {
+    margin-block: 30px 6px;
+    font-size: var(--size-h2);
+    font-weight: 700;
+    line-height: 1.3;
+  }
+
+  .notice p + p {
+    margin-block-start: 10px;
+  }
+
+  .notice .text-link,
+  .invite-notice .text-link {
+    display: inline;
+    margin: 0;
+  }
+
+  .notice-address {
+    display: grid;
+    margin-block: 10px;
+    padding-inline-start: 12px;
+    border-inline-start: 2px solid var(--border);
+    font-style: normal;
+  }
+
+  .notice-part {
+    margin-block-start: 20px;
+  }
+
+  .notice-part-title {
+    margin-block-end: 2px;
+    font-weight: 700;
+  }
+
+  /* Why, the legal basis and how long: the labels in a column as wide as the longest of them, so
+     "Legal basis" and "Rechtsgrundlage" each sit close to their text. Stacked on a phone. */
+  .notice-facts {
+    display: grid;
+    grid-template-columns: max-content minmax(0, 1fr);
+    gap: 6px 20px;
+    margin-block-start: 8px;
+  }
+
+  .notice-facts > div {
+    display: contents;
+  }
+
+  .notice-facts dt {
+    color: var(--muted-foreground);
+    font-weight: 600;
+  }
+
+  @media (max-width: 639px) {
+    .notice-facts {
+      grid-template-columns: minmax(0, 1fr);
+      row-gap: 0;
+    }
+
+    .notice-facts dd + dt {
+      margin-block-start: 6px;
+    }
+  }
+
+  .notice-owner p + p {
+    margin-block-start: 8px;
+  }
+
+  .notice-missing {
+    margin-block: 4px 0;
+    padding-inline-start: 20px;
+    list-style: disc;
+  }
+
+  .notice-owner .text-link {
+    margin-block-start: 8px;
+  }
+
+  .notice-back .text-link {
+    margin: 0;
+  }
 }

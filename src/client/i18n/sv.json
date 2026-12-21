@@ -252,6 +252,7 @@
       "company": "Företagsuppgifter",
       "members": "Medlemmar",
       "twoFactor": "Inloggning i två steg",
+      "privacyNotice": "Integritetsmeddelande",
       "securityLog": "Säkerhetslogg"
     },
     "twoFactor": {
@@ -760,6 +761,25 @@
       "deleting": "Raderar…",
       "deleteLimit": "För många försök. Försök igen om {{time}}.",
       "failed": "Något gick fel. Försök igen."
+    },
+    "notice": {
+      "title": "Integritetsmeddelande",
+      "loading": "Öppnar integritetsmeddelandet…",
+      "failed": "Integritetsmeddelandet gick inte att öppna. Försök igen om en stund.",
+      "throttled": "För många försök från det här nätverket. Du kan försöka igen om {{time}}.",
+      "languages": "Meddelandets språk",
+      "newTab": "(öppnas i en ny flik)",
+      "ownerLabel": "För ägare",
+      "ownerNote": "ERP System har skrivit det här utifrån företagets uppgifter. Kontrollera att det stämmer med hur ert företag arbetar.",
+      "missing": "Företagsuppgifterna saknar ännu:",
+      "missingAddress": "företagets adress",
+      "missingContact": "vem man frågar om personuppgifter, så meddelandet hänvisar personalen till en ägare",
+      "missingState": "förbundslandet, så att meddelandet kan ange rätt tillsynsmyndighet",
+      "fix": "Öppna Företagsuppgifter",
+      "back": "Tillbaka till {{company}}",
+      "beforeJoining": "Innan du går med kan du läsa hur {{company}} hanterar dina personuppgifter.",
+      "read": "Läs integritetsmeddelandet",
+      "backToInvitation": "Tillbaka till inbjudan"
     }
   }
 }

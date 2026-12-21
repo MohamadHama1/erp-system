@@ -1,4 +1,5 @@
 // Sweden (SPEC-jurisdiction §3). Every value links to the official page it comes from.
+import { imy, imyDirectory } from './authorities.ts';
 import { swedishHolidays } from './holidays.ts';
 import { swedishInvoiceRules } from './invoice-rules.ts';
 import { swedishLeave } from './leave.ts';
@@ -87,6 +88,7 @@ const bokforingslagen: Source = {
 
 export const se: Jurisdiction = {
   code: 'SE',
+  language: 'sv',
   currency: { code: 'SEK', minorUnits: 2 },
   timeZone: 'Europe/Stockholm',
   vat: vatRules(rateTable, smallBusinessExemption),
@@ -114,5 +116,6 @@ export const se: Jurisdiction = {
       },
     },
   ],
+  dataProtection: { authorityFor: () => imy, directory: imyDirectory },
   numbering: { quote: 'O-{YYYY}-{0001}', invoice: 'F-{YYYY}-{0001}' },
 };

@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title data-i18n="meta.terms.title">Terms of use · ERP System</title>
+    <meta
+      name="description"
+      content="The terms for using ERP System, and for the data companies keep in it."
+      data-i18n-content="meta.terms.description"
+    />
+    <meta name="theme-color" content="#0b1222" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <!-- The website's script: the language before the first paint. A file: the CSP forbids inline. -->
+    <script src="/website-init.js"></script>
+    <script type="module" src="./main.ts"></script>
+  </head>
+  <body>
+    <a class="skip" href="#text" data-i18n="skip">Skip to the text</a>
+    <header class="bar">
+      <a class="wordmark" href="/">
+        <span class="wordmark__mark" aria-hidden="true">
+          <svg
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2.25"
+            stroke-linecap="round"
+          >
+            <path d="M7 6h10M7 12h6M7 18h10" />
+          </svg>
+        </span>
+        <span class="wordmark__name">ERP System</span>
+      </a>
+      <div class="bar__end">
+        <label class="lang">
+          <span class="visually-hidden" data-i18n="language">Language</span>
+          <select data-lang>
+            <option value="en" lang="en" selected>English</option>
+            <option value="sv" lang="sv">Svenska</option>
+            <option value="de" lang="de">Deutsch</option>
+            <option value="ar" lang="ar">العربية</option>
+          </select>
+        </label>
+        <a class="bar__link" href="/login" data-i18n="login">Log in</a>
+      </div>
+    </header>
+    <main id="text" class="legal" tabindex="-1">
+      <article>
+        <header class="legal__head">
+          <h1 data-i18n="terms.title">Terms of use</h1>
+          <p class="lede" data-i18n="terms.lede">
+            The terms for using ERP System, and for the data companies keep in it.
+          </p>
+          <p class="changed">
+            <span data-i18n="changed">Last changed</span>
+            <time datetime="2026-12-21" data-date>21 December 2026</time>
+          </p>
+        </header>
+        <section aria-labelledby="project">
+          <h2 id="project" data-i18n="terms.project.title">A portfolio project</h2>
+          <p data-i18n="terms.project.text">
+            ERP System is free, and run by Mohamad Hama as a non-commercial portfolio project. It's
+            provided as it is, with no promise that it will be available, keep working or keep your
+            data. Don't run a real company's books in it, and don't treat anything it shows as
+            accounting, tax or legal advice.
+          </p>
+        </section>
+        <section aria-labelledby="data">
+          <h2 id="data" data-i18n="terms.data.title">Use made-up data</h2>
+          <p data-i18n="terms.data.text">
+            Please fill ERP System with made-up companies, people and numbers. Never enter health
+            information or any other special category of personal data (GDPR Article 9), real
+            people's ID numbers or real bank details.
+          </p>
+        </section>
+        <section aria-labelledby="processing">
+          <h2 id="processing" data-i18n="terms.processing.title">
+            When a company keeps personal data here
+          </h2>
+          <p data-i18n="terms.processing.intro">
+            A company that keeps personal data in ERP System, such as its staff's or its customers',
+            is the controller for it, and ERP System processes it on the company's behalf (GDPR
+            Article 28). For that data, ERP System:
+          </p>
+          <ul>
+            <li data-i18n="terms.processing.instructions">
+              uses it only to run the service for the company, as the company directs through the
+              app
+            </li>
+            <li data-i18n="terms.processing.confidential">
+              keeps it confidential: only the operator can reach the server, and only to run and
+              repair the service
+            </li>
+            <li data-i18n="terms.processing.security">
+              protects it with encrypted connections, two-step sign-in for every account, encrypted
+              ID numbers and bank details, each company's data kept apart, a security log and limits
+              on repeated attempts
+            </li>
+            <li data-i18n="terms.processing.subprocessor">
+              uses Hostinger as its only sub-processor, for the server, the database and email, in
+              the EU
+            </li>
+            <li data-i18n="terms.processing.requests">
+              helps the company answer people's requests: its Owners can export one person's data or
+              the whole company's, and delete a person
+            </li>
+            <li data-i18n="terms.processing.breach">
+              tells the company's Owners without undue delay if a personal data breach affects their
+              company
+            </li>
+            <li data-i18n="terms.processing.deletion">
+              deletes the company's data when the company is deleted, and copies in Hostinger's
+              backups go as those backups age out
+            </li>
+            <li data-i18n="terms.processing.evidence">
+              shows how it does this: its source code and security rules are public
+            </li>
+          </ul>
+        </section>
+        <section aria-labelledby="delete">
+          <h2 id="delete" data-i18n="terms.delete.title">Deleting a company</h2>
+          <p data-i18n="terms.delete.text">
+            An Owner can delete their company in the account menu, under Company details, then
+            Delete this company. ERP System asks them to download the company's data first, then for
+            the workspace address and a code from their authenticator app. Every member gets an
+            email, and the company's data is deleted. Its workspace address stays reserved for 90
+            days.
+          </p>
+        </section>
+        <section aria-labelledby="questions">
+          <h2 id="questions" data-i18n="terms.questions.title">Questions</h2>
+          <dl class="contact">
+            <div>
+              <dt data-i18n="contact.email">Email</dt>
+              <dd><a href="mailto:__CONTACT_EMAIL__" dir="ltr">__CONTACT_EMAIL__</a></dd>
+            </div>
+          </dl>
+        </section>
+        <section aria-labelledby="changes">
+          <h2 id="changes" data-i18n="terms.changes.title">Changes</h2>
+          <p data-i18n="terms.changes.text">
+            When these terms change, the date at the top changes too.
+          </p>
+        </section>
+        <p class="translation" data-i18n="translation">
+          ERP System's legal texts are written in English and translated into Swedish, German and
+          Arabic. If a translation and the English text differ, the English text applies.
+        </p>
+      </article>
+    </main>
+    <footer class="foot">
+      <nav aria-label="Legal" data-i18n-label="foot.label">
+        <ul>
+          <li><a href="/legal/privacy" data-i18n="foot.privacy">Privacy</a></li>
+          <li><a href="/legal/imprint" data-i18n="foot.imprint">Imprint</a></li>
+          <li><a href="/legal/terms" aria-current="page" data-i18n="foot.terms">Terms</a></li>
+          <li>
+            <a href="https://github.com/MohamadHama1/erp-system" data-i18n="foot.source"
+              >Source code</a
+            >
+          </li>
+        </ul>
+      </nav>
+    </footer>
+  </body>
+</html>

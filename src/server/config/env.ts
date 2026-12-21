@@ -51,6 +51,12 @@ export interface AppConfig {
    * server errors. Required in production. Without it, they go to the app log only.
    */
   opsAlertEmail?: string;
+  /**
+   * The address the legal pages give for questions and GDPR requests (SPEC-privacy §8.1): a
+   * mailbox on the site's own domain. Required in production. Elsewhere a placeholder that goes
+   * nowhere.
+   */
+  contactEmail: string;
 }
 
 export interface MailConfig {
@@ -96,7 +102,6 @@ function isSmtpUrl(value: string): boolean {
   }
 }
 
-/** An address, alone or with a display name. No line breaks, so no header can be added (INP-1). */
 /** One plain address: no name, no list, no line break (header injection). */
 const addressPattern = /^[^\s<>@,;"]+@[^\s<>@,;"]+$/;
 const mailFromPattern = /^(?:[^<>\r\n@]{1,100} <[^\s<>@]+@[^\s<>@]+>|[^\s<>@]+@[^\s<>@]+)$/;
@@ -144,6 +149,7 @@ const schema = z.object({
   SMTP_URL: z.string().refine(isSmtpUrl).optional(),
   MAIL_FROM: z.string().max(200).regex(mailFromPattern).optional(),
   OPS_ALERT_EMAIL: z.string().max(254).regex(addressPattern).optional(),
+  CONTACT_EMAIL: z.string().max(254).regex(addressPattern).optional(),
 });
 
 /** 32 bytes in base64 or base64url, with or without its padding. */
@@ -180,6 +186,7 @@ const expected: Record<Key, string> = {
   SMTP_URL: 'an smtp:// or smtps:// URL',
   MAIL_FROM: 'an email address, optionally as "Name <address>"',
   OPS_ALERT_EMAIL: 'one email address, with no name',
+  CONTACT_EMAIL: 'one email address, with no name',
 };
 
 const keys = Object.keys(expected) as Key[];
@@ -192,6 +199,7 @@ const requiredInProduction: readonly Key[] = [
   'SMTP_URL',
   'MAIL_FROM',
   'OPS_ALERT_EMAIL',
+  'CONTACT_EMAIL',
 ];
 
 /** The app's database login: required everywhere except tests, which bring their own. */
@@ -277,6 +285,7 @@ export function loadConfig(env: Readonly<Record<string, string | undefined>>): A
     ...(database ? { database } : {}),
     ...(mail ? { mail } : {}),
     ...(values.OPS_ALERT_EMAIL === undefined ? {} : { opsAlertEmail: values.OPS_ALERT_EMAIL }),
+    contactEmail: values.CONTACT_EMAIL ?? 'privacy@erp.localhost',
     // Tests without a secret get a fresh random one, so nothing secret ever lives in test code.
     cookieSecret: values.COOKIE_SECRET ?? randomBytes(32).toString('base64url'),
     dataKey: values.DATA_KEY ?? randomBytes(32).toString('base64'),

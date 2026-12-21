@@ -17,7 +17,8 @@ import { minutesAndSeconds } from '../identity/countdown.ts';
 import { loginHref, membersHref } from '../identity/paths.ts';
 import { useSession, type LoginState } from '../identity/session.tsx';
 import { downloadExport } from './download.ts';
-import { formatDay, groupOutcomes, type OutcomeLine } from './outcomes.ts';
+import { formatDay } from '../../lib/dates.ts';
+import { groupOutcomes, type OutcomeLine } from './outcomes.ts';
 import type { MembersState } from './paths.ts';
 import { ReauthPrompt, type ReauthProblem } from './ReauthPrompt.tsx';
 

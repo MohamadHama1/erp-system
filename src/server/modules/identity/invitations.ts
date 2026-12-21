@@ -8,6 +8,7 @@
 import { randomUUID } from 'node:crypto';
 import { and, eq, gt, inArray, isNull, lt, or } from 'drizzle-orm';
 import type { InvitationInfo, PendingInvitation } from '../../../shared/identity/members.ts';
+import type { CountryCode } from '../../../shared/jurisdiction/types.ts';
 import type { Database } from '../../db/client.ts';
 import {
   accounts,
@@ -232,12 +233,26 @@ async function findByToken(db: Database, token: string, now: Date) {
       companyId: companies.id,
       workspace: companies.slug,
       companyName: companies.name,
+      country: companies.country,
     })
     .from(invitations)
     .innerJoin(companies, eq(companies.id, invitations.companyId))
     .where(and(eq(invitations.tokenHash, hashLinkToken(token)), usable(now)))
     .limit(1);
   return found;
+}
+
+/**
+ * The company a working invitation link is for, so the person can read its staff privacy notice
+ * before joining (SPEC-privacy §8.2, T29). Undefined for a link that doesn't work.
+ */
+export async function invitationCompany(
+  db: Database,
+  token: string,
+  now: Date,
+): Promise<{ id: string; name: string; country: CountryCode } | undefined> {
+  const found = await findByToken(db, token, now);
+  return found && { id: found.companyId, name: found.companyName, country: found.country };
 }
 
 /**

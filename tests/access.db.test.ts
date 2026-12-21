@@ -104,6 +104,10 @@ const takesNoInput = new Set([
   'GET /api/health',
   'GET /api/csrf-token',
   'GET /api/signup/form',
+  // ERP System's legal pages (SPEC-privacy §8.1): only the Accept-Encoding header picks the copy.
+  'GET /legal/privacy',
+  'GET /legal/imprint',
+  'GET /legal/terms',
 ]);
 
 /**

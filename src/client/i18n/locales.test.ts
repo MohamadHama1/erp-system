@@ -1,7 +1,11 @@
 // Key parity (T10): every language has exactly the keys English has, no value is empty, and every
-// {{placeholder}} in English appears in each translation too. It covers the app's text and the
-// website's (SPEC-website §10.4).
+// {{placeholder}} in English appears in each translation too. It covers the app's text, the
+// website's (SPEC-website §10.4) and the legal pages' (SPEC-privacy §8.1).
 import { describe, expect, it } from 'vitest';
+import legalAr from '../legal/locales/ar.json';
+import legalDe from '../legal/locales/de.json';
+import legalEn from '../legal/locales/en.json';
+import legalSv from '../legal/locales/sv.json';
 import { languages } from '../lib/preferences.ts';
 import websiteAr from '../website/locales/ar.json';
 import websiteDe from '../website/locales/de.json';
@@ -16,6 +20,7 @@ type Locales = Record<(typeof languages)[number], unknown>;
 
 const locales: Locales = { en, sv, de, ar };
 const websiteLocales: Locales = { en: websiteEn, sv: websiteSv, de: websiteDe, ar: websiteAr };
+const legalLocales: Locales = { en: legalEn, sv: legalSv, de: legalDe, ar: legalAr };
 
 function flatten(value: unknown, prefix = ''): Map<string, string> {
   const out = new Map<string, string>();
@@ -37,6 +42,7 @@ const placeholders = (text: string) =>
 describe.each([
   ['the app', locales],
   ['the website', websiteLocales],
+  ['the legal pages', legalLocales],
 ])('translations of %s', (_name, set) => {
   const englishKeys = flatten(set.en);
 

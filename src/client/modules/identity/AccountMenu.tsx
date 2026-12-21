@@ -1,7 +1,16 @@
 // The account menu in the top bar (SPEC-identity §7–9, T19–T24): who is signed in, to which
 // workspace and with which role, "Company details", "Members" and "Security log" for whoever the
-// permission matrix lets manage them (the Owner), "Two-step sign-in", and Sign out.
-import { Building2, CircleUser, LogOut, ScrollText, ShieldCheck, Users } from 'lucide-react';
+// permission matrix lets manage them (the Owner), "Two-step sign-in", the company's privacy notice
+// for everyone (SPEC-privacy §8.2, T29), and Sign out.
+import {
+  Building2,
+  CircleUser,
+  FileLock2,
+  LogOut,
+  ScrollText,
+  ShieldCheck,
+  Users,
+} from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router';
 import { can } from '../../../shared/identity/permissions.ts';
@@ -14,6 +23,7 @@ import {
   DropdownMenuTrigger,
 } from '../../components/ui/dropdown-menu.tsx';
 import { IconButton } from '../../components/ui/icon-button.tsx';
+import { privacyNoticeHref } from '../privacy/paths.ts';
 import {
   companySettingsHref,
   membersHref,
@@ -73,6 +83,10 @@ export function AccountMenu() {
         >
           <ShieldCheck className="menu-item-icon" aria-hidden="true" />
           {t('identity.account.twoFactor')}
+        </DropdownMenuItem>
+        <DropdownMenuItem onSelect={() => void navigate(privacyNoticeHref(session.workspace.slug))}>
+          <FileLock2 className="menu-item-icon" aria-hidden="true" />
+          {t('identity.account.privacyNotice')}
         </DropdownMenuItem>
         <DropdownMenuItem onSelect={() => void signOut()}>
           <LogOut className="menu-item-icon menu-item-icon-directional" aria-hidden="true" />

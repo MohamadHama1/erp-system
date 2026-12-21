@@ -78,6 +78,8 @@ export default defineConfig({
         MAIL_FROM: 'ERP System <no-reply@erp.test>',
         // The operator's alerts (T24), caught by Mailpit like every other email.
         OPS_ALERT_EMAIL: 'ops@erp.test',
+        // The legal pages' mailbox (T29), required in production like the rest.
+        CONTACT_EMAIL: 'privacy@erp.test',
         ...testDatabase,
       },
       reuseExistingServer: false,

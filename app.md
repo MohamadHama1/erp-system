@@ -191,7 +191,7 @@ These are the headline criteria. Each module's own spec adds detail before it's 
 - [ ] A visitor can try a throw-away demo company for each country, deleted after 2 hours (T24d).
 
 ### privacy
-- [ ] **Legal pages** (changed 2026-12-20, SPEC-privacy §8): ERP System's own privacy notice, imprint and terms, in four languages, linked from the website's footer. Each company's privacy notice for its staff follows its country, in the country's language and English, filled from company data.
+- [x] **Legal pages** (changed 2026-12-20, SPEC-privacy §8, built in T29): ERP System's own privacy notice, imprint and terms, in four languages, linked from the website's footer. Each company's privacy notice for its staff follows its country, in the country's language and English, filled from company data.
 - [ ] The Owner can export all data about one customer, one employee, or the whole company as a ZIP of JSON and CSV files (GDPR Art. 15 and 20).
 - [ ] The Owner can delete a customer or employee after re-authenticating. Personal data is erased, and records that must be kept are anonymised and kept for the country's retention period (DB-5).
 - [x] The Owner can delete the company after the export step and re-authenticating. Every member is told, and its address is reserved for 90 days (added 2026-12-20, built in T28).

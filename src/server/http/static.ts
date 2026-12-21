@@ -1,18 +1,23 @@
 // Serves the built client from dist/client only (SPEC-platform §5.4, SEC-4): the website at `/`
-// (SPEC-website §10.1) and the React app everywhere else.
+// (SPEC-website §10.1), the legal pages at /legal/* (SPEC-privacy §8.1) and the React app
+// everywhere else.
 // The plugin only adds reply.sendFile (`serve: false`). The routes are our own, so they carry
 // an access declaration like every other route (§5.2).
 import { readdirSync } from 'node:fs';
-import { join, sep } from 'node:path';
+import { join, posix, sep } from 'node:path';
 import fastifyStatic from '@fastify/static';
 import type { FastifyInstance } from 'fastify';
 import { pathOnly } from '../logger.ts';
 import { isAppRoute } from './errors.ts';
+import { legalFolder, registerLegalPages } from './legal.ts';
 
 const assetsFolder = `${sep}assets${sep}`;
 
 /** The two HTML pages. They're pages, not built files, so requests for them always count (RATE-1). */
 const pages = new Set(['/index.html', '/website.html']);
+
+/** The built legal pages and their copies, which hold a placeholder and are never sent as they are. */
+const legalPrefix = `/${legalFolder}/`;
 
 /**
  * The URL paths of the built files, e.g. `/assets/index-abc123.js` and `/theme-init.js`, read once
@@ -26,14 +31,18 @@ export function listStaticFiles(clientDir: string): ReadonlySet<string> {
       if (entry.name.startsWith('.')) continue;
       const urlPath = `${prefix}/${entry.name}`;
       if (entry.isDirectory()) walk(join(dir, entry.name), urlPath);
-      else if (!pages.has(urlPath)) files.add(urlPath);
+      else if (!pages.has(urlPath) && !urlPath.startsWith(legalPrefix)) files.add(urlPath);
     }
   };
   walk(clientDir, '');
   return files;
 }
 
-export async function registerClient(app: FastifyInstance, clientDir: string): Promise<void> {
+export async function registerClient(
+  app: FastifyInstance,
+  clientDir: string,
+  contactEmail: string,
+): Promise<void> {
   await app.register(fastifyStatic, {
     root: clientDir,
     serve: false,
@@ -60,10 +69,26 @@ export async function registerClient(app: FastifyInstance, clientDir: string): P
     reply.header('cache-control', 'no-cache').sendFile('website.html'),
   );
 
+  registerLegalPages(app, clientDir, contactEmail);
+
   // Any other GET is a file from dist/client. App routes (no dot, e.g. /customers/42) can't be
   // files, so they go straight to the 404 handler, which serves the React app. Missing files fall
   // through to it too, and paths that try to leave dist/client (`..`) are refused by the file sender.
-  app.get<{ Params: { '*': string } }>('/*', { config: { access: 'public' } }, (request, reply) =>
-    isAppRoute(pathOnly(request.url)) ? reply.callNotFound() : reply.sendFile(request.params['*']),
-  );
+  // The built legal pages are 404s: they're only sent filled in, from the routes above.
+  app.get<{ Params: { '*': string } }>('/*', { config: { access: 'public' } }, (request, reply) => {
+    const file = request.params['*'];
+    return isAppRoute(pathOnly(request.url)) || isBuiltLegalPage(file)
+      ? reply.callNotFound()
+      : reply.sendFile(file);
+  });
+}
+
+/**
+ * Whether a requested file is one of the built legal pages, however the path is spelled: the
+ * router has decoded %-escapes already, and this resolves `..`, `.`, backslashes and case, as
+ * the file sender and a case-insensitive disk would.
+ */
+export function isBuiltLegalPage(file: string): boolean {
+  const normal = posix.normalize(`/${file.replaceAll('\\', '/')}`).toLowerCase();
+  return normal.startsWith(legalPrefix);
 }

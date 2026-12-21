@@ -44,12 +44,3 @@ export function groupOutcomes(outcomes: readonly Outcome[]): GroupedOutcomes {
     kept: kept.sort(byTable),
   };
 }
-
-/** A YYYY-MM-DD day as the reader writes dates, without shifting it by their time zone. */
-export function formatDay(day: string, language: string): string {
-  const [year, month, date] = day.split('-').map(Number);
-  if (year === undefined || month === undefined || date === undefined) return day;
-  const at = new Date(Date.UTC(year, month - 1, date));
-  if (Number.isNaN(at.getTime())) return day;
-  return new Intl.DateTimeFormat(language, { dateStyle: 'long', timeZone: 'UTC' }).format(at);
-}

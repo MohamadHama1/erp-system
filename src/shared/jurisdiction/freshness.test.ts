@@ -27,7 +27,7 @@ function datedValues(code: CountryCode): { key: string; entry: Dated<unknown> }[
 /**
  * Every source a pack cites besides its dated values: the holiday laws (read across the years the
  * one-off days fall in, for every state, with every town-only day on), the invoice rules and notes,
- * leave, retention and the legal pages.
+ * leave, retention, the legal pages and the data protection authorities.
  */
 function otherSources(code: CountryCode): { key: string; source: Source }[] {
   const pack = getJurisdiction(code);
@@ -55,6 +55,11 @@ function otherSources(code: CountryCode): { key: string; source: Source }[] {
     { key: 'minimum leave', source: pack.leave.source },
     { key: 'retention', source: pack.retention.source },
     ...pack.legalPages.map((page) => ({ key: `legal page "${page.id}"`, source: page.source })),
+    ...[null, ...germanStates].flatMap((state) => {
+      const authority = pack.dataProtection.authorityFor(state);
+      return authority ? [{ key: `authority "${authority.name}"`, source: authority.source }] : [];
+    }),
+    { key: 'authority list', source: pack.dataProtection.directory },
   ];
 }
 
@@ -68,6 +73,12 @@ const officialHosts = [
   'bzst.de',
   'bmi.bund.de',
   'eur-lex.europa.eu',
+  // The data protection authorities (SPEC-privacy §8.2): IMY, the federal one's list of the states'
+  // authorities, the states' conference, and Bayern's office for companies.
+  'imy.se',
+  'bfdi.bund.de',
+  'datenschutzkonferenz-online.de',
+  'lda.bayern.de',
   // The 16 states' law portals. NI-VORIS is Niedersachsen's official one, run by Wolters Kluwer.
   'landesrecht-bw.de',
   'gesetze-bayern.de',

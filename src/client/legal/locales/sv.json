@@ -1,0 +1,163 @@
+{
+  "meta": {
+    "privacy": {
+      "title": "Integritetspolicy · ERP System",
+      "description": "Vad ERP System samlar in om dig, varför, hur länge det sparas och vad du kan begära."
+    },
+    "imprint": {
+      "title": "Om tjänsten · ERP System",
+      "description": "Vem som driver ERP System, och hur du tar kontakt."
+    },
+    "terms": {
+      "title": "Användarvillkor · ERP System",
+      "description": "Villkoren för att använda ERP System, och för de uppgifter företag sparar i det."
+    }
+  },
+  "skip": "Hoppa till texten",
+  "language": "Språk",
+  "login": "Logga in",
+  "changed": "Senast ändrad",
+  "translation": "ERP Systems juridiska texter skrivs på engelska och översätts till svenska, tyska och arabiska. Om en översättning skiljer sig från den engelska texten gäller den engelska.",
+  "contact": {
+    "name": "Drivs av",
+    "email": "E-post",
+    "source": "Källkod"
+  },
+  "foot": {
+    "label": "Juridiskt",
+    "privacy": "Integritet",
+    "imprint": "Om tjänsten",
+    "terms": "Villkor",
+    "source": "Källkod"
+  },
+  "privacy": {
+    "title": "Integritetspolicy",
+    "lede": "Vad ERP System samlar in om dig, varför, hur länge det sparas och vad du kan begära.",
+    "who": {
+      "title": "Vem som är ansvarig",
+      "text": "ERP System är ett kostnadsfritt, icke-kommersiellt portfolioprojekt som drivs från Sverige av Mohamad Hama. För själva tjänsten (webbplatsen, registreringen, kontona, inloggningen och säkerhetsuppgifterna som skyddar dem) är Mohamad Hama personuppgiftsansvarig enligt GDPR."
+    },
+    "companies": {
+      "title": "Ditt företags uppgifter",
+      "text": "Varje företag som använder ERP System bestämmer själv vad det sparar om sin personal, sina kunder och sin verksamhet, och ansvarar för det: företaget är personuppgiftsansvarigt, och ERP System behandlar uppgifterna för företagets räkning (GDPR artikel 28). Varje företag visar sin personal en egen integritetspolicy i appen, i kontomenyn. Frågor om de uppgifterna ställer du i första hand till företaget."
+    },
+    "collect": {
+      "title": "Vad ERP System samlar in, och varför",
+      "why": "Varför",
+      "basis": "Rättslig grund",
+      "kept": "Sparas",
+      "account": {
+        "title": "Ditt konto",
+        "what": "Ditt namn, din e-postadress, språket i e-postmeddelandena du får och vilka företag du tillhör, med din roll i varje.",
+        "why": "För att ge dig ett konto, logga in dig och skicka de e-postmeddelanden tjänsten behöver: bekräftelse av en registrering, inbjudningar, återställning av lösenord och säkerhetsvarningar.",
+        "basis": "Att tillhandahålla tjänsten du registrerade dig för (GDPR artikel 6.1 b).",
+        "kept": "Så länge kontot finns. När en ägare till företaget raderar det, eller raderar företaget, raderas det direkt."
+      },
+      "credentials": {
+        "title": "Ditt lösenord och inloggning i två steg",
+        "what": "Ditt lösenord, som bara sparas som en hash som inte går att räkna tillbaka, och din autentiseringsapps nyckel och reservkoder, som sparas krypterade.",
+        "why": "För att kontrollera att det är du när du loggar in.",
+        "basis": "Att tillhandahålla tjänsten (artikel 6.1 b).",
+        "kept": "Så länge kontot finns. De visas aldrig igen, skrivs aldrig till en logg och ingår aldrig i en export."
+      },
+      "signup": {
+        "title": "En påbörjad registrering",
+        "what": "När du skapar ett företag: dess namn och arbetsytans adress, ditt namn, din e-postadress och ditt lösenords hash, tills du följer länken i e-postmeddelandet.",
+        "why": "För att skapa företaget när du har visat att e-postadressen är din.",
+        "basis": "Åtgärder du har begärt innan ett avtal ingås (artikel 6.1 b).",
+        "kept": "Högst 24 timmar."
+      },
+      "sessions": {
+        "title": "När du är inloggad",
+        "what": "Medan du är inloggad: när sessionen startade och senast användes, din IP-adress och din webbläsares beskrivning (dess user agent).",
+        "why": "För att hålla dig inloggad, logga ut dig när du har varit borta och utreda missbruk.",
+        "basis": "Att tillhandahålla tjänsten (artikel 6.1 b) och det berättigade intresset av att hålla den säker (artikel 6.1 f).",
+        "kept": "Tills du loggar ut, och högst 12 timmar."
+      },
+      "log": {
+        "title": "Säkerhetsloggen",
+        "what": "Säkerhetshändelser, till exempel inloggningar, nekade inloggningar, ändrade roller, exporter och raderingar: när de hände, vem som agerade, vem de gällde, IP-adressen, webbläsaren och en maskerad e-postadress som a***@example.com.",
+        "why": "För att upptäcka och utreda missbruk, och för att visa ett företags ägare vad som har hänt i deras företag.",
+        "basis": "Det berättigade intresset av att hålla tjänsten och dess företag säkra (artikel 6.1 f).",
+        "kept": "90 dagar, sedan raderas de. Ingenting kan ändra eller radera en post innan dess, inte ens att kontot raderas, så att ingen kan sopa igen spåren efter sig. En raderad persons poster finns kvar tills de är 90 dagar gamla, utan något som kopplar dem till ett namn."
+      },
+      "abuse": {
+        "title": "Skydd mot angrepp",
+        "what": "Antalet förfrågningar per IP-adress och antalet misslyckade inloggningar per e-postadress, som bara sparas som nyckelbaserade hashar. Själva IP-adressen och e-postadressen sparas inte.",
+        "why": "För att stoppa gissning av lösenord och flöden av förfrågningar.",
+        "basis": "Det berättigade intresset av att hålla tjänsten säker (artikel 6.1 f).",
+        "kept": "Antalet förfrågningar i högst en timme, och misslyckade inloggningar i 24 timmar efter den senaste."
+      },
+      "owners": {
+        "title": "Varningar till ägare",
+        "what": "Bara för ett företags ägare: länderna de har loggat in från, och en slumpmässig identifierare för varje webbläsare de har loggat in med. Landet slås upp från IP-adressen på ERP Systems egen server, i DB-IP:s data, så adressen skickas inte till någon.",
+        "why": "För att varna en ägare via e-post när någon loggar in på kontot från ett nytt land eller en ny webbläsare.",
+        "basis": "Det berättigade intresset av att hålla konton säkra (artikel 6.1 f).",
+        "kept": "400 dagar efter att landet eller webbläsaren senast användes."
+      }
+    },
+    "emails": {
+      "title": "E-post",
+      "text": "ERP Systems e-postmeddelanden skickas via Hostingers e-postserver. De har inga spårningspixlar eller spårade länkar, så ERP System vet inte om du öppnar dem."
+    },
+    "cookies": {
+      "title": "Kakor och din webbläsares lagring",
+      "text": "ERP System sätter bara de kakor det behöver för att fungera: en som håller dig inloggad, en som skyddar dina formulär mot förfalskade förfrågningar från andra webbplatser och, för ägare, en som känner igen webbläsaren för varningen om ny webbläsare. Din webbläsare kommer också ihåg ditt språk, tema och utseende på den här enheten. Det finns ingen statistik, ingen reklam och ingen spårning, så det finns inget att godkänna."
+    },
+    "others": {
+      "title": "Vilka andra som hanterar uppgifterna",
+      "text": "Hostinger (Hostinger International Ltd., Cypern) driftar ERP Systems server, databas och e-post i ett datacenter inom EU, enligt sitt personuppgiftsbiträdesavtal. Ingen annan tar emot personuppgifter: ERP System laddar inga typsnitt, skript eller bilder från andra webbplatser, och uppgifterna stannar inom EU."
+    },
+    "rights": {
+      "title": "Dina rättigheter",
+      "text": "Du kan begära en kopia av uppgifterna om dig, få dem rättade eller raderade, begränsa hur de används, få dem i en fil du kan ta med dig och invända mot behandling som bygger på berättigat intresse (GDPR artiklarna 15–21).",
+      "how": "Skriv till e-postadressen under Vem som är ansvarig. För uppgifter som ditt företag sparar frågar du först företagets ägare: de kan exportera eller radera dem i appen.",
+      "complain": "Om du anser att dina uppgifter hanteras fel kan du klaga hos dataskyddsmyndigheten där du bor eller arbetar, eller hos den i Sverige, där ERP System drivs:",
+      "imy": "Integritetsskyddsmyndigheten (IMY)"
+    },
+    "changes": {
+      "title": "Ändringar",
+      "text": "När den här policyn ändras ändras också datumet högst upp."
+    }
+  },
+  "imprint": {
+    "title": "Om tjänsten",
+    "lede": "Vem som driver ERP System, och hur du tar kontakt.",
+    "about": "ERP System är ett kostnadsfritt, icke-kommersiellt portfolioprojekt: det säljer ingenting, visar ingen reklam och är inget företag. Det visar hur ett system för att driva ett litet företag utformas och byggs."
+  },
+  "terms": {
+    "title": "Användarvillkor",
+    "lede": "Villkoren för att använda ERP System, och för de uppgifter företag sparar i det.",
+    "project": {
+      "title": "Ett portfolioprojekt",
+      "text": "ERP System är kostnadsfritt och drivs av Mohamad Hama som ett icke-kommersiellt portfolioprojekt. Det tillhandahålls i befintligt skick, utan något löfte om att det är tillgängligt, fortsätter att fungera eller behåller dina uppgifter. För inte ett riktigt företags bokföring i det, och se inget som det visar som råd om redovisning, skatt eller juridik."
+    },
+    "data": {
+      "title": "Använd påhittade uppgifter",
+      "text": "Fyll ERP System med påhittade företag, personer och siffror. Ange aldrig hälsouppgifter eller andra känsliga personuppgifter (GDPR artikel 9), riktiga personers ID-nummer eller riktiga bankuppgifter."
+    },
+    "processing": {
+      "title": "När ett företag sparar personuppgifter här",
+      "intro": "Ett företag som sparar personuppgifter i ERP System, till exempel om sin personal eller sina kunder, är personuppgiftsansvarigt för dem, och ERP System behandlar dem för företagets räkning (GDPR artikel 28). För de uppgifterna gäller att ERP System:",
+      "instructions": "bara använder dem för att driva tjänsten åt företaget, så som företaget styr det i appen",
+      "confidential": "håller dem konfidentiella: bara den som driver tjänsten kommer åt servern, och bara för att driva och laga tjänsten",
+      "security": "skyddar dem med krypterade anslutningar, inloggning i två steg för varje konto, krypterade ID-nummer och bankuppgifter, varje företags uppgifter åtskilda från andras, en säkerhetslogg och gränser för upprepade försök",
+      "subprocessor": "använder Hostinger som sitt enda underbiträde, för servern, databasen och e-posten, inom EU",
+      "requests": "hjälper företaget att besvara personers begäranden: dess ägare kan exportera en persons uppgifter eller hela företagets, och radera en person",
+      "breach": "utan onödigt dröjsmål meddelar företagets ägare om en personuppgiftsincident påverkar deras företag",
+      "deletion": "raderar företagets uppgifter när företaget raderas, medan kopior i Hostingers säkerhetskopior försvinner när de säkerhetskopiorna gallras",
+      "evidence": "visar hur det går till: dess källkod och säkerhetsregler är offentliga"
+    },
+    "delete": {
+      "title": "Radera ett företag",
+      "text": "En ägare kan radera sitt företag i kontomenyn, under Företagsuppgifter och sedan Radera företaget. ERP System ber först om att företagets uppgifter laddas ner, och sedan om arbetsytans adress och en kod från autentiseringsappen. Alla medlemmar får ett e-postmeddelande, och företagets uppgifter raderas. Arbetsytans adress hålls reserverad i 90 dagar."
+    },
+    "questions": {
+      "title": "Frågor"
+    },
+    "changes": {
+      "title": "Ändringar",
+      "text": "När de här villkoren ändras ändras också datumet högst upp."
+    }
+  }
+}

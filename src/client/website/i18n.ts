@@ -14,6 +14,11 @@ type Leaves<T, Prefix extends string = ''> = {
 export type MessageKey = Leaves<Messages>;
 
 export type Values = Readonly<Record<string, string | number>>;
+
+/** Any page's messages: text, or groups of them. The legal pages bring their own (SPEC-privacy §8.1). */
+export interface MessageTree {
+  readonly [key: string]: string | MessageTree;
+}
 export type Translate = (key: MessageKey, values?: Values) => string;
 
 const loaders: Record<Language, () => Promise<{ default: Messages }>> = {
@@ -36,7 +41,7 @@ export const formatLocales: Record<Language, string> = {
 };
 
 /** The message at a dotted key, or undefined. Keys come from the page, so only own keys count. */
-export function lookup(messages: Messages, key: string): string | undefined {
+export function lookup(messages: MessageTree, key: string): string | undefined {
   let node: unknown = messages;
   for (const part of key.split('.')) {
     if (node === null || typeof node !== 'object' || !Object.hasOwn(node, part)) return undefined;
@@ -46,7 +51,7 @@ export function lookup(messages: Messages, key: string): string | undefined {
 }
 
 /** A message with its {{placeholders}} filled. A missing key comes back as the key. */
-export function translate(messages: Messages, key: string, values: Values = {}): string {
+export function translate(messages: MessageTree, key: string, values: Values = {}): string {
   const text = lookup(messages, key) ?? key;
   return text.replace(/\{\{\s*(\w+)\s*\}\}/g, (whole, name: string) =>
     Object.hasOwn(values, name) ? String(values[name]) : whole,
@@ -71,7 +76,7 @@ interface Root {
  * Fills the page's text: `data-i18n` sets an element's text, `data-i18n-label` its aria-label, and
  * `data-i18n-content` a meta tag's content. Values fill the placeholders, such as the rule count.
  */
-export function applyText(root: Root, messages: Messages, values: Values = {}): void {
+export function applyText(root: Root, messages: MessageTree, values: Values = {}): void {
   for (const el of root.querySelectorAll('[data-i18n]')) {
     el.textContent = translate(messages, el.dataset.i18n ?? '', values);
   }

@@ -173,6 +173,7 @@ In V1 the only public routes are `GET /api/health`, `GET /api/csrf-token` and th
 | Route | What it's for |
 |---|---|
 | `GET /` and `GET /*` | The built page files and the page shell. They hold no company data: everything a page shows comes from the API. |
+| `GET /legal/privacy`, `GET /legal/imprint` and `GET /legal/terms` | ERP System's own legal pages, with the contact address filled in (SPEC-privacy §8.1, T29). They hold no company data. |
 | `GET /api/health` | The health check |
 | `GET /api/csrf-token` | The CSRF token the forms send back (SES-3) |
 | `GET /api/signup/form` | The signed time stamp of the sign-up form |
@@ -187,6 +188,7 @@ In V1 the only public routes are `GET /api/health`, `GET /api/csrf-token` and th
 | `POST /api/password-reset/lookup` | Opening a reset link |
 | `POST /api/password-reset/complete` | Setting the new password |
 | `POST /api/invitations/lookup` | Opening an invitation |
+| `POST /api/invitations/notice` | The company's staff privacy notice, read through a working invitation link before joining (SPEC-privacy §8.2, T29). It shares the lookup's limit. |
 | `POST /api/invitations/accept` | Accepting an invitation |
 
 ### 5.3 Errors and 404s

@@ -252,6 +252,7 @@
       "company": "Company details",
       "members": "Members",
       "twoFactor": "Two-step sign-in",
+      "privacyNotice": "Privacy notice",
       "securityLog": "Security log"
     },
     "twoFactor": {
@@ -760,6 +761,25 @@
       "deleting": "Deleting…",
       "deleteLimit": "Too many tries. Try again in {{time}}.",
       "failed": "Something went wrong. Try again."
+    },
+    "notice": {
+      "title": "Privacy notice",
+      "loading": "Opening the privacy notice…",
+      "failed": "The privacy notice couldn’t be opened. Try again in a moment.",
+      "throttled": "Too many tries from this network. You can try again in {{time}}.",
+      "languages": "Language of the notice",
+      "newTab": "(opens in a new tab)",
+      "ownerLabel": "For Owners",
+      "ownerNote": "ERP System wrote this from your company’s details. Check it fits how your company works.",
+      "missing": "Your company details don’t say yet:",
+      "missingAddress": "the company’s address",
+      "missingContact": "who to ask about personal data, so the notice sends staff to an Owner",
+      "missingState": "the federal state, so the notice can name its data protection authority",
+      "fix": "Open Company details",
+      "back": "Back to {{company}}",
+      "beforeJoining": "Before you join, you can read how {{company}} handles your personal data.",
+      "read": "Read the privacy notice",
+      "backToInvitation": "Back to the invitation"
     }
   }
 }

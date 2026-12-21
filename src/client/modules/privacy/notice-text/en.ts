@@ -1,0 +1,136 @@
+// The staff privacy notice in English (SPEC-privacy §8.2, T29), for every company. Where the
+// languages differ, this one applies.
+import type { NoticeSectionText, NoticeText } from './types.ts';
+
+const companyDetailsWhy =
+  'The privacy contact is how staff and customers reach the company about their data.';
+
+const companyDetails: Record<'SE' | 'DE', NoticeSectionText> = {
+  SE: {
+    title: 'The company’s details',
+    what: 'If the company names you as its privacy contact in its details: your email address.',
+    why: companyDetailsWhy,
+    basis:
+      'The company’s legitimate interest in being reachable about personal data (GDPR Article 6(1)(f)).',
+    kept: 'As long as the company names you there.',
+  },
+  DE: {
+    title: 'The company’s details',
+    what:
+      'If the company names you in its details, as its privacy contact or, for a GmbH or UG, as a ' +
+      'managing director or the chair of its supervisory board: your name or email address.',
+    why:
+      `${companyDetailsWhy} A GmbH’s or UG’s business letters, such as its quotes and invoices, ` +
+      'must name its managing directors and the chair of its supervisory board.',
+    basis:
+      'For the names on business letters, a legal duty (GDPR Article 6(1)(c), with § 35a GmbHG). ' +
+      'For the privacy contact, the company’s legitimate interest in being reachable about ' +
+      'personal data (Article 6(1)(f)).',
+    kept: 'As long as the company names you there.',
+  },
+};
+
+const en: NoticeText = {
+  language: 'en',
+  name: 'English',
+  title: 'Privacy notice for staff',
+  intro: (company) =>
+    `${company} uses ERP System for its daily work. This notice tells you what the app keeps ` +
+    'about you as one of its staff, why, on what legal basis and for how long, and what you can ' +
+    'ask for.',
+  controller: {
+    title: 'Who is responsible',
+    text: (company) =>
+      `${company} decides what the app keeps about you, and answers for it: it’s the controller ` +
+      'under the GDPR.',
+    contact: 'Questions about your data:',
+    noContact: 'The company hasn’t named a privacy contact yet. Ask one of its Owners.',
+  },
+  sections: {
+    title: 'What the app keeps about you',
+    intro: 'Only what the parts of the app your company uses need. Each part says what it keeps.',
+    why: 'Why',
+    basis: 'Legal basis',
+    kept: 'Kept',
+    parts: {
+      'identity.account': {
+        title: 'Your account',
+        what:
+          'Your name, your work email address, your role in the company, the language of the ' +
+          'emails you get, and your password, stored only as a hash that can’t be turned back ' +
+          'into it. If you were invited: the invitation, with your email address, your role and ' +
+          'who sent it.',
+        why:
+          'To give you an account, sign you in, show your name to your colleagues, and send the ' +
+          'emails the app needs, such as invitations and password resets.',
+        basis:
+          'Your employment: the company needs it to organise your work (GDPR Article 6(1)(b)).',
+        kept:
+          'As long as you belong to the company. When an Owner deletes you from the app, or ' +
+          'deletes the company, it’s deleted straight away. An invitation is deleted 30 days ' +
+          'after it’s used, withdrawn or runs out.',
+      },
+      'identity.security': {
+        title: 'Signing in and security',
+        what:
+          'Your two-step sign-in key and backup codes, stored encrypted or as hashes. While ' +
+          'you’re signed in: when the session started, your IP address and your browser’s ' +
+          'description. A security log of events such as sign-ins, refused sign-ins, role ' +
+          'changes, exports and deletions, with the time, the IP address and the browser. For ' +
+          'Owners, also the countries they’ve signed in from and a random identifier for each ' +
+          'browser, to warn them about new ones.',
+        why:
+          'To keep the company’s data safe: to check that it’s you, sign you out when you’ve ' +
+          'been away, and spot and look into misuse. The company’s Owners can read the security ' +
+          'log.',
+        basis:
+          'The company’s duty to keep personal data secure (GDPR Articles 6(1)(c) and 32), and ' +
+          'its legitimate interest in spotting misuse (Article 6(1)(f)).',
+        kept:
+          'Sessions until you sign out, and 12 hours at most. Security log entries 90 days, and ' +
+          'nothing can change or delete them before then. Failed sign-ins 24 hours after the ' +
+          'last one. An Owner’s countries and browsers 400 days after they were last used.',
+      },
+      'notifications.bell': {
+        title: 'Notifications',
+        what:
+          'The messages in the bell about things that concern you, such as a colleague joining, ' +
+          'with who did it and whether you’ve read them.',
+        why: 'To tell you about your work in the app.',
+        basis: 'Your employment (GDPR Article 6(1)(b)).',
+        kept: '90 days after the last change, and only the newest 500.',
+      },
+      'company.details': companyDetails,
+    },
+  },
+  processor: {
+    title: 'Who runs the app',
+    text: (company) =>
+      `ERP System runs the app for ${company} and handles the data only on its instructions ` +
+      '(GDPR Article 28). Hostinger hosts the app’s server, database and email in a data centre ' +
+      'in the EU. Nobody else receives your data, and it stays in the EU.',
+    link: 'ERP System’s own privacy notice',
+  },
+  rights: {
+    title: 'Your rights',
+    text:
+      'You can ask for a copy of the data about you, have it corrected or deleted, limit how ' +
+      'it’s used, get it in a file you can take elsewhere, and object to uses that rest on ' +
+      'legitimate interest (GDPR Articles 15 to 21).',
+    how:
+      'Ask the company, at the contact above, or one of its Owners: they can export your data ' +
+      'and delete it in the app.',
+  },
+  complaint: {
+    title: 'Complaints',
+    text:
+      'If you think the company handles your data wrongly, you can complain to the data ' +
+      'protection authority:',
+    noAuthority:
+      'If you think the company handles your data wrongly, you can complain to the data ' +
+      'protection authority of the federal state the company is in. This list names each one:',
+    list: 'Germany’s data protection authorities',
+  },
+};
+
+export default en;

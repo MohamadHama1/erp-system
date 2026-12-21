@@ -26,6 +26,7 @@ const MembersPage = lazy(() => import('./modules/identity/MembersPage.tsx'));
 const SecurityLogPage = lazy(() => import('./modules/identity/SecurityLogPage.tsx'));
 const CompanySettingsPage = lazy(() => import('./modules/company/CompanySettingsPage.tsx'));
 const ErasurePage = lazy(() => import('./modules/privacy/ErasurePage.tsx'));
+const NoticePage = lazy(() => import('./modules/privacy/NoticePage.tsx'));
 const PasswordResetRequestPage = lazy(
   () => import('./modules/identity/PasswordResetRequestPage.tsx'),
 );
@@ -41,8 +42,11 @@ function WorkspaceApp() {
   );
 }
 
-/** The 2FA pages: signed in, in the frame of the sign-in pages rather than the app shell. */
-function SecurityPage({ setup, children }: { setup: boolean; children: ReactNode }) {
+/**
+ * The account's own pages, 2FA and the staff privacy notice: signed in, in the frame of the sign-in
+ * pages rather than the app shell.
+ */
+function AccountPage({ setup, children }: { setup: boolean; children: ReactNode }) {
   const { workspace } = useParams();
   return (
     <WorkspaceGate key={workspace} twoFactorSetup={setup}>
@@ -69,17 +73,25 @@ export function App() {
       <Route
         path="c/:workspace/two-factor/setup"
         element={
-          <SecurityPage setup>
+          <AccountPage setup>
             <TwoFactorSetupPage />
-          </SecurityPage>
+          </AccountPage>
         }
       />
       <Route
         path="c/:workspace/account/two-factor"
         element={
-          <SecurityPage setup={false}>
+          <AccountPage setup={false}>
             <TwoFactorSettingsPage />
-          </SecurityPage>
+          </AccountPage>
+        }
+      />
+      <Route
+        path="c/:workspace/privacy"
+        element={
+          <AccountPage setup={false}>
+            <NoticePage />
+          </AccountPage>
         }
       />
       <Route path="c/:workspace" element={<WorkspaceApp />}>

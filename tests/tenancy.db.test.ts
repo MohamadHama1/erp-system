@@ -750,6 +750,22 @@ describe('routes', () => {
   Object.assign(companyRouteSweeps, {
     'GET /api/c/:workspace/privacy/members/:id/erasure': erasurePreview('GET'),
     'HEAD /api/c/:workspace/privacy/members/:id/erasure': erasurePreview('HEAD'),
+    // The staff notice (T29): A's Employee reads A's, and B's workspace refuses them.
+    'GET /api/c/:workspace/privacy/notice': async (t: Sweep) => {
+      const cookie = await t.employeeOfA();
+      const res = await t.request('GET', `/api/c/${t.b.slug}/privacy/notice`, { cookie });
+      expect(res.statusCode).toBe(401);
+      await t.expectNoDataOfB(res);
+      const own = await t.request('GET', `/api/c/${t.a.slug}/privacy/notice`, { cookie });
+      expect(own.json()).toMatchObject({ company: { name: t.a.name } });
+      await t.expectNoDataOfB(own);
+    },
+    'HEAD /api/c/:workspace/privacy/notice': async (t: Sweep) => {
+      const cookie = await t.employeeOfA();
+      const res = await t.request('HEAD', `/api/c/${t.b.slug}/privacy/notice`, { cookie });
+      expect(res.statusCode).toBe(401);
+      expect(res.body).toBe('');
+    },
   } satisfies Record<string, (t: Sweep) => Promise<void>>);
   // The company profile (T27): A's Owner, with a fresh code, is refused on B's workspace before
   // anything is read or written; B's profile and country stay as they were.

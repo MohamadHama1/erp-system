@@ -18,6 +18,7 @@ function handler(module: string, write: PersonalDataHandler['exportCompany']): P
   return {
     module,
     tables: [],
+    noticeSections: [],
     exportCompany: write,
     exportPerson: (context, _subject, out) => write(context, out),
     describeErasure: () => Promise.resolve([]),

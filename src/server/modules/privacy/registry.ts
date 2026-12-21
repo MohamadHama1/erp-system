@@ -18,6 +18,7 @@ export interface PersonalDataRegistry {
 export function createPersonalDataRegistry(accounts: PersonalDataHandler): PersonalDataRegistry {
   const handlers: PersonalDataHandler[] = [];
   const owners = new Map<string, string>();
+  const sections = new Map<string, string>();
 
   function register(handler: PersonalDataHandler): void {
     if (handlers.some((known) => known.module === handler.module)) {
@@ -28,6 +29,12 @@ export function createPersonalDataRegistry(accounts: PersonalDataHandler): Perso
       const owner = owners.get(name);
       if (owner !== undefined) throw new Error(`${name} belongs to ${owner} already`);
       owners.set(name, handler.module);
+    }
+    for (const section of handler.noticeSections) {
+      const owner = sections.get(section);
+      if (owner !== undefined)
+        throw new Error(`the notice's ${section} belongs to ${owner} already`);
+      sections.set(section, handler.module);
     }
     handlers.push(handler);
   }
