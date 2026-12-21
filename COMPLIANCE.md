@@ -73,6 +73,7 @@ Update it in the same change as any schema change. A schema change isn't done un
 | `company_profiles` | `street`, `street2`, `postal_code`, `city`, `privacy_contact`, `seat`, `register_court`, `register_number`, `directors`, `supervisory_chair` | Business contact details; **personal** for a sole trader working from home, and the directors' names are personal. Printed on invoices by law, so not encrypted. Owners only on the settings page; members see them printed on documents, and the address and privacy contact in the staff privacy notice (SPEC-privacy §8.2), as does someone holding a working invitation link | The seller's address, register details and managing directors (§ 14 UStG, § 35a GmbHG, mervärdesskattelagen 17 kap.) | Same row |
 | `company_profiles` | `logo_file`, `logo_type`, `logo_hash` | Business: the logo's random file name under `STORAGE_DIR/uploads/company/<company id>/`, its type and its SHA-256. The image is stored with its metadata removed (EXIF, GPS, text), INP-5 | Showing the logo on the company's documents and pages | The file is deleted when replaced or removed; backups keep it until they age out (DB-5) |
 | `company_profiles` | `id`, `company_id`, `payment_terms_days`, `quote_numbering`, `invoice_numbering`, `small_business_exempt`, `f_skatt`, `state`, `legal_form`, `bic`, `created_at`, `updated_at` | Non-personal | The company's settings: terms, number patterns, tax situation, federal state, legal form and the bank's BIC | Same row |
+| `job_runs` | `id`, `name`, `started_at`, `finished_at`, `outcome`, `steps` | Non-personal: when the daily job ran, how it ended, and each step's name, row or file count and error code (SPEC-privacy §11, T30) | Knowing that backups and retention ran, and noticing a missed night | Kept with the database; nothing in it is tied to a person |
 | `retired_workspaces` | `slug_skeleton`, `free_from` | Non-personal: a deleted company's workspace address, as its look-alike skeleton, and the day it can be taken again. Nothing about the company or a person is kept with it (SPEC-privacy §7, T28) | Refusing the address at sign-up for 90 days, so nobody receives the old company's bookmarks and links | 90 days, then free; the daily job (T30) deletes the row |
 
 Only the company's Owners see its events, on the security log page, and only the operator sees events before sign-in, which have no company (T24). That includes the operator's own alerts (`alert_sent` with no company).
@@ -100,6 +101,7 @@ Every business table has `company_id`. These are the only exceptions:
 | `password_reset_tokens` | A password belongs to the account, so a reset is for the account and ends all its sessions (SPEC-identity §9, T22) |
 | `known_devices`, `owner_countries` | Where a person signs in from belongs to their account, like their 2FA. Only Owners have rows, and they're deleted when the person stops being an Owner (T24) |
 | `retired_workspaces` | The company it belonged to has been deleted (T28) |
+| `job_runs` | The daily job runs for the whole service, not for one company (T30) |
 
 ---
 
@@ -117,6 +119,20 @@ Every business table has `company_id`. These are the only exceptions:
 
 ---
 
-## 4. Where the other controls are
+## 4. Backups (DB-4, T30)
+
+| | Database | Uploaded files |
+|---|---|---|
+| What they hold | Every table, so every kind of data in section 1, except sessions, sign-ins and sign-ups in progress, reset links, failed sign-in counters and rate-limit counters | The companies' logos |
+| Where | `STORAGE_DIR/backups/db`, outside the web folder | `STORAGE_DIR/backups/files/<date>`, outside the web folder |
+| Encryption | AES-256-GCM with `BACKUP_KEY`, which is in neither the database nor the backups. ID numbers, bank details and 2FA keys inside are also still encrypted with their own keys | None: they are the same files as in `uploads` (hard links) |
+| Kept | 30 days, then the daily job deletes them | 30 days, then the daily job deletes them |
+
+- **Deleted data** stays in the backups until they are 30 days old (DB-5). Restoring an older one means repeating the deletions made since (SPEC-privacy §9).
+- **Hostinger's own backups** are the second copy, on Hostinger's side.
+
+---
+
+## 5. Where the other controls are
 
 The mapping of every rule to ISO 27001, SOC 2 and GDPR is in [security_Rules.md](security_Rules.md#compliance-mapping), and test results are in its Report. This file grows as modules add personal data: users (identity), customers, employees and so on.

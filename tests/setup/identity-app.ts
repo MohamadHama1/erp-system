@@ -110,6 +110,11 @@ export interface IdentityAppOptions {
    * limit two routes share by its scope, such as the invitation link's (SPEC-privacy §13).
    */
   databaseLimits?: boolean;
+  /**
+   * The daily job's secrets, and the operator's mailbox its alerts go to (SPEC-privacy §9–§11).
+   * Without them the job's route exists but answers 404 to everyone.
+   */
+  jobs?: { backupKey?: string; jobsToken?: string; opsAlertEmail?: string };
 }
 
 export async function createIdentityApp(options: IdentityAppOptions = {}): Promise<IdentityApp> {
@@ -117,6 +122,9 @@ export async function createIdentityApp(options: IdentityAppOptions = {}): Promi
     NODE_ENV: 'test',
     APP_ORIGIN: 'https://erp.example.com',
     ...(options.storageDir === undefined ? {} : { STORAGE_DIR: options.storageDir }),
+    BACKUP_KEY: options.jobs?.backupKey,
+    JOBS_TOKEN: options.jobs?.jobsToken,
+    OPS_ALERT_EMAIL: options.jobs?.opsAlertEmail,
   });
   const handle = createDatabase(testAppLogin());
   const mailer = memoryMailer();
@@ -141,6 +149,7 @@ export async function createIdentityApp(options: IdentityAppOptions = {}): Promi
     ...(options.databaseLimits === true
       ? { rateLimitStore: databaseStore(handle.db, () => new Date(clock.now)) }
       : {}),
+    jobs: { exactConnection: handle.exactConnection },
   });
   await app.ready();
   const passwordHash = await hashPassword(testPassword);

@@ -285,7 +285,7 @@ The identity tables, all in Drizzle with migrations. Better Auth's tables are ge
 
   | What | Kept for |
   |---|---|
-  | Expired sessions and tokens | Deleted by the cleanup job |
+  | Expired sessions and tokens | Deleted by the daily job (SPEC-privacy §10, T30) |
   | Sign-up requests | 24 hours |
   | Used or expired invitations | 30 days |
   | The security log | 90 days (LOG-4) |
@@ -1037,7 +1037,7 @@ At their next sign-in, the person sets up 2FA again, as on their first sign-in (
   - A second trigger refuses every `DELETE` of an event younger than 90 days.
   - The app's database user has no `TRIGGER` or `DROP` right locally and in CI, so it can't remove them or `TRUNCATE` the table. The migration user gets `TRIGGER`.
   - **On Hostinger** the one user could drop the triggers. So there the lock stops the app's own code and injected SQL (one statement per query, INP-3), but not someone with the hosting account. That goes with DB-1's open Hostinger decision. Creating triggers there may also need a right Hostinger doesn't give when binary logging is on, which is checked when the production database is created.
-- **The 90-day cleanup** runs when the app starts and every 6 hours.
+- **The 90-day cleanup** runs in the daily job since T30 (SPEC-privacy §10). Until then it ran when the app started and every 6 hours.
 - **New LOG-1 events:**
   - `validation_failed_repeatedly`: 20 rejected inputs (422) from one IP within 5 minutes, logged once per IP and window
   - `rate_limit_exceeded` now says which limit was hit

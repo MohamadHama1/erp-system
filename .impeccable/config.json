@@ -14,6 +14,16 @@
         "value": "readex pro fallback",
         "createdAt": "2026-12-16T12:41:18.711Z",
         "reason": "Claude: metric-matched local Arial fallback required by SPEC-website §7, not a brand font"
+      },
+      {
+        "rule": "flat-type-hierarchy",
+        "value": "*",
+        "files": [
+          "src/client/legal/privacy.html",
+          "src/client/legal/terms.html"
+        ],
+        "createdAt": "2026-12-21T21:36:32.759Z",
+        "reason": "Claude: false positive, sizes are clamp() in legal.css: h1 1.9-3.1rem, h2 1.4-1.8rem, body 1rem, so every step is at least 1.36x"
       }
     ]
   }

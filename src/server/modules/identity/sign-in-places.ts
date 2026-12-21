@@ -7,7 +7,7 @@
 //   none, so they never alert.
 // - The first device and the first country don't alert: there's nothing to compare them with.
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
-import { and, desc, eq, inArray, lt } from 'drizzle-orm';
+import { and, desc, eq, inArray } from 'drizzle-orm';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import type { AppConfig } from '../../config/env.ts';
 import type { Database } from '../../db/client.ts';
@@ -154,11 +154,4 @@ export async function recordSignInPlace(
 export async function forgetSignInPlaces(db: Database, userId: string): Promise<void> {
   await db.delete(knownDevices).where(eq(knownDevices.userId, userId));
   await db.delete(ownerCountries).where(eq(ownerCountries.userId, userId));
-}
-
-/** Devices and countries unused for 400 days. */
-export async function deleteStaleSignInPlaces(db: Database, now: Date): Promise<void> {
-  const before = new Date(now.getTime() - deviceDays * day);
-  await db.delete(knownDevices).where(lt(knownDevices.lastSeenAt, before));
-  await db.delete(ownerCountries).where(lt(ownerCountries.lastSeenAt, before));
 }

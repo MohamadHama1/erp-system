@@ -527,12 +527,13 @@ Phase 2 can run alongside Phase 1, and it only touches `src/shared/jurisdiction/
   - each company's staff privacy notice: SE in Swedish and English, DE in German and English, filled from the company's profile, with the right data protection authority (`jurisdiction` gains the 16 German states' authorities and IMY). From the account menu, and from an invitation link before joining.
   - `jurisdiction`'s German Impressum entry goes: companies have no public page in V1
   - **Before the deploy that brings it:** you create the mailbox in hPanel and set `CONTACT_EMAIL` to it. The site won't start without it.
-- [ ] **T30 · Backups and retention** (SPEC-privacy §9–§11).
-  - First: test on the real plan how Hostinger's cron triggers the daily job (option A, an HTTP call with `JOBS_TOKEN`).
-  - Nightly database dump, encrypted with `BACKUP_KEY`, and an uploads snapshot of hard links, kept for 30 days.
-  - Retention cleanup job, taking over the in-process timers.
-  - A documented restore test (DB-4, LOG-4), then a dated line here after each quarterly test.
-  - **Before the deploy that brings it:** you set `BACKUP_KEY` and `JOBS_TOKEN` in hPanel, keep `BACKUP_KEY` in your password manager, and add the cron job.
+- [x] **T30 · Backups and retention** (SPEC-privacy §9–§11). Built 2026-12-21. The three steps below wait for the first deploy.
+  - Tested on the real plan: Hostinger's cron can start the daily job over HTTPS (option A), with `JOBS_TOKEN` read from a file.
+  - A nightly database dump, encrypted with `BACKUP_KEY`, and an uploads snapshot of hard links, kept for 30 days. `pnpm db:restore` loads one into an empty database.
+  - The retention job, taking over the in-process timers. A failed step or a missed night emails `OPS_ALERT_EMAIL`.
+  - **Before the deploy that brings it:** you set `BACKUP_KEY` and `JOBS_TOKEN` in hPanel, and keep `BACKUP_KEY` in your password manager. The site won't start without them.
+- [ ] **After the first deploy: start the nightly job.** You make the header file and the cron job (SPEC-privacy §11, "Setting it up").
+- [ ] **After the first nightly backup: the first restore test (DB-4).** Restore it into a local database, and record the date and result in security_Rules.md's Report. Then add a line here with the next quarter's date.
 
 ### Checkpoint D
 

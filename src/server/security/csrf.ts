@@ -4,6 +4,8 @@
 //    same-origin. Anything else is refused.
 // 2. Token: the x-csrf-token header matches the secret in the signed, HttpOnly CSRF cookie.
 // GET, HEAD and OPTIONS never change data, so they're not checked (code review keeps it that way).
+// Nor are `job` routes: a browser can't make them do anything, because they ignore cookies and
+// sessions and need a token no page has (the daily job, SPEC-privacy §11).
 import fastifyCookie from '@fastify/cookie';
 import fastifyCsrfProtection from '@fastify/csrf-protection';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
@@ -48,7 +50,11 @@ export async function registerCsrf(app: FastifyInstance, config: AppConfig): Pro
   });
 
   app.addHook('onRequest', (request, reply, done) => {
-    if (safeMethods.has(request.method) || request.is404) {
+    if (
+      safeMethods.has(request.method) ||
+      request.is404 ||
+      request.routeOptions.config.access === 'job'
+    ) {
       done();
       return;
     }

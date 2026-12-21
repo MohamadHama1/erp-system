@@ -6,16 +6,20 @@
 // 3. Routes that need a permission get through only when the signed-in role holds it, as identity's
 //    permission matrix says (src/shared/identity/permissions.ts, T23). Without identity, or for a
 //    permission nobody holds, they answer 403, and the refusal is logged with who asked (LOG-1).
+// 4. `job` routes take no session and no cookie: the route checks its own token before anything
+//    else, and answers 404 without it (the daily job, SPEC-privacy §11, T30).
 // tests/access.db.test.ts walks every route with every role (ADM-1…3).
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { logSecurityEvent } from '../security/events.ts';
 import { sendError } from './errors.ts';
 
 /**
- * `'public'`; `'two-factor-setup'`, a session that may still be setting up 2FA; `'authenticated'`,
- * a session with 2FA on; or a permission such as `'customers:read'` (from identity, T23).
+ * `'public'`; `'job'`, a scheduled job's call with its own token and no session or cookie;
+ * `'two-factor-setup'`, a session that may still be setting up 2FA; `'authenticated'`, a session
+ * with 2FA on; or a permission such as `'customers:read'` (from identity, T23).
  */
-export type RouteAccess = 'public' | 'two-factor-setup' | 'authenticated' | `${string}:${string}`;
+export type RouteAccess =
+  'public' | 'job' | 'two-factor-setup' | 'authenticated' | `${string}:${string}`;
 
 /** One route, as the route sweeps see it (TEN-1 in tests/tenancy.db.test.ts, ADM-1 in T23). */
 export interface RouteEntry {
@@ -36,7 +40,7 @@ declare module 'fastify' {
   }
 }
 
-const accessPattern = /^(public|two-factor-setup|authenticated|[a-z][a-z-]*:[a-z][a-z-]*)$/;
+const accessPattern = /^(public|job|two-factor-setup|authenticated|[a-z][a-z-]*:[a-z][a-z-]*)$/;
 
 /** Startup check: call before any route is added. Also keeps the route inventory. */
 export function requireAccessDeclarations(app: FastifyInstance): void {
@@ -49,7 +53,7 @@ export function requireAccessDeclarations(app: FastifyInstance): void {
     const access: unknown = route.config?.access;
     if (typeof access !== 'string' || !accessPattern.test(access)) {
       throw new Error(
-        `Route ${methods.join(',')} ${route.url} must declare config.access as 'public', ` +
+        `Route ${methods.join(',')} ${route.url} must declare config.access as 'public', 'job', ` +
           `'two-factor-setup', 'authenticated' or a permission like 'customers:read' ` +
           `(SPEC-platform §5.2)`,
       );
@@ -80,7 +84,7 @@ export function registerAccessGuard(
   app.addHook('onRequest', async (request, reply) => {
     if (request.is404) return; // no route matched: the 404 handler answers
     const access = request.routeOptions.config.access;
-    if (access === 'public') return;
+    if (access === 'public' || access === 'job') return;
     if (authenticate === undefined) return sendError(request, reply, 401);
     if (!(await authenticate(request, reply))) return reply;
     if (access === 'authenticated' || access === 'two-factor-setup') return;

@@ -1164,3 +1164,34 @@ The 7 open questions in app.md §16:
   - The new browser tests: a Swedish employee reads the notice in Swedish then English; a German Owner sees the note, reads it in German, and gets the NRW authority once the state is set; Arabic at 320 px; reading it from an invitation link. The legal pages in four languages, at 320 and 1280 px. axe-core passes on each, with no CSP violation.
 - **Not ticked yet:** app.md's other privacy criteria (customers' export and deletion with T32, backups and retention with T30).
 - **Next:** commit and open a PR, on your word.
+
+### T30: backups, the daily job and retention built (2026-12-21)
+- **Asked:** "Start T30", after T29's merge. You also approved a temporary cron job on Hostinger to test the trigger ("Yes, add then remove").
+- **The trigger test on the real plan: option A works.** Hostinger's cron can POST to the site over HTTPS with an `Authorization` header, its curl can read that header from a file, and the server runs on UTC. Cron mangles `%`, and a command holds at most 255 characters. All three test jobs were deleted afterwards, and the cron list is empty again.
+- **Built to SPEC-privacy §9 to §11:**
+  - `POST /api/jobs/daily`, opened only by `JOBS_TOKEN`. It backs up first, then runs the retention steps, and records the run in `job_runs` (migration 0012).
+  - the nightly backup: every table in one snapshot, compressed and encrypted with `BACKUP_KEY`, and a hard-linked copy of the uploads. Both are kept for 30 days.
+  - `pnpm db:restore <file>`, which loads a backup into an empty database
+  - 13 retention steps, which replace the timers the app ran itself
+  - an email to `OPS_ALERT_EMAIL` when a step fails or a night was missed
+- **Decided along the way:**
+  - **The dump is JSON lines, not SQL.** The restore never runs SQL out of a file (INP-3).
+  - **Sessions and other short-lived sign-in data aren't backed up.** After a restore, everyone signs in again.
+  - **The restore checks the whole file before it connects,** and refuses a database that holds any row.
+  - **A route access kind of its own, `job`:** no session and no cookie, so no CSRF token. Without its token it answers 404 and logs `job_trigger_refused`, which has a label in all four languages.
+  - **One run at a time,** through a database lock.
+  - **Deleting records when the law's retention period ends (`expire`) waits for T43.** No module holds such records yet.
+  - `src/server/jobs/` joins the short list of code allowed the raw database client (eslint.config.js), because a backup reads every table.
+- **The legal pages changed with it.** The privacy notice, the terms and the staff notice now say that a copy of deleted data stays in ERP System's encrypted backups for up to 30 days. The staff notice's German line on invitations also had a mistake, now fixed.
+- **Found while checking:**
+  - **The retention steps clashed with people using the app.** The browser tests run the job alongside everything else, and in some runs a step failed. Deleting old rows by date also locked live ones, in all 11 database steps. They now delete by primary key and retry on a clash, and a test holds a live row in every table while its step runs.
+  - **A failed step's code said only `Error`,** because Drizzle wraps the database's error. It now gives the database's own code.
+  - The restore's test passed even without the check of the whole file up front, since the rollback hid the difference. A new test proves the check runs first.
+- **To know:** restoring an older backup brings back people and companies deleted after it was made, so those deletions have to be repeated (SPEC-privacy §9).
+- **Your steps:** before the deploy that brings T30, set `BACKUP_KEY` and `JOBS_TOKEN` in hPanel, and keep `BACKUP_KEY` in your password manager. After it, add the header file and the cron job (SPEC-privacy §11).
+- **Not ticked yet:** app.md's backup criterion, until a real nightly backup from Hostinger has been restored (DB-4). That needs the first deploy.
+- **Checks:** 2,851 unit and database tests and 171 browser tests pass, with lint, formatting, the type check, knip, the bundle secrets check and the website budget clean.
+  - Breaking the code on purpose fails the tests each time: a token check that accepts anything, no CSRF exemption, no lock, stopping at the first failed step, sessions in the backup, no check before restoring, and two wrong cutoffs.
+  - The browser suite ran five times in a row without a failure after the lock fix. Two of the five runs before it had failed.
+  - `pnpm db:restore` was run by hand on the test database: it restored a backup, then refused a database with data, and the wrong key.
+- **Next:** commit and open a PR, on your word.

@@ -26,7 +26,6 @@ import { deleteExpiredNotifications, notificationRetentionMs } from './retention
 const workspace = 'nordvik-lund';
 const other = 'bergmann-haustechnik';
 const minute = 60_000;
-const day = 24 * 60 * minute;
 const base = `/api/c/${workspace}/notifications`;
 
 let t: IdentityApp;
@@ -252,31 +251,6 @@ describe('the 90 days', () => {
     await deleteExpiredNotifications(t.db, at());
     const left = await t.db.select().from(notifications);
     expect(left.map((r) => r.updatedAt.getTime())).toEqual([recent.getTime()]);
-  });
-
-  it('runs in identity’s clean-up', async () => {
-    const { buildApp } = await import('../../app.ts');
-    const old = new Date(Date.now() - notificationRetentionMs - day);
-    await t.db.insert(notifications).values({
-      id: randomUUID(),
-      companyId: companyA,
-      userId: people.astrid.id,
-      type: 'member.joined',
-      subjectKind: 'member',
-      subjectId: randomUUID(),
-      actorUserId: null,
-      count: 1,
-      params: { role: 'employee' },
-      createdAt: old,
-      updatedAt: old,
-      readAt: null,
-    });
-    const app = await buildApp(t.config, {
-      identity: { db: t.db, mailer: t.mailer, cleanupEveryMs: day },
-    });
-    await app.ready(); // the clean-up runs once when the app is ready
-    await app.close();
-    expect(await t.db.select().from(notifications)).toEqual([]);
   });
 });
 

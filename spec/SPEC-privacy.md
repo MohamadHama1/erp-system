@@ -200,7 +200,7 @@ The website's footer links to them: `/legal/privacy`, `/legal/imprint` and `/leg
 ## 9. Backups (T30, DB-4)
 
 - **Nightly,** by the daily job (§11):
-  - **The database:** a dump written by the app itself, table by table, inside one consistent snapshot (a single read transaction). It's compressed with `zlib`, then encrypted with AES-256-GCM and a key of its own, `BACKUP_KEY`. It's stored as `STORAGE_DIR/backups/db/<date>.sql.gz.enc`.
+  - **The database:** a dump written by the app itself, table by table, inside one consistent snapshot (a single read transaction). It's compressed with `zlib`, then encrypted with AES-256-GCM and a key of its own, `BACKUP_KEY`. It's stored as `STORAGE_DIR/backups/db/<date>.jsonl.gz.enc`.
   - **The uploads:** a snapshot of `STORAGE_DIR/uploads` in `STORAGE_DIR/backups/files/<date>/`, made of hard links. Uploaded files are never changed in place, only added and deleted, so a night's snapshot costs almost no space, and a deleted file stays only as long as the snapshots that hold it.
 - **Kept 30 days,** then deleted by the same job. **Hostinger's own backups** are the second copy, on Hostinger's side.
 - **Why the app writes the dump** rather than `mysqldump`: it works the same on this PC and on Hostinger without needing a database tool there, and the restore uses the app's own migrations.
@@ -208,6 +208,13 @@ The website's footer links to them: `/legal/privacy`, `/legal/imprint` and `/leg
 - **Restoring:** `pnpm db:restore <file>` decrypts it, checks it was made by the same schema version, and loads it into an empty database. A test makes a backup of the seeded test database, restores it into a new one, and compares every table's rows.
 - **The restore test (DB-4):** T30 restores one real nightly backup from Hostinger into a local database, and records the date and result in security_Rules.md's Report. After that, every quarter: todo.md gets a dated reminder each time.
 - **Failures** email `OPS_ALERT_EMAIL`. A run that finds the last good one more than 26 hours old also says a night was missed.
+- **As built in T30 (2026-12-21):**
+  - **JSON lines, not SQL.** The restore inserts the values as parameters, so it never runs SQL out of a file (INP-3). The first line names the format and the schema version (the last migration), and the last one counts every table's rows.
+  - **Left out:** sessions, sign-ins and sign-ups in progress, reset links, failed sign-in counters and rate-limit counters. They're short-lived, and some are credentials. After a restore everyone signs in again.
+  - **The file** starts with `ERPB`, a format byte and the nonce, all covered by GCM's tag. It's written under another name and renamed when it's whole, so a half-written file is never taken for a backup.
+  - **The restore refuses,** before it changes anything: a changed or cut-off file or the wrong key (the whole file is checked before it connects), another schema version, and a database that holds any row. It loads in one transaction, so a file that turns out wrong halfway leaves nothing behind.
+  - **How to restore:** set `BACKUP_KEY` in `.env` to the key the backup was made with, point the database settings at an empty database, and run `pnpm db:restore <file>` (`--test` loads the test database instead). The uploads are plain copies: put `backups/files/<date>/` back as `uploads/`.
+  - **After restoring an older backup, repeat every deletion made since:** it brings back the people and companies deleted after that night (DB-5). The replaced database's security log says which (`privacy_person_deleted`, `privacy_company_deleted`), and so does the app's log.
 
 ## 10. Retention (T30, DB-5, LOG-4)
 
@@ -220,8 +227,15 @@ One daily job, after the backup. Each step deletes in batches, logs how many row
 | Notifications | 90 days after their last update (SPEC-notifications §5) |
 | Reserved workspace addresses | 90 days after the company was deleted (§7) |
 | Records kept for the law | When `jurisdiction.retention` ends, through each handler's `expire` (none yet: invoices arrive in T43) |
-| Uploaded files nothing points to | 24 hours after they were last needed (the orphan sweep) |
+| Uploaded files nothing points to | 24 hours after they were written (the orphan sweep) |
 | Backups | 30 days old (§9) |
+
+**As built in T30 (2026-12-21):**
+- The app's own timers are gone: only the daily job deletes old rows. The exception is the rate limiter, which still drops ended windows as it counts.
+- An invitation goes 30 days after it was used, withdrawn or ran out. A failed sign-in counter goes 24 hours after the last failure, unless its wait is still running. An Owner's devices and countries go after 400 days unused.
+- **It doesn't get in anyone's way.** A plain `DELETE … WHERE expires_at < now` also locks live rows, so it would wait for people using the app, or deadlock with them. Each batch reads the old rows' keys without locking, deletes exactly those, and runs again if the database reports a clash. A test holds a live row in every table while its step runs.
+- Each module keeps its own deletions, and `src/server/jobs/retention.ts` lists them in order. The security log's cutoff uses the database's clock, as its triggers do.
+- **`expire` waits for T43.** No module holds a record the law says to keep yet, so there is nothing to run or test it on.
 
 ## 11. Running jobs on Hostinger (T30)
 
@@ -233,6 +247,21 @@ Hostinger has no long-running worker, so the daily job needs a trigger. T30's fi
   - The route is checked by the token in constant time, never by a cookie, so the CSRF check doesn't apply to it. Any other request gets 404. It's rate-limited, and every failed call is logged.
 - **B:** hPanel's cron runs `node` on a job script directly. This needs a second copy of the database password and keys in a file for cron, since cron doesn't see hPanel's Node.js settings.
 - **Every run is recorded** in `job_runs`: name, start, end, outcome and counts. There's no personal data in it.
+
+**Tested on the real plan (2026-12-21): option A works.** A temporary cron job, removed afterwards with your approval, showed that Hostinger's cron can POST to the site over HTTPS with an `Authorization` header, that its curl (7.76.1) can read the header from a file, and that the server runs on UTC. Two limits to know: cron mangles `%`, and a command holds at most 255 characters.
+
+**As built in T30:**
+- **The route** has an access kind of its own, `job`: no session and no cookie, so the CSRF check skips it, and the token is checked before the body is read. A missing or wrong token gets the same 404 body as an unknown address, and `job_trigger_refused` in the security log. While `JOBS_TOKEN` isn't set, everyone gets 404.
+- **One run at a time,** through a database lock. A second call gets 409. A run that never finished is marked failed by the next one.
+- **A failed step** doesn't stop the others. The answer, the row and the email give step names, counts and error codes, never an error's message.
+
+**Setting it up:**
+1. Before the deploy that brings T30, make the two secrets on your PC and set them in hPanel. Keep `BACKUP_KEY` in your password manager too.
+   - `BACKUP_KEY`: `node -p "crypto.randomBytes(32).toString('base64')"`
+   - `JOBS_TOKEN`: `node -p "crypto.randomBytes(32).toString('base64url')"`
+2. After it, in hPanel's File Manager, make a file outside `public_html`, such as `/home/<account>/.erp-jobs-header`, with one line: `Authorization: Bearer <JOBS_TOKEN>`. Set its permissions to 600.
+3. Add a cron job for 02:15 UTC every night: `curl -fsS -m 115 -X POST -H @/home/<account>/.erp-jobs-header https://<site>/api/jobs/daily`
+4. The next morning, check that `job_runs` has a `succeeded` row and `STORAGE_DIR/backups/db` has the night's file.
 
 ## 12. Data model and COMPLIANCE.md
 
@@ -263,7 +292,9 @@ Hostinger has no long-running worker, so the daily job needs a trigger. T30's fi
 | Spoofing | Guessing the job trigger's token | 32 random bytes, a constant-time check, 404 on any failure, the rate limit, a logged failure | A wrong token and no token both get 404 and a log line |
 | Tampering | Deleting another company's person by ID | The scoped data layer (TEN-1) | The tenancy sweep covers every privacy route |
 | Tampering | A crash halfway through a deletion | One transaction; files after the commit; the orphan sweep | A handler that throws leaves every table unchanged |
-| Tampering | An altered backup file | AES-256-GCM's authentication tag | The restore refuses a changed byte |
+| Tampering | An altered backup file | AES-256-GCM's authentication tag, checked over the whole file before anything is read from it | The restore refuses a changed byte, before it connects |
+| Denial of service | The daily job locks rows people are using | It deletes by primary key, and retries on a clash | Every step finishes while a live row in its table is held |
+| Denial of service | The daily job started twice, or over and over | The token, a database lock, 10 calls an hour per IP | A second call gets 409; the 11th gets 429 |
 | Repudiation | "I never deleted anyone" | The security log, and the Owners' emails | Each event is written |
 | Information disclosure | An export with another company's rows, or a credential | Every handler reads through the company's scope; credentials are left out by name | The export of company A has no B data, and no hash, key, code or token |
 | Information disclosure | A formula in a customer's name runs in Excel | The leading `'` (§5.2) | Each of `= + - @`, tab and CR is defused |
@@ -306,7 +337,7 @@ Hostinger has no long-running worker, so the daily job needs a trigger. T30's fi
 
 ```
 src/server/modules/privacy/      the registry, export (zip.ts, csv.ts), erasure, company deletion, routes
-src/server/jobs/                 daily.ts (the runner), backup.ts, retention.ts
+src/server/jobs/                 daily.ts (the runner), routes.ts (its trigger), backup.ts, backup-file.ts (the encryption), restore.ts, retention.ts
 scripts/db-restore.ts            pnpm db:restore
 src/client/modules/privacy/      the export and deletion pages, the staff notice
 src/client/legal/                the three legal pages (no React), built with the website
@@ -332,7 +363,7 @@ src/shared/jurisdiction/         + the German states' data protection authoritie
 
 All three were decided on 2026-12-20, with the recommendations.
 
-1. **The job trigger:** option A (§11), confirmed by T30's first slice on the real plan. Option B only if A can't work there.
+1. **The job trigger:** option A (§11), confirmed on the real plan in T30 (2026-12-21).
 2. **The quarterly restore test:** a dated line in todo.md after each test, naming the next quarter's date.
 3. **The legal pages' languages:** all four, like the website, with the English version applying if they differ.
 
@@ -347,5 +378,5 @@ All three were decided on 2026-12-20, with the recommendations.
 - [ ] The Owner can export all data about one customer, one employee, or the whole company as a ZIP of JSON and CSV files (GDPR Art. 15 and 20).
 - [ ] The Owner can delete a customer or employee after re-authenticating. Personal data is erased, and records that must be kept are anonymised and kept for the country's retention period (DB-5).
 - [x] The Owner can delete the company after the export step and re-authenticating. Every member is told, and its address is reserved for 90 days. (T28)
-- [ ] A nightly database dump and a copy of uploaded files are kept for 30 days outside the web folder, alongside Hostinger's own backups. One restore has been tested (DB-4).
-- [ ] A daily job deletes data past its retention period, for example security logs after 90 days (LOG-4).
+- [ ] A nightly database dump and a copy of uploaded files are kept for 30 days outside the web folder, alongside Hostinger's own backups. One restore has been tested (DB-4). (Built in T30; open until a real nightly backup from Hostinger has been restored.)
+- [x] A daily job deletes data past its retention period, for example security logs after 90 days (LOG-4). (T30)

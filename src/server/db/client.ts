@@ -12,7 +12,30 @@ export interface DatabaseHandle {
   db: Database;
   /** Resolves when the database answers, rejects when it doesn't (used by /api/health). */
   ping(): Promise<void>;
+  /** A connection of its own that reads every value exactly, for the nightly dump (§9). */
+  exactConnection: () => Promise<mysql.Connection>;
   close(): Promise<void>;
+}
+
+/**
+ * Connects so every value reads back exactly as stored: dates and big numbers as text, not
+ * JavaScript numbers or Dates. The backup and the restore use it (SPEC-privacy §9).
+ */
+export function connectExactly(login: DatabaseConfig): Promise<mysql.Connection> {
+  return mysql.createConnection({
+    host: login.host,
+    port: login.port,
+    user: login.user,
+    password: login.password,
+    database: login.name,
+    connectTimeout: 5_000,
+    timezone: 'Z',
+    charset: 'utf8mb4',
+    dateStrings: true,
+    supportBigNumbers: true,
+    bigNumberStrings: true,
+    multipleStatements: false,
+  });
 }
 
 export function createDatabase(config: DatabaseConfig): DatabaseHandle {
@@ -35,6 +58,7 @@ export function createDatabase(config: DatabaseConfig): DatabaseHandle {
     async ping() {
       await pool.query('SELECT 1');
     },
+    exactConnection: () => connectExactly(config),
     async close() {
       await pool.end();
     },

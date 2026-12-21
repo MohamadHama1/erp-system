@@ -59,6 +59,8 @@ export const securityEventNames = [
   'privacy_exported',
   'privacy_person_deleted',
   'privacy_company_deleted',
+  // The daily job's route called without its token (SPEC-privacy §11, T30). No company's event.
+  'job_trigger_refused',
 ] as const;
 
 export type SecurityEvent = (typeof securityEventNames)[number];

@@ -23,9 +23,11 @@ async function main(): Promise<void> {
     logger: loggerOptions(config.logLevel),
     database,
     rateLimitStore: databaseStore(database.db), // shared by every process (RATE-1)
-    // Stored security events; those over 90 days old are deleted every 6 hours (LOG-4).
-    securityLog: { db: database.db, cleanupEveryMs: 6 * 60 * 60_000 },
-    identity: { db: database.db, mailer: smtpMailer(config.mail), cleanupEveryMs: 6 * 60 * 60_000 },
+    // Stored security events (LOG-1). The daily job deletes those over 90 days old (LOG-4).
+    securityLog: { db: database.db },
+    identity: { db: database.db, mailer: smtpMailer(config.mail) },
+    // The nightly backup and retention, started by hPanel's cron (SPEC-privacy §9–§11).
+    jobs: { exactConnection: database.exactConnection },
   });
   app.addHook('onClose', async () => {
     await database.close();

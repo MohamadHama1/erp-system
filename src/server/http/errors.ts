@@ -48,6 +48,7 @@ const messageByCode: Readonly<Record<string, string>> = {
   RATE_LIMITED: 'Too many requests',
   INTERNAL: 'Something went wrong',
   SERVICE_UNAVAILABLE: 'Temporarily unavailable',
+  JOB_RUNNING: 'The job is already running',
 };
 
 /** Statuses passed through as they are. Every other 5xx becomes a plain 500. */

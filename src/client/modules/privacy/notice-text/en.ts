@@ -67,8 +67,9 @@ const en: NoticeText = {
           'Your employment: the company needs it to organise your work (GDPR Article 6(1)(b)).',
         kept:
           'As long as you belong to the company. When an Owner deletes you from the app, or ' +
-          'deletes the company, it’s deleted straight away. An invitation is deleted 30 days ' +
-          'after it’s used, withdrawn or runs out.',
+          'deletes the company, it’s deleted straight away. A copy stays in the app’s encrypted ' +
+          'backups until they’re deleted after 30 days. An invitation is deleted 30 days after ' +
+          'it’s used, withdrawn or runs out.',
       },
       'identity.security': {
         title: 'Signing in and security',

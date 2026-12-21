@@ -51,7 +51,7 @@
         "what": "Ditt namn, din e-postadress, språket i e-postmeddelandena du får och vilka företag du tillhör, med din roll i varje.",
         "why": "För att ge dig ett konto, logga in dig och skicka de e-postmeddelanden tjänsten behöver: bekräftelse av en registrering, inbjudningar, återställning av lösenord och säkerhetsvarningar.",
         "basis": "Att tillhandahålla tjänsten du registrerade dig för (GDPR artikel 6.1 b).",
-        "kept": "Så länge kontot finns. När en ägare till företaget raderar det, eller raderar företaget, raderas det direkt."
+        "kept": "Så länge kontot finns. När en ägare till företaget raderar det, eller raderar företaget, raderas det direkt. En kopia finns kvar i ERP Systems krypterade nattliga säkerhetskopior tills de raderas efter 30 dagar."
       },
       "credentials": {
         "title": "Ditt lösenord och inloggning i två steg",
@@ -145,7 +145,7 @@
       "subprocessor": "använder Hostinger som sitt enda underbiträde, för servern, databasen och e-posten, inom EU",
       "requests": "hjälper företaget att besvara personers begäranden: dess ägare kan exportera en persons uppgifter eller hela företagets, och radera en person",
       "breach": "utan onödigt dröjsmål meddelar företagets ägare om en personuppgiftsincident påverkar deras företag",
-      "deletion": "raderar företagets uppgifter när företaget raderas, medan kopior i Hostingers säkerhetskopior försvinner när de säkerhetskopiorna gallras",
+      "deletion": "raderar företagets uppgifter när företaget raderas; kopior i ERP Systems egna säkerhetskopior försvinner efter 30 dagar, och kopior i Hostingers säkerhetskopior när de gallras",
       "evidence": "visar hur det går till: dess källkod och säkerhetsregler är offentliga"
     },
     "delete": {

@@ -471,7 +471,8 @@
         "company_logo_rejected": "رُفض الشعار",
         "privacy_exported": "تصدير البيانات",
         "privacy_person_deleted": "حذف عضو نهائيًا",
-        "privacy_company_deleted": "حذف الشركة"
+        "privacy_company_deleted": "حذف الشركة",
+        "job_trigger_refused": "رُفض استدعاء مهمة مجدولة"
       },
       "alerts": {
         "owner-change": "تغيير في المالكين",

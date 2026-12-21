@@ -43,8 +43,9 @@ export default defineConfig(
   // Only the database layer, identity (which owns the cross-company tables and the scope), the rate
   // limiter's system table, the security log's writer (it stores every company's events, and only
   // ever inserts and deletes expired ones; Owners read through the scope), the notifications'
-  // retention (it only deletes expired rows, in every company) and the app's start-up files may
-  // reach the raw database client.
+  // retention (it only deletes expired rows, in every company), the daily job (T30: the backup
+  // reads every table in one snapshot, and retention only deletes rows past their time) and the
+  // app's start-up files may reach the raw database client.
   {
     files: ['src/**/*.{ts,tsx,js}'],
     ignores: [
@@ -53,6 +54,7 @@ export default defineConfig(
       'src/server/security/rate-limit.ts',
       'src/server/security/security-log.ts',
       'src/server/modules/notifications/retention.ts',
+      'src/server/jobs/**',
       'src/server/app.ts',
       'src/server/index.ts',
       '**/*.test.ts',
