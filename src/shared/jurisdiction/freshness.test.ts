@@ -2,7 +2,7 @@
 // fail when a source is due for a re-check, or when a dated value is about to run out with nothing
 // after it, so the law gets reviewed before it changes under the app.
 import { describe, expect, it } from 'vitest';
-import { germanStates } from './holidays.ts';
+import { germanStates, municipalDays } from './holidays.ts';
 import { countryCodes, getJurisdiction } from './index.ts';
 import type { CountryCode, Dated, HolidayOptions, IsoDate, Source } from './types.ts';
 
@@ -35,7 +35,7 @@ function otherSources(code: CountryCode): { key: string; source: Source }[] {
     {},
     ...germanStates.map((state) => ({
       state,
-      municipalDays: ['assumption-day', 'peace-festival', 'corpus-christi'] as const,
+      municipalDays,
     })),
   ];
   const years = Array.from({ length: 10 }, (_, index) => 2023 + index);
@@ -55,6 +55,8 @@ function otherSources(code: CountryCode): { key: string; source: Source }[] {
     { key: 'minimum leave', source: pack.leave.source },
     { key: 'leave year', source: pack.leave.yearSource },
     { key: 'illness during leave', source: pack.leave.illness.source },
+    { key: 'first leave year', source: pack.leave.firstYear.source },
+    { key: 'carrying leave over', source: pack.leave.carryOver.source },
     ...(pack.leave.wholeDays ? [{ key: 'half days', source: pack.leave.wholeDays }] : []),
     { key: 'retention', source: pack.retention.source },
     ...pack.legalPages.map((page) => ({ key: `legal page "${page.id}"`, source: page.source })),

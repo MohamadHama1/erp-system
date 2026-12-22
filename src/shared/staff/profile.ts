@@ -21,6 +21,14 @@ export function minimumLeaveHalfDays(country: CountryCode): number {
 }
 
 /**
+ * Someone's leave in a whole year, in half days, from what their profile has: never less than the law
+ * gives, also after the company moved to the other country.
+ */
+export function leaveHalfDaysOf(stored: number | null, country: CountryCode): number {
+  return Math.max(stored ?? 0, minimumLeaveHalfDays(country));
+}
+
+/**
  * Whose manager someone with each role can be: an Employee's is a Manager or an Owner, a Manager's
  * is an Owner, and an Owner has none. So no two people can end up approving each other (§3).
  */

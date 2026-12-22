@@ -65,6 +65,7 @@ export function createProfileStore(cipher: FieldCipher) {
       smallBusinessExempt: row.smallBusinessExempt,
       fSkatt: row.fSkatt,
       state: row.state,
+      municipalDays: row.municipalDays,
       legalForm: row.legalForm,
       seat: row.seat,
       registerCourt: row.registerCourt,

@@ -3,7 +3,13 @@
 // public holidays, which come from `jurisdiction`. It counts in half days, in whole numbers.
 import { addDays } from '../days.ts';
 import { getJurisdiction } from '../jurisdiction/index.ts';
-import type { CountryCode, GermanState, Holiday, IsoDate } from '../jurisdiction/types.ts';
+import type {
+  CountryCode,
+  GermanState,
+  Holiday,
+  HolidayId,
+  IsoDate,
+} from '../jurisdiction/types.ts';
 
 /** The two halves of a working day, which midday divides. */
 export const dayParts = ['morning', 'afternoon'] as const;
@@ -24,6 +30,8 @@ export interface HolidaysOf {
   readonly country: CountryCode;
   /** Null when the company hasn't said, and always in Sweden: then only the days all states have. */
   readonly state: GermanState | null;
+  /** The town-only days the company has switched on, because its town has them (T36). */
+  readonly municipalDays: readonly HolidayId[];
 }
 
 export interface LeaveCount {
@@ -35,11 +43,14 @@ export interface LeaveCount {
 const isWeekday = (day: IsoDate) => ![0, 6].includes(new Date(day).getUTCDay());
 
 /** The working half days in `span`, and the holidays in between. Its first day must be in 2023 or later. */
-export function countLeave(span: LeaveSpan, { country, state }: HolidaysOf): LeaveCount {
+export function countLeave(
+  span: LeaveSpan,
+  { country, state, municipalDays }: HolidaysOf,
+): LeaveCount {
   const { firstDay, firstPart, lastDay, lastPart } = span;
   const holidayOn = new Map<string, Holiday>();
   for (let year = Number(firstDay.slice(0, 4)); year <= Number(lastDay.slice(0, 4)); year += 1) {
-    const options = state === null ? {} : { state };
+    const options = state === null ? {} : { state, municipalDays };
     for (const holiday of getJurisdiction(country).holidays(year, options)) {
       holidayOn.set(holiday.date, holiday);
     }

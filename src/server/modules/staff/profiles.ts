@@ -8,6 +8,7 @@ import { randomUUID } from 'node:crypto';
 import { and, eq, inArray, type SQL } from 'drizzle-orm';
 import type { CountryCode } from '../../../shared/jurisdiction/types.ts';
 import {
+  leaveHalfDaysOf,
   mayManage,
   minimumLeaveHalfDays,
   type StaffProfile,
@@ -94,8 +95,6 @@ export function createStaffProfiles(options: {
     const people = await contacts(scope, [
       ...new Set([...rows, ...managers].map((person) => person.userId)),
     ]);
-    const minimum = minimumLeaveHalfDays(viewer.country);
-
     return rows.flatMap(({ managerUserId, updatedAt, leaveHalfDays, ...row }) => {
       const person = people.get(row.userId);
       if (person === undefined) return []; // deleted a moment ago
@@ -106,8 +105,7 @@ export function createStaffProfiles(options: {
       return {
         ...row,
         ...person,
-        // Never less than the law gives, also after the company moved to the other country.
-        leaveHalfDays: Math.max(leaveHalfDays ?? 0, minimum),
+        leaveHalfDays: leaveHalfDaysOf(leaveHalfDays, viewer.country),
         manager:
           manager === undefined || managerName === undefined
             ? null

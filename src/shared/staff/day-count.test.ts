@@ -10,10 +10,13 @@ const whole = (firstDay: IsoDate, lastDay: IsoDate = firstDay): LeaveSpan => ({
   lastDay,
   lastPart: 'afternoon',
 });
-const se = { country: 'SE', state: null } as const;
-const nw = { country: 'DE', state: 'NW' } as const;
-const berlin = { country: 'DE', state: 'BE' } as const;
-const noState = { country: 'DE', state: null } as const;
+const se = { country: 'SE', state: null, municipalDays: [] } as const;
+const nw = { country: 'DE', state: 'NW', municipalDays: [] } as const;
+const berlin = { country: 'DE', state: 'BE', municipalDays: [] } as const;
+const noState = { country: 'DE', state: null, municipalDays: [] } as const;
+const dresden = { country: 'DE', state: 'SN', municipalDays: [] } as const;
+/** One of Sachsen's towns where Fronleichnam is a day off. */
+const sorbian = { ...dresden, municipalDays: ['corpus-christi'] } as const;
 
 describe('the days leave costs', () => {
   it.each([
@@ -27,6 +30,23 @@ describe('the days leave costs', () => {
       ['Fronleichnam'],
     ],
     ['Berlin, the same week', berlin, whole('2026-06-01', '2026-06-05'), 5, []],
+    // Fronleichnam again, which only some of Sachsen's towns have.
+    ['Sachsen, the same week', dresden, whole('2026-06-01', '2026-06-05'), 5, []],
+    [
+      'Sachsen, in a town with Fronleichnam',
+      sorbian,
+      whole('2026-06-01', '2026-06-05'),
+      4,
+      ['Fronleichnam'],
+    ],
+    // A town-only day of another state counts for nothing.
+    [
+      'Berlin, with another state’s town-only day',
+      { ...berlin, municipalDays: ['corpus-christi'] },
+      whole('2026-06-01', '2026-06-05'),
+      5,
+      [],
+    ],
     // Without a state, only the days every state has.
     ['Germany without a state', noState, whole('2026-06-01', '2026-06-05'), 5, []],
     ['one Monday', se, whole('2026-06-15'), 1, []],

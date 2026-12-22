@@ -11,10 +11,9 @@
 // - Names are looked up after the transaction: that takes another database connection.
 import { randomUUID } from 'node:crypto';
 import { and, asc, count, desc, eq, gte, inArray, lte, ne, or, type SQL } from 'drizzle-orm';
-import { dayIn } from '../../../shared/days.ts';
 import type { CountryCode, IsoDate } from '../../../shared/jurisdiction/types.ts';
-import { getJurisdiction } from '../../../shared/jurisdiction/index.ts';
 import { leaveActions, mayDecide } from '../../../shared/staff/approval.ts';
+import { leftAfter, type YearAfter } from '../../../shared/staff/balance.ts';
 import {
   countLeave,
   overlaps,
@@ -41,13 +40,14 @@ import { managedRoles, mayManage } from '../../../shared/staff/profile.ts';
 import { retryOnClash } from '../../db/batches.ts';
 import { leaveRequests, memberships, staffProfiles } from '../../db/schema/index.ts';
 import type { FieldCipher } from '../../security/field-crypto.ts';
-import { readFederalState } from '../company/federal-state.ts';
+import { readHolidaySettings } from '../company/holiday-settings.ts';
 import type { CompanyTransaction } from '../identity/company-record.ts';
 import type { Contact } from '../identity/members.ts';
 import type { CompanyScope } from '../identity/scope.ts';
 import { notify } from '../notifications/notify.ts';
 import type { Resolved, Resolver } from '../notifications/resolve.ts';
 import { readAbsences } from './absences.ts';
+import { balanceReader, todayAt } from './balances.ts';
 import { leaveFields } from './leave-fields.ts';
 import { othersWithinReach, withinReach, type Asker } from './reach.ts';
 
@@ -72,13 +72,12 @@ export interface LeaveStoreOptions {
   transaction: CompanyTransaction;
 }
 
-const todayAt = (country: CountryCode, now: Date) => dayIn(getJurisdiction(country).timeZone, now);
-
 /** Where a leave's page is, in the workspace. */
 const leavePath = (id: string) => `/staff/leave/${id}`;
 
 export function createLeaveStore({ cipher, contacts, transaction }: LeaveStoreOptions) {
   const fields = leaveFields(cipher);
+  const readBalances = balanceReader(cipher);
 
   /** Leave with whose it is, for the rows `which` names. */
   const withPerson = (scope: CompanyScope, which: SQL | undefined) =>
@@ -88,6 +87,8 @@ export function createLeaveStore({ cipher, contacts, transaction }: LeaveStoreOp
         memberId: memberships.id,
         role: memberships.role,
         managerUserId: staffProfiles.managerUserId,
+        startDate: staffProfiles.startDate,
+        leaveHalfDays: staffProfiles.leaveHalfDays,
       })
       .from(leaveRequests)
       .innerJoin(memberships, eq(memberships.userId, leaveRequests.userId))
@@ -105,7 +106,7 @@ export function createLeaveStore({ cipher, contacts, transaction }: LeaveStoreOp
     return found;
   }
 
-  /** A member of the company as they are now, with their manager and their first day. */
+  /** A member of the company as they are now, with what their profile says about their leave. */
   async function memberNow(scope: CompanyScope, userId: string) {
     const [found] = await scope
       .select({
@@ -114,6 +115,7 @@ export function createLeaveStore({ cipher, contacts, transaction }: LeaveStoreOp
         status: memberships.status,
         managerUserId: staffProfiles.managerUserId,
         startDate: staffProfiles.startDate,
+        leaveHalfDays: staffProfiles.leaveHalfDays,
       })
       .from(memberships)
       .leftJoin(staffProfiles, eq(staffProfiles.userId, memberships.userId))
@@ -196,6 +198,18 @@ export function createLeaveStore({ cipher, contacts, transaction }: LeaveStoreOp
       );
   }
 
+  /** For vacation that waits: what its leave years have left once it's approved (§4). */
+  async function afterwards(
+    scope: CompanyScope,
+    { leave, ...person }: Found,
+    holidaysOf: HolidaysOf,
+    today: IsoDate,
+  ): Promise<YearAfter[]> {
+    const whose = { ...person, userId: leave.userId };
+    const { balances, sick } = await readBalances(scope, whose, holidaysOf, today);
+    return leftAfter(leave, balances, holidaysOf, { sick, isWaiting: true });
+  }
+
   /** Runs `change` on a leave its asker can see, as everyone's roles and managers are now. */
   function changing(
     companyId: string,
@@ -232,8 +246,8 @@ export function createLeaveStore({ cipher, contacts, transaction }: LeaveStoreOp
     startDate: string | null,
     now: Date,
   ): Promise<LeaveContext> {
-    const state = await readFederalState(scope);
-    return { country, state, startDate, today: todayAt(country, now) };
+    const settings = await readHolidaySettings(scope);
+    return { country, ...settings, startDate, today: todayAt(country, now) };
   }
 
   return {
@@ -247,8 +261,10 @@ export function createLeaveStore({ cipher, contacts, transaction }: LeaveStoreOp
       if (person === undefined) return undefined;
       const manager = await managerOf(scope, person);
       const names = manager === undefined ? undefined : await contacts(scope, [manager]);
+      const context = await contextOf(scope, viewer.country, person.startDate, now);
       return {
-        ...(await contextOf(scope, viewer.country, person.startDate, now)),
+        ...context,
+        ...(await readBalances(scope, person, context, context.today)),
         manager: names?.get(manager ?? '')?.name ?? null,
       };
     },
@@ -276,7 +292,7 @@ export function createLeaveStore({ cipher, contacts, transaction }: LeaveStoreOp
       );
       // What waits is shown soonest first, and everything else with the latest first.
       const order = status === 'pending' ? asc : desc;
-      const [rows, [counted], state] = await Promise.all([
+      const [rows, [counted], settings] = await Promise.all([
         withPerson(scope, where)
           .orderBy(order(leaveRequests.firstDay), order(leaveRequests.id))
           .limit(leavePageSize)
@@ -287,10 +303,10 @@ export function createLeaveStore({ cipher, contacts, transaction }: LeaveStoreOp
           .innerJoin(memberships, eq(memberships.userId, leaveRequests.userId))
           .leftJoin(staffProfiles, eq(staffProfiles.userId, leaveRequests.userId))
           .where(where),
-        readFederalState(scope),
+        readHolidaySettings(scope),
       ]);
       const names = await contacts(scope, [...new Set(rows.map((row) => row.leave.userId))]);
-      const holidaysOf = { country: viewer.country, state };
+      const holidaysOf = { country: viewer.country, ...settings };
       return {
         items: rows.map((row) => toItem(row, viewer, holidaysOf, names)),
         total: counted?.total ?? 0,
@@ -308,7 +324,7 @@ export function createLeaveStore({ cipher, contacts, transaction }: LeaveStoreOp
       const found = await find(scope, viewer, id);
       if (found === undefined) return undefined;
       const { leave } = found;
-      const holidaysOf = { country: viewer.country, state: await readFederalState(scope) };
+      const holidaysOf = { country: viewer.country, ...(await readHolidaySettings(scope)) };
       const decides = mayDecide(viewer, { ...found, userId: leave.userId });
       // Who else is away matters while there's something to decide.
       const away =
@@ -328,6 +344,7 @@ export function createLeaveStore({ cipher, contacts, transaction }: LeaveStoreOp
         ]),
       ]);
       const item = toItem(found, viewer, holidaysOf, names);
+      const today = todayAt(viewer.country, now);
       return {
         ...item,
         ...fields.openTexts(leave),
@@ -340,15 +357,15 @@ export function createLeaveStore({ cipher, contacts, transaction }: LeaveStoreOp
                   (leave.decidedBy === null ? undefined : names.get(leave.decidedBy))?.name ?? null,
                 at: leave.decidedAt.toISOString(),
               },
-        actions: leaveActions(
-          item,
-          { own: item.mine, decides, role: viewer.role },
-          todayAt(viewer.country, now),
-        ),
+        actions: leaveActions(item, { own: item.mine, decides, role: viewer.role }, today),
         onVacation:
           item.type === 'sick' && leave.status === 'approved'
             ? await onVacation(scope, leave, holidaysOf)
             : 0,
+        afterwards:
+          item.type === 'vacation' && leave.status === 'pending'
+            ? await afterwards(scope, found, holidaysOf, today)
+            : null,
         alsoAway:
           alsoAway === null
             ? null

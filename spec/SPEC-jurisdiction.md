@@ -47,7 +47,8 @@ interface Jurisdiction {
   holidays(year: number, options?: HolidayOptions): Holiday[]; // §6
   readonly holidaysByState: boolean; // §6: whether the federal state has to be known (T35)
   invoiceRules: InvoiceRules; // §7: requiredFields, fieldsFor(situation), the notes
-  leave: { minimumDays(workdaysPerWeek: number, options?): number; source }; // §8
+  municipalHolidays(state): MunicipalHoliday[]; // §6: the town-only days a company can switch on (T36)
+  leave: { minimumDays(workdaysPerWeek: number): number; source; firstYear; carryOver; … }; // §8
   retention: { years: Record<RecordType, number>; source }; // §8
   legalPages: LegalPage[]; // §8
 }
@@ -176,7 +177,7 @@ Each day comes back with a stable `id` (which the app's languages translate), it
 - **One-off days:** Berlin had 8 May 2025 off (the 80th anniversary of the liberation, [berlin.de](https://www.berlin.de/aktuelles/9188766-958090-einmaliger-feiertag-am-8-mai-2025.html)) and has 17 June 2028 (the 75th anniversary of the 1953 uprising, FeiertG BE § 1).
 - **Without a federal state,** Germany gives only the nine days every state has.
 
-- **Days in only some towns:** Mariä Himmelfahrt in Bayern's mainly Catholic municipalities, Fronleichnam in some municipalities of Sachsen and Thüringen, and the Augsburger Friedensfest (8 Aug, Augsburg). These are returned as `scope: 'some-municipalities'` and are **off by default**; a company can switch them on (Open question 3).
+- **Days in only some towns:** Mariä Himmelfahrt in Bayern's mainly Catholic municipalities, Fronleichnam in some municipalities of Sachsen and Thüringen, and the Augsburger Friedensfest (8 Aug, Augsburg). These are returned as `scope: 'some-municipalities'` and are **off by default**; a company switches them on in its settings (Open question 3, built in T36). `municipalHolidays(state)` says which ones a state has.
 - The company's federal state is a company setting (app.md §4, `company`).
 
 **Tests:** every day for 2025–2030 in both countries and all 16 states, against published calendars.
@@ -230,9 +231,9 @@ Where the wordings come from (checked 2026-11-29):
 ## 8. Leave, retention and legal pages (T16)
 
 **Minimum leave:**
-- **SE:** 25 days a year (Semesterlag 4 §). Someone who starts after 31 August gets 5 days for that year.
+- **SE:** 25 days a year (Semesterlag 4 §).
 - **DE:** 24 working days on a 6-day week (§ 3 BUrlG), scaled to the person's week: `24 × workdaysPerWeek / 6`, which is 20 for 5 days.
-- In the code: `leave.minimumDays(workdaysPerWeek, { startsAfterAugust31 })`, for 1 to 7 working days a week. In Sweden the week length doesn't change the 25 days.
+- In the code: `leave.minimumDays(workdaysPerWeek)`, for 1 to 7 working days a week. In Sweden the week length doesn't change the 25 days.
 - The `staff` module uses these as the floor. A company may give more.
 
 **Leave requests** (T35, sources checked 2026-12-22):
@@ -242,6 +243,15 @@ Where the wordings come from (checked 2026-11-29):
 | The leave year | 1 April to 31 March (Semesterlag 3 §) | The calendar year (§ 1 BUrlG) | `leave.yearOf(day)` |
 | Ill during vacation: the days go back | If the employee asks without delay (Semesterlag 15 §) | For days a doctor's certificate covers (§ 9 BUrlG) | `leave.illness` |
 | Half days | Not in the law, which counts whole days (Semesterlag 3 a §), so they're the company's own arrangement | Nothing to say | `leave.wholeDays` |
+
+**The balance** (T36, sources checked 2026-12-22):
+
+| | SE | DE | In the code |
+|---|---|---|---|
+| The year a job starts in | 5 days when it starts after 31 August (Semesterlag 4 §) | One twelfth for each full month when it starts on 1 July or later (§ 5 BUrlG; BAG, 9 AZR 179/15). Half a day or more rounds up to a whole one | `leave.firstYear` |
+| Days left at the end of the year | Paid days above 20 can be saved for up to five years (Semesterlag 18 §) | They carry over only for pressing reasons, and then for the first three months (§ 7 Abs. 3 BUrlG) | `leave.carryOver` |
+
+`firstYear` counts in half days, from whatever the company gives a year, and never gives less than the law. `carryOver` is only shown: the app never moves or cancels days itself (SPEC-staff §7).
 
 **Retention:** in whole years, counted from the end of the year the record belongs to. The `privacy` module (T30) deletes nothing earlier.
 
@@ -307,7 +317,7 @@ No other module changes. That's the point of the interface.
 
 1. **Swedish sole traders** (*enskild firma*), whose organisationsnummer is a personnummer. Recommended: **allow them**, record the field as personal data in COMPLIANCE.md, and keep the demo to fictional numbers.
 2. **German e-invoicing from 2027/2028.** Recommended: **keep it deferred for the CV demo**, show a short notice on German invoices that structured e-invoices are planned, and look at ZUGFeRD again in the `sales` spec (T37).
-3. **Holidays in only some towns** (Bayern's Mariä Himmelfahrt and the like). Recommended: **off by default**, and a company can switch each one on.
+3. **Holidays in only some towns** (Bayern's Mariä Himmelfahrt and the like). Recommended: **off by default**, and a company can switch each one on. Built in T36, on the company page.
 
 ## 15. Acceptance criteria (app.md §5, jurisdiction)
 

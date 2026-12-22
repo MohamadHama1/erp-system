@@ -1,6 +1,6 @@
 // Asking for leave, or reporting sick (SPEC-staff §4, §5, §13, T35), at /c/<workspace>/staff/leave/new.
 // - The days are counted as they're chosen, with the server's own rules, and the holidays it skips
-//   are named. The server counts again.
+//   are named. Vacation also says what it leaves of the leave year (T36). The server counts again.
 // - Sick leave has two dates and nothing else. Nothing here asks what's wrong (§5.1).
 // - Leaving with something filled in asks first.
 import { useCallback, useEffect, useId, useRef, useState, type FormEvent } from 'react';
@@ -22,6 +22,7 @@ import { formatDay } from '../../lib/dates.ts';
 import { fieldCodesFromServer, type FieldCodes } from '../../lib/field-codes.ts';
 import { usePreferences } from '../../lib/PreferencesProvider.tsx';
 import { useSession } from '../identity/session.tsx';
+import { DaysLeft } from './DaysLeft.tsx';
 import { daysText } from './draft.ts';
 import {
   costOf,
@@ -29,6 +30,7 @@ import {
   hasHalfDay,
   isOneDay,
   leaveBodyOf,
+  leftOf,
   windowOf,
   withFirstDay,
   type LeaveDraft,
@@ -297,7 +299,7 @@ function LeaveForm({ context, onSessionEnded }: LeaveFormProps) {
 const pick = (codes: FieldCodes, field: string): FieldCodes =>
   codes[field] === undefined ? {} : { [field]: codes[field] };
 
-/** What the chosen days cost in working days, and what isn't counted. */
+/** What the chosen days cost in working days, what vacation leaves, and what isn't counted. */
 function Cost({
   draft,
   context,
@@ -321,6 +323,7 @@ function Cost({
           <p className="leave-cost-total">
             {t('staff.leave.form.workingDays', { total: daysText(cost.halfDays, language) })}
           </p>
+          <DaysLeft years={leftOf(draft, context)} />
           {cost.holidays.length > 0 && (
             <>
               <p>{t('staff.leave.form.holidays')}</p>

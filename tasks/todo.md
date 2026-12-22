@@ -567,12 +567,12 @@ Phase 2 can run alongside Phase 1, and it only touches `src/shared/jurisdiction/
   - Notifications to both sides, which never say what type of leave it is.
   - The type of leave is encrypted (DB-3), sick leave has no reason, and colleagues see "Absent" for every type.
   - Leave is deleted two years after its leave year. The impact assessment is in COMPLIANCE.md, section 6.
-- [ ] **T36 · Leave balance** (SPEC-staff §7).
-  - The form and the request also get what T35 left out: the days left, the warning when there aren't enough, and the balance after approval (§4).
+- [x] **T36 · Leave balance** (SPEC-staff §7). Built 2026-12-22.
+  - The form and the request also have what T35 left out: the days left, the warning when there aren't enough, and the balance after approval (§4).
   - Counts working days only, excluding weekends and holidays from `jurisdiction`.
   - Half days allowed. The country's leave year, the first year and one adjustment per person and year.
   - The company page switches on Germany's town-only holidays (SPEC-jurisdiction, Open question 3).
-  - Read the BAG's ruling 9 AZR 179/15 in full before building Germany's first-year rule: the spec cites it from a search summary.
+  - The BAG's ruling 9 AZR 179/15 was read in full before Germany's first-year rule was built.
 
 ### Checkpoint E
 

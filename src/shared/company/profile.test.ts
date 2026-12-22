@@ -16,8 +16,9 @@ function detailsOf(profile: CompanyProfile, country: 'SE' | 'DE') {
   void [bankgiro, plusgiro, iban, bic];
   if (country === 'SE') {
     const { state, legalForm, seat, registerCourt, registerNumber, ...swedish } = rest;
-    const { directors, supervisoryChair, ...only } = swedish;
-    void [state, legalForm, seat, registerCourt, registerNumber, directors, supervisoryChair];
+    const { municipalDays, directors, supervisoryChair, ...only } = swedish;
+    void [state, municipalDays, legalForm, seat, registerCourt, registerNumber];
+    void [directors, supervisoryChair];
     return only;
   }
   const { fSkatt, ...german } = rest;
@@ -177,6 +178,27 @@ describe('German details', () => {
     expect(issues(germanDetails.safeParse({ ...german, directors: [''] }))).toHaveProperty(
       'directors.0',
     );
+  });
+
+  it('keep the town-only holidays the state has, each once and in its own order', () => {
+    const kept = (state: string | null, municipalDays: string[]) =>
+      germanDetails.parse({ ...german, state, municipalDays }).municipalDays;
+    expect(kept('BY', ['assumption-day', 'peace-festival', 'assumption-day'])).toEqual([
+      'peace-festival',
+      'assumption-day',
+    ]);
+    // Another state's, or a day without a state, isn't stored.
+    expect(kept('SN', ['assumption-day', 'corpus-christi'])).toEqual(['corpus-christi']);
+    expect(kept('NW', ['corpus-christi'])).toEqual([]);
+    expect(kept(null, ['corpus-christi'])).toEqual([]);
+  });
+
+  it('refuse a day that is town-only nowhere, and an endless list', () => {
+    const refused = (municipalDays: unknown) =>
+      Object.keys(issues(germanDetails.safeParse({ ...german, municipalDays })));
+    expect(refused(['christmas-day'])).toEqual(['municipalDays.0']);
+    expect(refused(Array.from({ length: 4 }, () => 'corpus-christi'))).toEqual(['municipalDays']);
+    expect(refused('corpus-christi')).toEqual(['municipalDays']);
   });
 
   it("refuse Sweden's fields", () => {

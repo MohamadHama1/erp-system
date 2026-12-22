@@ -691,6 +691,10 @@
       "locked": "This can't change any more: the first one has been issued.",
       "next": "Next: {{number}}"
     },
+    "municipal": {
+      "title": "Public holidays only some towns have",
+      "hint": "Choose those that apply where {{company}} is. They don’t use up anyone’s leave."
+    },
     "country": {
       "current": "{{company}} follows {{country}}'s rules for taxes, invoices and days off.",
       "locked": "The country can't change any more: {{company}} has a quote or an invoice, drafts included.",
@@ -723,6 +727,7 @@
       "customer_notes": "Notes on customers",
       "staff_profiles": "Work details: phone, position, start date, leave days and manager",
       "leave_requests": "Leave: type, days, status, comment and note",
+      "leave_adjustments": "Leave days added or taken off for a leave year",
       "security_events": "Security log entries"
     },
     "member": {
@@ -1056,6 +1061,35 @@
       "people": "People",
       "leave": "Leave",
       "waiting": "Waiting for you: {{total}}"
+    },
+    "balance": {
+      "title": "Vacation days",
+      "year": "Leave year",
+      "entitled": "{{total}} for the year",
+      "added": "{{total}} added",
+      "takenOff": "{{total}} taken off",
+      "approved": "{{total}} approved",
+      "left": "{{total}} left",
+      "waiting": "Waiting for an answer: {{total}}",
+      "over": "More vacation is approved than there are days.",
+      "firstYear": "The job starts on {{day}}, so this leave year gives {{total}} of the {{yearly}} days.",
+      "notStarted": "The job starts on {{day}}, after this leave year.",
+      "before": "Left from {{year}}, by the leave recorded here: {{total}}",
+      "saveAbove": "Paid days above {{days}} can be saved for up to {{years}} years, but not in a year when saved days are taken.",
+      "pressingReasons": "Days carry over only for pressing reasons, the company’s or the person’s own, and then have to be taken in the first {{months}} months. Those from a shortened first year carry over if the person asks.",
+      "byOwner": "The app never moves or cancels days by itself: an Owner adds them here.",
+      "failed": "That leave year couldn’t be shown. Try again.",
+      "after": "Left of {{year}} after this leave: {{total}}",
+      "alsoWaiting": "Also waiting for an answer: {{total}}",
+      "tooMany": "That’s more than there is. Days too many: {{total}}",
+      "adjust": {
+        "open": "Add or take off days",
+        "label": "Days added to {{year}}",
+        "hint": "For example {{more}} for saved days, or {{less}} to take days off. Empty means none.",
+        "format": "Enter whole or half days, up to {{maximum}}, like {{example}}.",
+        "changed": "Someone else changed these days meanwhile. The sum now shows theirs.",
+        "saved": "The days for {{year}} are saved."
+      }
     },
     "leave": {
       "title": "Leave",

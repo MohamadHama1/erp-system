@@ -48,7 +48,7 @@ function workingWeek(weeks: number): { monday: IsoDate; friday: IsoDate } {
         lastDay: addDays(monday, 4),
         lastPart: 'afternoon',
       } as const;
-      return countLeave(span, { country, state: null }).halfDays === 10;
+      return countLeave(span, { country, state: null, municipalDays: [] }).halfDays === 10;
     });
   while (!isWorkingWeek()) monday = addDays(monday, 1);
   return { monday, friday: addDays(monday, 4) };

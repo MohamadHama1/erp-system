@@ -1663,6 +1663,12 @@
   }
 
   /* What saving would remove, said before it's saved. */
+  .field.company-municipal {
+    padding: 0;
+    border: 0;
+    min-inline-size: 0;
+  }
+
   .customer-loses {
     margin-block-end: 16px;
     padding: 10px 12px;
@@ -1698,39 +1704,39 @@
   }
 
   .staff-empty,
-  .staff-phone-saved {
+  .inline-edit-saved {
     color: var(--muted-foreground);
   }
 
-  .staff-phone-change {
+  .inline-edit-open {
     display: block;
     margin-block-start: 2px;
   }
 
-  .staff-phone-saved {
+  .inline-edit-saved {
     display: block;
     font-size: 0.875rem;
   }
 
-  .staff-phone-saved:empty {
+  .inline-edit-saved:empty {
     display: none;
   }
 
-  .staff-phone-form {
+  .inline-edit {
     margin-block-start: 12px;
   }
 
-  .staff-phone-form .field {
+  .inline-edit .field {
     margin-block-end: 12px;
   }
 
-  .staff-phone-buttons {
+  .inline-edit-buttons {
     display: flex;
     flex-wrap: wrap;
     gap: 8px;
   }
 
-  .staff-phone-buttons .button-primary {
+  .inline-edit-buttons .button-primary {
     inline-size: auto;
   }
 
@@ -1893,6 +1899,101 @@
     padding: 0;
     gap: 4px;
     list-style: none;
+  }
+
+  /* What a vacation leaves, for each leave year it takes days from. */
+  .leave-left {
+    display: grid;
+    gap: 4px;
+    text-wrap: pretty;
+  }
+
+  .leave-after {
+    display: grid;
+    max-inline-size: 65ch;
+    margin-block-start: 16px;
+    gap: 8px;
+  }
+
+  .leave-over {
+    display: flex;
+    align-items: flex-start;
+    color: var(--warning);
+    font-weight: 600;
+    gap: 6px;
+  }
+
+  .leave-over-icon {
+    flex: none;
+    inline-size: 1.125em;
+    block-size: 1.125em;
+    margin-block-start: 0.18em;
+  }
+
+  /* The leave year's vacation days, as one line of sums. */
+  .balance-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px 24px;
+  }
+
+  .balance-header .field {
+    grid-template-columns: auto minmax(110px, auto);
+    align-items: center;
+    margin-block-end: 0;
+    gap: 10px;
+  }
+
+  .balance-failed {
+    margin-block-start: 16px;
+  }
+
+  .balance {
+    display: grid;
+    margin-block-start: 16px;
+    gap: 6px;
+  }
+
+  .balance[aria-busy='true'] {
+    opacity: 0.6;
+  }
+
+  /* Each term keeps its sign, so a narrow screen breaks the sum between them. */
+  .balance-sum {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    font-size: 1.0625rem;
+    font-variant-numeric: tabular-nums;
+    gap: 4px 10px;
+  }
+
+  .balance-sum strong {
+    font-weight: 600;
+  }
+
+  .balance-notes {
+    display: grid;
+    max-inline-size: 70ch;
+    margin-block-start: 16px;
+    color: var(--muted-foreground);
+    font-size: 0.875rem;
+    gap: 6px;
+  }
+
+  .balance-notes:empty {
+    display: none;
+  }
+
+  /* Set apart from the law's link above it, with a field as wide as its number. */
+  .balance-adjust {
+    margin-block-start: 16px;
+  }
+
+  .balance-adjust .input {
+    max-inline-size: 160px;
   }
 
   .leave-question {

@@ -1,11 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import type { LeaveContext } from '../../../shared/staff/leave.ts';
+import { balanceIn, leaveYears, type CountedLeave } from '../../../shared/staff/balance.ts';
+import type { LeaveContext, LeaveFormContext } from '../../../shared/staff/leave.ts';
 import {
   costOf,
   emptyDraft,
   hasHalfDay,
   isOneDay,
   leaveBodyOf,
+  leftOf,
   windowOf,
   withFirstDay,
   type LeaveDraft,
@@ -15,6 +17,7 @@ import {
 const sweden: LeaveContext = {
   country: 'SE',
   state: null,
+  municipalDays: [],
   startDate: '2020-01-01',
   today: '2027-01-11',
 };
@@ -137,5 +140,53 @@ describe('the live count', () => {
     expect(costOf(draft({ lastDay: '2027-02-05' }), sweden)).toBeUndefined();
     expect(costOf(draft({ firstDay: '0002-02-08' }), sweden)).toBeUndefined();
     expect(costOf(draft({ lastDay: '20270-02-08' }), sweden)).toBeUndefined();
+  });
+});
+
+describe('what a vacation leaves', () => {
+  /** 25 days a year, with a week approved in January and one that waits in April. */
+  const leave: CountedLeave[] = (
+    [
+      ['2027-01-18', '2027-01-22', 'approved'],
+      ['2027-04-19', '2027-04-23', 'pending'],
+    ] as const
+  ).map(([firstDay, lastDay, status]) => ({
+    type: 'vacation',
+    status,
+    firstDay,
+    firstPart: 'morning',
+    lastDay,
+    lastPart: 'afternoon',
+  }));
+  const terms = { yearly: 50, startDate: null, adjustments: {}, leave };
+  const context: LeaveFormContext = {
+    ...sweden,
+    manager: 'Johan Ek',
+    sick: [],
+    balances: leaveYears('SE', sweden.today, null).map((year) => balanceIn(year, terms, sweden)),
+  };
+  const left = (change: Partial<LeaveDraft> = {}) =>
+    leftOf(draft(change), context).map(({ year, ...rest }) => [year.start, rest]);
+
+  it('is counted while the days are chosen', () => {
+    expect(left()).toEqual([['2026-04-01', { left: 30, waiting: 0 }]]);
+    expect(left({ single: 'morning', lastDay: '2027-02-08' })).toEqual([
+      ['2026-04-01', { left: 39, waiting: 0 }],
+    ]);
+  });
+
+  it('is told for both leave years when it crosses into the next', () => {
+    // Easter is 26 to 29 March 2027: three working days before 1 April, two after.
+    expect(left({ firstDay: '2027-03-25', lastDay: '2027-04-02' })).toEqual([
+      ['2026-04-01', { left: 34, waiting: 0 }],
+      ['2027-04-01', { left: 46, waiting: 10 }],
+    ]);
+  });
+
+  it('is nothing for other leave, or before the days make sense', () => {
+    for (const type of ['special', 'unpaid', 'sick'] as const) expect(left({ type })).toEqual([]);
+    expect(left({ lastDay: '' })).toEqual([]);
+    // A weekend takes no days.
+    expect(left({ firstDay: '2027-02-13', lastDay: '2027-02-14' })).toEqual([]);
   });
 });

@@ -691,6 +691,10 @@
       "locked": "Kan inte ändras längre: det första har utfärdats.",
       "next": "Nästa: {{number}}"
     },
+    "municipal": {
+      "title": "Helgdagar som bara vissa orter har",
+      "hint": "Välj dem som gäller där {{company}} finns. Ingens semesterdagar går åt för dem."
+    },
     "country": {
       "current": "{{company}} följer reglerna i {{country}} för skatt, fakturor och lediga dagar.",
       "locked": "Landet kan inte ändras längre: {{company}} har en offert eller en faktura, utkast inräknade.",
@@ -723,6 +727,7 @@
       "customer_notes": "Anteckningar om kunder",
       "staff_profiles": "Anställningsuppgifter: telefon, befattning, startdatum, semesterdagar och chef",
       "leave_requests": "Ledighet: typ, dagar, status, kommentar och anteckning",
+      "leave_adjustments": "Semesterdagar som lagts till eller dragits av för ett semesterår",
       "security_events": "Händelser i säkerhetsloggen"
     },
     "member": {
@@ -1056,6 +1061,35 @@
       "people": "Personer",
       "leave": "Ledighet",
       "waiting": "Väntar på dig: {{total}}"
+    },
+    "balance": {
+      "title": "Semesterdagar",
+      "year": "Semesterår",
+      "entitled": "{{total}} för året",
+      "added": "{{total}} i tillägg",
+      "takenOff": "{{total}} i avdrag",
+      "approved": "{{total}} i godkänd semester",
+      "left": "{{total}} kvar",
+      "waiting": "Väntar på svar: {{total}}",
+      "over": "Mer semester är godkänd än det finns dagar.",
+      "firstYear": "Anställningen börjar {{day}}, så det här semesteråret ger {{total}} av {{yearly}} dagar.",
+      "notStarted": "Anställningen börjar {{day}}, efter det här semesteråret.",
+      "before": "Kvar från {{year}}, enligt ledigheten som finns här: {{total}}",
+      "saveAbove": "Betalda dagar utöver {{days}} kan sparas i upp till {{years}} år, men inte ett år då sparade dagar tas ut.",
+      "pressingReasons": "Dagar förs bara över av tvingande skäl, företagets eller personens egna, och måste då tas ut under de första {{months}} månaderna. Dagar från ett förkortat första år förs över om personen ber om det.",
+      "byOwner": "Appen flyttar eller stryker aldrig dagar av sig själv: en ägare lägger till dem här.",
+      "failed": "Semesteråret kunde inte visas. Försök igen.",
+      "after": "Kvar av {{year}} efter den här ledigheten: {{total}}",
+      "alsoWaiting": "Väntar också på svar: {{total}}",
+      "tooMany": "Det är mer än vad som finns. Dagar för mycket: {{total}}",
+      "adjust": {
+        "open": "Lägg till eller dra av dagar",
+        "label": "Dagar i tillägg för {{year}}",
+        "hint": "Till exempel {{more}} för sparade dagar, eller {{less}} för att dra av dagar. Tomt betyder inga.",
+        "format": "Ange hela eller halva dagar, högst {{maximum}}, till exempel {{example}}.",
+        "changed": "Någon annan ändrade dagarna under tiden. Summan visar nu deras.",
+        "saved": "Dagarna för {{year}} är sparade."
+      }
     },
     "leave": {
       "title": "Ledighet",

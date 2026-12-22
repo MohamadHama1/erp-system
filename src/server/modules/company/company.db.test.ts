@@ -66,6 +66,7 @@ const germanDetails = {
   vatNumber: 'DE123456789',
   smallBusinessExempt: false,
   state: 'NW',
+  municipalDays: [],
   legalForm: 'gmbh',
   seat: 'Köln',
   registerCourt: 'Amtsgericht Köln',
@@ -328,6 +329,29 @@ describe('saving the details (§3, §4)', () => {
     expect(view(res).missing).toEqual(expect.arrayContaining(['registerCourt', 'directors']));
   });
 
+  it('keeps the town-only holidays of the company’s own state (SPEC-staff §7, §14)', async () => {
+    const greta = await signedIn('greta');
+    const url = `/api/c/${german}/company`;
+    const save = (details: object) =>
+      t.request('PUT', url, { cookies: [greta], payload: { ...germanDetails, ...details } });
+    expect(view(await t.request('GET', url, { cookies: [greta] })).profile.municipalDays).toEqual(
+      [],
+    );
+
+    const days = ['assumption-day', 'corpus-christi'];
+    const saved = await save({ state: 'BY', municipalDays: days });
+    // Fronleichnam is off everywhere in Bayern, so it isn't one to switch on there.
+    expect(view(saved).profile.municipalDays).toEqual(['assumption-day']);
+    const [event] = (await t.stored('company_updated')).slice(-1);
+    expect(JSON.stringify(event)).toContain('municipalDays');
+
+    // Moving to a state without them leaves none behind.
+    const moved = await save({ state: 'NW', municipalDays: ['assumption-day'] });
+    expect(view(moved).profile.municipalDays).toEqual([]);
+    const refused = await save({ state: 'BY', municipalDays: ['christmas-day'] });
+    expect([refused.statusCode, refused.body.includes('christmas-day')]).toEqual([422, false]);
+  });
+
   it('refuses a new number pattern once a document of its kind is issued (§5)', async () => {
     const session = await signedIn('astrid');
     await put(session, '', swedish);
@@ -460,6 +484,18 @@ describe('the country (§7)', () => {
     expect(company?.country).toBe('DE');
     const [event] = await t.stored('company_country_changed');
     expect(event?.details).toEqual({ from: 'SE', to: 'DE' });
+  });
+
+  it('leaves no federal state or town-only holidays behind when it leaves Germany', async () => {
+    const greta = await signedIn('greta', true);
+    const url = `/api/c/${german}/company`;
+    const send = (path: string, payload: object) =>
+      t.request('PUT', `${url}${path}`, { cookies: [greta], payload });
+    const details = { ...germanDetails, state: 'BY', municipalDays: ['assumption-day'] };
+    expect(view(await send('', details)).profile.municipalDays).toEqual(['assumption-day']);
+    expect((await send('/country', { country: 'SE' })).statusCode).toBe(200);
+    const back = await send('/country', { country: 'DE' });
+    expect(view(back).profile).toMatchObject({ state: null, municipalDays: [] });
   });
 
   it('is locked once the company has any quote or invoice, drafts included', async () => {

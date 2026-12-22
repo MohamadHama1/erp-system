@@ -1,6 +1,6 @@
 // Germany (SPEC-jurisdiction §3). Every value links to the official page it comes from.
 import { germanAuthorities, germanDirectory } from './authorities.ts';
-import { germanHolidays } from './holidays.ts';
+import { germanHolidays, germanMunicipalHolidays } from './holidays.ts';
 import { germanInvoiceRules } from './invoice-rules.ts';
 import { germanLeave } from './leave.ts';
 import type { Dated, Jurisdiction, SmallBusinessExemption, Source, VatRate } from './types.ts';
@@ -86,6 +86,7 @@ export const de: Jurisdiction = {
   },
   holidays: germanHolidays,
   holidaysByState: true,
+  municipalHolidays: germanMunicipalHolidays,
   invoiceRules: germanInvoiceRules,
   leave: germanLeave,
   retention: { years: { vouchers: 8, books: 10, correspondence: 6 }, source: abgabenordnung },

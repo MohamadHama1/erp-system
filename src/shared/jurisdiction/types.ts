@@ -156,6 +156,9 @@ export interface Holiday {
   readonly source: Source;
 }
 
+/** A day off in only some of a state's towns, which a company there switches on (§6). */
+export type MunicipalHoliday = Pick<Holiday, 'id' | 'name'>;
+
 export interface HolidayOptions {
   /** Germany: the company's federal state. Without one, only the nine days every state has. */
   readonly state?: GermanState;
@@ -258,19 +261,31 @@ export interface LeaveYear {
  */
 export type IllnessCondition = 'asks-without-delay' | 'certificate';
 
+/**
+ * What the law says about days left at the end of a leave year: the paid ones above a number can be
+ * saved for some years, or they carry over only for pressing reasons and for some months.
+ */
+export type CarryOver = { readonly source: Source } & (
+  | { readonly rule: 'save-above'; readonly days: number; readonly years: number }
+  | { readonly rule: 'pressing-reasons'; readonly months: number }
+);
+
 export interface LeaveRules {
-  /**
-   * The legal minimum of paid leave days a year. `workdaysPerWeek` is 1 to 7. In Sweden, someone
-   * whose employment starts after 31 August gets 5 days for that year (§8).
-   */
-  minimumDays(
-    workdaysPerWeek: number,
-    options?: { readonly startsAfterAugust31?: boolean },
-  ): number;
+  /** The legal minimum of paid leave days in a whole year. `workdaysPerWeek` is 1 to 7. */
+  minimumDays(workdaysPerWeek: number): number;
   readonly source: Source;
   /** The leave year a day belongs to: 1 April to 31 March in Sweden, the calendar year in Germany. */
   yearOf(day: IsoDate): LeaveYear;
   readonly yearSource: Source;
+  readonly firstYear: {
+    /**
+     * The leave in the leave year a job starts in, in half days, for someone who gets `yearly` half
+     * days in a whole one. Both are whole numbers.
+     */
+    halfDays(yearly: number, startDate: IsoDate): number;
+    readonly source: Source;
+  };
+  readonly carryOver: CarryOver;
   readonly illness: { readonly condition: IllnessCondition; readonly source: Source };
   /** Where the law counts leave in whole days: half days are then the company's own arrangement. */
   readonly wholeDays?: Source;
@@ -325,6 +340,8 @@ export interface Jurisdiction {
   holidays(year: number, options?: HolidayOptions): Holiday[];
   /** Whether some days off depend on the company's federal state, so it has to be known. */
   readonly holidaysByState: boolean;
+  /** The days off a company in that state can switch on, because only some towns there have them. */
+  municipalHolidays(state: GermanState | null): readonly MunicipalHoliday[];
   readonly invoiceRules: InvoiceRules;
   readonly leave: LeaveRules;
   readonly retention: RetentionRules;

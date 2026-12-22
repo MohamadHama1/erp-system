@@ -33,6 +33,7 @@ describe('Sweden', () => {
 
   it('has the same days off everywhere', () => {
     expect(se.holidaysByState).toBe(false);
+    expect(se.municipalHolidays(null)).toEqual([]);
   });
 
   it('has 25%, 12%, 6% and 0%, with food at 6% for now', () => {
@@ -129,6 +130,30 @@ describe('Germany', () => {
   it('has days off that depend on the federal state', () => {
     expect(de.holidaysByState).toBe(true);
     expect(de.holidays(2027, { state: 'BY' }).length).toBeGreaterThan(de.holidays(2027).length);
+  });
+
+  it('has town-only days in three states, by their official names', () => {
+    const offered = germanStates.flatMap((state) => {
+      const days = de.municipalHolidays(state);
+      return days.length === 0 ? [] : [[state, days.map((day) => day.name)]];
+    });
+    expect(offered).toEqual([
+      ['BY', ['Augsburger Friedensfest', 'Mariä Himmelfahrt']],
+      ['SN', ['Fronleichnam']],
+      ['TH', ['Fronleichnam']],
+    ]);
+    // Without a state there's nothing to switch on.
+    expect(de.municipalHolidays(null)).toEqual([]);
+  });
+
+  it('gives back every town-only day it offers once a company switches it on', () => {
+    for (const state of germanStates) {
+      const municipalDays = de.municipalHolidays(state).map((day) => day.id);
+      const switchedOn = de
+        .holidays(2027, { state, municipalDays })
+        .filter((holiday) => holiday.scope === 'some-municipalities');
+      expect(switchedOn.map((holiday) => holiday.id)).toEqual(municipalDays);
+    }
   });
 
   it('has 19%, 7% and 0%', () => {
