@@ -103,6 +103,12 @@
       "data": "Daten",
       "demoData": "Fiktive Demodaten",
       "version": "Version"
+    },
+    "unsaved": {
+      "title": "Ohne Speichern verlassen?",
+      "body": "Ihre Änderungen sind nicht gespeichert und gehen verloren, wenn Sie die Seite verlassen.",
+      "stay": "Weiter bearbeiten",
+      "leave": "Ohne Speichern verlassen"
     }
   },
   "identity": {
@@ -471,6 +477,7 @@
         "company_logo_rejected": "Logo abgelehnt",
         "privacy_exported": "Daten exportiert",
         "privacy_person_deleted": "Mitglied endgültig gelöscht",
+        "privacy_customer_deleted": "Kunde endgültig gelöscht",
         "privacy_company_deleted": "Unternehmen gelöscht",
         "job_trigger_refused": "Aufruf eines geplanten Jobs abgelehnt"
       },
@@ -484,7 +491,8 @@
       },
       "scopes": {
         "company": "Das ganze Unternehmen",
-        "member": "Ein Mitglied"
+        "member": "Ein Mitglied",
+        "customer": "Ein Kunde"
       }
     },
     "invitation": {
@@ -702,6 +710,8 @@
       "signup_requests": "Registrierungen",
       "verifications": "Laufende Anmeldungen",
       "notifications": "Benachrichtigungen",
+      "customers": "Kunde: Name, Kontaktdaten und Anschrift",
+      "customer_tags": "Tags am Kunden",
       "security_events": "Einträge im Sicherheitsprotokoll"
     },
     "member": {
@@ -743,7 +753,7 @@
     },
     "company": {
       "exportTitle": "Daten Ihrer Firma",
-      "exportIntro": "Laden Sie alles, was ERP System für {{company}} speichert, als ZIP-Datei herunter: Mitglieder, Sitzungen, das Sicherheitsprotokoll, Benachrichtigungen, die Firmendaten mit Steuernummern und Bankverbindung, und das Logo. Jeder Inhaber erhält eine E-Mail, wenn sie heruntergeladen wird.",
+      "exportIntro": "Laden Sie alles, was ERP System für {{company}} speichert, als ZIP-Datei herunter: Mitglieder, Kunden, Sitzungen, das Sicherheitsprotokoll, Benachrichtigungen, die Firmendaten mit Steuernummern und Bankverbindung, und das Logo. Jeder Inhaber erhält eine E-Mail, wenn sie heruntergeladen wird.",
       "exportButton": "Alle Firmendaten exportieren",
       "exportReauth": "Geben Sie einen Code aus Ihrer Authenticator-App ein, um alle Daten von {{company}} zu exportieren.",
       "exportLimit": "Das sind die meisten Exporte für eine Stunde. Versuchen Sie es in {{time}} erneut.",
@@ -781,6 +791,153 @@
       "beforeJoining": "Bevor Sie beitreten, können Sie lesen, wie {{company}} mit Ihren personenbezogenen Daten umgeht.",
       "read": "Datenschutzhinweise lesen",
       "backToInvitation": "Zurück zur Einladung"
+    }
+  },
+  "customers": {
+    "kinds": {
+      "person": "Privatperson",
+      "company": "Firma"
+    },
+    "archived": "Archiviert",
+    "back": "Kunden",
+    "list": {
+      "label": "Kundenliste",
+      "search": "Suche",
+      "searchHint": "Name, Ansprechperson, E-Mail, Telefon oder Ort",
+      "filters": "Filter und Sortierung",
+      "kind": "Art",
+      "everyKind": "Alle Arten",
+      "people": "Privatpersonen",
+      "companies": "Firmen",
+      "tag": "Tag",
+      "everyTag": "Alle Tags",
+      "tagCount": "{{tag}} ({{count}})",
+      "status": "Status",
+      "active": "Aktive",
+      "archived": "Archivierte",
+      "sort": "Sortieren nach",
+      "sorts": {
+        "name-asc": "Name, A bis Z",
+        "name-desc": "Name, Z bis A",
+        "city-asc": "Ort, A bis Z",
+        "city-desc": "Ort, Z bis A",
+        "added-desc": "Angelegt, neueste zuerst",
+        "added-asc": "Angelegt, älteste zuerst"
+      },
+      "add": "Kunde anlegen",
+      "loading": "Kunden werden geladen…",
+      "failed": "Die Kunden wurden nicht geladen. Versuchen Sie es erneut.",
+      "total": "Kunden: {{total}}",
+      "range": "{{from}}–{{to}} von {{total}}",
+      "pages": "Seiten",
+      "previous": "Zurück",
+      "next": "Weiter",
+      "name": "Name",
+      "contact": "Kontakt",
+      "city": "Ort",
+      "tags": "Tags",
+      "moreTags": "+{{count}} weitere",
+      "emptyTitle": "Noch keine Kunden",
+      "emptyManage": "Legen Sie die Personen und Firmen an, an die {{company}} verkauft. Für den Anfang reicht ein Name.",
+      "emptyRead": "Sobald ein Inhaber oder Manager Kunden anlegt, finden Sie sie hier.",
+      "addFirst": "Ersten Kunden anlegen",
+      "noMatchTitle": "Keine passenden Kunden",
+      "noMatch": "Prüfen Sie die Schreibweise, oder suchen Sie unter mehr Kunden.",
+      "clear": "Suche und Filter zurücksetzen",
+      "noArchivedTitle": "Keine archivierten Kunden",
+      "noArchived": "Archivierte Kunden finden Sie hier, getrennt von den aktiven.",
+      "showActive": "Aktive Kunden anzeigen",
+      "deleted": "{{name}} wurde gelöscht."
+    },
+    "detail": {
+      "loading": "Der Kunde wird geladen…",
+      "goneTitle": "Kunde nicht gefunden",
+      "gone": "Dieser Kunde wurde gelöscht, oder die Adresse ist falsch.",
+      "failedTitle": "Der Kunde wurde nicht geladen",
+      "failed": "Unterwegs ist etwas schiefgelaufen. Versuchen Sie es erneut.",
+      "edit": "Bearbeiten",
+      "more": "Weitere Aktionen für {{name}}",
+      "archive": "Archivieren",
+      "restore": "Wiederherstellen",
+      "export": "Daten des Kunden exportieren",
+      "delete": "Endgültig löschen",
+      "archivedOn": "Archiviert am {{date}}. Hier lässt sich nichts ändern, bis der Kunde wiederhergestellt ist.",
+      "wasArchived": "{{name}} ist archiviert und steht nicht mehr in der Liste.",
+      "wasRestored": "{{name}} steht wieder in der Liste.",
+      "wasAdded": "{{name}} ist angelegt.",
+      "wasSaved": "Gespeichert.",
+      "exported": "Die Daten von {{name}} wurden heruntergeladen.",
+      "exportReauth": "Geben Sie einen Code aus Ihrer Authenticator-App ein, um die Daten von {{name}} zu exportieren.",
+      "actionFailed": "Etwas ist schiefgelaufen, es wurde nichts geändert. Versuchen Sie es erneut.",
+      "contactTitle": "Kontaktdaten",
+      "address": "Anschrift",
+      "country": "Land",
+      "checkVatId": "Im EU-Register prüfen",
+      "tagsTitle": "Tags",
+      "added": "Angelegt am {{date}}",
+      "changed": "Zuletzt geändert am {{date}}"
+    },
+    "form": {
+      "newTitle": "Kunden anlegen",
+      "newIntro": "Nur der Name ist nötig. Der Rest kann warten, bis Sie ein Angebot oder eine Rechnung schreiben.",
+      "editTitle": "{{name}} bearbeiten",
+      "whoTitle": "Wer es ist",
+      "addressTitle": "Anschrift und USt-IdNr.",
+      "addressOnlyTitle": "Anschrift",
+      "kind": "Art",
+      "name": "Name",
+      "companyName": "Firmenname",
+      "contactPerson": "Ansprechperson",
+      "email": "E-Mail",
+      "phone": "Telefon",
+      "street": "Straße und Hausnummer",
+      "street2": "Adresszusatz",
+      "postalCode": "Postleitzahl",
+      "city": "Ort",
+      "country": "Land",
+      "vatId": "USt-IdNr.",
+      "vatIdHint": "Geschrieben wie {{example}}. Inhaber und Manager sehen sie, Mitarbeiter nicht.",
+      "tags": "Tags",
+      "tagsHint": "Eigene Wörter, um Kunden zu gruppieren, zum Beispiel „VIP“. Drücken Sie nach jedem Enter oder Komma.",
+      "addTag": "Tag hinzufügen",
+      "removeTag": "Tag {{tag}} entfernen",
+      "tagUse": "Kunden damit: {{count}}",
+      "personLoses": "Beim Speichern als Privatperson werden Ansprechperson und USt-IdNr. entfernt. Nur Firmen haben sie.",
+      "countryLoses": "Beim Speichern mit {{country}} wird die USt-IdNr. entfernt. Nur EU-Länder haben sie.",
+      "save": "Speichern",
+      "saveNew": "Kunde anlegen",
+      "saving": "Wird gespeichert…",
+      "cancel": "Abbrechen",
+      "noAccessTitle": "Sie können Kunden nicht ändern",
+      "noAccess": "Inhaber und Manager von {{company}} legen Kunden an und ändern sie. Fragen Sie sie, wenn hier etwas nicht stimmt.",
+      "conflict": "Jemand anderes hat diesen Kunden geändert, während Sie ihn bearbeitet haben. Ihre Änderungen wurden nicht gespeichert.",
+      "showCurrent": "Meine durch die aktuelle Version ersetzen",
+      "nowCurrent": "Das ist die aktuelle Version. Nehmen Sie Ihre Änderungen erneut vor und speichern Sie.",
+      "isArchived": "Dieser Kunde ist archiviert. Stellen Sie ihn zuerst wieder her und bearbeiten Sie ihn dann.",
+      "openCustomer": "Kunden öffnen",
+      "failed": "Etwas ist schiefgelaufen, es wurde nichts gespeichert. Versuchen Sie es erneut.",
+      "errors": {
+        "name": "Geben Sie einen Namen ein.",
+        "email": "Geben Sie eine E-Mail-Adresse ein, zum Beispiel name@example.com.",
+        "phone": "Verwenden Sie 5 bis 30 Ziffern, Leerzeichen und + ( ) - /",
+        "postalCode": "Das ist keine Postleitzahl in {{country}}.",
+        "vatIdFormat": "So wird eine USt-IdNr. nicht geschrieben. Beginnen Sie mit den Buchstaben des Landes.",
+        "vatIdCheckDigit": "Die Prüfziffer stimmt nicht. Prüfen Sie auf Tippfehler.",
+        "tagLength": "Ein Tag kann höchstens 30 Zeichen haben.",
+        "tagCount": "Ein Kunde kann höchstens 20 Tags haben. Entfernen Sie zuerst einen.",
+        "invalid": "Bitte prüfen Sie dieses Feld."
+      }
+    },
+    "erase": {
+      "titleLoading": "Kunden löschen",
+      "intro": "Damit wird alles gelöscht, was ERP System bei {{company}} über diesen Kunden speichert. Das lässt sich nicht rückgängig machen. Wenn der Kunde nur nicht mehr in der Liste stehen soll, archivieren Sie ihn stattdessen.",
+      "gone": "Dieser Kunde ist nicht mehr da. Er wurde vielleicht schon gelöscht.",
+      "loadFailed": "Beim Laden ist etwas schiefgelaufen. Gehen Sie zurück zu den Kunden und versuchen Sie es erneut.",
+      "ownerOnlyTitle": "Nur ein Inhaber kann einen Kunden löschen",
+      "ownerOnlyBody": "Fragen Sie einen Inhaber von {{company}}. Inhaber und Manager können Kunden archivieren.",
+      "confirmIntro": "{{name}}, die Angaben und die Tags sind danach endgültig weg.",
+      "typeLabel": "Geben Sie zur Bestätigung den Namen des Kunden ein",
+      "mismatch": "Das ist nicht der Name des Kunden. Geben Sie ihn wie angezeigt ein."
     }
   }
 }

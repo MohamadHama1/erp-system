@@ -1244,3 +1244,20 @@ The 7 open questions in app.md §16:
 - **Changed in app.md:** the sick-leave line in §3, the customers and staff criteria and two rows of the permission matrix in §5, and the Deferred list in §13.
 - **todo.md:** T31 is done, and T32 to T36 now match their specs.
 - **Next:** commit and open a PR, on your word. Then T32, customers.
+
+### T32: customers (built 2026-12-22)
+- **Asked:** "Start T32", after the specs were merged (PR #50).
+- **Built, as SPEC-customers §3 to §5 and §7 say:** the list with search, filters, sorting and archive; a customer's page; one form for adding and editing; VAT IDs from every EU country, encrypted and tied to their row; and one customer's export and deletion.
+- **Decided while building, within the spec:**
+  - The search text also stays in the browser's own history, so going back finds the same search. It's still never in a web address.
+  - `customer_tags` has one more column, `tag_key`, which makes "VIP" and "vip" one tag.
+  - The app now starts React Router's data router, which is what lets a form ask before it's left with unsaved changes. The routes didn't change.
+  - Deleting a member and deleting a customer share one page flow.
+- **Found and fixed:**
+  - **Two people adding customers with tags at the same moment could get an error.** Saving first deleted "all their tags", and with none to delete the database locked an empty stretch of the index: a deadlock. It now writes only the tags that differ, and a test sends 30 at once.
+  - **Deleting a member could fail if anyone signed in at the same moment,** in any company (since T28). Nothing was half-deleted, but the Owner saw an error. The database refuses a deletion that meets a row changed since it began; it now runs again from the start, and a test causes exactly that.
+  - **Red error text was too dark to read in dark mode,** on every form since T18. It now uses the readable red, and a test keeps it that way.
+- **Speed (p95, 10,000 customers in each of two companies):** 21 to 45 ms for the list, searches and the tag filter, and 92 ms for the tags. The limit is 300 ms.
+- **No new packages, and no GEN-2 item beyond the ones approved with the spec.**
+- **Tests:** 3,158 unit and database tests, 181 browser tests and the 4 website speed tests pass, with lint, formatting, the type check, knip, full coverage of `jurisdiction`, the bundle secrets check and the website budget clean. `pnpm audit --prod` finds no known vulnerabilities. Breaking five rules on purpose, one at a time (who sees the VAT ID, the conflict check, archived customers, the VAT ID's tie to its row, the search's wildcards), made a test fail every time. Two older tests got sturdier: one clicked faster than the Customers page now loads, and the backup file's tests had too short a time limit for a busy computer.
+- **Next:** commit and open a PR, on your word. Then T33, customer notes.

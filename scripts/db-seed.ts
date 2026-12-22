@@ -1,14 +1,19 @@
 // `pnpm db:seed`: fills the app database with fictional demo data, never real people (app.md §2).
 // Each module adds its seeder to the list below as it's built (plan.md: seed data grows with the app).
 // Runs as the app user, which can only read and write data. Refuses to run in production.
-import { ConfigError, loadConfig } from '../src/server/config/env.ts';
+import { eq } from 'drizzle-orm';
+import { ConfigError, loadConfig, type AppConfig } from '../src/server/config/env.ts';
 import { createDatabase, type Database } from '../src/server/db/client.ts';
+import { companies } from '../src/server/db/schema/index.ts';
+import { demoCustomers, seedDemoCustomers } from '../src/server/modules/customers/seed.ts';
+import { forCompany } from '../src/server/modules/identity/scope.ts';
 import { seedDemoCompanies } from '../src/server/modules/identity/seed.ts';
+import { createFieldCipher } from '../src/server/security/field-crypto.ts';
 
 interface Seeder {
   name: string;
   /** Returns a short summary of what it did. */
-  run(db: Database): Promise<string>;
+  run(db: Database, config: AppConfig): Promise<string>;
 }
 
 const seeders: Seeder[] = [
@@ -23,6 +28,23 @@ const seeders: Seeder[] = [
       return parts.filter(Boolean).join('; ');
     },
   },
+  {
+    name: 'demo customers (customers, T32)',
+    async run(db, config) {
+      const cipher = createFieldCipher(config.dataKey);
+      const parts: string[] = [];
+      for (const slug of Object.keys(demoCustomers)) {
+        const [company] = await db
+          .select({ id: companies.id })
+          .from(companies)
+          .where(eq(companies.slug, slug));
+        if (company === undefined) continue;
+        const created = await seedDemoCustomers(forCompany(db, company.id), cipher, slug);
+        parts.push(created > 0 ? `${created} in ${slug}` : `${slug} already has customers`);
+      }
+      return parts.join('; ') || 'no demo company to give them to';
+    },
+  },
 ];
 
 async function main(): Promise<void> {
@@ -35,7 +57,7 @@ async function main(): Promise<void> {
   const handle = createDatabase(config.database);
   try {
     for (const seeder of seeders) {
-      const summary = await seeder.run(handle.db);
+      const summary = await seeder.run(handle.db, config);
       console.log(`Seeded ${seeder.name}: ${summary}.`);
     }
   } finally {

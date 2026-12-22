@@ -192,8 +192,8 @@ These are the headline criteria. Each module's own spec adds detail before it's 
 
 ### privacy
 - [x] **Legal pages** (changed 2026-12-20, SPEC-privacy §8, built in T29): ERP System's own privacy notice, imprint and terms, in four languages, linked from the website's footer. Each company's privacy notice for its staff follows its country, in the country's language and English, filled from company data.
-- [ ] The Owner can export all data about one customer, one employee, or the whole company as a ZIP of JSON and CSV files (GDPR Art. 15 and 20).
-- [ ] The Owner can delete a customer or employee after re-authenticating. Personal data is erased, and records that must be kept are anonymised and kept for the country's retention period (DB-5).
+- [x] The Owner can export all data about one customer, one employee, or the whole company as a ZIP of JSON and CSV files (GDPR Art. 15 and 20).
+- [ ] The Owner can delete a customer or employee after re-authenticating. Personal data is erased, and records that must be kept are anonymised and kept for the country's retention period (DB-5). (Built in T28 and T32; open until T43 brings the first records the law says to keep.)
 - [x] The Owner can delete the company after the export step and re-authenticating. Every member is told, and its address is reserved for 90 days (added 2026-12-20, built in T28).
 - [ ] A nightly database dump and a copy of uploaded files are kept for 30 days outside the web folder, alongside Hostinger's own backups. One restore has been tested (DB-4). (Built in T30; open until a real nightly backup has been restored.)
 - [x] A daily job deletes data past its retention period, for example security logs after 90 days (LOG-4). (Built in T30)
@@ -215,9 +215,9 @@ These are the headline criteria. Each module's own spec adds detail before it's 
 - [x] ID numbers and bank details are encrypted at rest, and bank details change only with a fresh 2FA code and an email to every Owner.
 
 ### customers
-- [ ] List with search, tag filter and sorting. Customers can be a person or a company, with contact details, address and VAT ID (any EU country's format; Employees don't see it).
+- [x] List with search, tag filter and sorting. Customers can be a person or a company, with contact details, address and VAT ID (any EU country's format; Employees don't see it).
 - [ ] Notes record their author and time. Authors change and delete their own; Owners and Managers can delete anyone's. Tags are free text.
-- [ ] Customers are archived instead of deleted. Real deletion goes through `privacy`.
+- [x] Customers are archived instead of deleted. Real deletion goes through `privacy`. (Both built in T32)
 
 ### staff
 - [ ] Employee profile with name, email, phone, position, start date, annual leave days (defaults to the country minimum) and manager. Nothing else is collected (DB-5).

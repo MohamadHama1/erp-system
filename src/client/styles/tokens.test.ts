@@ -117,6 +117,7 @@ const pairs: [foreground: string, background: string, minimum: number][] = [
   ['status-open', 'status-open-soft', text],
   ['success', 'card', text],
   ['danger', 'card', text],
+  ['danger', 'background', text],
   ['chart-axis', 'card', text],
   ['ring', 'background', graphic],
   ['ring', 'card', graphic],
@@ -148,6 +149,13 @@ function chipPairs(tokens: Tokens): [string, string, number][] {
 }
 
 describe('design tokens', () => {
+  it('writes red text in --danger: --destructive is a button’s own red, too dark to read in dark mode', () => {
+    for (const file of readdirSync(stylesDir).filter((name) => name.endsWith('.css'))) {
+      const css = readFileSync(new URL(file, stylesDir), 'utf8');
+      expect(css.match(/(?<![\w-])color: var\(--destructive\)/g), file).toBeNull();
+    }
+  });
+
   it('defines the designs in designs.ts, and the default design for <html> without data-design', () => {
     expect([...sets.keys()].filter((d) => d !== 'default').sort()).toEqual([...designs].sort());
     expect(sets.get('default')).toEqual(sets.get(defaultDesign));

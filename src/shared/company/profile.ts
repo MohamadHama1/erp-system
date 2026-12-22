@@ -7,6 +7,7 @@
 // momsregistreringsnummer or the USt-IdNr., and `smallBusinessExempt` momsbefrielse or
 // Kleinunternehmer. The other country's fields stay empty.
 import { z } from 'zod';
+import { checked, optionalEmail, optionalText, requiredText } from '../fields.ts';
 import { germanStates } from '../jurisdiction/holidays.ts';
 import { getJurisdiction } from '../jurisdiction/index.ts';
 import type { CountryCode, GermanState, Validator } from '../jurisdiction/types.ts';
@@ -89,48 +90,6 @@ export function emptyProfile(country: CountryCode, name: string): CompanyProfile
 /** The bank fields: saved on their own, with a fresh 2FA code (§8). */
 export const bankFields = ['bankgiro', 'plusgiro', 'iban', 'bic'] as const;
 export type BankField = (typeof bankFields)[number];
-
-/** Unicode's control characters (Cc), such as line breaks and NUL. */
-const controlCharacter = /\p{Cc}/u;
-const plain = (value: string) => !controlCharacter.test(value);
-
-const requiredText = (max: number) => z.string().trim().min(1).max(max).refine(plain);
-
-/** An optional text: an empty one is stored as nothing. */
-const optionalText = (max: number) =>
-  z
-    .string()
-    .trim()
-    .max(max)
-    .refine(plain)
-    .nullable()
-    .transform((value) => (value === '' ? null : value));
-
-const optionalEmail = z
-  .string()
-  .trim()
-  .max(254)
-  .nullable()
-  .transform((value) => (value === '' || value === null ? null : value.toLowerCase()))
-  .pipe(z.email().nullable());
-
-/**
- * A number checked by one of `jurisdiction`'s validators and saved in its standard form. An empty
- * one is nothing. A refusal's message is the validator's reason code, never the input.
- */
-function checked(validator: Validator) {
-  return z
-    .string()
-    .max(64)
-    .nullable()
-    .transform((value, context) => {
-      if (value === null || value.trim() === '') return null;
-      const result = validator(value);
-      if (result.ok) return result.normalized;
-      context.issues.push({ code: 'custom', message: result.reason, input: '' });
-      return z.NEVER;
-    });
-}
 
 function commonDetails(country: CountryCode) {
   const { validators } = getJurisdiction(country);

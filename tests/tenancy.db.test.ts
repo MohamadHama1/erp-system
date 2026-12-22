@@ -26,8 +26,10 @@ import {
   type CompanyScope,
   type CompanyTable,
 } from '../src/server/modules/identity/scope.ts';
+import { seedDemoCustomers } from '../src/server/modules/customers/seed.ts';
 import { hashPassword } from '../src/server/modules/identity/passwords.ts';
 import { demoCompanies, seedDemoCompanies } from '../src/server/modules/identity/seed.ts';
+import { createFieldCipher } from '../src/server/security/field-crypto.ts';
 import { csrfHeaders } from './setup/csrf.ts';
 import { testAppLogin, testMigrateLogin, truncateAllTables } from './setup/db.ts';
 import { totpCode } from './setup/totp.ts';
@@ -48,6 +50,8 @@ const companyTables = allTables.filter(isCompanyTable);
  */
 const attemptedChanges: Record<string, Record<string, unknown>> = {
   company_profiles: { city: 'changed by the sweep' },
+  customer_tags: { tag: 'changed by the sweep' },
+  customers: { name: 'changed by the sweep' },
   invitations: { role: 'owner' },
   memberships: { status: 'disabled' },
   notifications: { count: 99 },
@@ -134,6 +138,22 @@ const ownerOf = (company: typeof seedA) => company.people.find((p) => p.role ===
 /** An Employee of A: the sweeps sign in as them in A and try B. Nobody is in both (T23a). */
 const memberOfA = seedA.people.find((p) => p.role === 'employee');
 
+/** Seals the customers' VAT IDs, as the app does with its own key. */
+const { dataKey } = loadConfig({ NODE_ENV: 'test', APP_ORIGIN: 'https://erp.example.com' });
+
+/** The seed's customers, in both companies (T32). */
+async function seedCustomers(handle: DatabaseHandle, at: Date): Promise<void> {
+  for (const { id, slug } of await handle.db.select().from(schema.companies)) {
+    const created = await seedDemoCustomers(
+      forCompany(handle.db, id),
+      createFieldCipher(dataKey),
+      slug,
+      at,
+    );
+    if (created === 0) throw new Error(`no demo customers for ${slug}`);
+  }
+}
+
 describe('the schema', () => {
   it('gives each account one company: memberships.user_id alone is a unique key (T23a)', () => {
     const { indexes } = getTableConfig(schema.memberships);
@@ -199,6 +219,7 @@ describe('cross-company sweep (TEN-1)', () => {
     await truncateAllTables(testMigrateLogin());
     handle = createDatabase(testAppLogin());
     await seedDemoCompanies(handle.db, new Date('2026-12-09T09:00:00.000Z'));
+    await seedCustomers(handle, new Date('2026-12-09T09:00:00.000Z'));
     const [first, second] = demoCompanies;
     const slugs = [first?.slug ?? '', second?.slug ?? ''];
     const rows = await handle.db
@@ -343,7 +364,7 @@ describe('routes', () => {
     signIn(workspace: string, email: string): Promise<string>;
     /** Gives someone 2FA, once, and returns the key their authenticator app would hold. */
     withTwoFactor(email: string): Promise<string>;
-    /** Fails if the response shows anything of company B's: its name, people or IDs. */
+    /** Fails if the response shows anything of company B's: its name, people, customers or IDs. */
     expectNoDataOfB(res: LightMyRequestResponse): Promise<void>;
     sessionsOf(companyId: string): Promise<unknown[]>;
     /** A's Owner, signed in with a code and re-authenticated, so every Owner action is open (T21). */
@@ -359,6 +380,11 @@ describe('routes', () => {
     notificationsOf(companyId: string): Promise<(typeof schema.notifications.$inferSelect)[]>;
     /** A company's profile row and its own row in `companies` (T27). */
     profileOf(companyId: string): Promise<unknown[]>;
+    /** A company's customers, oldest first, and all their tags (T32). */
+    customersOf(companyId: string): Promise<{
+      customers: (typeof schema.customers.$inferSelect)[];
+      tags: (typeof schema.customerTags.$inferSelect)[];
+    }>;
   }
 
   /**
@@ -807,6 +833,150 @@ describe('routes', () => {
     'DELETE /api/c/:workspace/company/logo': companyWrite('DELETE', '/logo'),
   } satisfies Record<string, (t: Sweep) => Promise<void>>);
 
+  // Customers (T32). A's people never reach B's customers: B's workspace refuses their session, and
+  // in A's own workspace a customer of B's answers 404 by ID, and isn't found by a search or a tag.
+  const customerSearch = {
+    search: '',
+    tag: null,
+    kind: null,
+    archived: false,
+    sort: 'name',
+    direction: 'asc',
+    language: 'en',
+    page: 1,
+  };
+  const newCustomer = {
+    kind: 'person',
+    name: 'Changed by the sweep',
+    contactPerson: null,
+    email: null,
+    phone: null,
+    street: null,
+    street2: null,
+    postalCode: null,
+    city: null,
+    country: 'SE',
+    vatId: null,
+    tags: [],
+  };
+  /** One of B's customers, tried through both workspaces; nothing of B's may change. */
+  const customerOfB =
+    (
+      method: 'GET' | 'HEAD' | 'POST' | 'PUT',
+      path: (id: string) => string,
+      payload?: (customer: typeof schema.customers.$inferSelect) => object,
+    ) =>
+    async (t: Sweep) => {
+      const cookie = await t.ownerOfA();
+      const before = await t.customersOf(t.b.id);
+      const [customer] = before.customers;
+      if (customer === undefined) throw new Error('the seed gives B customers');
+      for (const [workspace, status] of [
+        [t.a.slug, 404],
+        [t.b.slug, 401],
+      ] as const) {
+        const res = await t.request(method, `/api/c/${workspace}${path(customer.id)}`, {
+          cookie,
+          ...(payload === undefined ? {} : { payload: payload(customer) }),
+        });
+        expect([workspace, res.statusCode]).toEqual([workspace, status]);
+        if (method === 'HEAD') expect(res.body).toBe('');
+        await t.expectNoDataOfB(res);
+      }
+      expect(await t.customersOf(t.b.id)).toEqual(before);
+    };
+  const customerTagList = (method: 'GET' | 'HEAD') => async (t: Sweep) => {
+    const cookie = await t.employeeOfA();
+    const res = await t.request(method, `/api/c/${t.b.slug}/customers/tags`, { cookie });
+    expect(res.statusCode).toBe(401);
+    await t.expectNoDataOfB(res);
+    const own = await t.request(method, `/api/c/${t.a.slug}/customers/tags`, { cookie });
+    expect(own.statusCode).toBe(200);
+    for (const { tag } of (await t.customersOf(t.b.id)).tags) expect(own.body).not.toContain(tag);
+    if (method === 'HEAD') expect([res.body, own.body]).toEqual(['', '']);
+  };
+  Object.assign(companyRouteSweeps, {
+    'POST /api/c/:workspace/customers/search': async (t: Sweep) => {
+      const cookie = await t.employeeOfA();
+      const { customers, tags } = await t.customersOf(t.b.id);
+      const refused = await t.request('POST', `/api/c/${t.b.slug}/customers/search`, {
+        cookie,
+        payload: customerSearch,
+      });
+      expect(refused.statusCode).toBe(401);
+      await t.expectNoDataOfB(refused);
+      const [customer] = customers;
+      for (const [filter, found] of [
+        [{}, 7],
+        [{ archived: true }, 1],
+        [{ search: customer?.name ?? '' }, 0],
+        [{ search: customer?.email ?? '' }, 0],
+        [{ tag: tags[0]?.tag ?? '' }, 0],
+      ] as const) {
+        const res = await t.request('POST', `/api/c/${t.a.slug}/customers/search`, {
+          cookie,
+          payload: { ...customerSearch, ...filter },
+        });
+        expect([filter, res.json()]).toMatchObject([filter, { total: found }]);
+        await t.expectNoDataOfB(res);
+      }
+    },
+    'GET /api/c/:workspace/customers/tags': customerTagList('GET'),
+    'HEAD /api/c/:workspace/customers/tags': customerTagList('HEAD'),
+    'GET /api/c/:workspace/customers/:id': customerOfB('GET', (id) => `/customers/${id}`),
+    'HEAD /api/c/:workspace/customers/:id': customerOfB('HEAD', (id) => `/customers/${id}`),
+    'POST /api/c/:workspace/customers': async (t: Sweep) => {
+      const cookie = await t.ownerOfA();
+      const before = await t.customersOf(t.b.id);
+      const res = await t.request('POST', `/api/c/${t.b.slug}/customers`, {
+        cookie,
+        payload: newCustomer,
+      });
+      expect(res.statusCode).toBe(401);
+      await t.expectNoDataOfB(res);
+      // Nor can A name B as the company in its own workspace.
+      const named = await t.request('POST', `/api/c/${t.a.slug}/customers`, {
+        cookie,
+        payload: { ...newCustomer, companyId: t.b.id },
+      });
+      expect(named.statusCode).toBe(422);
+      expect(await t.customersOf(t.b.id)).toEqual(before);
+    },
+    'PUT /api/c/:workspace/customers/:id': customerOfB(
+      'PUT',
+      (id) => `/customers/${id}`,
+      (customer) => ({ ...newCustomer, updatedAt: customer.updatedAt.toISOString() }),
+    ),
+    'POST /api/c/:workspace/customers/:id/status': customerOfB(
+      'POST',
+      (id) => `/customers/${id}/status`,
+      () => ({ status: 'archived' }),
+    ),
+    'GET /api/c/:workspace/privacy/customers/:id/erasure': customerOfB(
+      'GET',
+      (id) => `/privacy/customers/${id}/erasure`,
+    ),
+    'HEAD /api/c/:workspace/privacy/customers/:id/erasure': customerOfB(
+      'HEAD',
+      (id) => `/privacy/customers/${id}/erasure`,
+    ),
+    'POST /api/c/:workspace/privacy/customers/:id/erase': customerOfB(
+      'POST',
+      (id) => `/privacy/customers/${id}/erase`,
+      (customer) => ({ name: customer.name }),
+    ),
+  } satisfies Record<string, (t: Sweep) => Promise<void>>);
+  // Exporting one customer shares the export's route (T28).
+  const exportSweep = companyRouteSweeps['POST /api/c/:workspace/privacy/export'];
+  companyRouteSweeps['POST /api/c/:workspace/privacy/export'] = async (t) => {
+    await exportSweep?.(t);
+    await customerOfB(
+      'POST',
+      () => '/privacy/export',
+      (customer) => ({ scope: 'customer', customerId: customer.id, language: 'en' }),
+    )(t);
+  };
+
   /** The only routes a session may use before 2FA is on (SPEC-identity §8). */
   const openBeforeTwoFactor = [
     'GET /api/c/:workspace/session',
@@ -833,6 +1003,7 @@ describe('routes', () => {
     handle = createDatabase(testAppLogin());
     const at = new Date();
     await seedDemoCompanies(handle.db, at);
+    await seedCustomers(handle, at);
     // The seed has no passwords; the sweep gives everyone the same test one.
     const hash = await hashPassword(password);
     for (const user of await handle.db.select({ id: schema.users.id }).from(schema.users)) {
@@ -866,6 +1037,10 @@ describe('routes', () => {
       .from(schema.users)
       .innerJoin(schema.memberships, eq(schema.memberships.userId, schema.users.id))
       .where(eq(schema.memberships.companyId, b.id));
+    const customersOfB = await handle.db
+      .select({ id: schema.customers.id, name: schema.customers.name })
+      .from(schema.customers)
+      .where(eq(schema.customers.companyId, b.id));
 
     const request: Sweep['request'] = async (method, url, options = {}) => {
       nextIp += 1;
@@ -924,7 +1099,12 @@ describe('routes', () => {
         return secret;
       },
       async expectNoDataOfB(res) {
-        for (const value of [b.id, b.name, ...peopleOfB.flatMap((p) => [p.id, p.email, p.name])]) {
+        for (const value of [
+          b.id,
+          b.name,
+          ...peopleOfB.flatMap((p) => [p.id, p.email, p.name]),
+          ...customersOfB.flatMap((c) => [c.id, c.name]),
+        ]) {
           expect(res.body).not.toContain(value);
         }
         await Promise.resolve();
@@ -968,6 +1148,18 @@ describe('routes', () => {
           .from(schema.notifications)
           .where(eq(schema.notifications.companyId, companyId))
           .orderBy(schema.notifications.id),
+      customersOf: async (companyId) => ({
+        customers: await handle.db
+          .select()
+          .from(schema.customers)
+          .where(eq(schema.customers.companyId, companyId))
+          .orderBy(schema.customers.createdAt),
+        tags: await handle.db
+          .select()
+          .from(schema.customerTags)
+          .where(eq(schema.customerTags.companyId, companyId))
+          .orderBy(schema.customerTags.id),
+      }),
       profileOf: async (companyId) => [
         ...(await handle.db
           .select()

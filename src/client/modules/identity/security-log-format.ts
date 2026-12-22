@@ -55,7 +55,12 @@ export const eventGroups = {
     'company_logo_changed',
     'company_logo_rejected',
   ],
-  privacy: ['privacy_exported', 'privacy_person_deleted', 'privacy_company_deleted'],
+  privacy: [
+    'privacy_exported',
+    'privacy_person_deleted',
+    'privacy_customer_deleted',
+    'privacy_company_deleted',
+  ],
   signup: ['signup_requested', 'signup_blocked', 'signup_completed', 'signup_link_invalid'],
   alerts: ['alert_sent'],
 } as const satisfies Record<string, readonly SecurityEvent[]>;
@@ -84,7 +89,7 @@ export const alertKinds = [
 export type AlertKind = (typeof alertKinds)[number];
 
 /** What an export covered, as the `scope` detail says. */
-export const exportScopes = ['company', 'member'] as const;
+export const exportScopes = ['company', 'member', 'customer'] as const;
 export type ExportScopeName = (typeof exportScopes)[number];
 
 /** Local midnight at the start of a `YYYY-MM-DD` day, plus `days`. */

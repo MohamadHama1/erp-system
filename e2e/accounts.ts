@@ -5,9 +5,18 @@ import { randomUUID } from 'node:crypto';
 import type { Page } from '@playwright/test';
 import { eq } from 'drizzle-orm';
 import { createDatabase, type Database } from '../src/server/db/client.ts';
-import { accounts, companies, memberships, users } from '../src/server/db/schema/index.ts';
+import {
+  accounts,
+  companies,
+  customers,
+  memberships,
+  users,
+} from '../src/server/db/schema/index.ts';
+import { seedDemoCustomers } from '../src/server/modules/customers/seed.ts';
 import { hashPassword } from '../src/server/modules/identity/passwords.ts';
+import { forCompany } from '../src/server/modules/identity/scope.ts';
 import { demoCompanies, seedDemoCompanies } from '../src/server/modules/identity/seed.ts';
+import { createFieldCipher } from '../src/server/security/field-crypto.ts';
 import { testAppLogin } from '../tests/setup/db.ts';
 import { totpCode } from '../tests/setup/totp.ts';
 import { giveTwoFactor } from '../tests/setup/two-factor.ts';
@@ -169,6 +178,42 @@ export async function freshCompany(options: { country?: 'SE' | 'DE' } = {}): Pro
     await givePassword(handle.db, id, await hashPassword(e2ePassword), at);
     await giveTwoFactor(handle.db, { cookieSecret }, { id, email: owner.email }, e2eTotpSecret);
     return { slug: company.slug, name: company.name, owner };
+  } finally {
+    await handle.close();
+  }
+}
+
+/**
+ * Gives a workspace the first demo company's fictional customers (T32), seven and one archived, or
+ * as many plain ones as named.
+ */
+export async function giveCustomers(workspace: string, plain = 0): Promise<void> {
+  const dataKey = process.env.E2E_DATA_KEY;
+  if (dataKey === undefined) throw new Error('E2E_DATA_KEY isn’t set');
+  const handle = createDatabase(testAppLogin());
+  try {
+    const [company] = await handle.db
+      .select({ id: companies.id })
+      .from(companies)
+      .where(eq(companies.slug, workspace));
+    if (company === undefined) throw new Error(`there's no workspace ${workspace}`);
+    const scope = forCompany(handle.db, company.id);
+    if (plain > 0) {
+      const at = new Date();
+      await scope.insert(customers).values(
+        Array.from({ length: plain }, (_, i) => ({
+          id: randomUUID(),
+          kind: 'person' as const,
+          name: `Customer ${String(i + 1).padStart(3, '0')}`,
+          country: 'SE',
+          createdAt: at,
+          updatedAt: at,
+        })),
+      );
+      return;
+    }
+    const cipher = createFieldCipher(dataKey);
+    await seedDemoCustomers(scope, cipher, e2eWorkspace.slug);
   } finally {
     await handle.close();
   }

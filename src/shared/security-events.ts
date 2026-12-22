@@ -58,6 +58,8 @@ export const securityEventNames = [
   // Export and deletion (SPEC-privacy §5–§7, T28): the scope and whom, never what was in it
   'privacy_exported',
   'privacy_person_deleted',
+  // A customer (SPEC-customers §7, T32): their former ID, never their name
+  'privacy_customer_deleted',
   'privacy_company_deleted',
   // The daily job's route called without its token (SPEC-privacy §11, T30). No company's event.
   'job_trigger_refused',

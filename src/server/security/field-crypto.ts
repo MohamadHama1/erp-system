@@ -2,13 +2,20 @@
 // reach the database, with DATA_KEY, a key of their own. AES-256-GCM with a random IV per value.
 // The company's ID and the column's name are the additional authenticated data, so a value copied
 // into another company's row, or into another column, fails to decrypt instead of being read
-// there. Values start with the key's version, so the key can be rotated later.
+// there. A table with many rows per company adds the row's ID, so two rows' values can't be swapped
+// either (SPEC-customers §8, T32). Values start with the key's version, so the key can be rotated
+// later.
 import { createCipheriv, createDecipheriv, randomBytes } from 'node:crypto';
 
 /** Where a value lives: it decrypts only there. */
 export interface FieldContext {
   readonly companyId: string;
   readonly column: string;
+  /**
+   * The row's ID. Needed in any table that has more than one row per company. The company profile
+   * has one, and its values were sealed without it.
+   */
+  readonly rowId?: string;
 }
 
 export interface FieldCipher {
@@ -22,7 +29,12 @@ const ivLength = 12;
 const tagLength = 16;
 
 const additionalData = (where: FieldContext) =>
-  Buffer.from(`erp-system:field:${where.companyId}:${where.column}`, 'utf8');
+  Buffer.from(
+    ['erp-system:field', where.companyId, where.column, where.rowId]
+      .filter((part) => part !== undefined)
+      .join(':'),
+    'utf8',
+  );
 
 /** A cipher for DATA_KEY: 32 bytes in base64. */
 export function createFieldCipher(dataKey: string): FieldCipher {

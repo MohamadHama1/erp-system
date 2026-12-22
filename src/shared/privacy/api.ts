@@ -5,17 +5,30 @@ import { z } from 'zod';
 const language = z.enum(['en', 'sv', 'de', 'ar']);
 
 /**
- * An export: the whole company, or one member by their membership's ID (the ID the members page
- * uses). `language` is the Owner's, for the README.
+ * An export: the whole company, one member by their membership's ID (the ID the members page uses),
+ * or one customer (T32). `language` is the Owner's, for the README.
  */
 export const exportBody = z.discriminatedUnion('scope', [
   z.object({ scope: z.literal('company'), language }).strict(),
   z.object({ scope: z.literal('member'), memberId: z.uuid(), language }).strict(),
+  z.object({ scope: z.literal('customer'), customerId: z.uuid(), language }).strict(),
 ]);
 export type ExportRequest = z.infer<typeof exportBody>;
 
 /** Deleting a member: their email, typed by the Owner to confirm (§6, step 4). */
 export const eraseMemberBody = z.object({ email: z.string().max(254) }).strict();
+
+/** Deleting a customer: their name, typed by the Owner to confirm (SPEC-customers §7). */
+export const eraseCustomerBody = z.object({ name: z.string().max(200) }).strict();
+
+/**
+ * Whether a typed name is the customer's. Capitals, extra spaces and how an accent was typed don't
+ * matter: it's there to stop a slip, not to test spelling.
+ */
+export function sameName(typed: string, name: string): boolean {
+  const plainly = (text: string) => text.normalize('NFC').trim().replace(/\s+/g, ' ').toLowerCase();
+  return plainly(typed) === plainly(name);
+}
 
 /**
  * Deleting the company: the workspace address, typed to confirm, and the ticked "I've downloaded the
@@ -42,6 +55,8 @@ export const personalTables = [
   'signup_requests',
   'verifications',
   'notifications',
+  'customers',
+  'customer_tags',
   'security_events',
 ] as const;
 export type PersonalTable = (typeof personalTables)[number];
@@ -65,12 +80,15 @@ export type Outcome =
       readonly why: KeptBecause;
     };
 
-/** What the deletion page shows before the Owner confirms (§6, step 2). */
+/** What the deletion page shows before the Owner confirms (§6, step 2), for a member. */
 export interface ErasurePreview {
   readonly name: string;
   readonly email: string;
   readonly outcomes: readonly Outcome[];
 }
+
+/** The same for a customer, who is confirmed by name: many have no email. */
+export type CustomerErasurePreview = Omit<ErasurePreview, 'email'>;
 
 /** The answer to a person's deletion, for "<name> was deleted". */
 export interface ErasureDone {

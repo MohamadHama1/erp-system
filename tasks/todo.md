@@ -538,7 +538,7 @@ Phase 2 can run alongside Phase 1, and it only touches `src/shared/jurisdiction/
 ### Checkpoint D
 - [x] Type check, lint, tests and build pass. CI passed on `main` at `1dc5d39`, which has all of phase 4.
 - [x] Phase 4's acceptance criteria (app.md §5) are met, except the ones that wait for something else:
-  - exporting and deleting a customer: T32, and records the law says to keep: T43
+  - exporting and deleting a customer: T32 (built 2026-12-22), and records the law says to keep: T43
   - the other notification events: each comes with its module
   - company details on every quote and invoice: T43 and T44
   - the backup criterion: a real nightly backup restored, after the first deploy
@@ -548,7 +548,7 @@ Phase 2 can run alongside Phase 1, and it only touches `src/shared/jurisdiction/
 
 ## Phase 5: customers, staff
 - [x] **T31 · Specs:** `SPEC-customers` and `SPEC-staff`, approved by the owner on 2026-12-22 ("Approve both"), with the recommendations for all 9 open questions. This is the GEN-2 approval for the items in SPEC-customers §9 and SPEC-staff §12 (chat.md).
-- [ ] **T32 · Customers** (SPEC-customers §3 to §5, §7).
+- [x] **T32 · Customers** (SPEC-customers §3 to §5, §7). Built 2026-12-22.
   - List with search, tags, sorting and archive, within 300 ms (p95) with 10,000 customers.
   - Person or company, with contact details and VAT ID.
   - `jurisdiction` checks every EU country's VAT ID format. The VAT ID is encrypted and tied to its row (DB-3), and Employees don't see it.

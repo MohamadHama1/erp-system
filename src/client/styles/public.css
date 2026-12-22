@@ -130,7 +130,7 @@
   }
 
   .field-error {
-    color: var(--destructive);
+    color: var(--danger);
     font-size: 0.8125rem;
     font-weight: 600;
   }
@@ -153,7 +153,7 @@
   .field-status[data-status='look-alike'],
   .field-status[data-status='format'],
   .field-status[data-status='reserved'] {
-    color: var(--destructive);
+    color: var(--danger);
   }
 
   .input {
@@ -175,7 +175,7 @@
   }
 
   .input[aria-invalid='true'] {
-    border-color: var(--destructive);
+    border-color: var(--danger);
   }
 
   /* The workspace address reads as a URL, left to right, even in Arabic. */
@@ -253,9 +253,9 @@
   .form-alert {
     margin-block-end: 16px;
     padding: 12px;
-    border: 1px solid var(--destructive);
+    border: 1px solid var(--danger);
     border-radius: var(--corner-control);
-    color: var(--destructive);
+    color: var(--danger);
     font-weight: 600;
   }
 
@@ -363,7 +363,7 @@
   }
 
   .copy-status[data-status='copyFailed'] {
-    color: var(--destructive);
+    color: var(--danger);
   }
 
   /* Setup's two steps. The order matters (scan, then type the code), so they're numbered. */
@@ -493,7 +493,7 @@
   }
 
   .check input[aria-invalid='true'] {
-    outline: 2px solid var(--destructive);
+    outline: 2px solid var(--danger);
     outline-offset: 2px;
   }
 

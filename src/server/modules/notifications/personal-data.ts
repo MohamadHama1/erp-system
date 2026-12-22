@@ -3,6 +3,8 @@
 // - Deleting a person deletes the notifications they received, and anonymises the ones about
 //   something they did: the actor becomes `formerMember`, which no account has, so the list shows
 //   "A former member" and nothing leads back to them.
+// - Nothing here is about a customer: notifications never hold a customer's data (SPEC-customers
+//   §14).
 import { and, eq, ne } from 'drizzle-orm';
 import { notifications } from '../../db/schema/index.ts';
 import type { Described, PersonalDataHandler } from '../privacy/types.ts';
@@ -27,6 +29,7 @@ export const notificationsPersonalData: PersonalDataHandler = {
   },
 
   async exportPerson({ scope }, subject, out) {
+    if (subject.kind !== 'member') return;
     const rows = await scope
       .select()
       .from(notifications)
@@ -36,6 +39,7 @@ export const notificationsPersonalData: PersonalDataHandler = {
   },
 
   async describeErasure({ scope }, subject) {
+    if (subject.kind !== 'member') return [];
     const [received, caused] = await Promise.all([
       scope.count(notifications, eq(notifications.userId, subject.userId)),
       scope.count(notifications, causedBy(subject.userId)),
@@ -51,6 +55,7 @@ export const notificationsPersonalData: PersonalDataHandler = {
   },
 
   async erasePerson({ scope }, subject) {
+    if (subject.kind !== 'member') return [];
     const [anonymised] = await scope
       .update(notifications)
       .set({ actorUserId: formerMember })

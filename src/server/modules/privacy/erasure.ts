@@ -1,9 +1,10 @@
 // Deleting a person or the whole company (SPEC-privacy §6, §7). Every handler runs inside one
 // transaction, with the company's row locked: it all happens or none of it does. Files go after the
 // commit. The routes check who may do it; the checks here repeat inside the lock what another Owner
-// could have changed meanwhile.
+// could have changed meanwhile. A person is a member or, from T32, a customer.
 import { and, eq } from 'drizzle-orm';
 import { memberships } from '../../db/schema/index.ts';
+import type { CompanyScope } from '../identity/scope.ts';
 import type { PersonalDataRegistry } from './registry.ts';
 import type { ErasureTransaction, ExportContext, Outcome, Subject } from './types.ts';
 
@@ -27,10 +28,20 @@ export type PersonErasure =
 export async function erasePerson(
   registry: PersonalDataRegistry,
   transaction: ErasureTransaction,
-  input: { companyId: string; actorUserId: string; subject: Subject; now: Date },
+  input: {
+    companyId: string;
+    actorUserId: string;
+    subject: Subject;
+    /** Whether the person is still in the company, asked inside the lock. */
+    isThere: (scope: CompanyScope) => Promise<boolean>;
+    now: Date;
+  },
 ): Promise<PersonErasure> {
+  const { subject } = input;
   // An Owner leaves by deleting the company, or by another Owner deleting them (§6).
-  if (input.actorUserId === input.subject.userId) return { ok: false, reason: 'own' };
+  if (subject.kind === 'member' && input.actorUserId === subject.userId) {
+    return { ok: false, reason: 'own' };
+  }
   const { result, leftovers } = await transaction(input.companyId, input.now, async (ctx) => {
     const [actor] = await ctx.scope
       .select({ id: memberships.id })
@@ -43,12 +54,10 @@ export async function erasePerson(
         ),
       );
     if (actor === undefined) return { ok: false, reason: 'not-owner' } as const;
-    if ((await ctx.scope.count(memberships, eq(memberships.userId, input.subject.userId))) === 0) {
-      return { ok: false, reason: 'gone' } as const;
-    }
+    if (!(await input.isThere(ctx.scope))) return { ok: false, reason: 'gone' } as const;
     const outcomes: Outcome[] = [];
     for (const handler of registry.forErasure()) {
-      outcomes.push(...(await handler.erasePerson(ctx, input.subject)));
+      outcomes.push(...(await handler.erasePerson(ctx, subject)));
     }
     return { ok: true, outcomes } as const;
   });

@@ -1,31 +1,40 @@
-// Export and deletion routes (SPEC-privacy §5–§7, §13, §14, T28), and the staff notice (§8.2, T29).
-// Export and deletion are the Owner's: `privacy:export` and `privacy:delete` are theirs alone, and
-// the access guard refuses everyone else with a logged 403. Every member reads the notice. Every one that hands out or deletes data needs a code confirmed in the last 5 minutes
-// (ADM-2), and goes through the company scope (TEN-1): another company's member answers 404. The
-// global CSRF and Origin checks cover every POST (SES-3); GET only reads.
+// Export and deletion routes (SPEC-privacy §5–§7, §13, §14, T28; customers' from T32), and the staff
+// notice (§8.2, T29). Export and deletion are the Owner's: `privacy:export` and `privacy:delete` are
+// theirs alone, and the access guard refuses everyone else with a logged 403. Every member reads the
+// notice. Every one that hands out or deletes data needs a code confirmed in the last 5 minutes
+// (ADM-2), and goes through the company scope (TEN-1): another company's member or customer answers
+// 404. The global CSRF and Origin checks cover every POST (SES-3); GET only reads.
 // - Exports are written into the response as they're made, never stored. 10 per hour per company.
-// - A person's deletion needs their email typed; 20 per hour per company. Not yourself.
+// - A member's deletion needs their email typed, and a customer's their name; 20 per hour per
+//   company, both together. Not yourself.
 // - The company's deletion needs its workspace address typed and the export ticked. Every member
 //   is emailed first; then every row goes in one transaction, then the files, then the session.
 import { PassThrough } from 'node:stream';
+import { eq } from 'drizzle-orm';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
+import { customerParams } from '../../../shared/customers/customer.ts';
 import { invitationLookupBody, memberParams } from '../../../shared/identity/members.ts';
 import { workspaceParams } from '../../../shared/identity/session.ts';
 import { getJurisdiction } from '../../../shared/jurisdiction/index.ts';
 import {
   deleteCompanyBody,
+  eraseCustomerBody,
   eraseMemberBody,
   exportBody,
+  sameName,
+  type CustomerErasurePreview,
   type ErasureDone,
   type ErasurePreview,
 } from '../../../shared/privacy/api.ts';
 import type { AppConfig } from '../../config/env.ts';
+import { memberships } from '../../db/schema/index.ts';
 import { sendError } from '../../http/errors.ts';
 import type { ZodTypeProvider } from '../../http/validation.ts';
 import { logSecurityEvent, maskEmail } from '../../security/events.ts';
 import { deriveKey } from '../../security/keys.ts';
 import { strictLimit } from '../../security/rate-limit.ts';
 import { readNoticeDetails } from '../company/notice-details.ts';
+import { customerNamed } from '../customers/personal-data.ts';
 import type { Alerts } from '../identity/alerts.ts';
 import { sessionCookieName } from '../identity/auth.ts';
 import type { IdentityPersonalData, PrivacyMember } from '../identity/personal-data.ts';
@@ -37,7 +46,12 @@ import { eraseCompany, erasePerson, previewErasure } from './erasure.ts';
 import { exportFileName, writeExport, type ExportScope } from './export.ts';
 import { staffNotice } from './notice.ts';
 import type { PersonalDataRegistry } from './registry.ts';
-import { CompanyGoneError, type ErasureTransaction, type ExportContext } from './types.ts';
+import {
+  CompanyGoneError,
+  type ErasureTransaction,
+  type ExportContext,
+  type Subject,
+} from './types.ts';
 
 const minute = 60_000;
 const hour = 60 * minute;
@@ -108,6 +122,50 @@ export function registerPrivacyRoutes(app: FastifyInstance, options: PrivacyRout
     return false;
   }
 
+  /**
+   * Deletes a person once what was typed is right: a fresh code, the hourly limit, then every
+   * module in one transaction. False when it has already answered with a refusal.
+   */
+  async function erase(
+    request: FastifyRequest,
+    reply: FastifyReply,
+    at: Date,
+    subject: Subject,
+    isThere: (scope: CompanyScope) => Promise<boolean>,
+  ): Promise<boolean> {
+    const me = signedIn(request);
+    if (!(await requireRecentReauth(request, reply, me, at))) return false;
+    const limit = { check: limits.deletions, name: 'privacy-deletions' };
+    if (!(await withinLimit(request, reply, limit, me.companyId, at))) return false;
+    let result;
+    try {
+      result = await erasePerson(registry, transaction, {
+        companyId: me.companyId,
+        actorUserId: me.userId,
+        subject,
+        isThere,
+        now: at,
+      });
+    } catch (error) {
+      if (!(error instanceof CompanyGoneError)) throw error;
+      await sendError(request, reply, 404);
+      return false;
+    }
+    if (!result.ok) {
+      if (result.reason === 'own') {
+        await sendError(request, reply, 403, { code: 'CANNOT_DELETE_OWN' });
+      } else {
+        // Deleted meanwhile by another Owner, or the one asking was.
+        await sendError(request, reply, result.reason === 'gone' ? 404 : 403);
+      }
+      return false;
+    }
+    for (const leftover of result.leftovers) {
+      request.log.error({ err: leftover }, 'a deleted person’s file was left behind');
+    }
+    return true;
+  }
+
   routes.post(
     '/api/c/:workspace/privacy/export',
     { config: { access: 'privacy:export' }, schema: { params: workspaceParams, body: exportBody } },
@@ -125,6 +183,15 @@ export function registerPrivacyRoutes(app: FastifyInstance, options: PrivacyRout
           name: member.name,
         };
       }
+      if (body.scope === 'customer') {
+        const customer = await customerNamed(me.company, body.customerId);
+        if (customer === undefined) return sendError(request, reply, 404);
+        scope = {
+          kind: 'customer',
+          subject: { kind: 'customer', customerId: customer.id },
+          name: customer.name,
+        };
+      }
       if (!(await requireRecentReauth(request, reply, me, at))) return reply;
       const limit = { check: limits.exports, name: 'privacy-exports' };
       if (!(await withinLimit(request, reply, limit, me.companyId, at))) return reply;
@@ -136,6 +203,7 @@ export function registerPrivacyRoutes(app: FastifyInstance, options: PrivacyRout
         companyId: me.companyId,
         scope: scope.kind,
         ...(scope.kind === 'member' ? { memberId: scope.subject.userId } : {}),
+        ...(scope.kind === 'customer' ? { customerId: scope.subject.customerId } : {}),
       });
       if (scope.kind === 'company') {
         await alerts.toOwners(request, {
@@ -211,32 +279,11 @@ export function registerPrivacyRoutes(app: FastifyInstance, options: PrivacyRout
       if (!sameEmail(request.body.email, member.email)) {
         return sendError(request, reply, 422, { fields: { 'body.email': 'mismatch' } });
       }
-      if (!(await requireRecentReauth(request, reply, me, at))) return reply;
-      const limit = { check: limits.deletions, name: 'privacy-deletions' };
-      if (!(await withinLimit(request, reply, limit, me.companyId, at))) return reply;
-
-      let result;
-      try {
-        result = await erasePerson(registry, transaction, {
-          companyId: me.companyId,
-          actorUserId: me.userId,
-          subject: { kind: 'member', userId: member.userId },
-          now: at,
-        });
-      } catch (error) {
-        if (error instanceof CompanyGoneError) return sendError(request, reply, 404);
-        throw error;
-      }
-      if (!result.ok) {
-        if (result.reason === 'own') {
-          return sendError(request, reply, 403, { code: 'CANNOT_DELETE_OWN' });
-        }
-        // Deleted meanwhile by another Owner, or the one asking was.
-        return sendError(request, reply, result.reason === 'gone' ? 404 : 403);
-      }
-      for (const leftover of result.leftovers) {
-        request.log.error({ err: leftover }, 'a deleted person’s file was left behind');
-      }
+      const subject = { kind: 'member', userId: member.userId } as const;
+      const erased = await erase(request, reply, at, subject, async (scope) => {
+        return (await scope.count(memberships, eq(memberships.userId, member.userId))) > 0;
+      });
+      if (!erased) return reply;
       logSecurityEvent(request, 'privacy_person_deleted', 'succeeded', {
         userId: me.userId,
         companyId: me.companyId,
@@ -245,6 +292,52 @@ export function registerPrivacyRoutes(app: FastifyInstance, options: PrivacyRout
       });
       void reply.header('cache-control', 'no-store');
       return { name: member.name } satisfies ErasureDone;
+    },
+  );
+
+  // A customer (SPEC-customers §7, T32): the same flow, confirmed by typing their name.
+  routes.get(
+    '/api/c/:workspace/privacy/customers/:id/erasure',
+    { config: { access: 'privacy:delete' }, schema: { params: customerParams } },
+    async (request, reply) => {
+      const me = signedIn(request);
+      const customer = await customerNamed(me.company, request.params.id);
+      if (customer === undefined) return sendError(request, reply, 404);
+      const outcomes = await previewErasure(registry, contextOf(me, now()), {
+        kind: 'customer',
+        customerId: customer.id,
+      });
+      void reply.header('cache-control', 'no-store');
+      return { name: customer.name, outcomes } satisfies CustomerErasurePreview;
+    },
+  );
+
+  routes.post(
+    '/api/c/:workspace/privacy/customers/:id/erase',
+    {
+      config: { access: 'privacy:delete' },
+      schema: { params: customerParams, body: eraseCustomerBody },
+    },
+    async (request, reply) => {
+      const me = signedIn(request);
+      const at = now();
+      const customer = await customerNamed(me.company, request.params.id);
+      if (customer === undefined) return sendError(request, reply, 404);
+      if (!sameName(request.body.name, customer.name)) {
+        return sendError(request, reply, 422, { fields: { 'body.name': 'mismatch' } });
+      }
+      const subject = { kind: 'customer', customerId: customer.id } as const;
+      const erased = await erase(request, reply, at, subject, async (scope) => {
+        return (await customerNamed(scope, customer.id)) !== undefined;
+      });
+      if (!erased) return reply;
+      logSecurityEvent(request, 'privacy_customer_deleted', 'succeeded', {
+        userId: me.userId,
+        companyId: me.companyId,
+        customerId: customer.id,
+      });
+      void reply.header('cache-control', 'no-store');
+      return { name: customer.name } satisfies ErasureDone;
     },
   );
 

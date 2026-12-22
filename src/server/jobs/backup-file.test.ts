@@ -32,7 +32,9 @@ async function written(name = 'b.enc'): Promise<string> {
   return path;
 }
 
-describe('the backup file (DB-4)', () => {
+// About 50 ms each on their own. Beside the whole suite, every line waits for one of Node's few file
+// and compression threads, which can take seconds.
+describe('the backup file (DB-4)', { timeout: 30_000 }, () => {
   it('reads back exactly what was written, smaller than the text', async () => {
     const path = await written();
     await verifyBackup(path, key);

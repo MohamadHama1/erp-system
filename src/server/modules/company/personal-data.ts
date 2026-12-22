@@ -59,7 +59,7 @@ export function companyPersonalData(options: {
       );
     },
 
-    // Nothing in the profile is about a member.
+    // Nothing in the profile is about a member or a customer.
     exportPerson: () => Promise.resolve(),
     describeErasure: () => Promise.resolve([]),
     erasePerson: () => Promise.resolve([]),

@@ -24,7 +24,9 @@ import type { CompanyView, LogoSaved } from '../../../shared/company/view.ts';
 import type { TwoFactorCodeBody } from '../../../shared/identity/session.ts';
 import { germanStateNames } from '../../../shared/jurisdiction/states.ts';
 import type { CountryCode, GermanState } from '../../../shared/jurisdiction/types.ts';
+import { CheckField, SelectField, TextField } from '../../components/ui/fields.tsx';
 import { ApiError, api } from '../../lib/api.ts';
+import { fieldCodesFromServer, type FieldCodes } from '../../lib/field-codes.ts';
 import { CodeForm, type CodeProblem } from '../identity/CodeForm.tsx';
 import { minutesAndSeconds, useCountdown } from '../identity/countdown.ts';
 import { loginHref } from '../identity/paths.ts';
@@ -37,12 +39,9 @@ import {
   checkDetails,
   detailsBodyOf,
   detailsDraftOf,
-  fieldCodesFromServer,
   type BankDraft,
   type DetailsDraft,
-  type FieldCodes,
 } from './draft.ts';
-import { CheckField, SelectField, TextField } from './fields.tsx';
 
 type Load = 'loading' | 'ready' | 'forbidden' | 'failed';
 /** The parts with a Save button of their own. */

@@ -1,6 +1,6 @@
-// The company page's fields: a label, the input, a hint and what's wrong, tied together for screen
-// readers (aria-describedby, aria-invalid). Numbers, codes and emails read left to right in every
-// language; names and addresses follow the text they're written in.
+// Form fields: a label, the input, a hint and what's wrong, tied together for screen readers
+// (aria-describedby, aria-invalid). Numbers, codes and emails read left to right in every language;
+// names and addresses follow the text they're written in.
 import type { ReactNode, Ref } from 'react';
 
 interface Described {
@@ -12,10 +12,10 @@ interface Described {
   wide?: boolean;
 }
 
-const describedBy = (id: string, hint: boolean, error: boolean) =>
+export const describedBy = (id: string, hint: boolean, error: boolean) =>
   [hint ? `${id}-hint` : '', error ? `${id}-error` : ''].filter(Boolean).join(' ') || undefined;
 
-function Messages({ id, hint, error }: Pick<Described, 'id' | 'hint' | 'error'>) {
+export function Messages({ id, hint, error }: Pick<Described, 'id' | 'hint' | 'error'>) {
   return (
     <>
       {hint !== undefined && (
@@ -37,8 +37,8 @@ interface TextFieldProps extends Described {
   onChange: (value: string) => void;
   /** Numbers, codes and emails: left to right in every language. */
   ltr?: boolean;
-  type?: 'text' | 'email';
-  inputMode?: 'text' | 'numeric' | 'email';
+  type?: 'text' | 'email' | 'tel';
+  inputMode?: 'text' | 'numeric' | 'email' | 'tel';
   autoComplete?: string;
   maxLength: number;
   inputRef?: Ref<HTMLInputElement>;
@@ -102,8 +102,8 @@ export function TextField({
 interface SelectFieldProps<T extends string> extends Described {
   value: T | '';
   options: readonly { value: T; label: string }[];
-  /** The empty choice's text, such as "Choose…". */
-  placeholder: string;
+  /** The empty choice's text, such as "Choose…". Left out where something is always chosen. */
+  placeholder?: string;
   onChange: (value: T | '') => void;
 }
 
@@ -134,7 +134,7 @@ export function SelectField<T extends string>({
           onChange(chosen === undefined ? '' : chosen.value);
         }}
       >
-        <option value="">{placeholder}</option>
+        {placeholder !== undefined && <option value="">{placeholder}</option>}
         {options.map((option) => (
           <option key={option.value} value={option.value}>
             {option.label}

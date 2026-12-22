@@ -102,13 +102,14 @@ test.describe('sign-in', () => {
     await signInWithForm(page, e2eOwner.email);
     await enterCode(page);
     await expect(page).toHaveURL(home);
+    // A page that asks the server for nothing, so the next click is what finds out.
     await page
       .getByRole('navigation', { name: 'Main navigation' })
       .getByRole('link', {
-        name: 'Customers',
+        name: 'Projects',
       })
       .click();
-    await expect(page.getByRole('heading', { level: 1, name: 'Customers' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'Projects' })).toBeVisible();
 
     // The server ends the session behind the page's back, as an idle timeout would.
     const { token } = (await (await page.request.get('/api/csrf-token')).json()) as {

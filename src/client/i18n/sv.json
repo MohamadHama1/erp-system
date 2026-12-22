@@ -103,6 +103,12 @@
       "data": "Data",
       "demoData": "Fiktiv demodata",
       "version": "Version"
+    },
+    "unsaved": {
+      "title": "Lämna utan att spara?",
+      "body": "Dina ändringar är inte sparade och försvinner om du lämnar sidan.",
+      "stay": "Fortsätt redigera",
+      "leave": "Lämna utan att spara"
     }
   },
   "identity": {
@@ -471,6 +477,7 @@
         "company_logo_rejected": "Logotyp nekad",
         "privacy_exported": "Uppgifter exporterade",
         "privacy_person_deleted": "Medlem raderad permanent",
+        "privacy_customer_deleted": "Kund raderad permanent",
         "privacy_company_deleted": "Företaget raderat",
         "job_trigger_refused": "Anrop till schemalagt jobb nekat"
       },
@@ -484,7 +491,8 @@
       },
       "scopes": {
         "company": "Hela företaget",
-        "member": "En medlem"
+        "member": "En medlem",
+        "customer": "En kund"
       }
     },
     "invitation": {
@@ -702,6 +710,8 @@
       "signup_requests": "Registreringar",
       "verifications": "Pågående inloggningar",
       "notifications": "Aviseringar",
+      "customers": "Kund: namn, kontaktuppgifter och adress",
+      "customer_tags": "Taggar på kunden",
       "security_events": "Händelser i säkerhetsloggen"
     },
     "member": {
@@ -743,7 +753,7 @@
     },
     "company": {
       "exportTitle": "Företagets uppgifter",
-      "exportIntro": "Ladda ned allt ERP System har för {{company}} som en ZIP-fil: medlemmar, sessioner, säkerhetsloggen, aviseringar, företagsuppgifterna med identitetsnummer och bankuppgifter, och logotypen. Alla ägare får ett mejl när den laddas ned.",
+      "exportIntro": "Ladda ned allt ERP System har för {{company}} som en ZIP-fil: medlemmar, kunder, sessioner, säkerhetsloggen, aviseringar, företagsuppgifterna med identitetsnummer och bankuppgifter, och logotypen. Alla ägare får ett mejl när den laddas ned.",
       "exportButton": "Exportera alla företagets uppgifter",
       "exportReauth": "Ange en kod från din autentiseringsapp för att exportera alla uppgifter för {{company}}.",
       "exportLimit": "Det är högsta antalet exporter på en timme. Försök igen om {{time}}.",
@@ -781,6 +791,153 @@
       "beforeJoining": "Innan du går med kan du läsa hur {{company}} hanterar dina personuppgifter.",
       "read": "Läs integritetsmeddelandet",
       "backToInvitation": "Tillbaka till inbjudan"
+    }
+  },
+  "customers": {
+    "kinds": {
+      "person": "Privatperson",
+      "company": "Företag"
+    },
+    "archived": "Arkiverad",
+    "back": "Kunder",
+    "list": {
+      "label": "Kundlista",
+      "search": "Sök",
+      "searchHint": "Namn, kontaktperson, e-post, telefon eller ort",
+      "filters": "Filter och sortering",
+      "kind": "Typ",
+      "everyKind": "Alla typer",
+      "people": "Privatpersoner",
+      "companies": "Företag",
+      "tag": "Tagg",
+      "everyTag": "Alla taggar",
+      "tagCount": "{{tag}} ({{count}})",
+      "status": "Status",
+      "active": "Aktiva",
+      "archived": "Arkiverade",
+      "sort": "Sortera efter",
+      "sorts": {
+        "name-asc": "Namn, A till Ö",
+        "name-desc": "Namn, Ö till A",
+        "city-asc": "Ort, A till Ö",
+        "city-desc": "Ort, Ö till A",
+        "added-desc": "Tillagd, nyast först",
+        "added-asc": "Tillagd, äldst först"
+      },
+      "add": "Lägg till kund",
+      "loading": "Hämtar kunderna…",
+      "failed": "Kunderna kunde inte hämtas. Försök igen.",
+      "total": "Kunder: {{total}}",
+      "range": "{{from}}–{{to}} av {{total}}",
+      "pages": "Sidor",
+      "previous": "Föregående",
+      "next": "Nästa",
+      "name": "Namn",
+      "contact": "Kontakt",
+      "city": "Ort",
+      "tags": "Taggar",
+      "moreTags": "+{{count}} till",
+      "emptyTitle": "Inga kunder än",
+      "emptyManage": "Lägg till personerna och företagen som {{company}} säljer till. Det räcker med ett namn till att börja med.",
+      "emptyRead": "När en ägare eller chef lägger till kunder hittar du dem här.",
+      "addFirst": "Lägg till din första kund",
+      "noMatchTitle": "Inga kunder matchar",
+      "noMatch": "Kontrollera stavningen eller sök bland fler kunder.",
+      "clear": "Rensa sökning och filter",
+      "noArchivedTitle": "Inga arkiverade kunder",
+      "noArchived": "Kunder som arkiveras flyttas hit, ur vägen.",
+      "showActive": "Visa aktiva kunder",
+      "deleted": "{{name}} har raderats."
+    },
+    "detail": {
+      "loading": "Hämtar kunden…",
+      "goneTitle": "Kunden hittades inte",
+      "gone": "Kunden har raderats, eller så är adressen fel.",
+      "failedTitle": "Kunden kunde inte hämtas",
+      "failed": "Något gick fel på vägen. Försök igen.",
+      "edit": "Redigera",
+      "more": "Fler åtgärder för {{name}}",
+      "archive": "Arkivera",
+      "restore": "Återställ",
+      "export": "Exportera kundens uppgifter",
+      "delete": "Radera permanent",
+      "archivedOn": "Arkiverad {{date}}. Inget här kan ändras förrän kunden återställs.",
+      "wasArchived": "{{name}} är arkiverad och syns inte längre i listan.",
+      "wasRestored": "{{name}} är tillbaka i listan.",
+      "wasAdded": "{{name}} är tillagd.",
+      "wasSaved": "Sparat.",
+      "exported": "Uppgifterna om {{name}} har laddats ned.",
+      "exportReauth": "Ange en kod från din autentiseringsapp för att exportera uppgifterna om {{name}}.",
+      "actionFailed": "Något gick fel och inget ändrades. Försök igen.",
+      "contactTitle": "Kontaktuppgifter",
+      "address": "Adress",
+      "country": "Land",
+      "checkVatId": "Kontrollera i EU:s register",
+      "tagsTitle": "Taggar",
+      "added": "Tillagd {{date}}",
+      "changed": "Senast ändrad {{date}}"
+    },
+    "form": {
+      "newTitle": "Lägg till en kund",
+      "newIntro": "Bara namnet behövs. Resten kan vänta tills du ska offerera eller fakturera.",
+      "editTitle": "Redigera {{name}}",
+      "whoTitle": "Vem det är",
+      "addressTitle": "Adress och momsnummer",
+      "addressOnlyTitle": "Adress",
+      "kind": "Typ",
+      "name": "Namn",
+      "companyName": "Företagsnamn",
+      "contactPerson": "Kontaktperson",
+      "email": "E-post",
+      "phone": "Telefon",
+      "street": "Gatuadress",
+      "street2": "Adressrad 2",
+      "postalCode": "Postnummer",
+      "city": "Ort",
+      "country": "Land",
+      "vatId": "Momsregistreringsnummer",
+      "vatIdHint": "Skrivs som {{example}}. Ägare och chefer ser det, men inte anställda.",
+      "tags": "Taggar",
+      "tagsHint": "Egna ord för att gruppera kunder, till exempel ”VIP”. Tryck Enter eller komma efter varje.",
+      "addTag": "Lägg till tagg",
+      "removeTag": "Ta bort taggen {{tag}}",
+      "tagUse": "Kunder med den: {{count}}",
+      "personLoses": "När kunden sparas som privatperson tas kontaktpersonen och momsnumret bort. Bara företag har dem.",
+      "countryLoses": "När kunden sparas med {{country}} tas momsnumret bort. Bara EU-länder har dem.",
+      "save": "Spara",
+      "saveNew": "Lägg till kund",
+      "saving": "Sparar…",
+      "cancel": "Avbryt",
+      "noAccessTitle": "Du kan inte ändra kunder",
+      "noAccess": "Ägare och chefer på {{company}} lägger till och ändrar kunder. Fråga någon av dem om något är fel här.",
+      "conflict": "Någon annan ändrade kunden medan du redigerade, så dina ändringar sparades inte.",
+      "showCurrent": "Ersätt mina med den aktuella versionen",
+      "nowCurrent": "Det här är den aktuella versionen. Gör om dina ändringar och spara.",
+      "isArchived": "Kunden är arkiverad. Återställ den först och redigera sedan.",
+      "openCustomer": "Öppna kunden",
+      "failed": "Något gick fel, så inget sparades. Försök igen.",
+      "errors": {
+        "name": "Skriv ett namn.",
+        "email": "Skriv en e-postadress, till exempel namn@example.com.",
+        "phone": "Använd 5 till 30 siffror, mellanslag och + ( ) - /",
+        "postalCode": "Det är inget postnummer i {{country}}.",
+        "vatIdFormat": "Så skrivs inte ett momsregistreringsnummer. Börja med landets bokstäver.",
+        "vatIdCheckDigit": "Kontrollsiffran stämmer inte. Leta efter ett skrivfel.",
+        "tagLength": "En tagg kan ha högst 30 tecken.",
+        "tagCount": "En kund kan ha högst 20 taggar. Ta bort en först.",
+        "invalid": "Kontrollera det här fältet."
+      }
+    },
+    "erase": {
+      "titleLoading": "Radera en kund",
+      "intro": "Det här raderar allt ERP System har om kunden hos {{company}}. Det går inte att ångra. Om du bara vill ha kunden ur vägen kan du arkivera i stället.",
+      "gone": "Kunden finns inte kvar. Den kan redan ha raderats.",
+      "loadFailed": "Något gick fel när sidan hämtades. Gå tillbaka till kunderna och försök igen.",
+      "ownerOnlyTitle": "Bara en ägare kan radera en kund",
+      "ownerOnlyBody": "Fråga en ägare av {{company}}. Ägare och chefer kan arkivera kunder.",
+      "confirmIntro": "{{name}}, uppgifterna och taggarna är sedan borta för alltid.",
+      "typeLabel": "Skriv kundens namn för att bekräfta",
+      "mismatch": "Det är inte kundens namn. Skriv det som det visas."
     }
   }
 }

@@ -1,7 +1,6 @@
 // The company page's forms as typed text (SPEC-company §10), and the bodies they send. The page
 // checks a body with the same schema the server uses (src/shared/company/profile.ts), so a field
 // shows what's wrong before anything is sent, and the server's 422 reads the same way.
-import type { ZodError } from 'zod';
 import {
   bankBody,
   detailsBody,
@@ -9,6 +8,7 @@ import {
   type LegalForm,
 } from '../../../shared/company/profile.ts';
 import type { CountryCode, GermanState } from '../../../shared/jurisdiction/types.ts';
+import { fieldCodesOf, type FieldCodes } from '../../lib/field-codes.ts';
 
 /** The details form (Company, Taxes, Numbers), as the inputs hold it. */
 export interface DetailsDraft {
@@ -120,33 +120,6 @@ export function bankBodyOf(country: CountryCode, draft: BankDraft): object {
   return country === 'SE'
     ? { bankgiro: draft.bankgiro, plusgiro: draft.plusgiro, iban, bic }
     : { iban, bic };
-}
-
-/** A reason our own checks give, such as `check-digit`; the same rule the server's 422 uses. */
-const reasonCode = /^[a-z][a-z0-9-]{0,31}$/;
-
-/** What's wrong with each field, by its name: the first problem only. */
-export type FieldCodes = Partial<Record<string, string>>;
-
-export function fieldCodesOf(error: ZodError): FieldCodes {
-  const codes: FieldCodes = {};
-  for (const issue of error.issues) {
-    const field = String(issue.path[0] ?? 'form');
-    const code =
-      issue.code === 'custom' && reasonCode.test(issue.message) ? issue.message : issue.code;
-    codes[field] ??= code;
-  }
-  return codes;
-}
-
-/** The server's 422 fields, `{ "body.iban": "check-digit" }`, by field name. */
-export function fieldCodesFromServer(fields: Readonly<Record<string, string>>): FieldCodes {
-  const codes: FieldCodes = {};
-  for (const [path, code] of Object.entries(fields)) {
-    const field = path.startsWith('body.') ? path.slice(5).split('.')[0] : 'form';
-    codes[field ?? 'form'] ??= code;
-  }
-  return codes;
 }
 
 /** Checks a body as the server will: the field codes, or none when it's fine. */
