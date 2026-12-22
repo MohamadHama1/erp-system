@@ -114,7 +114,7 @@ The settings page lists every required field that's still empty, by name, with a
 
 - **Allowed while the company has no quote and no invoice, drafts included.** A draft's prices, VAT rates and currency belong to its country, so a draft locks it too. This replaced app.md's "until the first invoice is issued" (Open question 1).
 - **It needs a fresh 2FA code** (the 5-minute re-authentication, ADM-2): everything about the company's rules changes with it.
-- **What it changes:** the currency, time zone, VAT rates, holidays and invoice rules all follow. The other country's tax and bank fields are cleared, and the number patterns go back to the new country's defaults.
+- **What it changes:** the currency, time zone, VAT rates, holidays and invoice rules all follow. The other country's tax and bank fields are cleared, and the number patterns go back to the new country's defaults. In the same transaction, recorded leave gets the day the new country's leave year says it's deleted on (SPEC-staff §10). `company` doesn't know about leave: `app.ts` hands it what other modules keep by the country's rules.
 - **Once locked,** the page shows the country with the reason it can't change.
 
 ## 8. Protecting the bank details

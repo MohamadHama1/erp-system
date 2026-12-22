@@ -24,6 +24,7 @@ import {
 } from './modules/privacy/routes.ts';
 import { leaveResolver } from './modules/staff/leave.ts';
 import { registerLeaveRoutes } from './modules/staff/leave-routes.ts';
+import { keepLeaveAsIn } from './modules/staff/retention.ts';
 import { registerStaffRoutes } from './modules/staff/routes.ts';
 import { runDailyJob } from './jobs/daily.ts';
 import { registerJobRoutes } from './jobs/routes.ts';
@@ -172,6 +173,7 @@ export async function buildApp(
       transaction: identity.companyTransaction,
       alerts: identity.alerts,
       documents: options.company?.documents ?? noDocumentsYet,
+      onCountryChange: keepLeaveAsIn,
       logoLimit: (companyId, at) =>
         overLimitFor(
           db,

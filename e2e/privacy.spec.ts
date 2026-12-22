@@ -10,6 +10,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import type { Download, Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
+import { dayIn } from '../src/shared/days.ts';
 import { unzip } from '../tests/fixtures/unzip.ts';
 import { e2eCode, freshCompany, freshPerson, signIn } from './accounts.ts';
 import { expect, test, withPreferences } from './fixtures.ts';
@@ -37,7 +38,8 @@ async function filesIn(download: Download): Promise<string[]> {
   return [...unzip(await readFile(path)).keys()];
 }
 
-const today = () => new Date().toISOString().slice(0, 10);
+/** The companies' own day, the same in Sweden and Germany: past midnight there, it's yesterday in UTC. */
+const today = () => dayIn('Europe/Stockholm', new Date());
 
 test.describe('export and deletion', () => {
   test('an Owner exports an employee’s data, then deletes them after reading what’s kept', async ({

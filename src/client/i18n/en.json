@@ -699,7 +699,7 @@
       "current": "{{company}} follows {{country}}'s rules for taxes, invoices and days off.",
       "locked": "The country can't change any more: {{company}} has a quote or an invoice, drafts included.",
       "change": "Change country",
-      "explain": "{{country}}'s rules then apply to taxes, invoices and days off. The tax and bank details are cleared, and the number patterns go back to {{country}}'s. The address and payment terms stay.",
+      "explain": "{{country}}'s rules then apply to taxes, invoices and days off. The tax and bank details are cleared, and the number patterns go back to {{country}}'s. The address and payment terms stay. Leave years follow {{country}}'s too, so leave days added or taken off have to be entered again.",
       "confirm": "Move to {{country}}",
       "cancel": "Cancel",
       "reauthIntro": "Moving to {{country}} changes the rules every document follows, so confirm it's you first.",
@@ -722,7 +722,7 @@
       "signup_requests": "Sign-up requests",
       "verifications": "Sign-ins in progress",
       "notifications": "Notifications",
-      "customers": "Customer: name, contact details and address",
+      "customers": "Customer: name, contact details, address and VAT ID",
       "customer_tags": "Tags on the customer",
       "customer_notes": "Notes on customers",
       "staff_profiles": "Work details: phone, position, start date, leave days and manager",
@@ -986,7 +986,7 @@
       "loadFailed": "Something went wrong while loading. Go back to the customers and try again.",
       "ownerOnlyTitle": "Only an Owner can delete a customer",
       "ownerOnlyBody": "Ask an Owner of {{company}}. Owners and Managers can archive customers.",
-      "confirmIntro": "{{name}}, their details and their tags are gone for good afterwards.",
+      "confirmIntro": "{{name}}’s details, tags and notes are gone for good afterwards.",
       "typeLabel": "Type the customer’s name to confirm",
       "mismatch": "That isn’t the customer’s name. Type it as shown."
     }

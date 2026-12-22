@@ -83,12 +83,6 @@ async function read(id: string, who: Who = 'layla', before?: string): Promise<No
 const errorOf = (res: LightMyRequestResponse) =>
   res.json<{ error: { code: string; fields?: Record<string, string> } }>().error;
 const rows = () => t.db.select().from(customerNotes).orderBy(customerNotes.createdAt);
-/** The refusals logged while `act` runs, oldest first. */
-async function refusalsDuring(act: () => Promise<void>) {
-  const before = new Set((await t.stored('access_denied')).map((event) => event.id));
-  await act();
-  return (await t.stored('access_denied')).filter((event) => !before.has(event.id));
-}
 
 describe('writing and reading notes', () => {
   it('records the author and the time from the session, newest first, for every role', async () => {
@@ -214,7 +208,7 @@ describe('changing and deleting notes (ADM-1)', () => {
   it('refuses everyone else’s changes, an Owner’s too, and logs who tried', async () => {
     const id = await addCustomer();
     const note = await write(id, 'Complained about the invoice.');
-    const events = await refusalsDuring(async () => {
+    const events = await t.storedDuring('access_denied', async () => {
       for (const who of ['elin', 'johan', 'astrid'] as const) {
         t.clock.now += 1000;
         const res = await change(id, note.id, who, 'All fine.');
@@ -234,7 +228,7 @@ describe('changing and deleting notes (ADM-1)', () => {
   it('lets the author, a Manager and an Owner delete one, and no other Employee', async () => {
     const id = await addCustomer();
     const note = await write(id, 'Complained about Elin.');
-    const events = await refusalsDuring(async () => {
+    const events = await t.storedDuring('access_denied', async () => {
       const refused = await remove(id, note.id, 'elin');
       expect([refused.statusCode, errorOf(refused).code]).toEqual([403, 'FORBIDDEN']);
     });

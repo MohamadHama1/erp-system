@@ -731,6 +731,41 @@ describe('two people at once', () => {
   });
 });
 
+describe('a company that moves to the other country (SPEC-company §7)', () => {
+  it('keeps leave as long as the new country’s leave year says (§10)', async () => {
+    const ids = [
+      (await send('layla', on('2026-02-02'))).id,
+      (await send('layla', on('2027-02-08'))).id,
+      (await send('omar', on('2027-05-03'))).id,
+    ];
+    const deletedOn = () => Promise.all(ids.map(async (id) => (await rowOf(id)).deleteOn));
+    // Sweden's leave years end with March, and Germany's with December.
+    const swedish = ['2028-04-01', '2029-04-01', '2030-04-01'];
+    expect(await deletedOn()).toEqual(swedish);
+    // The same leave in a company that stays where it is.
+    const other = {
+      ...(await rowOf(ids[0] ?? '')),
+      id: randomUUID(),
+      companyId: await t.addCompany('ljungby-maleri', 'Ljungby Måleri AB'),
+    };
+    await t.db.insert(leaveRequests).values(other);
+
+    await t.reauthenticate(workspace, session.astrid, people.astrid);
+    const moveTo = async (country: 'SE' | 'DE') => {
+      const res = await t.request('PUT', `${api}/company/country`, {
+        cookies: [session.astrid],
+        payload: { country },
+      });
+      expect(res.statusCode, res.body).toBe(200);
+    };
+    await moveTo('DE');
+    expect(await deletedOn()).toEqual(['2029-01-01', '2030-01-01', '2030-01-01']);
+    expect((await rowOf(other.id)).deleteOn).toBe(swedish[0]);
+    await moveTo('SE');
+    expect(await deletedOn()).toEqual(swedish);
+  });
+});
+
 describe('who sees what (§6)', () => {
   it('is the person, their manager and the Owners. For a colleague it isn’t there', async () => {
     const all = {

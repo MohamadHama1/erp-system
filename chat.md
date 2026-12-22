@@ -1356,3 +1356,23 @@ The 7 open questions in app.md §16:
 - **Tests:** 3,705 unit and database tests, 201 browser tests and the 4 website speed tests pass, with lint, formatting, the type check, knip, full coverage of `jurisdiction`, the bundle secrets check and the website budget clean. `pnpm audit --prod` finds no known vulnerabilities. The person page was looked at in all five designs, light and dark, and the new pages in all four languages and at phone width. Breaking sixteen rules on purpose made a test fail fifteen times. The sixteenth showed a missing test, now added: a balance never counts someone else's leave.
 - **For a local copy:** `pnpm db:migrate` adds the new table and column, and `pnpm db:seed` some saved days.
 - **Next:** commit and open a PR, on your word. Then Checkpoint E, where customers and staff are reviewed together.
+
+### Checkpoint E: customers and staff (approved 2026-12-23)
+- **Asked:** "Start Checkpoint E", after T36's merge (PR #55).
+- **What it covers:** the T31 specs and T32 to T36, merged as PRs #50 to #55: customers with their notes, employee profiles, leave and sick leave, and the leave balance.
+- **How it was checked:** each security rule and threat-model row phase 5 touches was matched to the test that proves it, and the server code of both modules was read again as a whole. Eleven pages were then walked through in the running app, in four languages, at 1440 and 375 px, light and dark. None had an accessibility violation, cut-off text or a console error.
+- **Found: no vulnerability, one bug between two modules, and one missing proof.**
+  - **When a company moved to the other country, its recorded leave kept the old country's deletion day.** The leave years end on different days, so leave could be deleted up to 9 months too early, or kept up to 9 months longer than the staff notice says. The day now moves with the country, in the same transaction, and a test covers both directions and that another company's leave stays as it is.
+  - SPEC-staff §14 says days added to someone's leave while they're being deleted leave nothing behind, but no test did that. One does now.
+- **CI on `main` was red after T36's merge** (1 of 3,705 tests), though the same code had passed on the PR. The app was right and the test wasn't: it took "the newest" security log entry, and entries of the same moment have no fixed order. That test and two like it now compare the log before and after.
+- **Another test was wrong between midnight and 1 or 2 in the morning:** it expected an export's file name to have the UTC date. The app uses the company's own date.
+- **Texts corrected, in all four languages where they were wrong:**
+  - The page that deletes a customer now says their notes go too, and lists the VAT ID.
+  - In Swedish and German, its export button no longer calls a company "the person".
+  - The page that changes the country now says that leave days added or taken off have to be entered again.
+- **Also checked:** `pnpm audit --prod` finds no known vulnerabilities, GitHub has no open dependency or secret alerts, and gitleaks finds no secrets in the 129 commits it scanned.
+- **No new packages, no database change and no GEN-2 item.**
+- **Tests:** 3,707 unit and database tests, 201 browser tests and the 4 website speed tests pass, with lint, formatting, the type check, knip, full coverage of `jurisdiction`, the bundle secrets check and the website budget clean. The new tests fail when the country's leave year is swapped, and when both protections against a deletion at the same moment are taken away (either one alone is enough).
+- **Still open, by design:** what waits for later modules (tasks/todo.md, Checkpoint E), and what waits for the first deploy: security pass 2, the nightly job on Hostinger and the first restore test (DB-4).
+- **Approved by the owner** ("Approve Checkpoint E"). The approval covers phase 5 as built, not a deploy: the owner still decides when the first one happens.
+- **Next:** commit and open a PR, on your word. After that T37, the specs for tasks and sales, which the owner approves before anything is built.
