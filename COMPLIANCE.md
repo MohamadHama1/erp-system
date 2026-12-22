@@ -4,7 +4,7 @@ This file is the evidence side of [security_Rules.md](security_Rules.md). It lis
 
 Update it in the same change as any schema change. A schema change isn't done until every new column is listed here.
 
-**Last updated:** 2026-12-22 (T32: customers and their tags)
+**Last updated:** 2026-12-22 (T33: notes on customers)
 
 ---
 
@@ -77,6 +77,9 @@ Update it in the same change as any schema change. A schema change isn't done un
 | `customers` | `vat_id` | **Confidential**: the customer's VAT ID. A Swedish sole trader's holds their personnummer. Encrypted with AES-256-GCM and `DATA_KEY`, bound to the company, the column and the row, so two customers' values can't be swapped (DB-3, SPEC-customers §8). Owners and Managers only: an Employee's answer has no such field. Never searched or logged | The buyer's VAT ID on invoices within the EU | Same row; cleared when the customer becomes a person or moves outside the EU |
 | `customers` | `id`, `company_id`, `kind`, `country`, `archived_at`, `created_at`, `updated_at` | Personal once linked to the customer: which company they belong to, person or company, their country, and when they were added, archived and last changed | Listing and sorting, and noticing two people changing the same customer | Same row |
 | `customer_tags` | `id`, `company_id`, `customer_id`, `tag`, `tag_key` | Personal: labels the company's staff put on a customer. `tag_key` is the tag in lower case, so "VIP" and "vip" are one | Grouping and finding customers | Deleted with the customer, or when the tag is taken off |
+| `customer_notes` | `body` | Personal: what the company's staff wrote about a customer, in their own words (SPEC-customers §6, T33). The page asks them to leave out health and other private details, and says the customer can ask to read it. Never logged (LOG-2), and never in the export of the member who wrote it | Remembering what was agreed with a customer. Legal basis: the company's legitimate interest (GDPR Art. 6(1)(f)) | Until its author, an Owner or a Manager deletes the note, or the customer is deleted |
+| `customer_notes` | `author_user_id` | Personal: which member of staff wrote the note, from their session. Never in the customer's export: it's about the employee | Showing colleagues whom to ask, and letting only the author change the note. Legal basis: the company's legitimate interest (GDPR Art. 6(1)(f)) | Emptied when the author's account is deleted: the note then shows "A former member" |
+| `customer_notes` | `id`, `company_id`, `customer_id`, `created_at`, `edited_at` | Personal once linked to the customer or the author: which customer the note is on, when it was written and last changed | Showing the notes in order, and saying when one was changed | Same row |
 | `job_runs` | `id`, `name`, `started_at`, `finished_at`, `outcome`, `steps` | Non-personal: when the daily job ran, how it ended, and each step's name, row or file count and error code (SPEC-privacy §11, T30) | Knowing that backups and retention ran, and noticing a missed night | Kept with the database; nothing in it is tied to a person |
 | `retired_workspaces` | `slug_skeleton`, `free_from` | Non-personal: a deleted company's workspace address, as its look-alike skeleton, and the day it can be taken again. Nothing about the company or a person is kept with it (SPEC-privacy §7, T28) | Refusing the address at sign-up for 90 days, so nobody receives the old company's bookmarks and links | 90 days, then free; the daily job (T30) deletes the row |
 

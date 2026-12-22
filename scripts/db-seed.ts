@@ -5,7 +5,11 @@ import { eq } from 'drizzle-orm';
 import { ConfigError, loadConfig, type AppConfig } from '../src/server/config/env.ts';
 import { createDatabase, type Database } from '../src/server/db/client.ts';
 import { companies } from '../src/server/db/schema/index.ts';
-import { demoCustomers, seedDemoCustomers } from '../src/server/modules/customers/seed.ts';
+import {
+  demoCustomers,
+  seedDemoCustomers,
+  seedDemoNotes,
+} from '../src/server/modules/customers/seed.ts';
 import { forCompany } from '../src/server/modules/identity/scope.ts';
 import { seedDemoCompanies } from '../src/server/modules/identity/seed.ts';
 import { createFieldCipher } from '../src/server/security/field-crypto.ts';
@@ -29,7 +33,7 @@ const seeders: Seeder[] = [
     },
   },
   {
-    name: 'demo customers (customers, T32)',
+    name: 'demo customers and their notes (customers, T32, T33)',
     async run(db, config) {
       const cipher = createFieldCipher(config.dataKey);
       const parts: string[] = [];
@@ -39,8 +43,11 @@ const seeders: Seeder[] = [
           .from(companies)
           .where(eq(companies.slug, slug));
         if (company === undefined) continue;
-        const created = await seedDemoCustomers(forCompany(db, company.id), cipher, slug);
+        const scope = forCompany(db, company.id);
+        const created = await seedDemoCustomers(scope, cipher, slug);
         parts.push(created > 0 ? `${created} in ${slug}` : `${slug} already has customers`);
+        const notes = await seedDemoNotes(scope, slug);
+        parts.push(notes > 0 ? `${notes} notes there` : 'and has notes');
       }
       return parts.join('; ') || 'no demo company to give them to';
     },

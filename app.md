@@ -216,8 +216,8 @@ These are the headline criteria. Each module's own spec adds detail before it's 
 
 ### customers
 - [x] List with search, tag filter and sorting. Customers can be a person or a company, with contact details, address and VAT ID (any EU country's format; Employees don't see it).
-- [ ] Notes record their author and time. Authors change and delete their own; Owners and Managers can delete anyone's. Tags are free text.
-- [x] Customers are archived instead of deleted. Real deletion goes through `privacy`. (Both built in T32)
+- [x] Notes record their author and time. Authors change and delete their own; Owners and Managers can delete anyone's. Tags are free text.
+- [x] Customers are archived instead of deleted. Real deletion goes through `privacy`. (The list and archiving were built in T32, the notes in T33)
 
 ### staff
 - [ ] Employee profile with name, email, phone, position, start date, annual leave days (defaults to the country minimum) and manager. Nothing else is collected (DB-5).

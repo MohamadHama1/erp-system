@@ -69,6 +69,9 @@ One list of everyone the company sells to, with what's needed to reach them, quo
 - **A hint under the field:** "Customers can ask to read this. Leave out health and other private details."
 - **Links in notes aren't clickable,** so a note can't be used to send colleagues to a fake page.
 - **When the author's account is deleted,** the note stays and shows "A former member".
+- **An archived customer's notes can only be read (T33).** Adding, changing and deleting all wait until the customer is restored, for everyone: "read-only" means the same on the whole page.
+- **Too long is said, never cut off (T33).** The field takes a pasted text of any length and says how long it is, instead of quietly dropping its end.
+- **A half-written note isn't lost by accident (T33).** Leaving the page asks first, as the form does (§10).
 
 ## 7. Archive, export and deletion
 
@@ -77,6 +80,7 @@ One list of everyone the company sells to, with what's needed to reach them, quo
 - **Deletion (T32):** the same flow as for a member (SPEC-privacy §6): what will happen is listed, export is offered first, then the Owner types the customer's name and a fresh 2FA code. The customer, their tags and their notes are deleted.
 - **Invoices won't stand in the way.** An issued invoice keeps its own copy of the buyer's name and address for as long as the law says (T43), so the customer's record can always go. `tasks`, `sales` and `calendar` each say in their own spec what they do when a customer is deleted.
 - **A member's export** lists the notes they wrote by time only, not the text: that's about someone else.
+- **The staff privacy notice gains a section (T33):** the notes someone writes carry their name and time, so the notice says so (SPEC-privacy §8.2).
 
 ## 8. Data
 
@@ -118,7 +122,7 @@ One list of everyone the company sells to, with what's needed to reach them, quo
 | `POST /api/c/:ws/privacy/export` | `privacy:export`, fresh 2FA code | Gains `scope: 'customer'` |
 | `GET /api/c/:ws/privacy/customers/:id/erasure` and `POST …/erase` | `privacy:delete`; erasing needs a fresh 2FA code | §7 |
 
-- Another company's customer is 404, the same as one that doesn't exist. Changing an archived customer, or adding a note to one, is 409 `CUSTOMER_ARCHIVED`.
+- Another company's customer is 404, the same as one that doesn't exist. Changing an archived customer, or adding, changing or deleting a note on one, is 409 `CUSTOMER_ARCHIVED`.
 - **No new rate limits.** The general limits apply (RATE-1).
 
 **GEN-2 item (approved 2026-12-22):** storing customers' contact details, notes and VAT IDs, which are a new kind of personal data.
@@ -130,6 +134,7 @@ One list of everyone the company sells to, with what's needed to reach them, quo
 - **`/customers/new` and `/customers/:id/edit`:** one form. Errors sit next to their fields, and leaving with unsaved changes asks first.
 - **Someone without `customers:manage`** sees no add, edit or archive buttons. The server refuses regardless.
 - **Leaving with unsaved changes (T32):** `UnsavedChanges` asks inside the app, and the browser asks when the tab is closed. Any later form can use it. It needs React Router's data router, so `main.tsx` now starts one; the routes themselves didn't change.
+- **The notes (T33)** are one section, `CustomerNotes.tsx`. Changing a note opens the field in its place, and deleting one asks under it. If someone archives the customer meanwhile, what was typed stays in the field and the page says what to do.
 - **Deleting a customer** has its own page, `/customers/:id/delete`, which shares its flow with a member's (`privacy/ErasureFlow.tsx`).
 - **All four languages.** Names, addresses and notes set their own text direction, so a Swedish address reads correctly on an Arabic page. The design follows DESIGN.md.
 
@@ -153,21 +158,37 @@ One list of everyone the company sells to, with what's needed to reach them, quo
 | Denial of service | Huge notes, thousands of tags, slow searches | Lengths and counts capped; pages of 50; the general limit | Each cap is 422. The list stays under 300 ms (p95) with 10,000 customers |
 | Elevation of privilege | Adding notes to an archived customer to get around "read-only" | The status is checked in the same transaction | 409 |
 
+**Added when the notes were designed (T33):**
+
+| STRIDE | Abuse | Defence | Test |
+|---|---|---|---|
+| Tampering | An Employee deletes a colleague's note, such as a complaint about them | Only the author, an Owner or a Manager can (`customers:manage`) | 403, and the note is still there |
+| Tampering | Changing or deleting a note on an archived customer | The same check as for adding, under a lock on the customer | 409 for all three |
+| Repudiation | Trying colleagues' notes one by one through the API, unnoticed | Each refusal is an `access_denied` event with who tried (LOG-1) | The event is in the security log, without the note's text |
+| Spoofing | A note that looks like someone else's: control characters, or a name typed in its text | Control characters are refused, and the author is shown beside the text, never in it | 422 for a control character; the browser test reads the author apart from the text |
+| Information disclosure | A customer's export names the employees who wrote about them | The export's columns are listed by name, without the author | No name or ID of the author in the file |
+| Information disclosure | A member's export holds what they wrote about customers | Times only (§7) | The text isn't in the file |
+| Information disclosure | A deleted colleague is still named by their notes | `author_user_id` is emptied in the deletion's own transaction | The raw row has no author, and the page says "A former member" |
+| Information disclosure | The text of a note in the logs | Bodies are never logged (LOG-2) | The log scan after adding, changing and a refused one finds none of it |
+| Denial of service | Thousands of notes on one customer | 20 at a time, from an index in the page's own order | The first page stays under 300 ms (p95) |
+| Denial of service | Adding a note while the customer is being deleted | The deletion locks the company and then the customer, a note the other way round, so the database may stop one of them. A stopped note runs again from the start (`retryOnClash`) and finds the customer gone | A deletion that always clashes (`tests/setup/clash.ts`): the note's answer is 404, never an error. Saving a customer has the same test |
+
 ## 12. Tests
 
 - **Unit:** every EU VAT format with a valid and an invalid example; the field schemas; escaping of search wildcards; the encryption's row binding, and that old values still open.
 - **API with a real database:** the matrix for every route and role; the tenancy sweep; search, filters, each sorting (with å, ä, ö and ü) and paging; tags in different spellings; the conflict answer; archived customers; notes and who may change them; a customer's export and deletion against the real rows; the raw row holds ciphertext.
-- **Speed:** 10,000 generated customers, and the list, a search and a tag filter each within 300 ms (p95).
+- **Speed:** 10,000 generated customers, and the list, a search and a tag filter each within 300 ms (p95). The same for a customer with 5,000 notes: the newest 20, and 20 from the middle (T33).
 - **Browser:** add, find, tag, edit, archive and restore a customer; write, change and delete a note; the Employee's view; export and delete a customer. In English and Arabic at 1440 and 375 px, with axe-core.
 - **Data:** the seed gains fictional customers in both demo companies.
 
 ## 13. Project structure
 
 ```
-src/shared/customers/            the field and search schemas, the country list
+src/shared/customers/            the field, search and note schemas, the country list
+src/shared/cursor.ts             the "older ones" cursor, shared with notifications and the security log
 src/shared/jurisdiction/         + validateEuVatNumber, with its source
 src/server/db/schema/customers.ts
-src/server/modules/customers/    routes.ts, store.ts, notes.ts, personal-data.ts
+src/server/modules/customers/    routes.ts, store.ts, notes-routes.ts, notes.ts, personal-data.ts
 src/server/security/             field-crypto.ts gains the optional row
 src/client/modules/customers/    the list, one customer, the form, the notes
 ```
@@ -204,7 +225,7 @@ All three were decided on 2026-12-22, with the recommendations.
 ## 18. Acceptance criteria (app.md §5, customers)
 
 - [x] List with search, tag filter and sorting. Customers can be a person or a company, with contact details, address and VAT ID. (T32)
-- [ ] Notes record their author and time (T33). Tags are free text (T32, built).
+- [x] Notes record their author and time (T33). Tags are free text (T32).
 - [x] Customers are archived instead of deleted. Real deletion goes through `privacy`. (T32)
 - [x] The Owner can export and delete one customer (app.md §5, privacy). (T32)
 - [x] The list, a search and a tag filter answer within 300 ms (p95) with 10,000 customers. (T32) Measured on the development computer on 2026-12-22, with as many in another company: 21 to 45 ms, and the tags 92 ms (`speed.db.test.ts`).

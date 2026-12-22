@@ -1,9 +1,11 @@
-// Customers and their tags (SPEC-customers §8, T32). Notes come with T33.
+// Customers, their tags (SPEC-customers §8, T32) and notes about them (T33).
 // - `vat_id` is encrypted (DB-3): a Swedish sole trader's holds their personnummer. It's bound to
 //   the company, the column and the row (security/field-crypto.ts), so two customers' values can't
 //   be swapped. The rest is contact details, classified in COMPLIANCE.md.
 // - Kept until the company deletes the customer through `privacy`. Archiving only sets
 //   `archived_at`.
+// - A note outlives its author: deleting their account empties `author_user_id`, and the note shows
+//   "A former member" (§6).
 import {
   customType,
   datetime,
@@ -14,7 +16,8 @@ import {
   varchar,
 } from 'drizzle-orm/mysql-core';
 import { customerKinds, maxTagLength } from '../../../shared/customers/customer.ts';
-import { companies } from './identity.ts';
+import { maxNoteLength } from '../../../shared/customers/note.ts';
+import { companies, users } from './identity.ts';
 
 const timestamp = (name: string) => datetime(name, { mode: 'date', fsp: 3 });
 
@@ -75,5 +78,33 @@ export const customerTags = mysqlTable(
     uniqueIndex('customer_tags_customer_unique').on(table.customerId, table.tagKey),
     // The tag filter and the company's tag list.
     index('customer_tags_company_idx').on(table.companyId, table.tagKey),
+  ],
+);
+
+export const customerNotes = mysqlTable(
+  'customer_notes',
+  {
+    id: varchar('id', { length: 36 }).primaryKey(),
+    companyId: varchar('company_id', { length: 36 })
+      .notNull()
+      .references(() => companies.id),
+    customerId: varchar('customer_id', { length: 36 })
+      .notNull()
+      .references(() => customers.id, { onDelete: 'cascade' }),
+    /** Who wrote it, from their session. Empty once their account is deleted. */
+    authorUserId: varchar('author_user_id', { length: 36 }).references(() => users.id, {
+      onDelete: 'set null',
+    }),
+    /** Plain text, with `\n` between lines. */
+    body: varchar('body', { length: maxNoteLength }).notNull(),
+    createdAt: timestamp('created_at').notNull(),
+    /** When the author last changed the text. */
+    editedAt: timestamp('edited_at'),
+  },
+  (table) => [
+    // A customer's notes, in the page's own order.
+    index('customer_notes_customer_idx').on(table.customerId, table.createdAt, table.id),
+    // A member's notes, for their export and deletion.
+    index('customer_notes_company_idx').on(table.companyId, table.authorUserId),
   ],
 );

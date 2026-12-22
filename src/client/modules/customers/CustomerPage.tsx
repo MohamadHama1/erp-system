@@ -1,5 +1,5 @@
 // One customer (SPEC-customers §7, §10, T32), at /c/<workspace>/customers/<id>: their details with
-// links to write and call, their tags, and what can be done. Notes join in T33.
+// links to write and call, their tags, what can be done, and the notes about them (T33).
 // - Archiving hides them from the list; an archived customer can only be read until they're
 //   restored.
 // - The Owner can also export their data and delete them. The export needs a fresh code (ADM-2),
@@ -35,6 +35,7 @@ import { useSession, type LoginState } from '../identity/session.tsx';
 import { downloadExport } from '../privacy/download.ts';
 import { mailtoOf } from '../privacy/paths.ts';
 import { ReauthPrompt } from '../privacy/ReauthPrompt.tsx';
+import { CustomerNotes } from './CustomerNotes.tsx';
 import { addressLines, countryName, telOf } from './format.ts';
 import { firstView, queryOf } from './list-view.ts';
 import {
@@ -92,6 +93,8 @@ export default function CustomerPage() {
       state: { notice: 'ended', from: window.location.pathname } satisfies LoginState,
     });
   }, [navigate, workspace]);
+
+  const gone = useCallback(() => setLoad('gone'), []);
 
   useEffect(() => {
     let current = true;
@@ -427,6 +430,15 @@ export default function CustomerPage() {
           )}
         </p>
       </section>
+
+      <CustomerNotes
+        key={path}
+        path={path}
+        archived={archivedAt !== null}
+        canManage={canManage}
+        onSessionEnded={sessionEnded}
+        onGone={gone}
+      />
     </div>
   );
 }

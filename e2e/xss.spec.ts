@@ -6,7 +6,7 @@
 //   that page, in the staff privacy notice and in the sections that export and delete the company;
 //   and a member's name on the page that deletes them.
 // - T32 (2026-12-22): every free-text field of a customer, in the list, on their page, in the form
-//   and its question, and on the page that deletes them.
+//   and its question, and on the page that deletes them; and a note about them (T33).
 // Emails, ID numbers and bank details can't hold these: they must be valid ones. The fixtures fail
 // the test on any page error, console error or CSP violation; here a dialog, an injected element or
 // a script fails it too.
@@ -287,6 +287,19 @@ test('script text in a customer’s details shows as plain text wherever they do
   await expect(page.getByText(typed.postalCode)).toBeVisible();
   await expectNothingInjected(page);
   const theirs = page.url();
+
+  // A note, written, read back, opened to change and asked about (T33).
+  const note = `<img src=x onerror=alert(7)>\n<script>alert(8)</script> javascript:alert(9)`;
+  await page.getByLabel('New note').fill(note);
+  await page.getByRole('button', { name: 'Add note' }).click();
+  const written = page.getByRole('region', { name: 'Notes' }).getByRole('listitem');
+  await expect(written.getByText('<script>')).toHaveText(note, { useInnerText: true });
+  await expectNothingInjected(page);
+  await written.getByRole('button', { name: /^Edit the note/ }).click();
+  await expect(page.getByLabel('Change the note')).toHaveValue(note);
+  await written.getByRole('button', { name: 'Cancel' }).click();
+  await written.getByRole('button', { name: /^Delete the note/ }).click();
+  await expectNothingInjected(page);
 
   // The form, its suggestions and its question.
   await page.getByRole('link', { name: 'Edit' }).click();

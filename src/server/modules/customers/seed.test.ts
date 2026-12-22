@@ -2,7 +2,8 @@
 import { describe, expect, it } from 'vitest';
 import { customerBody } from '../../../shared/customers/customer.ts';
 import { demoCompanies } from '../identity/seed.ts';
-import { demoCustomers } from './seed.ts';
+import { noteBody } from '../../../shared/customers/note.ts';
+import { demoCustomers, demoNotes } from './seed.ts';
 
 /**
  * Numbers kept free for fiction: PTS's Swedish ones (Stockholm, Malmö, Gothenburg, mobile), and
@@ -48,6 +49,28 @@ describe('the demo customers', () => {
     }
     if (customer.street !== null) {
       expect(customer.street).toMatch(/^(Exempel|Eksempel|Muster|Beispiel)/);
+    }
+  });
+});
+
+describe('the demo notes', () => {
+  it('are on customers of the same company, an archived one too, and one was changed', () => {
+    expect(Object.keys(demoNotes)).toEqual(Object.keys(demoCustomers));
+    for (const [workspace, notes] of Object.entries(demoNotes)) {
+      const customers = demoCustomers[workspace] ?? [];
+      const noted = notes.map((note) => customers.find(({ name }) => name === note.customer));
+      expect(noted).not.toContain(undefined);
+      expect(noted.some((customer) => customer?.archived)).toBe(true);
+      expect(notes.some((note) => note.edited)).toBe(true);
+      for (const { body } of notes) expect(noteBody.parse({ body }).body).toBe(body);
+      // Written after the customer was added, a day apart from the next, and before now.
+      for (const [index, customer] of customers.entries()) {
+        const age = (customers.length - index) * 24;
+        for (const note of notes.filter(({ customer: name }) => name === customer.name)) {
+          expect(note.after).toBeGreaterThan(0);
+          expect(note.after + 1).toBeLessThan(age);
+        }
+      }
     }
   });
 });

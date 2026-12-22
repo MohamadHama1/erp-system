@@ -13,6 +13,21 @@ const text = () => z.string().normalize('NFC').trim();
 
 export const requiredText = (max: number) => text().min(1).max(max).refine(plain);
 
+/** Control characters that don't belong in a text of several lines: all but line breaks and tabs. */
+const controlInLines = /[^\P{Cc}\n\t]/u;
+
+/** A text of several lines, such as a note (T33). Every line break is stored as `\n`. */
+export const requiredLines = (max: number) =>
+  z
+    .string()
+    .transform((value) => value.replace(/\r\n?/g, '\n'))
+    .pipe(
+      text()
+        .min(1)
+        .max(max)
+        .refine((value) => !controlInLines.test(value)),
+    );
+
 /** An optional text: an empty one is stored as nothing. */
 export const optionalText = (max: number) =>
   text()

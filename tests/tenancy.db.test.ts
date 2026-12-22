@@ -26,7 +26,7 @@ import {
   type CompanyScope,
   type CompanyTable,
 } from '../src/server/modules/identity/scope.ts';
-import { seedDemoCustomers } from '../src/server/modules/customers/seed.ts';
+import { seedDemoCustomers, seedDemoNotes } from '../src/server/modules/customers/seed.ts';
 import { hashPassword } from '../src/server/modules/identity/passwords.ts';
 import { demoCompanies, seedDemoCompanies } from '../src/server/modules/identity/seed.ts';
 import { createFieldCipher } from '../src/server/security/field-crypto.ts';
@@ -50,6 +50,7 @@ const companyTables = allTables.filter(isCompanyTable);
  */
 const attemptedChanges: Record<string, Record<string, unknown>> = {
   company_profiles: { city: 'changed by the sweep' },
+  customer_notes: { body: 'changed by the sweep' },
   customer_tags: { tag: 'changed by the sweep' },
   customers: { name: 'changed by the sweep' },
   invitations: { role: 'owner' },
@@ -141,16 +142,13 @@ const memberOfA = seedA.people.find((p) => p.role === 'employee');
 /** Seals the customers' VAT IDs, as the app does with its own key. */
 const { dataKey } = loadConfig({ NODE_ENV: 'test', APP_ORIGIN: 'https://erp.example.com' });
 
-/** The seed's customers, in both companies (T32). */
+/** The seed's customers and their notes, in both companies (T32, T33). */
 async function seedCustomers(handle: DatabaseHandle, at: Date): Promise<void> {
   for (const { id, slug } of await handle.db.select().from(schema.companies)) {
-    const created = await seedDemoCustomers(
-      forCompany(handle.db, id),
-      createFieldCipher(dataKey),
-      slug,
-      at,
-    );
+    const scope = forCompany(handle.db, id);
+    const created = await seedDemoCustomers(scope, createFieldCipher(dataKey), slug, at);
     if (created === 0) throw new Error(`no demo customers for ${slug}`);
+    if ((await seedDemoNotes(scope, slug)) === 0) throw new Error(`no demo notes for ${slug}`);
   }
 }
 
@@ -380,10 +378,11 @@ describe('routes', () => {
     notificationsOf(companyId: string): Promise<(typeof schema.notifications.$inferSelect)[]>;
     /** A company's profile row and its own row in `companies` (T27). */
     profileOf(companyId: string): Promise<unknown[]>;
-    /** A company's customers, oldest first, and all their tags (T32). */
+    /** A company's customers, oldest first, and all their tags (T32) and notes (T33). */
     customersOf(companyId: string): Promise<{
       customers: (typeof schema.customers.$inferSelect)[];
       tags: (typeof schema.customerTags.$inferSelect)[];
+      notes: (typeof schema.customerNotes.$inferSelect)[];
     }>;
   }
 
@@ -859,23 +858,26 @@ describe('routes', () => {
     vatId: null,
     tags: [],
   };
-  /** One of B's customers, tried through both workspaces; nothing of B's may change. */
+  /** B's oldest customer, who has notes, tried through both workspaces; nothing of B's may change. */
   const customerOfB =
     (
-      method: 'GET' | 'HEAD' | 'POST' | 'PUT',
-      path: (id: string) => string,
+      method: 'GET' | 'HEAD' | 'POST' | 'PUT' | 'DELETE',
+      path: (id: string, noteId: string) => string,
       payload?: (customer: typeof schema.customers.$inferSelect) => object,
     ) =>
     async (t: Sweep) => {
       const cookie = await t.ownerOfA();
       const before = await t.customersOf(t.b.id);
       const [customer] = before.customers;
-      if (customer === undefined) throw new Error('the seed gives B customers');
+      const note = before.notes.find((one) => one.customerId === customer?.id);
+      if (customer === undefined || note === undefined) {
+        throw new Error('the seed gives B’s oldest customer notes');
+      }
       for (const [workspace, status] of [
         [t.a.slug, 404],
         [t.b.slug, 401],
       ] as const) {
-        const res = await t.request(method, `/api/c/${workspace}${path(customer.id)}`, {
+        const res = await t.request(method, `/api/c/${workspace}${path(customer.id, note.id)}`, {
           cookie,
           ...(payload === undefined ? {} : { payload: payload(customer) }),
         });
@@ -966,6 +968,52 @@ describe('routes', () => {
       (customer) => ({ name: customer.name }),
     ),
   } satisfies Record<string, (t: Sweep) => Promise<void>>);
+  // Notes (T33). A customer of B's answers 404 with their notes and all, and a note of B's isn't
+  // found under one of A's own customers either.
+  const noteOfB =
+    (method: 'PUT' | 'DELETE', payload?: object) =>
+    async (t: Sweep): Promise<void> => {
+      const body = payload === undefined ? [] : [() => payload];
+      await customerOfB(method, (id, note) => `/customers/${id}/notes/${note}`, ...body)(t);
+      const [own] = (await t.customersOf(t.a.id)).customers;
+      await customerOfB(
+        method,
+        (_id, note) => `/customers/${own?.id ?? ''}/notes/${note}`,
+        ...body,
+      )(t);
+    };
+  Object.assign(companyRouteSweeps, {
+    'GET /api/c/:workspace/customers/:id/notes': async (t: Sweep) => {
+      await customerOfB('GET', (id) => `/customers/${id}/notes`)(t);
+      // A cursor made from B's note gives A's own older notes, or none, and never B's.
+      const { notes } = await t.customersOf(t.b.id);
+      const { customers } = await t.customersOf(t.a.id);
+      const cookie = await t.employeeOfA();
+      for (const note of notes) {
+        const before = `${note.createdAt.getTime() + 1}.${note.id}`;
+        const res = await t.request(
+          'GET',
+          `/api/c/${t.a.slug}/customers/${customers[0]?.id ?? ''}/notes?before=${before}`,
+          { cookie },
+        );
+        expect(res.statusCode).toBe(200);
+        await t.expectNoDataOfB(res);
+      }
+    },
+    'HEAD /api/c/:workspace/customers/:id/notes': customerOfB(
+      'HEAD',
+      (id) => `/customers/${id}/notes`,
+    ),
+    'POST /api/c/:workspace/customers/:id/notes': customerOfB(
+      'POST',
+      (id) => `/customers/${id}/notes`,
+      () => ({ body: 'Written by the sweep' }),
+    ),
+    'PUT /api/c/:workspace/customers/:id/notes/:noteId': noteOfB('PUT', {
+      body: 'Changed by the sweep',
+    }),
+    'DELETE /api/c/:workspace/customers/:id/notes/:noteId': noteOfB('DELETE'),
+  } satisfies Record<string, (t: Sweep) => Promise<void>>);
   // Exporting one customer shares the export's route (T28).
   const exportSweep = companyRouteSweeps['POST /api/c/:workspace/privacy/export'];
   companyRouteSweeps['POST /api/c/:workspace/privacy/export'] = async (t) => {
@@ -1041,6 +1089,10 @@ describe('routes', () => {
       .select({ id: schema.customers.id, name: schema.customers.name })
       .from(schema.customers)
       .where(eq(schema.customers.companyId, b.id));
+    const notesOfB = await handle.db
+      .select({ id: schema.customerNotes.id, body: schema.customerNotes.body })
+      .from(schema.customerNotes)
+      .where(eq(schema.customerNotes.companyId, b.id));
 
     const request: Sweep['request'] = async (method, url, options = {}) => {
       nextIp += 1;
@@ -1104,6 +1156,8 @@ describe('routes', () => {
           b.name,
           ...peopleOfB.flatMap((p) => [p.id, p.email, p.name]),
           ...customersOfB.flatMap((c) => [c.id, c.name]),
+          // As JSON writes a text with line breaks.
+          ...notesOfB.flatMap((n) => [n.id, JSON.stringify(n.body).slice(1, -1)]),
         ]) {
           expect(res.body).not.toContain(value);
         }
@@ -1159,6 +1213,11 @@ describe('routes', () => {
           .from(schema.customerTags)
           .where(eq(schema.customerTags.companyId, companyId))
           .orderBy(schema.customerTags.id),
+        notes: await handle.db
+          .select()
+          .from(schema.customerNotes)
+          .where(eq(schema.customerNotes.companyId, companyId))
+          .orderBy(schema.customerNotes.id),
       }),
       profileOf: async (companyId) => [
         ...(await handle.db

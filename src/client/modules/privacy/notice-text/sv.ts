@@ -76,6 +76,19 @@ const sv: NoticeText = {
         basis: 'Din anställning (GDPR artikel 6.1 b).',
         kept: '90 dagar efter den senaste ändringen, och bara de 500 senaste.',
       },
+      'customers.notes': {
+        title: 'Anteckningar om kunder',
+        what:
+          'Anteckningarna du skriver om företagets kunder, med ditt namn, när du skrev dem och ' +
+          'när du senast ändrade dem. Alla i företaget kan läsa dem.',
+        why: 'För att dina kollegor ska se vem som vet mer om en kund och kunna fråga dig.',
+        basis:
+          'Företagets berättigade intresse av att veta vem som har skrivit vad om kunderna ' +
+          '(GDPR artikel 6.1 f).',
+        kept:
+          'Tills du, en ägare eller en chef raderar anteckningen, eller kunden raderas. Om du ' +
+          'raderas ur appen försvinner ditt namn, men anteckningarna finns kvar.',
+      },
       'company.details': {
         title: 'Företagsuppgifterna',
         what:

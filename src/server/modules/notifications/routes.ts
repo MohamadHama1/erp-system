@@ -7,13 +7,12 @@
 // The global CSRF and Origin checks apply to the two writes (SES-3).
 import { and, count, desc, eq, isNull, lt, or } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
+import { cursorOf, parseCursor } from '../../../shared/cursor.ts';
 import { workspaceParams } from '../../../shared/identity/session.ts';
 import {
-  notificationCursor,
   notificationListQuery,
   notificationPageSize,
   notificationParams,
-  parseNotificationCursor,
   type NotificationPage,
   type UnreadCount,
 } from '../../../shared/notifications/types.ts';
@@ -62,7 +61,7 @@ export function registerNotificationRoutes(
         before === undefined
           ? undefined
           : (() => {
-              const start = parseNotificationCursor(before);
+              const start = parseCursor(before);
               return or(
                 lt(notifications.updatedAt, start.at),
                 and(eq(notifications.updatedAt, start.at), lt(notifications.id, start.id)),
@@ -80,10 +79,7 @@ export function registerNotificationRoutes(
       void reply.header('cache-control', 'no-store');
       return {
         items,
-        next:
-          rows.length > notificationPageSize && last !== undefined
-            ? notificationCursor(last)
-            : null,
+        next: rows.length > notificationPageSize && last !== undefined ? cursorOf(last) : null,
       } satisfies NotificationPage;
     },
   );

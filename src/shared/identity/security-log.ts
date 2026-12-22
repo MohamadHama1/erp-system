@@ -2,6 +2,7 @@
 // and the server: the filters it sends, the page of events it gets back, and which details each
 // event shows. The server checks the filters again (INP-1) and reads only the Owner's company.
 import { z } from 'zod';
+import { pageCursor } from '../cursor.ts';
 import {
   securityEventNames,
   type SecurityEvent,
@@ -10,9 +11,6 @@ import {
 
 /** Events per page, newest first. */
 export const securityLogPageSize = 50;
-
-/** Where the next page starts: the last event's time in ms, a dot, and its ID. */
-const cursor = z.string().regex(/^\d{1,15}\.[0-9a-f-]{36}$/);
 
 export const securityLogQuery = z
   .object({
@@ -23,18 +21,9 @@ export const securityLogQuery = z
     from: z.iso.datetime().optional(),
     /** Up to this instant, not included. */
     to: z.iso.datetime().optional(),
-    before: cursor.optional(),
+    before: pageCursor.optional(),
   })
   .strict();
-
-export function cursorOf(entry: Pick<SecurityLogEntry, 'at' | 'id'>): string {
-  return `${new Date(entry.at).getTime()}.${entry.id}`;
-}
-
-export function parseCursor(value: string): { at: Date; id: string } {
-  const dot = value.indexOf('.');
-  return { at: new Date(Number(value.slice(0, dot))), id: value.slice(dot + 1) };
-}
 
 /** Someone in the Owner's company. `name` is empty for someone no longer in it. */
 export interface LogPerson {

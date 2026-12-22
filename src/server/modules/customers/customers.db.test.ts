@@ -5,6 +5,7 @@
 // cross-company half is tests/tenancy.db.test.ts, and export and deletion are in
 // personal-data.db.test.ts. Everyone here is made up.
 import { randomUUID } from 'node:crypto';
+import { setTimeout as wait } from 'node:timers/promises';
 import { eq } from 'drizzle-orm';
 import type { LightMyRequestResponse } from 'fastify';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
@@ -13,6 +14,7 @@ import {
   type IdentityApp,
   type Person,
 } from '../../../../tests/setup/identity-app.ts';
+import { deleteCustomerDuring } from '../../../../tests/setup/clash.ts';
 import type {
   Customer,
   CustomerInput,
@@ -549,6 +551,30 @@ describe('many people saving at once', () => {
       expect(res.json<Customer>().tags).toEqual([`New ${i}`, `TAG ${i}`]);
     }
     expect(await t.db.select().from(customerTags)).toHaveLength(60);
+  });
+});
+
+describe('changing a customer while they’re deleted (T33)', () => {
+  it('finds them gone, instead of failing', async () => {
+    const customer = await add(person('Anna Berg'));
+    const res = await deleteCustomerDuring(t.db, { companyId, customerId: customer.id }, () =>
+      put(customer.id, saveOf(customer, { tags: ['VIP'] })),
+    );
+    expect([res.statusCode, errorOf(res).code]).toEqual([404, 'NOT_FOUND']);
+    expect(await t.db.$count(customerTags)).toBe(0);
+  });
+
+  it('archiving waits for the deletion, and finds them gone too', async () => {
+    const customer = await add(person('Anna Berg'));
+    const { running } = await t.db.transaction(async (tx) => {
+      await tx.delete(customers).where(eq(customers.id, customer.id));
+      const archiving = post(`/${customer.id}/status`, { status: 'archived' });
+      await wait(250); // it now waits for the customer's row
+      // Wrapped, so the transaction can end before the request does.
+      return { running: archiving };
+    });
+    const res = await running;
+    expect([res.statusCode, errorOf(res).code]).toEqual([404, 'NOT_FOUND']);
   });
 });
 

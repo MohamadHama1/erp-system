@@ -1,12 +1,19 @@
 // The list with 10,000 customers (SPEC-customers §12 and §18, T32): the first page, a search, a tag
 // filter, a sorting and the tags each answer within 300 ms, 95 times out of 100, through the real
-// routes. Another company has as many, so the time includes keeping them apart. All made up.
+// routes. Another company has as many, so the time includes keeping them apart. The same goes for a
+// customer with 5,000 notes among 10,000 (T33). All made up.
 import { randomUUID } from 'node:crypto';
+import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { createIdentityApp, type IdentityApp } from '../../../../tests/setup/identity-app.ts';
+import {
+  createIdentityApp,
+  type IdentityApp,
+  type Person,
+} from '../../../../tests/setup/identity-app.ts';
 import type { CustomerPage, CustomerSearch } from '../../../shared/customers/customer.ts';
 import { tagKey } from '../../../shared/customers/customer.ts';
-import { customers, customerTags } from '../../db/schema/index.ts';
+import { notePageSize, type NotePage } from '../../../shared/customers/note.ts';
+import { customerNotes, customers, customerTags } from '../../db/schema/index.ts';
 
 const perCompany = 10_000;
 const budgetMs = 300;
@@ -14,6 +21,8 @@ const runs = 20;
 
 let t: IdentityApp;
 let session: string;
+let companyId: string;
+let layla: Person;
 let made: Made[];
 
 const firstNames = ['Åsa', 'Björn', 'Clara', 'Dörte', 'Erik', 'Fatima', 'Göran', 'Hülya', 'Ida'];
@@ -70,9 +79,9 @@ async function fill(companyId: string): Promise<Made[]> {
 beforeAll(async () => {
   t = await createIdentityApp();
   await t.reset();
-  const companyId = await t.addCompany('nordvik-lund', 'Nordvik & Lund AB');
+  companyId = await t.addCompany('nordvik-lund', 'Nordvik & Lund AB');
   const otherId = await t.addCompany('bergmann-haustechnik', 'Bergmann Haustechnik GmbH');
-  const layla = await t.addPerson('Layla Haddad', 'layla@nordvik-lund.example');
+  layla = await t.addPerson('Layla Haddad', 'layla@nordvik-lund.example');
   await t.addMember(companyId, layla.id, 'employee');
   session = await t.signIn('nordvik-lund', layla);
   made = await fill(companyId);
@@ -142,5 +151,35 @@ describe('10,000 customers', () => {
   it('the tags within 300 ms (p95)', async () => {
     const time = await p95(() => t.request('GET', `${base}/tags`, { cookies: [session] }));
     expect(time).toBeLessThan(budgetMs);
+  });
+});
+
+describe('a customer with 5,000 notes', () => {
+  it('shows the newest, and a page from the middle, within 300 ms (p95)', async () => {
+    const [one, other] = await t.db
+      .select({ id: customers.id })
+      .from(customers)
+      .where(eq(customers.companyId, companyId))
+      .limit(2);
+    if (one === undefined || other === undefined) throw new Error('no customers');
+    const at = Date.now();
+    const rows = Array.from({ length: 10_000 }, (_, i) => ({
+      id: randomUUID(),
+      companyId,
+      customerId: i % 2 === 0 ? one.id : other.id,
+      authorUserId: layla.id,
+      body: `Note ${i}: `.padEnd(400, 'ring igen '),
+      createdAt: new Date(at - i * 60_000),
+    }));
+    for (let start = 0; start < rows.length; start += 1000) {
+      await t.db.insert(customerNotes).values(rows.slice(start, start + 1000));
+    }
+    const middle = rows[5000];
+    for (const query of ['', `?before=${middle?.createdAt.getTime()}.${middle?.id}`]) {
+      const ask = () => t.request('GET', `${base}/${one.id}/notes${query}`, { cookies: [session] });
+      expect((await ask()).json<NotePage>().notes).toHaveLength(notePageSize);
+      const time = await p95(ask);
+      expect(time, `${query}: ${Math.round(time)} ms`).toBeLessThan(budgetMs);
+    }
   });
 });

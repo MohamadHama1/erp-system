@@ -712,6 +712,7 @@
       "notifications": "Notifications",
       "customers": "Customer: name, contact details and address",
       "customer_tags": "Tags on the customer",
+      "customer_notes": "Notes on customers",
       "security_events": "Security log entries"
     },
     "member": {
@@ -876,6 +877,40 @@
       "tagsTitle": "Tags",
       "added": "Added {{date}}",
       "changed": "Last changed {{date}}"
+    },
+    "notes": {
+      "title": "Notes",
+      "newLabel": "New note",
+      "hint": "Customers can ask to read this. Leave out health and other private details.",
+      "add": "Add note",
+      "adding": "Adding…",
+      "loading": "Loading the notes…",
+      "failed": "The notes didn’t load.",
+      "empty": "No notes yet. Write down what’s worth knowing before the next call.",
+      "emptyArchived": "No notes.",
+      "older": "Show older notes",
+      "loadingOlder": "Loading…",
+      "olderFailed": "The older notes didn’t load. Try again.",
+      "edited": "Edited {{date}}",
+      "former": "A former member",
+      "edit": "Edit the note from {{date}}",
+      "editLabel": "Change the note",
+      "delete": "Delete the note from {{date}}",
+      "deleteQuestion": "Delete this note for everyone? That can’t be undone.",
+      "deleteConfirm": "Delete note",
+      "deleting": "Deleting…",
+      "wasAdded": "Note added.",
+      "wasSaved": "Note saved.",
+      "wasDeleted": "Note deleted.",
+      "length": "{{length}} of {{max}} characters",
+      "required": "Write something first.",
+      "tooLong": "A note holds {{max}} characters, and this one has {{length}}. Shorten it, or split it in two.",
+      "unusable": "Some characters in this text can’t be saved. Paste it again as plain text.",
+      "problem": {
+        "failed": "Something went wrong, and nothing changed. Try again.",
+        "archived": "Someone archived this customer in the meantime, so nothing changed. Copy anything you’ve typed, then reload the page.",
+        "gone": "Someone deleted this note in the meantime. Add your text as a new note if it’s still needed."
+      }
     },
     "form": {
       "newTitle": "Add a customer",

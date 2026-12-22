@@ -1261,3 +1261,22 @@ The 7 open questions in app.md §16:
 - **No new packages, and no GEN-2 item beyond the ones approved with the spec.**
 - **Tests:** 3,158 unit and database tests, 181 browser tests and the 4 website speed tests pass, with lint, formatting, the type check, knip, full coverage of `jurisdiction`, the bundle secrets check and the website budget clean. `pnpm audit --prod` finds no known vulnerabilities. Breaking five rules on purpose, one at a time (who sees the VAT ID, the conflict check, archived customers, the VAT ID's tie to its row, the search's wildcards), made a test fail every time. Two older tests got sturdier: one clicked faster than the Customers page now loads, and the backup file's tests had too short a time limit for a busy computer.
 - **Next:** commit and open a PR, on your word. Then T33, customer notes.
+
+### T33: customer notes (built 2026-12-22)
+- **Asked:** "Start T33", after T32 was merged (PR #51).
+- **Built, as SPEC-customers §6 says:** notes on a customer's page, with their author and time, newest first and 20 at a time. Everyone writes. Authors change and delete their own, and Owners and Managers can delete anyone's.
+- **Decided while building, within the spec:**
+  - **An archived customer's notes can only be read.** Deleting one waits for the restore too, not only adding and changing.
+  - The field never cuts a long text off. It says how long the text is.
+  - Leaving the page with a half-written note asks first.
+  - Saving the same text again doesn't mark a note as edited.
+- **Privacy:**
+  - A customer's export has the notes about them, without who wrote them. A member's export has only the times of the notes they wrote. The company's has everything.
+  - Deleting a member empties the author. The note then shows "A former member".
+  - The staff privacy notice says that notes carry a name and a time.
+- **Found and fixed:** saving a customer while someone else deleted them answered with an error (since T32). It now says they're gone. A test forces that clash every time, for notes too.
+- **Tidied:** notes, notifications and the security log now share one "older ones" cursor (`src/shared/cursor.ts`).
+- **Speed (p95, a customer with 5,000 notes):** 4 ms for the newest 20, and the same for 20 from the middle. The limit is 300 ms.
+- **No new packages, and no GEN-2 item beyond the ones approved with the spec.**
+- **Tests:** 3,213 unit and database tests, 184 browser tests and the 4 website speed tests pass, with lint, formatting, the type check, knip, full coverage of `jurisdiction`, the bundle secrets check and the website budget clean. `pnpm audit --prod` finds no known vulnerabilities. Breaking six rules on purpose (who may change a note, who may delete one, archived customers, a note's tie to its customer, the question before leaving, the focus after loading older notes) made a test fail every time.
+- **Next:** commit and open a PR, on your word. Then T34, employee profiles.
