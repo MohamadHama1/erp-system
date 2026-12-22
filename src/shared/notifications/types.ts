@@ -7,6 +7,7 @@
 // Its text lives in the i18n files, at `notifications.types.<type>` (with a context per role, etc.,
 // where a language needs it), with the params, the item's label and the actor's name filled in.
 import { z } from 'zod';
+import { pageCursor } from '../cursor.ts';
 
 const role = z.enum(['owner', 'manager', 'employee']);
 
@@ -35,26 +36,13 @@ export const maxParamsBytes = 1024;
 /** The list's page size (§7). */
 export const notificationPageSize = 20;
 
-const cursor = z.string().regex(/^\d{1,15}\.[0-9a-f-]{36}$/);
-
-/** `?before=<cursor>` for the next page: the last line's time and ID. */
-export const notificationListQuery = z.object({ before: cursor.optional() }).strict();
+/** `?before=<cursor>` for the next page. */
+export const notificationListQuery = z.object({ before: pageCursor.optional() }).strict();
 
 /** One notification, by its ID, in the workspace from the URL. */
 export const notificationParams = z
   .object({ workspace: z.string().min(3).max(40), id: z.uuid() })
   .strict();
-
-/** A page's cursor from its last line. */
-export function notificationCursor(item: { at: string; id: string }): string {
-  return `${Date.parse(item.at)}.${item.id}`;
-}
-
-/** The time and ID in a cursor. The schema has already checked its shape. */
-export function parseNotificationCursor(value: string): { at: Date; id: string } {
-  const [ms = '', id = ''] = value.split('.');
-  return { at: new Date(Number(ms)), id };
-}
 
 /** `GET …/notifications/count`. */
 export interface UnreadCount {

@@ -554,7 +554,10 @@ Phase 2 can run alongside Phase 1, and it only touches `src/shared/jurisdiction/
   - `jurisdiction` checks every EU country's VAT ID format. The VAT ID is encrypted and tied to its row (DB-3), and Employees don't see it.
   - Matches the permission matrix.
   - `privacy` exports and deletes one customer.
-- [ ] **T33 · Customer notes** (SPEC-customers §6), recording their author and time. Authors change and delete their own; Owners and Managers can delete anyone's.
+- [x] **T33 · Customer notes** (SPEC-customers §6). Built 2026-12-22.
+  - Each records its author and time. Authors change and delete their own; Owners and Managers can delete anyone's.
+  - An archived customer's notes can only be read.
+  - In a customer's, a member's and the company's export, and in the staff privacy notice.
 - [ ] **T34 · Employee profiles** (SPEC-staff §3).
   - Linked to user accounts, with a manager. Only Owners edit them (`staff:manage`), and each person their own phone number.
   - Leave days default to the country minimum.

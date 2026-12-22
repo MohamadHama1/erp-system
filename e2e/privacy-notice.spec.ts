@@ -142,6 +142,7 @@ test.describe('the staff privacy notice', () => {
       'Ditt konto',
       'Inloggning och säkerhet',
       'Aviseringar',
+      'Anteckningar om kunder',
       'Företagsuppgifterna',
     ]);
     await expect(notice.locator('address').first()).toHaveText(

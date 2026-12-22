@@ -1,19 +1,28 @@
-// Customers in a real browser (SPEC-customers §12, T32):
+// Customers and the notes about them in a real browser (SPEC-customers §12, T32, T33):
 // - an Owner adds, finds, tags, edits, archives and restores a customer;
 // - the form shows what's wrong, says what saving would remove, asks before it's left with unsaved
 //   changes, and never overwrites someone else's change;
 // - the search text never reaches the address, and going back finds the same list again;
-// - an Employee reads everything but the VAT ID, and has no buttons that change anything;
+// - an Employee reads everything but the VAT ID, and can change nothing but their own notes;
+// - a note is written, changed and deleted, asked about before it's lost, and loaded in pages;
+// - an archived customer's notes can only be read;
 // - an Owner exports a customer's data and deletes them;
 // - the pages fit a phone in Arabic, with one card per customer.
 // axe-core passes on each page, and the shared fixture fails any CSP violation or console error.
 // Each test has a company of its own. The server's rules are tested in
 // src/server/modules/customers/ and tests/tenancy.db.test.ts.
 import AxeBuilder from '@axe-core/playwright';
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { unzip } from '../tests/fixtures/unzip.ts';
-import { e2eCode, freshCompany, freshPerson, giveCustomers, signIn } from './accounts.ts';
+import {
+  e2eCode,
+  freshCompany,
+  freshPerson,
+  giveCustomers,
+  giveNotes,
+  signIn,
+} from './accounts.ts';
 import { expect, test, withPreferences } from './fixtures.ts';
 
 async function axeViolations(page: Page): Promise<string[]> {
@@ -34,6 +43,11 @@ async function fitsTheScreen(page: Page): Promise<boolean> {
 
 /** The names on the list, top to bottom. */
 const listed = (page: Page) => page.getByRole('table').getByRole('link');
+
+/** The notes on a customer's page, newest first, and the buttons on each. */
+const notesOn = (page: Page) => page.getByRole('region', { name: 'Notes' }).getByRole('listitem');
+const editOf = (note: Locator) => note.getByRole('button', { name: /^Edit the note from / });
+const deleteOf = (note: Locator) => note.getByRole('button', { name: /^Delete the note from / });
 
 test.describe('customers', () => {
   test('an Owner adds, finds, tags, edits, archives and restores a customer', async ({
@@ -311,7 +325,160 @@ test.describe('customers', () => {
     await expect(page.getByText('Kiruna')).toBeVisible();
   });
 
-  test('an Employee reads the customers, without the VAT ID or anything to change', async ({
+  test('a note is written, changed and deleted, and never lost by accident', async ({
+    page,
+    baseURL,
+  }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    const company = await freshCompany();
+    await giveCustomers(company.slug);
+    await signIn(page, baseURL ?? '', company.owner.email, company.slug);
+    await page.goto(`/c/${company.slug}/customers`);
+    await page.getByRole('link', { name: 'Kafé Måsen i Malmö' }).click();
+    const notes = notesOn(page);
+    await expect(notes).toHaveCount(3);
+    await expect(notes.first()).toContainText('De öppnar ett kafé till');
+    await expect(notes.nth(1)).toContainText(/Edited/);
+    expect(await axeViolations(page)).toEqual([]);
+
+    // Nothing written: said when it's sent, not before.
+    const field = page.getByLabel('New note');
+    const add = page.getByRole('button', { name: 'Add note' });
+    await expect(field).toHaveAccessibleDescription(/^Customers can ask to read this\./);
+    await add.click();
+    await expect(field).toBeFocused();
+    await expect(field).toHaveAccessibleDescription(/Write something first\.$/);
+    expect(await axeViolations(page)).toEqual([]);
+
+    // Too long: nothing is cut, and it says by how much.
+    await field.fill('å'.repeat(2050));
+    await expect(field).toHaveAccessibleDescription(
+      /holds 2,000 characters, and this one has 2,050/,
+    );
+    await add.click();
+    await expect(field).toHaveValue('å'.repeat(2050));
+    await expect(notes).toHaveCount(3);
+    await field.fill('å'.repeat(1900));
+    await expect(page.getByText('1,900 of 2,000 characters')).toBeVisible();
+
+    // Line breaks stay, and an address in it is only text.
+    await field.fill('Ring Åsa:\n– måtten\n– https://elsewhere.example/offer');
+    await add.click();
+    await expect(notes).toHaveCount(4);
+    await expect(field).toHaveValue('');
+    const mine = notes.first();
+    await expect(mine.getByText('Ring Åsa:')).toHaveText(
+      'Ring Åsa:\n– måtten\n– https://elsewhere.example/offer',
+      { useInnerText: true },
+    );
+    await expect(mine.getByRole('link')).toHaveCount(0);
+    await expect(mine).toContainText(company.owner.name);
+    await expect(mine).not.toContainText('Edited');
+    await expect(page.getByRole('status').filter({ hasText: 'Note added.' })).toHaveCount(1);
+
+    // Change it. Cancelling keeps the old text, and both give the focus back to the button.
+    await editOf(mine).click();
+    const change = page.getByLabel('Change the note');
+    await expect(change).toBeFocused();
+    expect(await axeViolations(page)).toEqual([]);
+    await change.fill('Not this');
+    await mine.getByRole('button', { name: 'Cancel' }).click();
+    await expect(mine).toContainText('– måtten');
+    await expect(editOf(mine)).toBeFocused();
+    await editOf(mine).click();
+    await expect(change).toHaveValue(/måtten/);
+    await change.fill('Åsa har fått offerten.');
+    await mine.getByRole('button', { name: 'Save' }).click();
+    await expect(mine).toContainText('Åsa har fått offerten.');
+    await expect(mine).toContainText('Edited');
+    await expect(editOf(mine)).toBeFocused();
+
+    // Delete it, after a question.
+    await deleteOf(mine).click();
+    const question = page.getByText('Delete this note for everyone? That can’t be undone.');
+    await expect(question).toBeFocused();
+    expect(await axeViolations(page)).toEqual([]);
+    await mine.getByRole('button', { name: 'Cancel' }).click();
+    await expect(deleteOf(mine)).toBeFocused();
+    await deleteOf(mine).click();
+    await mine.getByRole('button', { name: 'Delete note' }).click();
+    await expect(notes).toHaveCount(3);
+    await expect(page.getByRole('heading', { level: 3, name: 'Notes' })).toBeFocused();
+    await page.reload();
+    await expect(notes).toHaveCount(3);
+    await expect(page.getByText('Åsa har fått offerten.')).toHaveCount(0);
+
+    // Leaving with half a note asks first, and leaving with none doesn't.
+    await field.fill('Half a');
+    await page.getByRole('link', { name: 'Dashboard' }).click();
+    const leaving = page.getByRole('dialog', { name: 'Leave without saving?' });
+    await expect(leaving).toBeVisible();
+    await page.getByRole('button', { name: 'Keep editing' }).click();
+    await expect(field).toHaveValue('Half a');
+
+    // Archiving: the notes can be read and nothing else, and half a note waits for the restore.
+    await page.getByRole('button', { name: 'Archive' }).click();
+    await expect(page.getByText('is archived and no longer in the list.')).toBeVisible();
+    await expect(notes).toHaveCount(3);
+    await expect(page.getByRole('main').getByRole('textbox')).toHaveCount(0);
+    await expect(notes.getByRole('button')).toHaveCount(0);
+    expect(await axeViolations(page)).toEqual([]);
+    await page.getByRole('button', { name: 'Restore' }).click();
+    await expect(field).toHaveValue('Half a');
+    await field.fill('');
+    await page.getByRole('link', { name: 'Dashboard' }).click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Dashboard' })).toBeVisible();
+  });
+
+  test('a customer archived by someone else meanwhile keeps what was typed', async ({
+    page,
+    baseURL,
+  }) => {
+    const company = await freshCompany();
+    await giveCustomers(company.slug);
+    await signIn(page, baseURL ?? '', company.owner.email, company.slug);
+    await page.goto(`/c/${company.slug}/customers`);
+    await page.getByRole('link', { name: 'Maja Zetterlund' }).click();
+    await expect(page.getByText(/^No notes yet\./)).toBeVisible();
+    await page.getByLabel('New note').fill('Vill bli uppringd.');
+
+    const other = await page.context().newPage();
+    await other.goto(page.url());
+    await other.getByRole('button', { name: 'Archive' }).click();
+    await expect(other.getByText('Maja Zetterlund is archived')).toBeVisible();
+    await expect(other.getByText('No notes.')).toBeVisible();
+    await other.close();
+
+    await page.getByRole('button', { name: 'Add note' }).click();
+    await expect(page.getByRole('alert')).toContainText('Someone archived this customer');
+    await expect(page.getByLabel('New note')).toHaveValue('Vill bli uppringd.');
+    await expect(notesOn(page)).toHaveCount(0);
+  });
+
+  test('older notes load 20 at a time', async ({ page, baseURL }) => {
+    const company = await freshCompany();
+    await giveCustomers(company.slug);
+    await giveNotes(company.slug, 'Maja Zetterlund', 45);
+    await signIn(page, baseURL ?? '', company.owner.email, company.slug);
+    await page.goto(`/c/${company.slug}/customers`);
+    await page.getByRole('link', { name: 'Maja Zetterlund' }).click();
+    const notes = notesOn(page);
+    await expect(notes).toHaveCount(20);
+    // Written by nobody who still has an account.
+    await expect(notes.first()).toContainText('A former member');
+    await expect(editOf(notes.first())).toHaveCount(0);
+    const older = page.getByRole('button', { name: 'Show older notes' });
+    await older.click();
+    await expect(notes).toHaveCount(40);
+    // The keyboard goes on from the first one that's new.
+    await expect(notes.nth(20)).toBeFocused();
+    await older.click();
+    await expect(notes).toHaveCount(45);
+    await expect(notes.last()).toContainText('Note 45');
+    await expect(older).toHaveCount(0);
+  });
+
+  test('an Employee reads the customers, and changes nothing but their own notes', async ({
     page,
     baseURL,
   }) => {
@@ -331,11 +498,43 @@ test.describe('customers', () => {
     await expect(page.getByText('Mette Holm')).toBeVisible();
     await expect(page.getByText('VAT ID')).toHaveCount(0);
     await expect(page.getByText('DK12345678')).toHaveCount(0);
-    await expect(page.getByRole('main').getByRole('button')).toHaveCount(0);
+    await expect(page.getByRole('main').getByRole('button')).toHaveText(['Add note']);
     await expect(page.getByRole('link', { name: 'Edit' })).toHaveCount(0);
+    const theirs = page.url();
+
+    // Someone else's notes have no buttons; their own have both. The demo's Manager note is the
+    // Owner's here, in a company without a Manager.
+    await page.goto(home);
+    await page.getByRole('link', { name: 'Kafé Måsen i Malmö' }).click();
+    const notes = notesOn(page);
+    await expect(notes).toHaveCount(3);
+    for (const others of [notes.nth(0), notes.nth(1)]) {
+      await expect(others).not.toContainText(person.name);
+      await expect(others.getByRole('button')).toHaveCount(0);
+    }
+    await expect(notes.nth(2)).toContainText(person.name);
+    await expect(notes.nth(2).getByRole('button')).toHaveCount(2);
+    await page.getByLabel('New note').fill('Kund sedan 2019.');
+    await page.getByRole('button', { name: 'Add note' }).click();
+    await expect(notes).toHaveCount(4);
+    await expect(notes.first()).toContainText(person.name);
+    await expect(notes.first().getByRole('button')).toHaveCount(2);
+    await expect(editOf(notes.first())).toBeVisible();
+    await expect(deleteOf(notes.first())).toBeVisible();
+    expect(await axeViolations(page)).toEqual([]);
+
+    // The Owner can delete it, but not put words in their mouth.
+    const cafe = page.url();
+    await signIn(page, baseURL ?? '', company.owner.email, company.slug);
+    await page.goto(cafe);
+    await expect(notes.first()).toContainText('Kund sedan 2019.');
+    await expect(editOf(notes.first())).toHaveCount(0);
+    await deleteOf(notes.first()).click();
+    await notes.first().getByRole('button', { name: 'Delete note' }).click();
+    await expect(notes).toHaveCount(3);
+    await signIn(page, baseURL ?? '', person.email, company.slug);
 
     // Typing the form's address gives a reason, not a form.
-    const theirs = page.url();
     for (const address of [`${home}/new`, `${theirs}/edit`]) {
       await page.goto(address);
       await expect(
@@ -423,6 +622,26 @@ test.describe('customers', () => {
     expect(city?.y ?? 0).toBeGreaterThan(name?.y ?? 0);
     expect(await fitsTheScreen(page)).toBe(true);
     expect(await axeViolations(page)).toEqual([]);
+
+    // Notes: one long word can't widen the page, and a Swedish line still reads left to right.
+    await page.getByRole('link', { name: 'Kafé Måsen i Malmö' }).click();
+    const notes = page.getByRole('region', { name: 'الملاحظات' }).getByRole('listitem');
+    await expect(notes).toHaveCount(3);
+    await page.getByLabel('ملاحظة جديدة').fill(`${'https://elsewhere.example/'.repeat(4)}\nمرحبًا`);
+    await page.getByRole('button', { name: 'إضافة ملاحظة' }).click();
+    await expect(notes).toHaveCount(4);
+    expect(await fitsTheScreen(page)).toBe(true);
+    await notes
+      .first()
+      .getByRole('button', { name: /^تعديل/ })
+      .click();
+    expect(await fitsTheScreen(page)).toBe(true);
+    expect(await axeViolations(page)).toEqual([]);
+    await notes.first().getByRole('button', { name: 'إلغاء' }).click();
+    await notes.first().getByRole('button', { name: /^حذف/ }).click();
+    expect(await fitsTheScreen(page)).toBe(true);
+    expect(await axeViolations(page)).toEqual([]);
+    await page.goBack();
 
     await page.getByRole('link', { name: 'Öresund Bygg ApS' }).click();
     await expect(page.getByText('الدانمرك')).toBeVisible();

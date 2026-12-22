@@ -7,9 +7,8 @@
 //   `shownDetails` allows it.
 import { and, desc, eq, gte, lt, or, type SQL } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
+import { cursorOf, parseCursor } from '../../../shared/cursor.ts';
 import {
-  cursorOf,
-  parseCursor,
   securityLogPageSize,
   securityLogQuery,
   shownDetails,

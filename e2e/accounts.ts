@@ -3,16 +3,17 @@
 // exist in the e2e database, which the global teardown empties.
 import { randomUUID } from 'node:crypto';
 import type { Page } from '@playwright/test';
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import { createDatabase, type Database } from '../src/server/db/client.ts';
 import {
   accounts,
   companies,
+  customerNotes,
   customers,
   memberships,
   users,
 } from '../src/server/db/schema/index.ts';
-import { seedDemoCustomers } from '../src/server/modules/customers/seed.ts';
+import { seedDemoCustomers, seedDemoNotes } from '../src/server/modules/customers/seed.ts';
 import { hashPassword } from '../src/server/modules/identity/passwords.ts';
 import { forCompany } from '../src/server/modules/identity/scope.ts';
 import { demoCompanies, seedDemoCompanies } from '../src/server/modules/identity/seed.ts';
@@ -184,8 +185,8 @@ export async function freshCompany(options: { country?: 'SE' | 'DE' } = {}): Pro
 }
 
 /**
- * Gives a workspace the first demo company's fictional customers (T32), seven and one archived, or
- * as many plain ones as named.
+ * Gives a workspace the first demo company's fictional customers and their notes (T32, T33), seven
+ * and one archived, or as many plain ones as named.
  */
 export async function giveCustomers(workspace: string, plain = 0): Promise<void> {
   const dataKey = process.env.E2E_DATA_KEY;
@@ -214,6 +215,33 @@ export async function giveCustomers(workspace: string, plain = 0): Promise<void>
     }
     const cipher = createFieldCipher(dataKey);
     await seedDemoCustomers(scope, cipher, e2eWorkspace.slug);
+    await seedDemoNotes(scope, e2eWorkspace.slug);
+  } finally {
+    await handle.close();
+  }
+}
+
+/** Gives a workspace's customer this many plain notes, a minute apart, "Note 1" the newest. */
+export async function giveNotes(workspace: string, customer: string, count: number): Promise<void> {
+  const handle = createDatabase(testAppLogin());
+  try {
+    const [found] = await handle.db
+      .select({ id: customers.id, companyId: customers.companyId })
+      .from(customers)
+      .innerJoin(companies, eq(companies.id, customers.companyId))
+      .where(and(eq(companies.slug, workspace), eq(customers.name, customer)));
+    if (found === undefined) throw new Error(`${workspace} has no ${customer}`);
+    const now = Date.now();
+    await forCompany(handle.db, found.companyId)
+      .insert(customerNotes)
+      .values(
+        Array.from({ length: count }, (_, i) => ({
+          id: randomUUID(),
+          customerId: found.id,
+          body: `Note ${i + 1}`,
+          createdAt: new Date(now - i * 60_000),
+        })),
+      );
   } finally {
     await handle.close();
   }

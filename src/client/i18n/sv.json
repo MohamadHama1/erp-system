@@ -712,6 +712,7 @@
       "notifications": "Aviseringar",
       "customers": "Kund: namn, kontaktuppgifter och adress",
       "customer_tags": "Taggar på kunden",
+      "customer_notes": "Anteckningar om kunder",
       "security_events": "Händelser i säkerhetsloggen"
     },
     "member": {
@@ -876,6 +877,40 @@
       "tagsTitle": "Taggar",
       "added": "Tillagd {{date}}",
       "changed": "Senast ändrad {{date}}"
+    },
+    "notes": {
+      "title": "Anteckningar",
+      "newLabel": "Ny anteckning",
+      "hint": "Kunder kan be att få läsa det här. Utelämna hälsouppgifter och annat privat.",
+      "add": "Lägg till anteckning",
+      "adding": "Lägger till…",
+      "loading": "Hämtar anteckningarna…",
+      "failed": "Anteckningarna kunde inte hämtas.",
+      "empty": "Inga anteckningar än. Skriv ner det som är bra att veta inför nästa samtal.",
+      "emptyArchived": "Inga anteckningar.",
+      "older": "Visa äldre anteckningar",
+      "loadingOlder": "Hämtar…",
+      "olderFailed": "De äldre anteckningarna kunde inte hämtas. Försök igen.",
+      "edited": "Redigerad {{date}}",
+      "former": "En tidigare medlem",
+      "edit": "Redigera anteckningen från {{date}}",
+      "editLabel": "Ändra anteckningen",
+      "delete": "Radera anteckningen från {{date}}",
+      "deleteQuestion": "Radera anteckningen för alla? Det går inte att ångra.",
+      "deleteConfirm": "Radera anteckning",
+      "deleting": "Raderar…",
+      "wasAdded": "Anteckningen är tillagd.",
+      "wasSaved": "Anteckningen är sparad.",
+      "wasDeleted": "Anteckningen är raderad.",
+      "length": "{{length}} av {{max}} tecken",
+      "required": "Skriv något först.",
+      "tooLong": "En anteckning rymmer {{max}} tecken, och den här har {{length}}. Korta den eller dela upp den.",
+      "unusable": "Några tecken i texten går inte att spara. Klistra in den igen som vanlig text.",
+      "problem": {
+        "failed": "Något gick fel och inget ändrades. Försök igen.",
+        "archived": "Någon annan arkiverade kunden under tiden, så inget ändrades. Kopiera det du har skrivit och ladda sedan om sidan.",
+        "gone": "Någon annan raderade anteckningen under tiden. Lägg till din text som en ny anteckning om den fortfarande behövs."
+      }
     },
     "form": {
       "newTitle": "Lägg till en kund",

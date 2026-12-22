@@ -712,6 +712,7 @@
       "notifications": "Benachrichtigungen",
       "customers": "Kunde: Name, Kontaktdaten und Anschrift",
       "customer_tags": "Tags am Kunden",
+      "customer_notes": "Notizen zu Kunden",
       "security_events": "Einträge im Sicherheitsprotokoll"
     },
     "member": {
@@ -876,6 +877,40 @@
       "tagsTitle": "Tags",
       "added": "Angelegt am {{date}}",
       "changed": "Zuletzt geändert am {{date}}"
+    },
+    "notes": {
+      "title": "Notizen",
+      "newLabel": "Neue Notiz",
+      "hint": "Kunden können verlangen, das hier zu lesen. Lassen Sie Gesundheitsdaten und andere private Angaben weg.",
+      "add": "Notiz hinzufügen",
+      "adding": "Wird hinzugefügt…",
+      "loading": "Die Notizen werden geladen…",
+      "failed": "Die Notizen wurden nicht geladen.",
+      "empty": "Noch keine Notizen. Halten Sie fest, was vor dem nächsten Gespräch gut zu wissen ist.",
+      "emptyArchived": "Keine Notizen.",
+      "older": "Ältere Notizen anzeigen",
+      "loadingOlder": "Wird geladen…",
+      "olderFailed": "Die älteren Notizen wurden nicht geladen. Versuchen Sie es erneut.",
+      "edited": "Bearbeitet am {{date}}",
+      "former": "Ein ehemaliges Mitglied",
+      "edit": "Notiz vom {{date}} bearbeiten",
+      "editLabel": "Notiz ändern",
+      "delete": "Notiz vom {{date}} löschen",
+      "deleteQuestion": "Diese Notiz für alle löschen? Das lässt sich nicht rückgängig machen.",
+      "deleteConfirm": "Notiz löschen",
+      "deleting": "Wird gelöscht…",
+      "wasAdded": "Notiz hinzugefügt.",
+      "wasSaved": "Notiz gespeichert.",
+      "wasDeleted": "Notiz gelöscht.",
+      "length": "{{length}} von {{max}} Zeichen",
+      "required": "Schreiben Sie zuerst etwas.",
+      "tooLong": "Eine Notiz fasst {{max}} Zeichen, diese hat {{length}}. Kürzen Sie sie oder teilen Sie sie auf.",
+      "unusable": "Einige Zeichen in diesem Text lassen sich nicht speichern. Fügen Sie ihn noch einmal als einfachen Text ein.",
+      "problem": {
+        "failed": "Etwas ist schiefgelaufen, es wurde nichts geändert. Versuchen Sie es erneut.",
+        "archived": "Jemand hat diesen Kunden inzwischen archiviert, es wurde nichts geändert. Kopieren Sie, was Sie geschrieben haben, und laden Sie die Seite dann neu.",
+        "gone": "Jemand hat diese Notiz inzwischen gelöscht. Fügen Sie Ihren Text als neue Notiz hinzu, falls er noch gebraucht wird."
+      }
     },
     "form": {
       "newTitle": "Kunden anlegen",

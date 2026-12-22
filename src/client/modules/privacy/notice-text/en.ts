@@ -101,6 +101,19 @@ const en: NoticeText = {
         basis: 'Your employment (GDPR Article 6(1)(b)).',
         kept: '90 days after the last change, and only the newest 500.',
       },
+      'customers.notes': {
+        title: 'Notes on customers',
+        what:
+          'The notes you write on the company’s customers, with your name, when you wrote them ' +
+          'and when you last changed them. Everyone in the company can read them.',
+        why: 'So your colleagues can see who knows more about a customer, and ask you.',
+        basis:
+          'The company’s legitimate interest in knowing who wrote what about its customers ' +
+          '(GDPR Article 6(1)(f)).',
+        kept:
+          'Until you, an Owner or a Manager deletes the note, or the customer is deleted. If ' +
+          'you’re deleted from the app, your name goes and the notes stay.',
+      },
       'company.details': companyDetails,
     },
   },

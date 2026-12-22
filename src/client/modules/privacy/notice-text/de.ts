@@ -83,6 +83,22 @@ const de: NoticeText = {
         basis: 'Ihr Beschäftigungsverhältnis (Art. 6 Abs. 1 lit. b DSGVO).',
         kept: '90 Tage nach der letzten Änderung, und nur die neuesten 500.',
       },
+      'customers.notes': {
+        title: 'Notizen zu Kunden',
+        what:
+          'Die Notizen, die Sie zu den Kunden der Firma schreiben, mit Ihrem Namen, wann Sie sie ' +
+          'geschrieben und wann Sie sie zuletzt geändert haben. Alle in der Firma können sie ' +
+          'lesen.',
+        why:
+          'Damit Ihre Kolleginnen und Kollegen sehen, wer mehr über einen Kunden weiß, und Sie ' +
+          'fragen können.',
+        basis:
+          'Das berechtigte Interesse der Firma, zu wissen, wer was über ihre Kunden geschrieben ' +
+          'hat (Art. 6 Abs. 1 lit. f DSGVO).',
+        kept:
+          'Bis Sie, ein Inhaber oder ein Manager die Notiz löscht oder der Kunde gelöscht wird. ' +
+          'Werden Sie aus der App gelöscht, verschwindet Ihr Name, die Notizen bleiben.',
+      },
       'company.details': {
         title: 'Die Firmendaten',
         what:

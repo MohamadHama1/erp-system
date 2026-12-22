@@ -33,6 +33,7 @@ import {
   type CustomerStatus,
   type CustomerTag,
 } from '../../../shared/customers/customer.ts';
+import { retryOnClash } from '../../db/batches.ts';
 import { customers, customerTags } from '../../db/schema/index.ts';
 import type { FieldCipher } from '../../security/field-crypto.ts';
 import type { CompanyScope } from '../identity/scope.ts';
@@ -306,25 +307,30 @@ export function createCustomerStore(cipher: FieldCipher) {
       });
     },
 
-    /** Saves a change that started from the version of `basedOn` (§3, "Two people editing at once"). */
+    /**
+     * Saves a change that started from the version of `basedOn` (§3, "Two people editing at once").
+     * One that clashes with the customer's deletion runs again, and then finds them gone.
+     */
     save(
       scope: CompanyScope,
       id: string,
       details: CustomerDetails,
       { basedOn, now }: { basedOn: Date; now: Date },
     ): Promise<Customer | SaveProblem> {
-      return scope.transaction(async (tx) => {
-        const row = await locked(tx, id);
-        if (row === undefined) return 'not-found';
-        if (row.archivedAt !== null) return 'archived';
-        if (row.updatedAt.getTime() !== basedOn.getTime()) return 'changed-meanwhile';
-        await tx
-          .update(customers)
-          .set({ ...columnsOf(tx.companyId, id, details), updatedAt: after(row, now) })
-          .where(eq(customers.id, id));
-        await writeTags(tx, id, details.tags);
-        return reread(tx, id);
-      });
+      return retryOnClash(() =>
+        scope.transaction(async (tx) => {
+          const row = await locked(tx, id);
+          if (row === undefined) return 'not-found';
+          if (row.archivedAt !== null) return 'archived';
+          if (row.updatedAt.getTime() !== basedOn.getTime()) return 'changed-meanwhile';
+          await tx
+            .update(customers)
+            .set({ ...columnsOf(tx.companyId, id, details), updatedAt: after(row, now) })
+            .where(eq(customers.id, id));
+          await writeTags(tx, id, details.tags);
+          return reread(tx, id);
+        }),
+      );
     },
 
     /** Archives or restores (§7). Asking for the status it already has changes nothing. */

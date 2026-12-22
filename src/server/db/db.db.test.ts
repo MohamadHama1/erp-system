@@ -79,6 +79,7 @@ describe('migrations', () => {
       'accounts',
       'companies',
       'company_profiles',
+      'customer_notes',
       'customer_tags',
       'customers',
       'invitations',
