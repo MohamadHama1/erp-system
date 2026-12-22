@@ -33,6 +33,25 @@ describe('encrypted fields (DB-3)', () => {
     expect(() => cipher.decrypt(sealed, { ...companyA, column: 'bankgiro' })).toThrow();
   });
 
+  it("can't be read in another row, when the table has many (T32)", () => {
+    const row = { ...companyA, column: 'vat_id', rowId: 'b1b1b1b1-0000-4000-8000-000000000001' };
+    const sealed = cipher.encrypt('SE850100123701', row);
+    expect(cipher.decrypt(sealed, row)).toBe('SE850100123701');
+    const other = { ...row, rowId: 'b1b1b1b1-0000-4000-8000-000000000002' };
+    expect(() => cipher.decrypt(sealed, other)).toThrow();
+    const { rowId, ...withoutRow } = row;
+    void rowId;
+    expect(() => cipher.decrypt(sealed, withoutRow)).toThrow();
+    expect(() => cipher.decrypt(cipher.encrypt('x', withoutRow), row)).toThrow();
+  });
+
+  it('still open a value sealed before rows were part of it', () => {
+    // Made by T27's code, with this throwaway key: the company profile's rows look like this.
+    const before = createFieldCipher(Buffer.alloc(32, 7).toString('base64'));
+    const stored = 'v1:YjgnBllPGPBvtPDjnLxGB0ZPzsZVz312KeHnZSK3igwxWzKAgAqDx_AUOmtX57Efq3_Fkw';
+    expect(before.decrypt(stored, companyA)).toBe(iban);
+  });
+
   it('refuse a changed value', () => {
     const sealed = cipher.encrypt(iban, companyA);
     const bytes = Buffer.from(sealed.slice(3), 'base64url');

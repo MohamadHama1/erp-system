@@ -1,4 +1,5 @@
-// Where deleting a member lives (SPEC-privacy §6, T28), and what the members page is told after it.
+// Where deleting a member lives (SPEC-privacy §6, T28), and what a list is told after one of its
+// people was deleted.
 // The staff privacy notice's address and its links (§8.2, T29).
 import { membersHref, workspaceHome } from '../identity/paths.ts';
 
@@ -7,8 +8,8 @@ export function erasureHref(workspace: string, memberId: string): string {
   return `${membersHref(workspace)}/${encodeURIComponent(memberId)}/delete`;
 }
 
-/** What the members page is told after a deletion, to say "<name> was deleted" once. */
-export interface MembersState {
+/** What the members page or the customer list is told, to say "<name> was deleted" once. */
+export interface DeletedState {
   deleted?: string;
 }
 

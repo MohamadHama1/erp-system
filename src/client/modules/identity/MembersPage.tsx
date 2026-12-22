@@ -47,7 +47,7 @@ import { CodeForm, type CodeProblem } from './CodeForm.tsx';
 import { minutesAndSeconds, useCountdown } from './countdown.ts';
 import { loginHref } from './paths.ts';
 import { downloadExport } from '../privacy/download.ts';
-import { erasureHref, type MembersState } from '../privacy/paths.ts';
+import { erasureHref, type DeletedState } from '../privacy/paths.ts';
 import { useSession, type LoginState } from './session.tsx';
 
 const roles: readonly SessionRole[] = ['owner', 'manager', 'employee'];
@@ -98,7 +98,7 @@ export default function MembersPage() {
   const apiBase = `/api/c/${encodeURIComponent(workspace)}`;
   const company = session.workspace.name;
   const { secondsLeft, start: wait } = useCountdown();
-  const { deleted } = (location.state ?? {}) as MembersState;
+  const { deleted } = (location.state ?? {}) as DeletedState;
 
   const [load, setLoad] = useState<Load>('loading');
   const [data, setData] = useState<MembersInfo>({ members: [], invitations: [] });

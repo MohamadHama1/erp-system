@@ -191,6 +191,7 @@ Choosing a design or theme cross-fades every colour in 150ms. Under `prefers-red
 ## Do's and Don'ts
 
 ### Do:
+- **Do** write red text, and the border of a wrong field, in `--danger`. `--destructive` is the red of a button or badge: as text it's too dark to read in dark mode (T32).
 - **Do** switch designs with `data-design` on `<html>` and dark mode with the `dark` class; `public/theme-init.js` applies both before the first paint.
 - **Do** style with the token utilities (`bg-card`, `text-muted-foreground`, `rounded-card`, `p-card`, `shadow-card`) or the semantic custom properties.
 - **Do** add a line to `tokens.test.ts` for every new colour pair, and keep all ten combinations at WCAG 2.2 AA.

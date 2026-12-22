@@ -17,8 +17,10 @@ export type ExportLanguage = 'en' | 'sv' | 'de' | 'ar';
 /** What a file in an export holds, for the README: in every language, so the Owner's is there. */
 export type Described = Readonly<Record<ExportLanguage, string>>;
 
-/** Who an export or a deletion is about. Customers come with `customers` (T32). */
-export type Subject = { readonly kind: 'member'; readonly userId: string };
+/** Who an export or a deletion is about: a member, or one of the company's customers (T32). */
+export type Subject =
+  | { readonly kind: 'member'; readonly userId: string }
+  | { readonly kind: 'customer'; readonly customerId: string };
 
 /** The company an export or deletion belongs to: its row in `companies`, which identity owns. */
 export interface CompanyInfo {
@@ -88,7 +90,8 @@ export class CompanyGoneError extends Error {
  * tasks. Identity provides it: only identity reaches the tables without company_id, and its own
  * handler works on the same transaction. A task that fails after the commit doesn't undo the
  * deletion: its error comes back in `leftovers`, for the log, and the daily orphan sweep (T30)
- * removes what's left.
+ * removes what's left. `work` can run more than once, when someone else changes a row it reads at
+ * the same moment, so all it does goes through its context.
  */
 export type ErasureTransaction = <R>(
   companyId: string,

@@ -74,13 +74,13 @@ type Outcome =                                              // rows: how many of
 - **Nothing can be forgotten.** A test checks that every table in the schema belongs to exactly one handler, or to a short list of tables that hold nothing tied to a person: the migration history, `rate_limit_counters` (keyed hashes that can't be traced back), `job_runs` and `retired_workspaces`. A new module's table fails the build until it's declared. Another test checks every column appears in COMPLIANCE.md (DB-6).
 - **One transaction.** A deletion runs every handler's `erasePerson` in one database transaction: it all happens or none of it does. Files are deleted after the commit; a file left behind by a crash is removed by the daily orphan sweep (§10).
 - **Kept means unchanged.** Where the law requires the exact record, such as an issued invoice's buyer, the record stays as it is until its retention ends (`jurisdiction.retention`), then the daily job deletes it. Where it only needs the record, not the person, the link to the person is anonymised. Each module's spec says which applies to each of its tables.
-- **T28 registers the handlers that exist:** `identity`, `company` and `notifications`. Every later module brings its own.
+- **T28 registers the handlers that exist:** `identity`, `company` and `notifications`. Every later module brings its own. `customers` did in T32, the first with someone to delete who isn't a member: the other handlers have nothing about a customer.
 
 ## 5. Export (T28)
 
 ### 5.1 What and who
 
-- **Three scopes:** one member (any role, the Owner included), one customer (once `customers` exists, T32), or the whole company.
+- **Three scopes:** one member (any role, the Owner included), one customer (T32), or the whole company.
 - **Who:** Owners only (`privacy:export`), with a fresh 2FA code: an export holds everything. A person who wants their own data asks their Owner; ERP System's privacy notice says so.
 - **Where:** a member's page (**Export their data**), a customer's page (T32), and the company settings (**Export all company data**).
 
@@ -116,12 +116,12 @@ files/company/logo.png
 
 ## 6. Deleting a person (T28)
 
-- **Who can be deleted:** any member except yourself, by an Owner (`privacy:delete`). Customers once T32 exists. An Owner leaves by deleting the company (§7), or by being deleted by another Owner.
+- **Who can be deleted:** any member except yourself, by an Owner (`privacy:delete`). Customers too (T32, SPEC-customers §7). An Owner leaves by deleting the company (§7), or by being deleted by another Owner.
 - **The flow:**
   1. **Delete permanently** on the person's page.
   2. A page lists, from every handler's `describeErasure`, what will be **deleted**, what will be **anonymised**, and what will be **kept** unchanged, until when, and why.
   3. It offers **Export their data first**.
-  4. The Owner types the person's email and enters a fresh 2FA code.
+  4. The Owner types the person's email, or a customer's name, and enters a fresh 2FA code.
 - **What happens today** (later modules add theirs):
 
   | Data | Outcome |
@@ -131,8 +131,9 @@ files/company/logo.png
   | Notifications about something they did | Anonymised: "A former member" |
   | Security log entries about them | Kept until they're 90 days old (LOG-4), then deleted as usual: the exception in §15 |
 
+- **It runs again after a clash (T32).** MariaDB 11.6 and later refuses a transaction that meets a row changed since it began (`ER_CHECKREAD`), and any sign-in can change one. Nothing has been deleted by then, so the whole transaction runs again, up to three times in all (`retryOnClash`). The company's deletion does the same.
 - **Afterwards** their email is free to sign up again, and the Owner sees "Oskar Nyberg was deleted" once.
-- **Logged:** `privacy.person_deleted`, naming the target's former ID.
+- **Logged:** `privacy.person_deleted`, naming the target's former ID. For a customer, `privacy.customer_deleted` (T32).
 
 ## 7. Deleting the company (T28, the owner's decision)
 
@@ -375,7 +376,7 @@ All three were decided on 2026-12-20, with the recommendations.
 ## 22. Acceptance criteria (app.md §5, privacy)
 
 - [x] **Legal pages:** ERP System's privacy notice, imprint and terms, in four languages, linked from the website's footer. Each company's staff notice, in its country's language and English, filled from its profile. (T29)
-- [ ] The Owner can export all data about one customer, one employee, or the whole company as a ZIP of JSON and CSV files (GDPR Art. 15 and 20).
+- [x] The Owner can export all data about one customer, one employee, or the whole company as a ZIP of JSON and CSV files (GDPR Art. 15 and 20). (T28; a customer's with T32)
 - [ ] The Owner can delete a customer or employee after re-authenticating. Personal data is erased, and records that must be kept are anonymised and kept for the country's retention period (DB-5).
 - [x] The Owner can delete the company after the export step and re-authenticating. Every member is told, and its address is reserved for 90 days. (T28)
 - [ ] A nightly database dump and a copy of uploaded files are kept for 30 days outside the web folder, alongside Hostinger's own backups. One restore has been tested (DB-4). (Built in T30; open until a real nightly backup from Hostinger has been restored.)

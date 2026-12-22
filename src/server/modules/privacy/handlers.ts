@@ -5,6 +5,8 @@ import type { AppConfig } from '../../config/env.ts';
 import { createFieldCipher } from '../../security/field-crypto.ts';
 import { logoFiles } from '../company/logo-files.ts';
 import { companyPersonalData } from '../company/personal-data.ts';
+import { customersPersonalData } from '../customers/personal-data.ts';
+import { createCustomerStore } from '../customers/store.ts';
 import { notificationsPersonalData } from '../notifications/personal-data.ts';
 import { createPersonalDataRegistry, type PersonalDataRegistry } from './registry.ts';
 import type { PersonalDataHandler } from './types.ts';
@@ -21,12 +23,14 @@ export function createPrivacyRegistry(
   identity: PersonalDataHandler,
 ): PersonalDataRegistry {
   const registry = createPersonalDataRegistry(identity);
+  const cipher = createFieldCipher(config.dataKey);
   registry.register(notificationsPersonalData);
   registry.register(
     companyPersonalData({
-      cipher: createFieldCipher(config.dataKey),
+      cipher,
       files: logoFiles(config.storageDir),
     }),
   );
+  registry.register(customersPersonalData(createCustomerStore(cipher)));
   return registry;
 }

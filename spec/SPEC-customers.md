@@ -47,7 +47,7 @@ One list of everyone the company sells to, with what's needed to reach them, quo
 ## 4. The list
 
 - **Search** looks in the name, contact person, email, phone and city. It ignores upper and lower case and accents, so "muller" finds "Müller". The VAT ID can't be searched, because it's encrypted.
-- **Search text stays out of web addresses.** It's often a person's name, and web servers' access logs usually keep full URLs. So a search is a `POST` with the text in its body, and the address bar shows only the tag, sorting and page.
+- **Search text stays out of web addresses.** It's often a person's name, and web servers' access logs usually keep full URLs. So a search is a `POST` with the text in its body, and the address bar shows only the tag, kind, status, sorting and page. The text stays in the browser's own history, so going back finds the same search again (T32).
 - **Filters:** one tag, the kind, and **Archived** (off by default).
 - **Sorting:** by name (default), city or date added, in either direction. Names sort by the reader's language: å, ä and ö come last in Swedish, and ä sorts with a in German.
 - **Pages** of 50, with the total ("1,243 customers").
@@ -91,11 +91,13 @@ One list of everyone the company sells to, with what's needed to reach them, quo
 | `archived_at` | Empty while active |
 | `created_at`, `updated_at` | |
 
-**`customer_tags`** (T32): `id`, `company_id`, `customer_id`, `tag`. One row per customer and tag, unique per customer.
+**`customer_tags`** (T32): `id`, `company_id`, `customer_id`, `tag`, `tag_key`. One row per customer and tag, unique per customer. `tag_key` is the tag without its capitals, compared byte by byte: it makes "VIP" and "vip" one tag, and keeps "får" and "far" apart, which the search's collation wouldn't.
+
+- **Saving writes only the tags that differ,** each row by its own ID (T32). Deleting "all their tags" when there are none locks an empty stretch of the index, and two saves at the same moment, even in two companies, then deadlock. A test sends 30 at once.
 
 **`customer_notes`** (T33): `id`, `company_id`, `customer_id`, `author_user_id` (emptied when the author is deleted), `body`, `created_at`, `edited_at`.
 
-- **Encryption is tied to the row.** Today a sealed value is bound to its company and column. A table with many rows also needs the row's ID in there, or someone with write access to the database could swap two customers' VAT IDs unnoticed. T32 adds the row as an optional part of `FieldContext`; values already stored don't change.
+- **Encryption is tied to the row.** Today a sealed value is bound to its company and column. A table with many rows also needs the row's ID in there, or someone with write access to the database could swap two customers' VAT IDs unnoticed. T32 added the row as an optional part of `FieldContext`; values already stored didn't change.
 - **Kept** until the company deletes the customer. Archived customers aren't deleted automatically in V1.
 - **COMPLIANCE.md** gains a row for every column (DB-6).
 
@@ -127,6 +129,8 @@ One list of everyone the company sells to, with what's needed to reach them, quo
 - **`/customers/:id`:** the details with links to call and email, the tags, then the notes with the writing field on top. T55 adds the history tab.
 - **`/customers/new` and `/customers/:id/edit`:** one form. Errors sit next to their fields, and leaving with unsaved changes asks first.
 - **Someone without `customers:manage`** sees no add, edit or archive buttons. The server refuses regardless.
+- **Leaving with unsaved changes (T32):** `UnsavedChanges` asks inside the app, and the browser asks when the tab is closed. Any later form can use it. It needs React Router's data router, so `main.tsx` now starts one; the routes themselves didn't change.
+- **Deleting a customer** has its own page, `/customers/:id/delete`, which shares its flow with a member's (`privacy/ErasureFlow.tsx`).
 - **All four languages.** Names, addresses and notes set their own text direction, so a Swedish address reads correctly on an Arabic page. The design follows DESIGN.md.
 
 ## 11. Threat model (GEN-1)
@@ -199,8 +203,8 @@ All three were decided on 2026-12-22, with the recommendations.
 
 ## 18. Acceptance criteria (app.md §5, customers)
 
-- [ ] List with search, tag filter and sorting. Customers can be a person or a company, with contact details, address and VAT ID. (T32)
-- [ ] Notes record their author and time (T33). Tags are free text (T32).
-- [ ] Customers are archived instead of deleted. Real deletion goes through `privacy`. (T32)
-- [ ] The Owner can export and delete one customer (app.md §5, privacy). (T32)
-- [ ] The list, a search and a tag filter answer within 300 ms (p95) with 10,000 customers. (T32)
+- [x] List with search, tag filter and sorting. Customers can be a person or a company, with contact details, address and VAT ID. (T32)
+- [ ] Notes record their author and time (T33). Tags are free text (T32, built).
+- [x] Customers are archived instead of deleted. Real deletion goes through `privacy`. (T32)
+- [x] The Owner can export and delete one customer (app.md §5, privacy). (T32)
+- [x] The list, a search and a tag filter answer within 300 ms (p95) with 10,000 customers. (T32) Measured on the development computer on 2026-12-22, with as many in another company: 21 to 45 ms, and the tags 92 ms (`speed.db.test.ts`).

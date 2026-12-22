@@ -2,7 +2,8 @@
 import './zod-setup.ts';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
-import { BrowserRouter } from 'react-router';
+import { createBrowserRouter } from 'react-router';
+import { RouterProvider } from 'react-router/dom';
 import { App } from './App.tsx';
 import { initI18n } from './i18n/index.ts';
 import { browserStorage, PreferencesProvider } from './lib/PreferencesProvider.tsx';
@@ -15,12 +16,14 @@ if (!container) throw new Error('Missing #root element');
 const preferences = readPreferences(browserStorage(), navigator.languages);
 await initI18n(preferences.language);
 
+// App.tsx has every route. This kind of router is what lets a form ask before it's left with
+// unsaved changes (useBlocker, T32).
+const router = createBrowserRouter([{ path: '*', element: <App /> }]);
+
 createRoot(container).render(
   <StrictMode>
     <PreferencesProvider initial={preferences}>
-      <BrowserRouter>
-        <App />
-      </BrowserRouter>
+      <RouterProvider router={router} />
     </PreferencesProvider>
   </StrictMode>,
 );

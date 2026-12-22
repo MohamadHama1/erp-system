@@ -18,6 +18,8 @@ export {
 export const detailKeys = [
   'account',
   'alert',
+  /** The random ID of a customer who was exported or deleted, never their name (T32). */
+  'customerId',
   'email',
   'failures',
   /** The names of the fields that changed, never their values (SPEC-company §9.3). */
@@ -30,7 +32,7 @@ export const detailKeys = [
   'reason',
   'result',
   'role',
-  /** An export's scope: `company` or `member` (SPEC-privacy §5.3). */
+  /** An export's scope: `company`, `member` or `customer` (SPEC-privacy §5.3). */
   'scope',
   'sessionsEnded',
   'step',

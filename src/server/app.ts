@@ -12,6 +12,7 @@ import { registerAccessGuard, requireAccessDeclarations } from './http/access.ts
 import { registerErrorHandling } from './http/errors.ts';
 import { noDocumentsYet, type CompanyDocuments } from './modules/company/documents.ts';
 import { logoUploads, registerCompanyRoutes } from './modules/company/routes.ts';
+import { registerCustomerRoutes } from './modules/customers/routes.ts';
 import { createIdentity, type IdentityOptions } from './modules/identity/index.ts';
 import { registerNotificationRoutes } from './modules/notifications/routes.ts';
 import { createPrivacyRegistry } from './modules/privacy/handlers.ts';
@@ -170,6 +171,7 @@ export async function buildApp(
         ),
       now,
     });
+    registerCustomerRoutes(app, { config, now });
     // Export and deletion (SPEC-privacy, T28): every module that stores personal data registers
     // its handler; identity's comes first and is erased last.
     const privacy = createPrivacyRegistry(config, identity.personalData.handler);

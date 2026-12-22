@@ -329,6 +329,8 @@ describe('exports (§5)', () => {
       'notifications/notifications.csv',
       'files/company/logo.png',
       'company/profile.json',
+      'customers/customers.json',
+      'customers/customers.csv',
       'README.txt',
       'manifest.json',
     ]);
@@ -674,6 +676,46 @@ describe('deleting a person (§6)', () => {
     expect(t.events('rate_limit_exceeded').join()).toContain('"limit":"privacy-deletions"');
   });
 
+  // The database refuses a transaction that meets a row changed since it began, which someone
+  // signing in elsewhere can cause at any moment. The deletion then runs again from the start.
+  it('runs again when someone else signs in at the same moment', async () => {
+    await laylaEverywhere();
+    const { handler, erasureTransaction } = personalData();
+    let runs = 0;
+    const interrupted: PersonalDataHandler = {
+      ...handler,
+      async erasePerson(ctx, subject) {
+        runs += 1;
+        if (runs === 1) {
+          const at = new Date(t.clock.now);
+          await t.db.insert(verifications).values({
+            id: randomUUID(),
+            identifier: 'someone-else-signing-in',
+            value: people.greta.id,
+            expiresAt: at,
+            createdAt: at,
+            updatedAt: at,
+          });
+        }
+        return handler.erasePerson(ctx, subject);
+      },
+    };
+    const { result, leftovers } = await erasePerson(
+      createPrivacyRegistry(t.config, interrupted),
+      erasureTransaction,
+      {
+        companyId: companyA,
+        actorUserId: people.astrid.id,
+        subject: { kind: 'member', userId: people.layla.id },
+        isThere: () => Promise.resolve(true),
+        now: new Date(t.clock.now),
+      },
+    ).then((done) => ({ result: done.ok, leftovers: done.ok ? done.leftovers : undefined }));
+    expect({ result, leftovers, runs }).toEqual({ result: true, leftovers: [], runs: 2 });
+    expect(await t.db.$count(users, eq(users.id, people.layla.id))).toBe(0);
+    expect(await t.db.$count(verifications, eq(verifications.value, people.greta.id))).toBe(1);
+  });
+
   it('happens all at once or not at all: a handler that fails leaves every table as it was', async () => {
     await laylaEverywhere();
     const { handler, erasureTransaction } = personalData();
@@ -691,6 +733,7 @@ describe('deleting a person (§6)', () => {
         companyId: companyA,
         actorUserId: people.astrid.id,
         subject: { kind: 'member', userId: people.layla.id },
+        isThere: () => Promise.resolve(true),
         now: new Date(t.clock.now),
       }),
     ).rejects.toThrow('the database went away');

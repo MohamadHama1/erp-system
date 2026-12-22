@@ -4,8 +4,8 @@ import type { CompanyInfo, Described, ExportLanguage } from './types.ts';
 
 export interface ReadmeFacts {
   readonly company: CompanyInfo;
-  /** The member the export is about; undefined for the whole company. */
-  readonly member: string | undefined;
+  /** The member or customer the export is about; undefined for the whole company. */
+  readonly person: string | undefined;
   readonly at: Date;
   readonly files: readonly { readonly path: string; readonly about: Described }[];
 }
@@ -15,7 +15,7 @@ interface Words {
   company: string;
   what: string;
   wholeCompany: string;
-  aboutMember: (name: string) => string;
+  aboutPerson: (name: string) => string;
   exported: string;
   filesTitle: string;
   notesTitle: string;
@@ -28,7 +28,7 @@ const words: Record<ExportLanguage, Words> = {
     company: 'Company',
     what: 'What',
     wholeCompany: 'All of the company’s data',
-    aboutMember: (name) => `The data about ${name}`,
+    aboutPerson: (name) => `The data about ${name}`,
     exported: 'Exported',
     filesTitle: 'What each file holds',
     notesTitle: 'About the files',
@@ -44,7 +44,7 @@ const words: Record<ExportLanguage, Words> = {
     company: 'Företag',
     what: 'Innehåll',
     wholeCompany: 'Alla företagets uppgifter',
-    aboutMember: (name) => `Uppgifterna om ${name}`,
+    aboutPerson: (name) => `Uppgifterna om ${name}`,
     exported: 'Exporterad',
     filesTitle: 'Vad varje fil innehåller',
     notesTitle: 'Om filerna',
@@ -60,7 +60,7 @@ const words: Record<ExportLanguage, Words> = {
     company: 'Unternehmen',
     what: 'Inhalt',
     wholeCompany: 'Alle Daten des Unternehmens',
-    aboutMember: (name) => `Die Daten über ${name}`,
+    aboutPerson: (name) => `Die Daten über ${name}`,
     exported: 'Exportiert',
     filesTitle: 'Was jede Datei enthält',
     notesTitle: 'Zu den Dateien',
@@ -76,7 +76,7 @@ const words: Record<ExportLanguage, Words> = {
     company: 'الشركة',
     what: 'المحتوى',
     wholeCompany: 'كل بيانات الشركة',
-    aboutMember: (name) => `البيانات الخاصة بـ ${name}`,
+    aboutPerson: (name) => `البيانات الخاصة بـ ${name}`,
     exported: 'تاريخ التصدير',
     filesTitle: 'ما يحتويه كل ملف',
     notesTitle: 'عن الملفات',
@@ -101,7 +101,7 @@ function section(language: ExportLanguage, facts: ReadmeFacts): string[] {
     '='.repeat(w.title.length),
     '',
     `${w.company}: ${facts.company.name} (${facts.company.workspace})`,
-    `${w.what}: ${facts.member === undefined ? w.wholeCompany : w.aboutMember(facts.member)}`,
+    `${w.what}: ${facts.person === undefined ? w.wholeCompany : w.aboutPerson(facts.person)}`,
     `${w.exported}: ${at} (UTC)`,
     '',
     w.filesTitle,

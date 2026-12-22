@@ -5,6 +5,8 @@
 // - Checkpoint D (2026-12-21): the company page's name, address and register details, read back on
 //   that page, in the staff privacy notice and in the sections that export and delete the company;
 //   and a member's name on the page that deletes them.
+// - T32 (2026-12-22): every free-text field of a customer, in the list, on their page, in the form
+//   and its question, and on the page that deletes them.
 // Emails, ID numbers and bank details can't hold these: they must be valid ones. The fixtures fail
 // the test on any page error, console error or CSP violation; here a dialog, an injected element or
 // a script fails it too.
@@ -242,6 +244,77 @@ test('script text in the company details shows as plain text wherever they do (I
     page.getByRole('heading', { level: 2, name: `Delete ${person} permanently` }),
   ).toBeVisible();
   await expect(page.getByText(member.email).first()).toBeVisible();
+  await expectNothingInjected(page);
+
+  expect(problems).toEqual([]);
+});
+
+test('script text in a customer’s details shows as plain text wherever they do (INP-2)', async ({
+  page,
+  baseURL,
+}) => {
+  watch(page);
+  const typed = {
+    name: `<script>alert(1)</script> Bygg`,
+    contactPerson: `"><img src=x onerror=alert(2)> Mette`,
+    street: `<img src=x onerror=alert(3)> Gatan 1`,
+    street2: `<script>alert(4)</script> 2 tr`,
+    postalCode: `<b>1058</b>`,
+    city: `<img src=x onerror=alert(5)> Lund`,
+    tag: `<img src=x onerror=alert(6)>`,
+  };
+  const company = await freshCompany();
+  await signIn(page, baseURL ?? '', company.owner.email, company.slug);
+  await page.goto(`/c/${company.slug}/customers/new`);
+
+  await page.getByRole('radio', { name: 'Company' }).check();
+  await page.getByLabel('Company name').fill(typed.name);
+  await page.getByLabel('Contact person').fill(typed.contactPerson);
+  await page.getByRole('combobox', { name: 'Tags' }).fill(typed.tag);
+  await page.getByLabel('Street address').fill(typed.street);
+  await page.getByLabel('Address line 2').fill(typed.street2);
+  await page.getByLabel('City').fill(typed.city);
+  // Norway: a postal code there is kept as it was typed.
+  await page.getByLabel('Country').selectOption({ label: 'Norway' });
+  await page.getByLabel('Postal code').fill(typed.postalCode);
+  await page.getByRole('button', { name: 'Add customer' }).click();
+
+  // Their page.
+  await expect(page.getByRole('heading', { level: 2, name: typed.name })).toBeVisible();
+  for (const text of [typed.contactPerson, typed.street, typed.street2, typed.city, typed.tag]) {
+    await expect(page.getByRole('main').getByText(text).first()).toBeVisible();
+  }
+  await expect(page.getByText(typed.postalCode)).toBeVisible();
+  await expectNothingInjected(page);
+  const theirs = page.url();
+
+  // The form, its suggestions and its question.
+  await page.getByRole('link', { name: 'Edit' }).click();
+  await expect(page.getByLabel('Company name')).toHaveValue(typed.name);
+  await expect(page.getByLabel('Contact person')).toHaveValue(typed.contactPerson);
+  await expect(page.getByRole('button', { name: `Remove the tag ${typed.tag}` })).toBeVisible();
+  await expect(page.locator('datalist option')).toHaveCount(1);
+  await expectNothingInjected(page);
+
+  // The list, its tag filter, and a search for the script itself.
+  await page.goto(`/c/${company.slug}/customers`);
+  await expect(page.getByRole('link', { name: typed.name })).toBeVisible();
+  await expect(page.getByRole('cell').getByText(typed.tag)).toBeVisible();
+  await expect(
+    page.getByLabel('Tag', { exact: true }).locator('option', { hasText: typed.tag }),
+  ).toHaveCount(1);
+  await page.getByRole('searchbox', { name: 'Search' }).fill('<script>');
+  await expect(page.getByRole('link', { name: typed.name })).toBeVisible();
+  // An address someone sends can't carry one either.
+  await page.goto(`/c/${company.slug}/customers?tag=${encodeURIComponent(typed.tag)}`);
+  await expect(page.getByRole('link', { name: typed.name })).toBeVisible();
+  await expectNothingInjected(page);
+
+  // The page that deletes them names them.
+  await page.goto(`${theirs}/delete`);
+  await expect(
+    page.getByRole('heading', { level: 2, name: `Delete ${typed.name} permanently` }),
+  ).toBeVisible();
   await expectNothingInjected(page);
 
   expect(problems).toEqual([]);

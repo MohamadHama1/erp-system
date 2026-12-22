@@ -12,6 +12,7 @@
 //   and runs last, after the modules whose rows point at accounts and the company.
 import { and, eq, gte, inArray, isNull, max, ne, or, sql, type SQL } from 'drizzle-orm';
 import type { CountryCode } from '../../../shared/jurisdiction/types.ts';
+import { retryOnClash } from '../../db/batches.ts';
 import type { Database } from '../../db/client.ts';
 import {
   accounts,
@@ -517,14 +518,18 @@ export function identityPersonalData(options: {
     ],
 
     exportCompany: (ctx, out) => writeExport(ctx, out, undefined),
-    exportPerson: (ctx, subject, out) => writeExport(ctx, out, subject.userId),
+    // A customer has no account, so identity holds nothing about them.
+    exportPerson: (ctx, subject, out) =>
+      subject.kind === 'member' ? writeExport(ctx, out, subject.userId) : Promise.resolve(),
 
     async describeErasure(ctx, subject) {
+      if (subject.kind !== 'member') return [];
       const member = await memberOf(db, ctx.scope, subject.userId);
       return personOutcomes(db, ctx.scope, member.user);
     },
 
     async erasePerson(ctx, subject) {
+      if (subject.kind !== 'member') return [];
       const tx = txOf(ctx);
       const member = await memberOf(tx, ctx.scope, subject.userId);
       const { id, email } = member.user;
@@ -597,27 +602,31 @@ export function identityPersonalData(options: {
   };
 
   const erasureTransaction: ErasureTransaction = async (companyId, now, work) => {
-    const tasks: (() => Promise<void>)[] = [];
-    const result = await db.transaction(async (tx) => {
-      // The company's row, locked first: deletions and settings changes in one company take
-      // turns, so two Owners can't delete each other at the same moment.
-      const [row] = await tx
-        .select({ id: companies.id })
-        .from(companies)
-        .where(eq(companies.id, companyId))
-        .for('update');
-      if (row === undefined) throw new CompanyGoneError();
-      const ctx: ErasureContext = {
-        scope: forCompany(tx, companyId),
-        companyId,
-        now,
-        afterCommit(task) {
-          tasks.push(task);
-        },
-      };
-      transactions.set(ctx, tx);
-      return work(ctx);
-    });
+    // The database refuses a transaction that meets a row changed since it began, and someone
+    // signing in anywhere can cause that. Nothing has happened by then, so it runs again.
+    const { result, tasks } = await retryOnClash(() =>
+      db.transaction(async (tx) => {
+        // The company's row, locked first: deletions and settings changes in one company take
+        // turns, so two Owners can't delete each other at the same moment.
+        const [row] = await tx
+          .select({ id: companies.id })
+          .from(companies)
+          .where(eq(companies.id, companyId))
+          .for('update');
+        if (row === undefined) throw new CompanyGoneError();
+        const afterCommit: (() => Promise<void>)[] = [];
+        const ctx: ErasureContext = {
+          scope: forCompany(tx, companyId),
+          companyId,
+          now,
+          afterCommit(task) {
+            afterCommit.push(task);
+          },
+        };
+        transactions.set(ctx, tx);
+        return { result: await work(ctx), tasks: afterCommit };
+      }),
+    );
     // Only after the commit: a deletion that rolled back leaves every file where it was.
     const leftovers: unknown[] = [];
     for (const task of tasks) {

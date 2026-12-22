@@ -17,9 +17,17 @@ import type {
 } from './types.ts';
 import { createZipWriter } from './zip.ts';
 
-export type ExportScope =
-  | { readonly kind: 'company' }
-  | { readonly kind: 'member'; readonly subject: Subject; readonly name: string };
+export type ExportScope = { readonly kind: 'company' } | ({ readonly name: string } & SubjectScope);
+/** One person's export, member or customer: the scope is the subject's kind. */
+type SubjectScope = {
+  [Kind in Subject['kind']]: {
+    readonly kind: Kind;
+    readonly subject: Extract<Subject, { kind: Kind }>;
+  };
+}[Subject['kind']];
+
+const idOf = (subject: Subject) =>
+  subject.kind === 'member' ? subject.userId : subject.customerId;
 
 export interface ExportPlan {
   readonly handlers: readonly PersonalDataHandler[];
@@ -55,7 +63,8 @@ const sha256 = (data: Buffer) => createHash('sha256').update(data).digest('hex')
 
 /** The ZIP's name: ours, from the workspace address (already a safe slug), the scope and the day. */
 export function exportFileName(workspace: string, scope: ExportScope, day: string): string {
-  const what = scope.kind === 'company' ? 'company' : `member-${scope.subject.userId.slice(0, 8)}`;
+  const what =
+    scope.kind === 'company' ? 'company' : `${scope.kind}-${idOf(scope.subject).slice(0, 8)}`;
   return `erp-system-${workspace}-${what}-${day}.zip`;
 }
 
@@ -89,7 +98,7 @@ export async function writeExport(stream: Writable, plan: ExportPlan): Promise<M
 
   const text = readme(plan.language, {
     company: ctx.company,
-    member: scope.kind === 'member' ? scope.name : undefined,
+    person: scope.kind === 'company' ? undefined : scope.name,
     at: ctx.now,
     files: [
       ...described,
@@ -104,7 +113,7 @@ export async function writeExport(stream: Writable, plan: ExportPlan): Promise<M
     appVersion: plan.appVersion,
     scope: scope.kind,
     company: { id: ctx.company.id, workspace: ctx.company.workspace, name: ctx.company.name },
-    ...(scope.kind === 'member' ? { subject: { kind: 'member', id: scope.subject.userId } } : {}),
+    ...(scope.kind === 'company' ? {} : { subject: { kind: scope.kind, id: idOf(scope.subject) } }),
     exportedAt: ctx.now.toISOString(),
     files: [...files],
   };

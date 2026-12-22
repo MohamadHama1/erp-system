@@ -97,6 +97,19 @@ describe('an export', () => {
     expect(manifest.subject).toEqual({ kind: 'member', id: subject.userId });
   });
 
+  it('names a customer the same way, and the manifest says it’s one (T32)', async () => {
+    const subject = {
+      kind: 'customer',
+      customerId: '7b1d5e2f-0000-4000-8000-000000000000',
+    } as const;
+    const files = await exported({ kind: 'customer', subject, name: 'Kafé Måsen' });
+    expect(text(files, 'README.txt')).toContain('Uppgifterna om Kafé Måsen');
+    expect(JSON.parse(text(files, 'manifest.json'))).toMatchObject({
+      scope: 'customer',
+      subject: { kind: 'customer', id: subject.customerId },
+    });
+  });
+
   it('writes English once when the Owner reads English', async () => {
     const readme = text(await exported({ kind: 'company' }, 'en'), 'README.txt');
     expect(readme.match(/ERP System: data export/g)).toHaveLength(1);
@@ -119,5 +132,16 @@ describe('the export’s file name', () => {
     expect(
       exportFileName('ljungby-maleri', { kind: 'member', subject, name: '../evil' }, '2026-12-21'),
     ).toBe('erp-system-ljungby-maleri-member-3f2a9c1e-2026-12-21.zip');
+    const customer = {
+      kind: 'customer',
+      customerId: '7b1d5e2f-0000-4000-8000-000000000000',
+    } as const;
+    expect(
+      exportFileName(
+        'ljungby-maleri',
+        { kind: 'customer', subject: customer, name: '../evil' },
+        '2026-12-21',
+      ),
+    ).toBe('erp-system-ljungby-maleri-customer-7b1d5e2f-2026-12-21.zip');
   });
 });

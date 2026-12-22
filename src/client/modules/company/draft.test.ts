@@ -7,7 +7,6 @@ import {
   checkDetails,
   detailsBodyOf,
   detailsDraftOf,
-  fieldCodesFromServer,
 } from './draft.ts';
 
 const swedish = () => ({
@@ -84,17 +83,5 @@ describe('the bank form', () => {
     expect(checkBank('DE', { ...draft, iban: 'DE89370400440532013001' })).toEqual({
       iban: 'check-digit',
     });
-  });
-});
-
-describe('the server’s field codes', () => {
-  it('are read by field name', () => {
-    expect(
-      fieldCodesFromServer({
-        'body.iban': 'check-digit',
-        'body.directors.0': 'too_small',
-        body: 'x',
-      }),
-    ).toEqual({ iban: 'check-digit', directors: 'too_small', form: 'x' });
   });
 });

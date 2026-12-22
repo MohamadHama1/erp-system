@@ -462,7 +462,7 @@ On `SIGTERM` or `SIGINT`, the app stops accepting requests, finishes the ones in
 
 ### As built in T10
 - **Packages** (approved with this spec):
-  - `react-router` 8.5.3: the declarative `BrowserRouter` API, unchanged from v7
+  - `react-router` 8.5.3: the declarative `BrowserRouter` API, unchanged from v7. Since T32 a data router (`createBrowserRouter`) holds the same routes, so a form can ask before it's left with unsaved changes
   - `i18next` 27.2.10 and `react-i18next` 18.0.3
   - `lucide-react` 1.82.0
   - `@radix-ui/react-dropdown-menu` 2.2.1

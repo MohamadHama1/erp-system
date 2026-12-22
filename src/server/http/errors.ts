@@ -43,6 +43,8 @@ const messageByCode: Readonly<Record<string, string>> = {
   ACCOUNT_EXISTS: 'That email already has an account',
   COUNTRY_LOCKED: 'The country can no longer change',
   NUMBERING_LOCKED: 'This number pattern can no longer change',
+  CUSTOMER_ARCHIVED: 'Restore this customer before changing them',
+  CHANGED_MEANWHILE: 'Someone else changed this in the meantime',
   PAYLOAD_TOO_LARGE: 'Request too large',
   VALIDATION_FAILED: 'Some fields are invalid',
   RATE_LIMITED: 'Too many requests',

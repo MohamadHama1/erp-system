@@ -103,6 +103,12 @@
       "data": "Data",
       "demoData": "Fictional demo data",
       "version": "Version"
+    },
+    "unsaved": {
+      "title": "Leave without saving?",
+      "body": "Your changes haven’t been saved, and leaving discards them.",
+      "stay": "Keep editing",
+      "leave": "Leave without saving"
     }
   },
   "identity": {
@@ -471,6 +477,7 @@
         "company_logo_rejected": "Logo refused",
         "privacy_exported": "Data exported",
         "privacy_person_deleted": "Member deleted permanently",
+        "privacy_customer_deleted": "Customer deleted permanently",
         "privacy_company_deleted": "Company deleted",
         "job_trigger_refused": "Scheduled job call refused"
       },
@@ -484,7 +491,8 @@
       },
       "scopes": {
         "company": "The whole company",
-        "member": "One member"
+        "member": "One member",
+        "customer": "One customer"
       }
     },
     "invitation": {
@@ -702,6 +710,8 @@
       "signup_requests": "Sign-up requests",
       "verifications": "Sign-ins in progress",
       "notifications": "Notifications",
+      "customers": "Customer: name, contact details and address",
+      "customer_tags": "Tags on the customer",
       "security_events": "Security log entries"
     },
     "member": {
@@ -743,7 +753,7 @@
     },
     "company": {
       "exportTitle": "Your company’s data",
-      "exportIntro": "Download everything ERP System holds for {{company}} as a ZIP file: members, sessions, the security log, notifications, the company details with ID numbers and bank details, and the logo. Every Owner gets an email when it’s downloaded.",
+      "exportIntro": "Download everything ERP System holds for {{company}} as a ZIP file: members, customers, sessions, the security log, notifications, the company details with ID numbers and bank details, and the logo. Every Owner gets an email when it’s downloaded.",
       "exportButton": "Export all company data",
       "exportReauth": "Enter a code from your authenticator app to export all of {{company}}’s data.",
       "exportLimit": "That’s the most exports for one hour. Try again in {{time}}.",
@@ -781,6 +791,153 @@
       "beforeJoining": "Before you join, you can read how {{company}} handles your personal data.",
       "read": "Read the privacy notice",
       "backToInvitation": "Back to the invitation"
+    }
+  },
+  "customers": {
+    "kinds": {
+      "person": "Person",
+      "company": "Company"
+    },
+    "archived": "Archived",
+    "back": "Customers",
+    "list": {
+      "label": "Customer list",
+      "search": "Search",
+      "searchHint": "Name, contact person, email, phone or city",
+      "filters": "Filters and sorting",
+      "kind": "Type",
+      "everyKind": "All types",
+      "people": "People",
+      "companies": "Companies",
+      "tag": "Tag",
+      "everyTag": "All tags",
+      "tagCount": "{{tag}} ({{count}})",
+      "status": "Status",
+      "active": "Active",
+      "archived": "Archived",
+      "sort": "Sort by",
+      "sorts": {
+        "name-asc": "Name, A to Z",
+        "name-desc": "Name, Z to A",
+        "city-asc": "City, A to Z",
+        "city-desc": "City, Z to A",
+        "added-desc": "Added, newest first",
+        "added-asc": "Added, oldest first"
+      },
+      "add": "Add customer",
+      "loading": "Loading the customers…",
+      "failed": "The customers didn’t load. Try again.",
+      "total": "Customers: {{total}}",
+      "range": "{{from}}–{{to}} of {{total}}",
+      "pages": "Pages",
+      "previous": "Previous",
+      "next": "Next",
+      "name": "Name",
+      "contact": "Contact",
+      "city": "City",
+      "tags": "Tags",
+      "moreTags": "+{{count}} more",
+      "emptyTitle": "No customers yet",
+      "emptyManage": "Add the people and companies {{company}} sells to. A name is enough to start with.",
+      "emptyRead": "Once an Owner or Manager adds customers, you’ll find them here.",
+      "addFirst": "Add your first customer",
+      "noMatchTitle": "No customers match",
+      "noMatch": "Check the spelling, or look through more customers.",
+      "clear": "Clear the search and filters",
+      "noArchivedTitle": "No archived customers",
+      "noArchived": "Customers you archive move here, out of the way.",
+      "showActive": "Show active customers",
+      "deleted": "{{name}} was deleted."
+    },
+    "detail": {
+      "loading": "Loading the customer…",
+      "goneTitle": "Customer not found",
+      "gone": "This customer has been deleted, or the address is wrong.",
+      "failedTitle": "The customer didn’t load",
+      "failed": "Something went wrong on the way. Try again.",
+      "edit": "Edit",
+      "more": "More actions for {{name}}",
+      "archive": "Archive",
+      "restore": "Restore",
+      "export": "Export their data",
+      "delete": "Delete permanently",
+      "archivedOn": "Archived on {{date}}. Nothing here can change until they’re restored.",
+      "wasArchived": "{{name}} is archived and no longer in the list.",
+      "wasRestored": "{{name}} is back in the list.",
+      "wasAdded": "{{name}} is added.",
+      "wasSaved": "Saved.",
+      "exported": "{{name}}’s data was downloaded.",
+      "exportReauth": "Enter a code from your authenticator app to export {{name}}’s data.",
+      "actionFailed": "Something went wrong, and nothing changed. Try again.",
+      "contactTitle": "Contact details",
+      "address": "Address",
+      "country": "Country",
+      "checkVatId": "Check it in the EU’s register",
+      "tagsTitle": "Tags",
+      "added": "Added {{date}}",
+      "changed": "Last changed {{date}}"
+    },
+    "form": {
+      "newTitle": "Add a customer",
+      "newIntro": "Only the name is needed. The rest can wait until you quote or invoice them.",
+      "editTitle": "Edit {{name}}",
+      "whoTitle": "Who they are",
+      "addressTitle": "Address and VAT ID",
+      "addressOnlyTitle": "Address",
+      "kind": "Type",
+      "name": "Name",
+      "companyName": "Company name",
+      "contactPerson": "Contact person",
+      "email": "Email",
+      "phone": "Phone",
+      "street": "Street address",
+      "street2": "Address line 2",
+      "postalCode": "Postal code",
+      "city": "City",
+      "country": "Country",
+      "vatId": "VAT ID",
+      "vatIdHint": "Written like {{example}}. Owners and Managers see it, Employees don’t.",
+      "tags": "Tags",
+      "tagsHint": "Your own words for grouping customers, such as “VIP”. Press Enter or a comma after each.",
+      "addTag": "Add tag",
+      "removeTag": "Remove the tag {{tag}}",
+      "tagUse": "Customers with it: {{count}}",
+      "personLoses": "Saving as a person removes the contact person and the VAT ID. Only companies have them.",
+      "countryLoses": "Saving with {{country}} removes the VAT ID. Only EU countries have them.",
+      "save": "Save",
+      "saveNew": "Add customer",
+      "saving": "Saving…",
+      "cancel": "Cancel",
+      "noAccessTitle": "You can’t change customers",
+      "noAccess": "Owners and Managers of {{company}} add and change customers. Ask one of them if something is wrong here.",
+      "conflict": "Someone else changed this customer while you were editing, so your changes weren’t saved.",
+      "showCurrent": "Replace mine with the current version",
+      "nowCurrent": "This is the current version. Make your changes again and save.",
+      "isArchived": "This customer is archived. Restore them first, then edit.",
+      "openCustomer": "Open the customer",
+      "failed": "Something went wrong, so nothing was saved. Try again.",
+      "errors": {
+        "name": "Enter a name.",
+        "email": "Enter an email address, like name@example.com.",
+        "phone": "Use 5 to 30 digits, spaces and + ( ) - /",
+        "postalCode": "That isn’t a postal code in {{country}}.",
+        "vatIdFormat": "That isn’t how a VAT ID is written. Start with the country’s letters.",
+        "vatIdCheckDigit": "The check digit doesn’t match. Look for a typo.",
+        "tagLength": "A tag can have up to 30 characters.",
+        "tagCount": "A customer can have up to 20 tags. Remove one first.",
+        "invalid": "Check this field."
+      }
+    },
+    "erase": {
+      "titleLoading": "Delete a customer",
+      "intro": "This deletes everything ERP System holds about this customer at {{company}}. It can’t be undone. If you only want them out of the way, archive them instead.",
+      "gone": "This customer isn’t here any more. They may have been deleted already.",
+      "loadFailed": "Something went wrong while loading. Go back to the customers and try again.",
+      "ownerOnlyTitle": "Only an Owner can delete a customer",
+      "ownerOnlyBody": "Ask an Owner of {{company}}. Owners and Managers can archive customers.",
+      "confirmIntro": "{{name}}, their details and their tags are gone for good afterwards.",
+      "typeLabel": "Type the customer’s name to confirm",
+      "mismatch": "That isn’t the customer’s name. Type it as shown."
     }
   }
 }

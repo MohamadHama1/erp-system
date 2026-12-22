@@ -23,5 +23,7 @@ test.describe('smoke', () => {
   test('signed in, a deep link opens its page', async ({ page, signedIn }) => {
     await page.goto(`${await signedIn()}/customers/42`);
     await expect(page.getByRole('heading', { level: 1, name: 'Customers' })).toBeVisible();
+    // 42 isn't a customer's ID: the page says so, inside the app.
+    await expect(page.getByRole('heading', { level: 2, name: 'Customer not found' })).toBeVisible();
   });
 });
