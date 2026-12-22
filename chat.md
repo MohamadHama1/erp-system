@@ -1280,3 +1280,22 @@ The 7 open questions in app.md §16:
 - **No new packages, and no GEN-2 item beyond the ones approved with the spec.**
 - **Tests:** 3,213 unit and database tests, 184 browser tests and the 4 website speed tests pass, with lint, formatting, the type check, knip, full coverage of `jurisdiction`, the bundle secrets check and the website budget clean. `pnpm audit --prod` finds no known vulnerabilities. Breaking six rules on purpose (who may change a note, who may delete one, archived customers, a note's tie to its customer, the question before leaving, the focus after loading older notes) made a test fail every time.
 - **Next:** commit and open a PR, on your word. Then T34, employee profiles.
+
+### T34: employee profiles (built 2026-12-22)
+- **Asked:** "Start T34", after T33 was merged (PR #52).
+- **Built, as SPEC-staff §3 says:** the Staff page. Owners see everyone, Managers their team and themselves, and Employees their own work details. Owners fill in the position, manager, start date, leave days and phone. Everyone changes their own phone number, and nothing else.
+- **Decided while building, within the spec:**
+  - The form is a page of its own, and offers only the people who can be that person's manager.
+  - The country's minimum leave is stored as "the minimum", so it follows the law and the company's country.
+  - The security log names the fields an Owner changed, never their values.
+  - After a manager is deleted, their team's profiles say "Needs a manager". The spec had said "A former member".
+  - The People and Leave tabs come with T35, when there is something to switch to.
+- **Privacy:**
+  - A person's own export has their profile and how many people they manage, not who.
+  - Deleting a person deletes their profile. Nightly backups include the new table.
+  - The staff privacy notice has a new section, "Your work details", in Swedish, German and English.
+- **No new packages, and no GEN-2 item beyond the ones approved with the spec** (employment data and `staff:manage`).
+- **Speed (p95):** 16 ms for the list with 300 people. The limit is 300 ms.
+- **Tests:** 3,327 unit and database tests, 190 browser tests and the 4 website speed tests pass, with lint, formatting, the type check, knip, full coverage of `jurisdiction`, the bundle secrets check and the website budget clean. `pnpm audit --prod` finds no known vulnerabilities. Every design, in light and dark, passes the accessibility check. Breaking ten rules on purpose made a test fail nine times. The tenth, emptying the manager's link when they're deleted, the database does by itself too.
+- **Fixed in the tests:** the backup restore test took 5 seconds, its whole time limit, because it rebuilds the database from every migration. It has its own limit now.
+- **Next:** commit and open a PR, on your word. Then T35, leave requests.

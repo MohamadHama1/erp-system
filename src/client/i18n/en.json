@@ -470,6 +470,7 @@
         "password_reset_completed": "Password changed by reset",
         "password_reset_link_invalid": "Password reset link didn't work",
         "alert_sent": "Security alert sent",
+        "staff_profile_updated": "Work details changed",
         "company_updated": "Company details changed",
         "company_bank_details_changed": "Bank details changed",
         "company_country_changed": "Country changed",
@@ -713,6 +714,7 @@
       "customers": "Customer: name, contact details and address",
       "customer_tags": "Tags on the customer",
       "customer_notes": "Notes on customers",
+      "staff_profiles": "Work details: phone, position, start date, leave days and manager",
       "security_events": "Security log entries"
     },
     "member": {
@@ -973,6 +975,72 @@
       "confirmIntro": "{{name}}, their details and their tags are gone for good afterwards.",
       "typeLabel": "Type the customer’s name to confirm",
       "mismatch": "That isn’t the customer’s name. Type it as shown."
+    }
+  },
+  "staff": {
+    "back": "Staff & leave",
+    "loading": "Loading the work details…",
+    "failedTitle": "The work details didn’t load",
+    "failed": "Something went wrong on the way. Try again.",
+    "goneTitle": "Profile not found",
+    "gone": "This person has been deleted, you can’t see their work details, or the address is wrong.",
+    "needsManager": "Needs a manager",
+    "fields": {
+      "name": "Name",
+      "position": "Position",
+      "manager": "Manager",
+      "startDate": "Start date",
+      "leaveDays": "Leave days a year",
+      "phone": "Phone",
+      "email": "Email"
+    },
+    "list": {
+      "label": "People",
+      "contact": "Contact",
+      "total": "People: {{total}}",
+      "waiting": "Without a manager: {{total}}",
+      "aloneOwner": "You’re the only one here so far.",
+      "invite": "Invite people under Members",
+      "aloneManager": "Nobody has you as their manager yet. An Owner chooses who reports to whom."
+    },
+    "detail": {
+      "title": "Work details",
+      "edit": "Edit",
+      "saved": "The changes are saved.",
+      "empty": "Not filled in",
+      "noManager": "Nobody yet. The Owners of {{company}} stand in until then.",
+      "isOwner": "None. Owners don’t have a manager.",
+      "seenOwn": "Only you, your manager and the Owners of {{company}} can see this.",
+      "seen": "Only {{name}}, their manager and the Owners of {{company}} can see this.",
+      "notice": "How the company uses your data"
+    },
+    "phone": {
+      "label": "Your phone number at work",
+      "hint": "Leave it empty to remove it.",
+      "add": "Add your number",
+      "change": "Change your number",
+      "saved": "Your number is saved."
+    },
+    "form": {
+      "title": "Edit {{name}}",
+      "intro": "{{name}} sees what you change here. Their name and email come from their own account.",
+      "noManager": "Nobody yet",
+      "managerHint": {
+        "employee": "A Manager or an Owner. They see these details.",
+        "manager": "An Owner. A Manager’s manager is always an Owner."
+      },
+      "leaveHint": "At least {{minimum}}, which the law gives. Half days work too.",
+      "noAccessTitle": "You can’t change work details",
+      "noAccess": "Only the Owners of {{company}} change them. You can change your own phone number on your page.",
+      "conflict": "Someone else changed these details while you were editing, so your changes weren’t saved.",
+      "failed": "Something went wrong, so nothing was saved. Try again.",
+      "errors": {
+        "manager": "This person can’t be their manager any more. Choose someone else.",
+        "startDate": "Enter a whole date from 1950 on, or leave it empty.",
+        "leaveFormat": "Enter whole or half days, like {{example}}.",
+        "leaveMinimum": "The law gives at least {{minimum}} days.",
+        "leaveMaximum": "Up to {{maximum}} days."
+      }
     }
   }
 }

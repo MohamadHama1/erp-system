@@ -33,6 +33,7 @@ export const eventGroups = {
     'role_changed',
     'member_disabled',
     'member_enabled',
+    'staff_profile_updated',
     'access_denied',
   ],
   passwords: [

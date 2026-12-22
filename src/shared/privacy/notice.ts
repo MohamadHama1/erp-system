@@ -11,6 +11,7 @@ import type { CountryCode } from '../jurisdiction/types.ts';
 export const noticeSectionIds = [
   'identity.account',
   'identity.security',
+  'staff.profile',
   'notifications.bell',
   'customers.notes',
   'company.details',

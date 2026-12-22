@@ -2,7 +2,14 @@
 // same rules. The server has the final say (INP-1). Every postal code and VAT ID goes through
 // `jurisdiction`, so nothing here knows a country's rules (CLAUDE.md).
 import { z } from 'zod';
-import { checked, optionalEmail, optionalText, requiredText } from '../fields.ts';
+import {
+  checked,
+  oneSpace,
+  optionalEmail,
+  optionalPhone,
+  optionalText,
+  requiredText,
+} from '../fields.ts';
 import { euVatExample, validateEuVatNumber } from '../jurisdiction/eu-vat.ts';
 import { countryCodes, getJurisdiction } from '../jurisdiction/index.ts';
 import type { CountryCode, Validation } from '../jurisdiction/types.ts';
@@ -23,8 +30,6 @@ export function tagKey(tag: string): string {
   return tag.normalize('NFC').toLowerCase();
 }
 
-const oneSpace = (value: string) => value.replace(/\s+/g, ' ');
-
 const tag = requiredText(maxTagLength).transform(oneSpace);
 
 /** Each tag once, with its first spelling. */
@@ -36,12 +41,6 @@ function uniqueTags(tags: string[]): string[] {
   }
   return [...byKey.values()];
 }
-
-/** Digits, spaces and `+ ( ) - /`, with a digit somewhere. Kept as it was typed. */
-const phonePattern = /^(?=.*\d)[\d +()/-]{5,30}$/;
-const phone = optionalText(30)
-  .transform((value) => (value === null ? null : oneSpace(value)))
-  .refine((value) => value === null || phonePattern.test(value), 'format');
 
 const hasPack = (country: string): country is CountryCode =>
   (countryCodes as readonly string[]).includes(country);
@@ -59,7 +58,7 @@ const fields = z
     name: requiredText(100),
     contactPerson: optionalText(100),
     email: optionalEmail,
-    phone,
+    phone: optionalPhone,
     street: optionalText(100),
     street2: optionalText(100),
     postalCode: optionalText(12),

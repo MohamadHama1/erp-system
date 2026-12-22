@@ -10,8 +10,10 @@ import {
   seedDemoCustomers,
   seedDemoNotes,
 } from '../src/server/modules/customers/seed.ts';
+import { contactsInCompany } from '../src/server/modules/identity/members.ts';
 import { forCompany } from '../src/server/modules/identity/scope.ts';
 import { seedDemoCompanies } from '../src/server/modules/identity/seed.ts';
+import { demoProfiles, seedDemoProfiles } from '../src/server/modules/staff/seed.ts';
 import { createFieldCipher } from '../src/server/security/field-crypto.ts';
 
 interface Seeder {
@@ -48,6 +50,31 @@ const seeders: Seeder[] = [
         parts.push(created > 0 ? `${created} in ${slug}` : `${slug} already has customers`);
         const notes = await seedDemoNotes(scope, slug);
         parts.push(notes > 0 ? `${notes} notes there` : 'and has notes');
+      }
+      return parts.join('; ') || 'no demo company to give them to';
+    },
+  },
+  {
+    name: 'demo work details (staff, T34)',
+    async run(db) {
+      const parts: string[] = [];
+      for (const slug of Object.keys(demoProfiles)) {
+        const [company] = await db
+          .select({ id: companies.id })
+          .from(companies)
+          .where(eq(companies.slug, slug));
+        if (company === undefined) continue;
+        const scope = forCompany(db, company.id);
+        const created = await seedDemoProfiles(
+          scope,
+          (ids) => contactsInCompany(scope, db, ids),
+          slug,
+        );
+        parts.push(
+          created > 0
+            ? `${created} in ${slug}`
+            : `none in ${slug}, which has some already or none of the demo people`,
+        );
       }
       return parts.join('; ') || 'no demo company to give them to';
     },

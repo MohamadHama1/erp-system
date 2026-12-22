@@ -1,5 +1,5 @@
 // The text fields the forms share (INP-1), for the browser and the server alike: the company
-// profile's (T27) and the customers' (T32).
+// profile's (T27), the customers' (T32) and the staff profiles' (T34).
 import { z } from 'zod';
 import type { Validator } from './jurisdiction/types.ts';
 
@@ -35,6 +35,14 @@ export const optionalText = (max: number) =>
     .refine(plain)
     .nullable()
     .transform((value) => (value === '' ? null : value));
+
+export const oneSpace = (value: string) => value.replace(/\s+/g, ' ');
+
+/** Digits, spaces and `+ ( ) - /`, with a digit somewhere. Kept as it was typed. */
+const phonePattern = /^(?=.*\d)[\d +()/-]{5,30}$/;
+export const optionalPhone = optionalText(30)
+  .transform((value) => (value === null ? null : oneSpace(value)))
+  .refine((value) => value === null || phonePattern.test(value), 'format');
 
 export const optionalEmail = z
   .string()

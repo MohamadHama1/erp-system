@@ -38,7 +38,7 @@ interface TextFieldProps extends Described {
   /** Numbers, codes and emails: left to right in every language. */
   ltr?: boolean;
   type?: 'text' | 'email' | 'tel';
-  inputMode?: 'text' | 'numeric' | 'email' | 'tel';
+  inputMode?: 'text' | 'numeric' | 'decimal' | 'email' | 'tel';
   autoComplete?: string;
   maxLength: number;
   inputRef?: Ref<HTMLInputElement>;
@@ -94,6 +94,47 @@ export function TextField({
           onChange={(event) => onChange(event.target.value)}
         />
       )}
+      <Messages id={id} hint={hint} error={error} />
+    </div>
+  );
+}
+
+interface DateFieldProps extends Described {
+  /** YYYY-MM-DD, or empty. */
+  value: string;
+  min?: string;
+  max?: string;
+  onChange: (value: string) => void;
+}
+
+/** A day, with the browser's own date picker, written as the reader's browser writes dates. */
+export function DateField({
+  id,
+  label,
+  hint,
+  error,
+  wide = false,
+  value,
+  min,
+  max,
+  onChange,
+}: DateFieldProps) {
+  return (
+    <div className={wide ? 'field field-wide' : 'field'}>
+      <label className="field-label" htmlFor={id}>
+        {label}
+      </label>
+      <input
+        id={id}
+        className="input"
+        type="date"
+        value={value}
+        min={min}
+        max={max}
+        aria-invalid={error !== undefined}
+        aria-describedby={describedBy(id, hint !== undefined, error !== undefined)}
+        onChange={(event) => onChange(event.target.value)}
+      />
       <Messages id={id} hint={hint} error={error} />
     </div>
   );

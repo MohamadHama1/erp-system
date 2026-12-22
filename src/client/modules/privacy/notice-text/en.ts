@@ -92,6 +92,20 @@ const en: NoticeText = {
           'nothing can change or delete them before then. Failed sign-ins 24 hours after the ' +
           'last one. An Owner’s countries and browsers 400 days after they were last used.',
       },
+      'staff.profile': {
+        title: 'Your work details',
+        what:
+          'Your phone number at work, your position, the day you started, your leave days a year ' +
+          'and who your manager is. The company’s Owners, your manager and you can see them, and ' +
+          'nobody else. You can change the phone number yourself.',
+        why: 'To reach you, organise the work and know how much leave you have.',
+        basis:
+          'Your employment (GDPR Article 6(1)(b)), and for your leave days the law on paid leave ' +
+          '(Article 6(1)(c)).',
+        kept:
+          'As long as you belong to the company. When an Owner deletes you from the app, or ' +
+          'deletes the company, they’re deleted at once.',
+      },
       'notifications.bell': {
         title: 'Notifications',
         what:

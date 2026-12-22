@@ -61,6 +61,8 @@ export const securityEventNames = [
   // A customer (SPEC-customers §7, T32): their former ID, never their name
   'privacy_customer_deleted',
   'privacy_company_deleted',
+  // An employee's profile (SPEC-staff §14, T34): which fields an Owner changed, never their values
+  'staff_profile_updated',
   // The daily job's route called without its token (SPEC-privacy §11, T30). No company's event.
   'job_trigger_refused',
 ] as const;

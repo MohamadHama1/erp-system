@@ -39,6 +39,13 @@ Each person's work details in one place, and leave handled from the request to t
 - **No manager set, or the manager lost that role or was switched off:** the Owners handle that person's requests, and the profile says **Needs a manager**.
 - **A Manager's team** is the people whose manager they are. They see those profiles and their own.
 - **A new permission,** `staff:manage`, held by Owners only. Employees and Managers change their own phone number and nothing else.
+- **As built in T34 (2026-12-22):**
+  - **A profile has no row until something is saved.** Until then the defaults stand in, so nobody had to be added to the table when it arrived.
+  - **"The minimum" is stored as empty,** so it follows the law and the company's country. A number under the minimum, after the company moves to a country with more, reads as the minimum.
+  - **The manager's link counts only while it's allowed.** The roles are read on every request, so someone who was promoted leaves their former manager's list at once. Being switched back on brings a manager's team back, unless an Owner saved someone's profile meanwhile.
+  - **A start date** is between 1950 and 2100, which catches a slip such as 0204. A half-typed date is refused, never saved as "no date".
+  - **Two people at once:** a save names the version it started from. If someone else saved in between, nothing is overwritten, and the form offers their version.
+  - **An Owner's change is in the security log** with the names of the fields, never their values. A person's change of their own phone number isn't logged.
 
 ## 4. Asking for leave (T35)
 
@@ -180,7 +187,8 @@ Sick leave may overlap approved vacation, and those days go back to the balance.
   - **Why two years:** Swedish claims about vacation end then (Semesterlag 33 §), and it's longer than the twelve months Germany looks back for repeated illness ([§ 3 EntgFG](https://www.gesetze-im-internet.de/entgfg/__3.html)).
   - **Why the same for all:** a shorter period only for sick leave would show which rows are sick leave.
 - **Profiles and adjustments** are kept until the person is deleted.
-- **Deleting a person** (SPEC-privacy §6) deletes their profile, leave and adjustments. Where they were someone's manager or decided a request, the link is emptied and shows "A former member". The page suggests exporting first, in case payroll still needs the days.
+- **Deleting a person** (SPEC-privacy §6) deletes their profile, leave and adjustments. Where they were someone's manager, the link is emptied and that profile says **Needs a manager** (T34). Where they decided a request, it shows "A former member". The page suggests exporting first, in case payroll still needs the days.
+- **A person's own export (T34)** has their profile and how many people they're the manager of, not who: that's about those people.
 - **Exports** hold the types, comments and notes decrypted. They're Owner-only and need a fresh 2FA code already.
 - **The staff notice** (SPEC-privacy §8.2) gains two sections, **your work details** and **your leave**, in Swedish, German and English: what's stored, why, on which legal basis, who sees it and for how long.
 
@@ -220,6 +228,7 @@ Sick leave may overlap approved vacation, and those days go back to the balance.
 - **`/staff/leave/new`:** the type, the dates with half days, the comment, and the live count. It uses the browser's own date fields, so there's no new dependency.
 - **`/staff/leave/:id`:** the request, with approve, reject and cancel for whoever may.
 - **Each page** has loading, empty and error states, all four languages, Arabic mirrored, and follows DESIGN.md. Status is shown with text and an icon, never colour alone.
+- **As built in T34:** `/staff` is the list of people, and for Employees their own work details. The tabs come with T35, when there's a second one. The form is a page of its own, `/staff/:id/edit`, for Owners only. It offers only the people who can be that person's manager. An own phone number is changed in place, and every profile says who can see it.
 
 ## 14. Threat model (GEN-1)
 
@@ -229,6 +238,11 @@ Sick leave may overlap approved vacation, and those days go back to the balance.
 |---|---|---|---|
 | Spoofing | Approving leave from another site | The CSRF token on every change (SES-3) | A request without it is 403 |
 | Tampering | An Employee changes their own leave days or manager | `staff:manage` on the server; the phone route takes only a phone number | 403, and 422 for an extra field |
+| Tampering | An Owner gives someone a manager who may not be one: an Employee, themselves, someone switched off, or a member of another company | `mayManage` on the server, on the two people's roles as they are now; the ID is looked up in the company scope (T34) | 422 for each, and nothing saved |
+| Tampering | Leave days below what the law gives, or a company that moves to a country with more | The country's minimum from `jurisdiction`, checked on the server when saving and applied again on every read (T34) | 422 below it; a stored number under the minimum reads as the minimum |
+| Tampering | Two Owners edit the same profile, or one edits it while another deletes the person | The save names the version it started from, and takes turns with deletions on the company's row (T34) | 409 for the second save; 404 after the deletion, and no row left |
+| Tampering | Script or a formula in the position or the phone number | React escapes text; a `tel:` link is built from digits only; the CSV export defuses formulas (T34) | The text shows as typed, and nothing runs |
+| Repudiation | "I never lowered your leave days" | The security log records every change by an Owner: who, whose profile, and which fields, never the values (LOG-1, LOG-2; T34) | One `staff_profile_updated` for each change, without the values |
 | Tampering | Asking for leave in someone else's name | The person comes from the session | A body naming a user is 422 |
 | Tampering | Swapping two people's encrypted types in the database | The row's ID is part of the encryption | A swapped value fails to decrypt |
 | Tampering | Approving a request the moment it's cancelled, or sending two overlapping ones at once | The expected status in the update; a lock on the person | Two at once: one works, the other is 409 |
@@ -238,6 +252,7 @@ Sick leave may overlap approved vacation, and those days go back to the balance.
 | Information disclosure | A stolen backup or database | Type, comment and note encrypted (DB-3); backups encrypted again | The raw row holds ciphertext, the same length for all four types |
 | Information disclosure | Health data in logs or error reports | LOG-2; errors name fields, never values | The log scan after a sick report finds nothing |
 | Information disclosure | A Manager opens another team's profiles or leave | Reach checked per record (ADM-1) | 404 for another team, and after a person changes manager |
+| Information disclosure | Someone who was promoted is still seen by their former manager, who is now their equal | A team is only the people a Manager may manage **now**: the link alone isn't enough (T34) | 404 after the promotion, and the profile says **Needs a manager** |
 | Information disclosure | Another company's staff | The scoped data layer (TEN-1) | The tenancy sweep over the new tables and routes |
 | Denial of service | A request for 500 years, or thousands of requests | Dates capped at the next leave year; the general limit; pages of 20 | 422 past the cap |
 | Elevation of privilege | A Manager approves their own leave, or an Employee's from another team | Never one's own, except an Owner's; reach checked again when deciding | 403 and 404 |
@@ -267,6 +282,7 @@ src/shared/jurisdiction/         leave.ts gains the leave year, the first year, 
 src/server/db/schema/staff.ts
 src/server/modules/staff/        profiles.ts, leave.ts, absences.ts (for the calendar), routes.ts, personal-data.ts, retention.ts
 src/client/modules/staff/        people, one person, the leave form, one request
+src/client/lib/phone.ts          tel: links, shared with customers (T34)
 ```
 
 ## 18. Not in V1
@@ -300,7 +316,7 @@ All six were decided on 2026-12-22, with the recommendations.
 
 ## 21. Acceptance criteria (app.md §5, staff)
 
-- [ ] Employee profile with name, email, phone, position, start date, annual leave days (defaults to the country minimum) and manager. Nothing else is collected (DB-5). (T34)
+- [x] Employee profile with name, email, phone, position, start date, annual leave days (defaults to the country minimum) and manager. Nothing else is collected (DB-5). (T34)
 - [ ] An employee requests leave by type (vacation, special, unpaid), with dates (half days allowed) and an optional comment. The request is pending, then approved, rejected or cancelled. Sick leave is reported with dates only and recorded at once. (T35)
 - [ ] The manager approves their team's requests, and the Owner approves managers' requests. Both sides get notified. (T35)
 - [ ] Leave balance counts working days only: weekends and the company's public holidays don't count. (T36)

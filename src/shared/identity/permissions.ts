@@ -54,6 +54,8 @@ export const permissions = frozen({
 
   // Employee profiles: a Manager sees their team, an Employee their own.
   'staff:read': { owner: 'all', manager: 'team', employee: 'own' },
+  /** Changing profiles: position, start date, leave days and manager (SPEC-staff §3, T34). */
+  'staff:manage': { owner: 'all' },
 
   // Leave: everyone asks for their own; the Owner approves anyone's, a Manager their team's.
   'leave:request': { owner: 'own', manager: 'own', employee: 'own' },

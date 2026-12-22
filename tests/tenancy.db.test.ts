@@ -27,8 +27,10 @@ import {
   type CompanyTable,
 } from '../src/server/modules/identity/scope.ts';
 import { seedDemoCustomers, seedDemoNotes } from '../src/server/modules/customers/seed.ts';
+import { contactsInCompany } from '../src/server/modules/identity/members.ts';
 import { hashPassword } from '../src/server/modules/identity/passwords.ts';
 import { demoCompanies, seedDemoCompanies } from '../src/server/modules/identity/seed.ts';
+import { seedDemoProfiles } from '../src/server/modules/staff/seed.ts';
 import { createFieldCipher } from '../src/server/security/field-crypto.ts';
 import { csrfHeaders } from './setup/csrf.ts';
 import { testAppLogin, testMigrateLogin, truncateAllTables } from './setup/db.ts';
@@ -58,6 +60,7 @@ const attemptedChanges: Record<string, Record<string, unknown>> = {
   notifications: { count: 99 },
   security_events: { outcome: 'changed by the sweep' },
   sessions: { userAgent: 'changed by the sweep' },
+  staff_profiles: { position: 'changed by the sweep' },
 };
 
 /**
@@ -142,13 +145,16 @@ const memberOfA = seedA.people.find((p) => p.role === 'employee');
 /** Seals the customers' VAT IDs, as the app does with its own key. */
 const { dataKey } = loadConfig({ NODE_ENV: 'test', APP_ORIGIN: 'https://erp.example.com' });
 
-/** The seed's customers and their notes, in both companies (T32, T33). */
-async function seedCustomers(handle: DatabaseHandle, at: Date): Promise<void> {
+/** The seed's customers, their notes and the staff's work details, in both companies (T32 to T34). */
+async function seedCompanyData(handle: DatabaseHandle, at: Date): Promise<void> {
   for (const { id, slug } of await handle.db.select().from(schema.companies)) {
     const scope = forCompany(handle.db, id);
     const created = await seedDemoCustomers(scope, createFieldCipher(dataKey), slug, at);
     if (created === 0) throw new Error(`no demo customers for ${slug}`);
     if ((await seedDemoNotes(scope, slug)) === 0) throw new Error(`no demo notes for ${slug}`);
+    const contacts = (ids: readonly string[]) => contactsInCompany(scope, handle.db, ids);
+    const profiles = await seedDemoProfiles(scope, contacts, slug, at);
+    if (profiles === 0) throw new Error(`no demo work details for ${slug}`);
   }
 }
 
@@ -217,7 +223,7 @@ describe('cross-company sweep (TEN-1)', () => {
     await truncateAllTables(testMigrateLogin());
     handle = createDatabase(testAppLogin());
     await seedDemoCompanies(handle.db, new Date('2026-12-09T09:00:00.000Z'));
-    await seedCustomers(handle, new Date('2026-12-09T09:00:00.000Z'));
+    await seedCompanyData(handle, new Date('2026-12-09T09:00:00.000Z'));
     const [first, second] = demoCompanies;
     const slugs = [first?.slug ?? '', second?.slug ?? ''];
     const rows = await handle.db
@@ -384,6 +390,8 @@ describe('routes', () => {
       tags: (typeof schema.customerTags.$inferSelect)[];
       notes: (typeof schema.customerNotes.$inferSelect)[];
     }>;
+    /** A company's work details, by person (T34). */
+    staffOf(companyId: string): Promise<(typeof schema.staffProfiles.$inferSelect)[]>;
   }
 
   /**
@@ -1014,6 +1022,74 @@ describe('routes', () => {
     }),
     'DELETE /api/c/:workspace/customers/:id/notes/:noteId': noteOfB('DELETE'),
   } satisfies Record<string, (t: Sweep) => Promise<void>>);
+  // Employee profiles (T34). A's Owner sees everyone in A and nobody in B: B's workspace refuses the
+  // session, B's member answers 404 in A's, and can't become the manager of anyone in A.
+  const staffRoute =
+    (
+      method: 'GET' | 'HEAD' | 'PUT',
+      path: (memberId: string) => string,
+      { own, payload }: { own: number; payload?: object },
+    ) =>
+    async (t: Sweep) => {
+      const cookie = await t.ownerOfA();
+      const before = await t.staffOf(t.b.id);
+      expect(before.length).toBeGreaterThan(0);
+      const [member] = await t.membershipsOf(t.b.id);
+      for (const [workspace, status] of [
+        [t.a.slug, own],
+        [t.b.slug, 401],
+      ] as const) {
+        const res = await t.request(method, `/api/c/${workspace}${path(member?.id ?? '')}`, {
+          cookie,
+          ...(payload === undefined ? {} : { payload }),
+        });
+        expect([workspace, res.statusCode]).toEqual([workspace, status]);
+        if (method === 'HEAD') expect(res.body).toBe('');
+        await t.expectNoDataOfB(res);
+      }
+      expect(await t.staffOf(t.b.id)).toEqual(before);
+    };
+  const workDetails = {
+    phone: null,
+    position: 'Changed by the sweep',
+    startDate: null,
+    leaveHalfDays: 60,
+    managerId: null,
+    updatedAt: null,
+  };
+  Object.assign(companyRouteSweeps, {
+    'GET /api/c/:workspace/staff': staffRoute('GET', () => '/staff', { own: 200 }),
+    'HEAD /api/c/:workspace/staff': staffRoute('HEAD', () => '/staff', { own: 200 }),
+    'GET /api/c/:workspace/staff/:id': staffRoute('GET', (id) => `/staff/${id}`, { own: 404 }),
+    'HEAD /api/c/:workspace/staff/:id': staffRoute('HEAD', (id) => `/staff/${id}`, { own: 404 }),
+    'PUT /api/c/:workspace/staff/:id': async (t) => {
+      await staffRoute('PUT', (id) => `/staff/${id}`, { own: 404, payload: workDetails })(t);
+      const cookie = await t.ownerOfA();
+      const employee = (await t.membershipsOf(t.a.id)).find((one) => one.role === 'employee');
+      const ownerOfB = (await t.membershipsOf(t.b.id)).find((one) => one.role === 'owner');
+      const before = await t.staffOf(t.a.id);
+      const profile = before.find((one) => one.userId === employee?.userId);
+      const res = await t.request('PUT', `/api/c/${t.a.slug}/staff/${employee?.id ?? ''}`, {
+        cookie,
+        payload: {
+          ...workDetails,
+          managerId: ownerOfB?.id,
+          updatedAt: profile?.updatedAt.toISOString(),
+        },
+      });
+      expect(res.statusCode).toBe(422);
+      expect(res.json<{ error: { fields: unknown } }>().error.fields).toEqual({
+        'body.managerId': 'not-a-manager',
+      });
+      await t.expectNoDataOfB(res);
+      expect(await t.staffOf(t.a.id)).toEqual(before);
+    },
+    'PUT /api/c/:workspace/staff/me/phone': staffRoute('PUT', () => '/staff/me/phone', {
+      own: 200,
+      payload: { phone: '070-174 06 99' },
+    }),
+  } satisfies Record<string, (t: Sweep) => Promise<void>>);
+
   // Exporting one customer shares the export's route (T28).
   const exportSweep = companyRouteSweeps['POST /api/c/:workspace/privacy/export'];
   companyRouteSweeps['POST /api/c/:workspace/privacy/export'] = async (t) => {
@@ -1051,7 +1127,7 @@ describe('routes', () => {
     handle = createDatabase(testAppLogin());
     const at = new Date();
     await seedDemoCompanies(handle.db, at);
-    await seedCustomers(handle, at);
+    await seedCompanyData(handle, at);
     // The seed has no passwords; the sweep gives everyone the same test one.
     const hash = await hashPassword(password);
     for (const user of await handle.db.select({ id: schema.users.id }).from(schema.users)) {
@@ -1093,6 +1169,11 @@ describe('routes', () => {
       .select({ id: schema.customerNotes.id, body: schema.customerNotes.body })
       .from(schema.customerNotes)
       .where(eq(schema.customerNotes.companyId, b.id));
+
+    const staffOfB = await handle.db
+      .select()
+      .from(schema.staffProfiles)
+      .where(eq(schema.staffProfiles.companyId, b.id));
 
     const request: Sweep['request'] = async (method, url, options = {}) => {
       nextIp += 1;
@@ -1158,6 +1239,7 @@ describe('routes', () => {
           ...customersOfB.flatMap((c) => [c.id, c.name]),
           // As JSON writes a text with line breaks.
           ...notesOfB.flatMap((n) => [n.id, JSON.stringify(n.body).slice(1, -1)]),
+          ...staffOfB.flatMap((s) => [s.id, s.phone ?? s.id, s.position ?? s.id]),
         ]) {
           expect(res.body).not.toContain(value);
         }
@@ -1196,6 +1278,12 @@ describe('routes', () => {
         await sweep.withTwoFactor(email);
         return sweep.signIn(sweep.a.slug, email);
       },
+      staffOf: (companyId) =>
+        handle.db
+          .select()
+          .from(schema.staffProfiles)
+          .where(eq(schema.staffProfiles.companyId, companyId))
+          .orderBy(schema.staffProfiles.userId),
       notificationsOf: (companyId) =>
         handle.db
           .select()

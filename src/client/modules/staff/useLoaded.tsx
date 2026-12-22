@@ -1,0 +1,120 @@
+// Loading what a staff page shows (T34), and what it says while it can't: loading, not there, or
+// not reachable. A session that has ended goes to the login page, and comes back here after it.
+import { useCallback, useEffect, useState, type ReactNode } from 'react';
+import { useTranslation } from 'react-i18next';
+import { useNavigate, useParams } from 'react-router';
+import { ApiError, api } from '../../lib/api.ts';
+import { loginHref } from '../identity/paths.ts';
+import type { LoginState } from '../identity/session.tsx';
+
+type Load = 'loading' | 'ready' | 'gone' | 'failed';
+
+export interface Loaded<T> {
+  load: Load;
+  data: T | undefined;
+  /** What a save answered, or `gone` when it turned out not to be there any more. */
+  set: (data: T) => void;
+  gone: () => void;
+  retry: () => void;
+  sessionEnded: () => void;
+}
+
+export function useLoaded<T>(path: string): Loaded<T> {
+  const { workspace = '' } = useParams();
+  const navigate = useNavigate();
+  const [load, setLoad] = useState<Load>('loading');
+  const [data, setData] = useState<T | undefined>();
+  const [attempt, setAttempt] = useState(0);
+
+  const sessionEnded = useCallback(() => {
+    void navigate(loginHref(workspace), {
+      replace: true,
+      state: { notice: 'ended', from: window.location.pathname } satisfies LoginState,
+    });
+  }, [navigate, workspace]);
+
+  useEffect(() => {
+    let current = true;
+    setLoad('loading');
+    setData(undefined);
+    api
+      .get<T>(path)
+      .then((found) => {
+        if (!current) return;
+        setData(found);
+        setLoad('ready');
+      })
+      .catch((error: unknown) => {
+        if (!current) return;
+        const status = error instanceof ApiError ? error.status : 0;
+        if (status === 401) sessionEnded();
+        // 422: an address that isn't a member's at all.
+        else setLoad(status === 404 || status === 422 ? 'gone' : 'failed');
+      });
+    return () => {
+      current = false;
+    };
+  }, [path, attempt, sessionEnded]);
+
+  const set = useCallback((next: T) => {
+    setData(next);
+    setLoad('ready');
+  }, []);
+  const gone = useCallback(() => setLoad('gone'), []);
+  const retry = useCallback(() => setAttempt((count) => count + 1), []);
+  return { load, data, set, gone, retry, sessionEnded };
+}
+
+/** The card a page shows instead of its content. */
+export function Blocked({
+  title,
+  text,
+  children,
+}: {
+  title: string;
+  text: string;
+  children?: ReactNode;
+}) {
+  return (
+    <section className="card members-blocked" aria-labelledby="staff-blocked">
+      <h2 id="staff-blocked" className="members-title">
+        {title}
+      </h2>
+      <p className="members-intro">{text}</p>
+      <div className="button-row">{children}</div>
+    </section>
+  );
+}
+
+/** What a page shows until it has its content, or when it can't have it. */
+export function NotLoaded({
+  load,
+  retry,
+  back,
+}: Pick<Loaded<unknown>, 'load' | 'retry'> & {
+  back?: ReactNode;
+}) {
+  const { t } = useTranslation();
+  if (load === 'failed') {
+    return (
+      <Blocked title={t('staff.failedTitle')} text={t('staff.failed')}>
+        <button type="button" className="button-secondary" onClick={retry}>
+          {t('identity.twoFactor.retry')}
+        </button>
+        {back}
+      </Blocked>
+    );
+  }
+  if (load === 'gone') {
+    return (
+      <Blocked title={t('staff.goneTitle')} text={t('staff.gone')}>
+        {back}
+      </Blocked>
+    );
+  }
+  return (
+    <p className="page-loading" role="status">
+      {t('staff.loading')}
+    </p>
+  );
+}

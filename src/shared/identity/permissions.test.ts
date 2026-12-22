@@ -34,6 +34,8 @@ const matrix: Record<string, Row> = {
   'calendar:write': ['all', 'all', 'own'],
   // Employee profiles: Owner all, Manager their team, Employee own.
   'staff:read': ['all', 'team', 'own'],
+  // Changing them: the Owner only (SPEC-staff §3).
+  'staff:manage': ['all', null, null],
   // Leave: Owner approves anyone, Manager their team; everyone requests their own.
   'leave:request': ['own', 'own', 'own'],
   'leave:approve': ['all', 'team', null],
