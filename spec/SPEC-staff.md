@@ -79,6 +79,12 @@ Each person's work details in one place, and leave handled from the request to t
 
 Owners have no approver, so they can cancel their own leave at any time. A request isn't edited. To change dates, cancel it and send a new one. A cancelled or rejected request stays visible to the person and their approver.
 
+**As built in T35:**
+- **The earliest day** is the first day of the oldest leave year the app still keeps (§10), or the person's own first day when that's later. Anything older would be deleted the next night.
+- **At least one working day:** leave that falls only on weekends and holidays is refused, sick leave too.
+- **Who else is away** means approved leave, of the people the approver decides for: names and dates, never the type. At most 20 are listed, with how many more there are.
+- **Not yet:** what's left, the warning when there isn't enough, and the balance after approval come with the balance in T36.
+
 ## 5. Sick leave (T35)
 
 Sick leave works differently, because of what it is and because nobody approves being ill.
@@ -96,6 +102,7 @@ Sick leave works differently, because of what it is and because nobody approves 
 - **Report sick** records the leave straight away, and the approver is told. There's nothing to approve or reject.
 - **Dates:** from up to 14 days ago to tomorrow, with an expected last day. The person or their approver can move the last day later, or earlier when they're back.
 - **The approver can cancel** a report made by mistake.
+- **As built in T35:** sick leave is in whole days, so the form has two dates and nothing else. It says **Recorded**, not "Approved", since nobody decides about an illness.
 
 ### 5.3 Ill during vacation
 
@@ -212,6 +219,11 @@ Sick leave may overlap approved vacation, and those days go back to the balance.
 
 - **Out of reach is 404:** a colleague's profile or leave looks the same as one that doesn't exist.
 - **Two people at once:** each change names the status it expects, so approving something that was just cancelled is 409. Sending two overlapping requests at once locks the person's row, and the second is refused.
+- **As built in T35:**
+  - `GET /api/c/:ws/leave/new` (`leave:request`) gives the form what it counts with: the country, the federal state, today's date at the company, the person's first day and who decides.
+  - `&person=` on the team's list narrows it to one membership, for that person's page.
+  - The lock is on the company's row, as for profiles and deletions (T34), not on the person's. A clash with one's own leave is 409 `LEAVE_OVERLAPS`. A status or last day that has changed is 409 `CHANGED_MEANWHILE`.
+  - `decided_by` and `decided_at` hold who changed the leave last: approved, rejected or cancelled it, or moved its last day.
 - **No new rate limits.** The general limits apply (RATE-1).
 - **LOG-2:** the type, comment and note never reach a log line, an error message or a URL.
 
@@ -229,6 +241,11 @@ Sick leave may overlap approved vacation, and those days go back to the balance.
 - **`/staff/leave/:id`:** the request, with approve, reject and cancel for whoever may.
 - **Each page** has loading, empty and error states, all four languages, Arabic mirrored, and follows DESIGN.md. Status is shown with text and an icon, never colour alone.
 - **As built in T34:** `/staff` is the list of people, and for Employees their own work details. The tabs come with T35, when there's a second one. The form is a page of its own, `/staff/:id/edit`, for Owners only. It offers only the people who can be that person's manager. An own phone number is changed in place, and every profile says who can see it.
+- **As built in T35:**
+  - **The Leave tab** is a page of its own, `/staff/leave`. What waits for the reader comes first, the soonest on top. Below it is everyone else's leave, or their own, by status. The view, status and page are in the address, so the back button works.
+  - **An Employee's leave** is under their work details, and so is anyone's on `/staff/:id`.
+  - **The form** counts as the days are chosen, and names each public holiday it leaves out. In Sweden it says that half days of vacation are the company's own arrangement, with the law. For a German company without a federal state, it says that only nationwide holidays are left out.
+  - **When leave changed meanwhile,** its page says so and shows how it is now.
 
 ## 14. Threat model (GEN-1)
 
@@ -254,6 +271,12 @@ Sick leave may overlap approved vacation, and those days go back to the balance.
 | Information disclosure | A Manager opens another team's profiles or leave | Reach checked per record (ADM-1) | 404 for another team, and after a person changes manager |
 | Information disclosure | Someone who was promoted is still seen by their former manager, who is now their equal | A team is only the people a Manager may manage **now**: the link alone isn't enough (T34) | 404 after the promotion, and the profile says **Needs a manager** |
 | Information disclosure | Another company's staff | The scoped data layer (TEN-1) | The tenancy sweep over the new tables and routes |
+| Information disclosure | Two "Absent" entries on the same days show that someone fell ill on vacation | `absences.ts` merges a person's overlapping and touching leave into one absence (T35) | Vacation with sick leave inside it gives one absence, and nothing that says "sick" |
+| Information disclosure | The page's address, its title or the browser's history says "sick" | **Report sick** opens the same address as **Ask for leave**. The choice goes in the history entry's own state, and one request's title names the person only (T35) | The address and the title are the same for every type |
+| Information disclosure | An approver sees who else is away, and why | Only people within the approver's own reach, through `absences.ts`: names and dates, no type (T35) | Another team's absences aren't in the answer, and no type is |
+| Tampering | Script or a formula in the comment or the note | React escapes text; the CSV export defuses formulas (T35) | The text shows as typed, and nothing runs |
+| Tampering | Two people move the last day of the same sick leave, or move it while it's being cancelled | The change names the last day it started from, and takes turns on the company's row (T35) | 409 for the second one |
+| Repudiation | "I never moved your last day", or "I never cancelled that" | The row keeps who changed it last and when; the page shows it (T35) | Shown after a decision, a cancellation and a moved last day |
 | Denial of service | A request for 500 years, or thousands of requests | Dates capped at the next leave year; the general limit; pages of 20 | 422 past the cap |
 | Elevation of privilege | A Manager approves their own leave, or an Employee's from another team | Never one's own, except an Owner's; reach checked again when deciding | 403 and 404 |
 | Elevation of privilege | A former Manager still decides | The role and the team are read on every request | After a demotion, 403 |
@@ -280,8 +303,9 @@ Sick leave may overlap approved vacation, and those days go back to the balance.
 src/shared/staff/                the schemas, the day count, who approves whom
 src/shared/jurisdiction/         leave.ts gains the leave year, the first year, and the rules on carrying over and illness
 src/server/db/schema/staff.ts
-src/server/modules/staff/        profiles.ts, leave.ts, absences.ts (for the calendar), routes.ts, personal-data.ts, retention.ts
-src/client/modules/staff/        people, one person, the leave form, one request
+src/server/modules/staff/        profiles.ts, leave.ts, leave-fields.ts (the encrypted ones), leave-routes.ts, reach.ts (who sees whom),
+                                 absences.ts (for the calendar), routes.ts, personal-data.ts, retention.ts
+src/client/modules/staff/        people, one person, the Leave tab, the leave form, one request
 src/client/lib/phone.ts          tel: links, shared with customers (T34)
 ```
 
@@ -317,7 +341,7 @@ All six were decided on 2026-12-22, with the recommendations.
 ## 21. Acceptance criteria (app.md §5, staff)
 
 - [x] Employee profile with name, email, phone, position, start date, annual leave days (defaults to the country minimum) and manager. Nothing else is collected (DB-5). (T34)
-- [ ] An employee requests leave by type (vacation, special, unpaid), with dates (half days allowed) and an optional comment. The request is pending, then approved, rejected or cancelled. Sick leave is reported with dates only and recorded at once. (T35)
-- [ ] The manager approves their team's requests, and the Owner approves managers' requests. Both sides get notified. (T35)
+- [x] An employee requests leave by type (vacation, special, unpaid), with dates (half days allowed) and an optional comment. The request is pending, then approved, rejected or cancelled. Sick leave is reported with dates only and recorded at once. (T35)
+- [x] The manager approves their team's requests, and the Owner approves managers' requests. Both sides get notified. (T35)
 - [ ] Leave balance counts working days only: weekends and the company's public holidays don't count. (T36)
 - [ ] Approved leave shows in the calendar as "Absent", whatever its type. (The data in T35, the calendar in T47 to T49)

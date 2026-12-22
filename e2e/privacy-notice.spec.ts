@@ -142,6 +142,7 @@ test.describe('the staff privacy notice', () => {
       'Ditt konto',
       'Inloggning och säkerhet',
       'Dina anställningsuppgifter',
+      'Din ledighet',
       'Aviseringar',
       'Anteckningar om kunder',
       'Företagsuppgifterna',

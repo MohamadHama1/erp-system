@@ -33,6 +33,6 @@ export function createPrivacyRegistry(
     }),
   );
   registry.register(customersPersonalData(createCustomerStore(cipher)));
-  registry.register(staffPersonalData);
+  registry.register(staffPersonalData(cipher));
   return registry;
 }

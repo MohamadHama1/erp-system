@@ -8,6 +8,7 @@
 // - T32 (2026-12-22): every free-text field of a customer, in the list, on their page, in the form
 //   and its question, and on the page that deletes them; and a note about them (T33).
 // - T34 (2026-12-22): a member's name and position on the staff pages, and as someone's manager.
+// - T35 (2026-12-22): a leave request's comment and the note with a rejection, for both who read them.
 // Emails, ID numbers and bank details can't hold these: they must be valid ones. The fixtures fail
 // the test on any page error, console error or CSP violation; here a dialog, an injected element or
 // a script fails it too.
@@ -366,6 +367,64 @@ test('script text in a name or a position shows as plain text on the staff pages
   await page.goto(`/c/${company.slug}/staff`);
   await expect(page.getByRole('cell').getByText(position)).toBeVisible();
   await expect(page.getByRole('cell').getByText(manager)).toHaveCount(2);
+  await expectNothingInjected(page);
+
+  expect(problems).toEqual([]);
+});
+
+test('script text in a leave’s comment and note shows as plain text (INP-2)', async ({
+  page,
+  browser,
+  baseURL,
+}) => {
+  watch(page);
+  const origin = baseURL ?? '';
+  const manager = `<img src=x onerror=alert(1)> Ek`;
+  const comment = `<script>alert(2)</script>`;
+  const note = `"><img src=x onerror=alert(3)> javascript:alert(4)`;
+  const company = await freshCompany();
+  const { slug: workspace } = company;
+  const approver = await freshPerson({
+    workspace,
+    name: manager,
+    role: 'manager',
+    twoFactor: true,
+    manager: company.owner.email,
+  });
+  const person = await freshPerson({ workspace, twoFactor: true, manager: approver.email });
+
+  await signIn(page, origin, person.email, workspace);
+  await page.goto(`/c/${workspace}/staff/leave/new`);
+  await expect(page.getByText(`${manager} decides`)).toBeVisible();
+  // A week from now, for a week: some of it is always a working day.
+  const day = (days: number) => new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10);
+  await page.getByLabel('First day').fill(day(7));
+  await page.getByLabel('Last day', { exact: true }).fill(day(14));
+  await page.getByLabel('Comment (optional)').fill(comment);
+  await page.getByRole('button', { name: 'Send' }).click();
+  await expect(page.getByText('Your request is sent.')).toBeVisible();
+  await expect(page.getByText(comment)).toBeVisible();
+  await expectNothingInjected(page);
+
+  const context = await browser.newContext({ baseURL: origin });
+  const approvers = await context.newPage();
+  watch(approvers);
+  await signIn(approvers, origin, approver.email, workspace);
+  await approvers.goto(page.url());
+  await expect(approvers.getByText(comment)).toBeVisible();
+  await expectNothingInjected(approvers);
+  await approvers.getByRole('button', { name: 'Reject' }).click();
+  await approvers.getByLabel('Note (optional)').fill(note);
+  await approvers.getByRole('button', { name: 'Reject the leave' }).click();
+  // The note is on the page while it's typed too, so this waits until it's saved.
+  await expect(approvers.getByText('The leave is rejected.')).toBeVisible();
+  await expect(approvers.getByText(note)).toBeVisible();
+  await expectNothingInjected(approvers);
+  await context.close();
+
+  await page.reload();
+  await expect(page.getByText(note)).toBeVisible();
+  await expect(page.getByRole('definition').filter({ hasText: manager })).toBeVisible();
   await expectNothingInjected(page);
 
   expect(problems).toEqual([]);

@@ -20,6 +20,7 @@ import {
   companyProfiles,
   invitations,
   knownDevices,
+  leaveRequests,
   loginThrottles,
   notifications,
   ownerCountries,
@@ -166,6 +167,7 @@ describe('the steps', () => {
       'devices-and-countries',
       'rate-limit-counters',
       'notifications',
+      'leave',
       'reserved-addresses',
       'orphan-uploads',
       'old-backups',
@@ -373,6 +375,30 @@ describe('the steps', () => {
     await t.db.insert(notifications).values([notification(ago(90 * day + minute)), kept]);
     expect(await step('notifications', ['notifications', 'id', kept.id])).toBe(1);
     expect((await t.db.select().from(notifications)).map((row) => row.id)).toEqual([kept.id]);
+  });
+
+  it('leave on its own day, two years after its leave year, whatever its status', async () => {
+    const leave = (status: 'approved' | 'rejected', deleteOn: `${number}-${number}-${number}`) => ({
+      id: randomUUID(),
+      companyId,
+      userId: person.id,
+      // Never opened: the job has no use for the key.
+      type: 'v1:sealed',
+      firstDay: '2024-11-04' as const,
+      firstPart: 'morning' as const,
+      lastDay: '2024-11-08' as const,
+      lastPart: 'afternoon' as const,
+      status,
+      deleteOn,
+      createdAt: ago(700 * day),
+      updatedAt: ago(700 * day),
+    });
+    const kept = leave('approved', '2026-12-22');
+    await t.db
+      .insert(leaveRequests)
+      .values([leave('approved', '2026-12-21'), leave('rejected', '2026-04-01'), kept]);
+    expect(await step('leave', ['leave_requests', 'id', kept.id])).toBe(2);
+    expect((await t.db.select().from(leaveRequests)).map((row) => row.id)).toEqual([kept.id]);
   });
 
   it('a deleted company’s address, once it is free again', async () => {

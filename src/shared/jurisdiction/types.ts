@@ -2,7 +2,8 @@
 // one pack that satisfies `Jurisdiction`, and TypeScript reports anything it's missing (§10).
 // T13 added currency, time zone and VAT, T14 the validators, T15 the holidays, T16 the invoice
 // rules, leave, retention and legal pages, T27 postal codes, Plusgiro and number patterns, and T29
-// the language and the data protection authorities (SPEC-privacy §8.2).
+// the language and the data protection authorities (SPEC-privacy §8.2). T35 added the leave year,
+// illness during leave and half days.
 
 export type CountryCode = 'SE' | 'DE';
 
@@ -245,6 +246,18 @@ export interface InvoiceRules {
   readonly fSkattNote?: InvoiceNote;
 }
 
+/** A leave year, first and last day included. */
+export interface LeaveYear {
+  readonly start: IsoDate;
+  readonly end: IsoDate;
+}
+
+/**
+ * When days of illness during leave don't count as leave: once the employee asks for it without
+ * delay, or for the days a doctor's certificate covers.
+ */
+export type IllnessCondition = 'asks-without-delay' | 'certificate';
+
 export interface LeaveRules {
   /**
    * The legal minimum of paid leave days a year. `workdaysPerWeek` is 1 to 7. In Sweden, someone
@@ -255,6 +268,12 @@ export interface LeaveRules {
     options?: { readonly startsAfterAugust31?: boolean },
   ): number;
   readonly source: Source;
+  /** The leave year a day belongs to: 1 April to 31 March in Sweden, the calendar year in Germany. */
+  yearOf(day: IsoDate): LeaveYear;
+  readonly yearSource: Source;
+  readonly illness: { readonly condition: IllnessCondition; readonly source: Source };
+  /** Where the law counts leave in whole days: half days are then the company's own arrangement. */
+  readonly wholeDays?: Source;
 }
 
 /** Vouchers are invoices and receipts; books are ledgers and annual accounts; the rest is correspondence. */
@@ -304,6 +323,8 @@ export interface Jurisdiction {
   readonly validators: Validators;
   /** The company's days off in a year from 2023 on, in date order (§6). */
   holidays(year: number, options?: HolidayOptions): Holiday[];
+  /** Whether some days off depend on the company's federal state, so it has to be known. */
+  readonly holidaysByState: boolean;
   readonly invoiceRules: InvoiceRules;
   readonly leave: LeaveRules;
   readonly retention: RetentionRules;

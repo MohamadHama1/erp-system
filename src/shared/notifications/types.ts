@@ -10,6 +10,7 @@ import { z } from 'zod';
 import { pageCursor } from '../cursor.ts';
 
 const role = z.enum(['owner', 'manager', 'employee']);
+const nothing = z.object({}).strict();
 
 export const notificationTypes = {
   /** Someone you invited joined, with the role they were invited with (identity, T26). */
@@ -17,6 +18,21 @@ export const notificationTypes = {
     subject: 'member',
     icon: 'user-plus',
     params: z.object({ role }).strict(),
+  },
+  /**
+   * New leave from someone you approve for (staff, T35). It's the same for a request and for sick
+   * leave, in its text and in what's stored, so nobody learns from the bell that someone is ill
+   * (SPEC-staff §8). None of leave's types has its days or its type in the params.
+   */
+  'leave.sent': { subject: 'leave', icon: 'calendar', params: nothing },
+  /** Your request was decided. */
+  'leave.approved': { subject: 'leave', icon: 'calendar-check', params: nothing },
+  'leave.rejected': { subject: 'leave', icon: 'calendar-x', params: nothing },
+  /** Approved leave is off: yours, or that of someone you approve for. */
+  'leave.cancelled': {
+    subject: 'leave',
+    icon: 'calendar-x',
+    params: z.object({ whose: z.enum(['yours', 'theirs']) }).strict(),
   },
 } as const satisfies Record<
   string,

@@ -5,7 +5,14 @@
 // - The list is a menu: the button opens and closes it, arrow keys move between lines, and Escape
 //   closes it and returns focus to the bell. Opening a line marks it read and goes to its item.
 // - A 401 from the count stops the checks and lets the session gate take over (signed out).
-import { Bell, UserPlus, type LucideIcon } from 'lucide-react';
+import {
+  Bell,
+  CalendarDays,
+  CalendarCheck,
+  CalendarX,
+  UserPlus,
+  type LucideIcon,
+} from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router';
@@ -31,7 +38,12 @@ import { useSession } from '../identity/session.tsx';
 import { badgeText, notificationText, timeAgo } from './format.ts';
 import { startPolling, type Poller } from './poller.ts';
 
-const icons: Record<NotificationIcon, LucideIcon> = { 'user-plus': UserPlus };
+const icons: Record<NotificationIcon, LucideIcon> = {
+  'user-plus': UserPlus,
+  calendar: CalendarDays,
+  'calendar-check': CalendarCheck,
+  'calendar-x': CalendarX,
+};
 
 /** How long "New notifications: 2" stays in the live region, so the next one is a change too. */
 const announcementMs = 5_000;

@@ -1,11 +1,19 @@
-// Demo work details for `pnpm db:seed` and the tenancy tests (T34, SPEC-staff §3), for the people of
-// both demo companies. All of it is made up (app.md §2): the phone numbers come from the ranges
+// Demo work details and leave for `pnpm db:seed` and the tenancy tests (T34, T35, SPEC-staff §3, §4),
+// for the people of both demo companies. All of it is made up (app.md §2): the phone numbers come from the ranges
 // Sweden's PTS and Germany's Bundesnetzagentur keep free for films and books.
 import { randomUUID } from 'node:crypto';
+import { eq } from 'drizzle-orm';
+import { addDays } from '../../../shared/days.ts';
+import type { IsoDate } from '../../../shared/jurisdiction/types.ts';
+import type { LeaveSpan } from '../../../shared/staff/day-count.ts';
+import { leaveDeletedOn, type LeaveStatus, type LeaveType } from '../../../shared/staff/leave.ts';
 import { staffProfileBody } from '../../../shared/staff/profile.ts';
-import { memberships, staffProfiles } from '../../db/schema/index.ts';
+import { leaveRequests, memberships, staffProfiles } from '../../db/schema/index.ts';
+import type { FieldCipher } from '../../security/field-crypto.ts';
 import type { Contact } from '../identity/members.ts';
 import type { CompanyScope } from '../identity/scope.ts';
+import { demoCompanies } from '../identity/seed.ts';
+import { leaveFields } from './leave-fields.ts';
 
 interface DemoProfile {
   phone: string;
@@ -113,5 +121,203 @@ export async function seedDemoProfiles(
     };
   });
   if (rows.length > 0) await scope.insert(staffProfiles).values(rows);
+  return rows.length;
+}
+
+interface DemoLeave {
+  /** Whose it is, by email. */
+  who: string;
+  type: LeaveType;
+  status: LeaveStatus;
+  /** Which week it starts in, counted from this one, and its working days in it. */
+  week: number;
+  from: Weekday;
+  to: Weekday;
+  /** In which week it ends, when that's a later one. */
+  untilWeek?: number;
+  /** Starts at midday, or ends there. */
+  half?: 'first' | 'last';
+  comment?: string;
+  note?: string;
+}
+
+const weekdays = ['mon', 'tue', 'wed', 'thu', 'fri'] as const;
+type Weekday = (typeof weekdays)[number];
+
+/**
+ * Leave around the day it's seeded, so there's always some waiting, some to come and some past. Each
+ * covers at least four weekdays, so there's work in it even at Christmas.
+ */
+export const demoLeave: Readonly<Record<string, readonly DemoLeave[]>> = {
+  'nordvik-lund': [
+    {
+      who: 'layla.haddad@nordvik-lund.example',
+      type: 'vacation',
+      status: 'pending',
+      week: 5,
+      from: 'mon',
+      to: 'fri',
+      comment: 'Fjällen med familjen.',
+    },
+    {
+      who: 'layla.haddad@nordvik-lund.example',
+      type: 'sick',
+      status: 'approved',
+      week: -3,
+      from: 'mon',
+      to: 'thu',
+    },
+    {
+      who: 'layla.haddad@nordvik-lund.example',
+      type: 'vacation',
+      status: 'rejected',
+      week: 2,
+      from: 'mon',
+      to: 'thu',
+      note: 'Vi lämnar över ett projekt den veckan. Kan du ta veckan efter?',
+    },
+    {
+      who: 'johan.ek@nordvik-lund.example',
+      type: 'special',
+      status: 'pending',
+      week: 3,
+      from: 'tue',
+      to: 'fri',
+      half: 'first',
+      comment: 'Flytt.',
+    },
+    {
+      who: 'elin.sandberg@sandberg-redovisning.example',
+      type: 'vacation',
+      status: 'approved',
+      week: 5,
+      from: 'wed',
+      to: 'tue',
+      untilWeek: 6,
+    },
+    {
+      who: 'astrid.lindqvist@nordvik-lund.example',
+      type: 'vacation',
+      status: 'approved',
+      week: 8,
+      from: 'mon',
+      to: 'fri',
+    },
+  ],
+  'bergmann-haustechnik': [
+    {
+      who: 'mehmet.yilmaz@bergmann-haustechnik.example',
+      type: 'vacation',
+      status: 'pending',
+      week: 4,
+      from: 'mon',
+      to: 'fri',
+      untilWeek: 5,
+      comment: 'Besuch bei meinen Eltern.',
+    },
+    {
+      who: 'mehmet.yilmaz@bergmann-haustechnik.example',
+      type: 'sick',
+      status: 'approved',
+      week: -2,
+      from: 'mon',
+      to: 'thu',
+    },
+    {
+      who: 'lukas.weber@bergmann-haustechnik.example',
+      type: 'vacation',
+      status: 'approved',
+      week: 6,
+      from: 'tue',
+      to: 'fri',
+      half: 'last',
+    },
+    {
+      who: 'sabine.krueger@krueger-steuerberatung.example',
+      type: 'unpaid',
+      status: 'cancelled',
+      week: 2,
+      from: 'tue',
+      to: 'fri',
+    },
+    {
+      who: 'katrin.bergmann@bergmann-haustechnik.example',
+      type: 'vacation',
+      status: 'approved',
+      week: 9,
+      from: 'mon',
+      to: 'fri',
+    },
+  ],
+};
+
+/** The days a demo leave falls on, when it's seeded on `today`. */
+export function demoSpan(leave: DemoLeave, today: IsoDate): LeaveSpan {
+  const weekday = new Date(today).getUTCDay() || 7; // Monday 1 to Sunday 7
+  const monday = addDays(today, 1 - weekday);
+  const dayOf = (week: number, day: Weekday) => addDays(monday, week * 7 + weekdays.indexOf(day));
+  return {
+    firstDay: dayOf(leave.week, leave.from),
+    firstPart: leave.half === 'first' ? 'afternoon' : 'morning',
+    lastDay: dayOf(leave.untilWeek ?? leave.week, leave.to),
+    lastPart: leave.half === 'last' ? 'morning' : 'afternoon',
+  };
+}
+
+/**
+ * Gives a demo company's people some leave, decided by their manager. Runs after their work details.
+ * Safe to run again: a company that has any is left as it is. Returns how many were created.
+ */
+export async function seedDemoLeave(
+  scope: CompanyScope,
+  cipher: FieldCipher,
+  contacts: (userIds: readonly string[]) => Promise<Map<string, Contact>>,
+  workspace: string,
+  now = new Date(),
+): Promise<number> {
+  const country = demoCompanies.find((company) => company.slug === workspace)?.country;
+  if (country === undefined || (await scope.count(leaveRequests)) > 0) return 0;
+  const members = await scope
+    .select({
+      companyId: memberships.companyId,
+      userId: memberships.userId,
+      managerUserId: staffProfiles.managerUserId,
+    })
+    .from(memberships)
+    .leftJoin(staffProfiles, eq(staffProfiles.userId, memberships.userId));
+  const people = await contacts(members.map((member) => member.userId));
+  const memberOf = new Map(members.map((one) => [people.get(one.userId)?.email, one]));
+  const fields = leaveFields(cipher);
+  const today = now.toISOString().slice(0, 10) as IsoDate;
+
+  const rows = (demoLeave[workspace] ?? []).flatMap((leave) => {
+    const person = memberOf.get(leave.who);
+    if (person === undefined) return [];
+    const at = { id: randomUUID(), companyId: person.companyId };
+    const span = demoSpan(leave, today);
+    // Sick leave and an Owner's own need no decision, so nobody made one.
+    const decided =
+      leave.status !== 'pending' && leave.type !== 'sick' && person.managerUserId !== null;
+    // Asked for two weeks ago, and sick leave on its first day.
+    const sent =
+      leave.type === 'sick'
+        ? new Date(`${span.firstDay}T07:00:00.000Z`)
+        : new Date(now.getTime() - 14 * 86_400_000);
+    return {
+      id: at.id,
+      userId: person.userId,
+      type: fields.sealType(at, leave.type),
+      ...span,
+      comment: fields.sealText(at, 'comment', leave.comment ?? null),
+      decisionNote: fields.sealText(at, 'decision_note', leave.note ?? null),
+      status: leave.status,
+      decidedBy: decided ? person.managerUserId : null,
+      decidedAt: decided ? now : null,
+      deleteOn: leaveDeletedOn(span.lastDay, country),
+      createdAt: sent,
+      updatedAt: decided ? now : sent,
+    };
+  });
+  if (rows.length > 0) await scope.insert(leaveRequests).values(rows);
   return rows.length;
 }

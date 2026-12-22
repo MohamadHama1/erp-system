@@ -91,6 +91,28 @@ const de: NoticeText = {
           'Solange Sie zur Firma gehören. Löscht ein Inhaber Sie aus der App oder löscht er die ' +
           'Firma, werden sie sofort gelöscht.',
       },
+      'staff.leave': {
+        title: 'Ihre Abwesenheiten',
+        what:
+          'Der Urlaub, den Sie beantragen, und die Krankmeldungen, die Sie abgeben: Art, Tage, ' +
+          'Ihr Kommentar, ob die Abwesenheit genehmigt wurde, die Notiz zu einer Ablehnung und ' +
+          'wer sie zuletzt geändert hat. Dass Sie krankgemeldet sind, ist eine Angabe zu Ihrer ' +
+          'Gesundheit. Die App fragt nie, was Ihnen fehlt, und Sie müssen es nicht sagen. Sehen ' +
+          'können Ihre Abwesenheiten die Ihnen vorgesetzte Person, die Inhaber der Firma und Sie ' +
+          'selbst, sonst niemand. Die Art, Ihr Kommentar und die Notiz werden verschlüsselt ' +
+          'gespeichert.',
+        why:
+          'Um über Ihren Urlaub zu entscheiden, die Arbeit zu planen und Ihnen den Urlaub und ' +
+          'die Entgeltfortzahlung zu geben, die Ihnen gesetzlich zustehen.',
+        basis:
+          'Ihr Beschäftigungsverhältnis (Art. 6 Abs. 1 lit. b DSGVO) sowie das ' +
+          'Bundesurlaubsgesetz und das Entgeltfortzahlungsgesetz (Art. 6 Abs. 1 lit. c DSGVO). ' +
+          'Für Krankmeldungen die arbeitsrechtlichen Pflichten der Firma (Art. 9 Abs. 2 lit. b ' +
+          'DSGVO mit § 26 Abs. 3 BDSG).',
+        kept:
+          'Zwei Jahre nach dem Ende des Kalenderjahres, in dem die Abwesenheit endete. Löscht ' +
+          'ein Inhaber Sie aus der App oder löscht er die Firma, werden die Daten sofort gelöscht.',
+      },
       'notifications.bell': {
         title: 'Benachrichtigungen',
         what:

@@ -12,6 +12,7 @@ import type { Database } from '../db/client.ts';
 import { companies, companyProfiles, retiredWorkspaces } from '../db/schema/index.ts';
 import { identityRetention } from '../modules/identity/retention.ts';
 import { deleteExpiredNotifications } from '../modules/notifications/retention.ts';
+import { deleteExpiredLeave } from '../modules/staff/retention.ts';
 import { deleteExpiredCounters } from '../security/rate-limit.ts';
 import { deleteExpiredSecurityEvents } from '../security/security-log.ts';
 import { deleteOldBackups } from './backup.ts';
@@ -89,6 +90,7 @@ export function retentionSteps(options: { db: Database; storageDir: string }): J
     { name: 'devices-and-countries', run: identity['devices-and-countries'] },
     { name: 'rate-limit-counters', run: (now) => deleteExpiredCounters(db, now) },
     { name: 'notifications', run: (now) => deleteExpiredNotifications(db, now) },
+    { name: 'leave', run: (now) => deleteExpiredLeave(db, now) },
     {
       name: 'reserved-addresses',
       run: (now) =>

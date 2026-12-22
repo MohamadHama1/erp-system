@@ -59,6 +59,7 @@ export const personalTables = [
   'customer_tags',
   'customer_notes',
   'staff_profiles',
+  'leave_requests',
   'security_events',
 ] as const;
 export type PersonalTable = (typeof personalTables)[number];

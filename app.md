@@ -201,7 +201,8 @@ These are the headline criteria. Each module's own spec adds detail before it's 
 ### notifications
 - [x] A bell shows the unread count. The list opens the related item, and items can be marked as read one at a time or all at once.
 - [x] Event: someone you invited joined (added 2026-12-20, built in T26).
-- [ ] Events: task assigned to you, comment on your task, leave request waiting for you, leave approved or rejected, invoice overdue. Each comes with its module.
+- [x] Events: leave waiting for you, leave approved or rejected, leave cancelled. (T35)
+- [ ] Events: task assigned to you, comment on your task, invoice overdue. Each comes with its module.
 - [x] The app checks for new notifications every 60 seconds. There are no websockets on shared hosting.
 - [x] Checking doesn't keep a session alive, and nobody sees a notification about an item they can't open.
 
@@ -221,8 +222,8 @@ These are the headline criteria. Each module's own spec adds detail before it's 
 
 ### staff
 - [x] Employee profile with name, email, phone, position, start date, annual leave days (defaults to the country minimum) and manager. Nothing else is collected (DB-5). (T34)
-- [ ] An employee requests leave by type (vacation, special, unpaid), with dates (half days allowed) and an optional comment. The request is pending, then approved, rejected or cancelled. Sick leave is reported with dates only and recorded at once.
-- [ ] The manager approves their team's requests, and the Owner approves managers' requests. An Owner's own leave is approved at once. Both sides get notified.
+- [x] An employee requests leave by type (vacation, special, unpaid), with dates (half days allowed) and an optional comment. The request is pending, then approved, rejected or cancelled. Sick leave is reported with dates only and recorded at once. (T35)
+- [x] The manager approves their team's requests, and the Owner approves managers' requests. An Owner's own leave is approved at once. Both sides get notified. (T35)
 - [ ] Leave balance counts working days only: weekends and the company's public holidays don't count.
 - [ ] Approved leave shows in the calendar as "Absent", whatever its type (see §3).
 

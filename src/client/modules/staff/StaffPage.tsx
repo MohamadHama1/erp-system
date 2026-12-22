@@ -1,6 +1,7 @@
 // Staff (SPEC-staff §13, T34), at /c/<workspace>/staff. For Owners everyone, for Managers their team
 // and themselves: a table on wide screens and one card per person on phones, from the same markup.
-// For Employees it's their own work details. The list and the reach are the server's (ADM-1).
+// For Employees it's their own work details and their leave (T35). The list and the reach are the
+// server's (ADM-1).
 import { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useParams } from 'react-router';
@@ -11,8 +12,10 @@ import { membersHref } from '../identity/paths.ts';
 import { useSession } from '../identity/session.tsx';
 import { byName, daysText } from './draft.ts';
 import { profileHref } from './paths.ts';
+import { PersonLeave } from './PersonLeave.tsx';
 import { PersonTags } from './PersonTags.tsx';
 import { ProfileView } from './ProfileView.tsx';
+import { StaffTabs } from './StaffTabs.tsx';
 import { NotLoaded, useLoaded } from './useLoaded.tsx';
 
 export default function StaffPage() {
@@ -40,7 +43,9 @@ export default function StaffPage() {
         profile={own}
         onChange={(changed) => staff.set({ people: [changed] })}
         onSessionEnded={staff.sessionEnded}
-      />
+      >
+        <PersonLeave />
+      </ProfileView>
     );
   }
 
@@ -50,6 +55,7 @@ export default function StaffPage() {
   const label = t('staff.list.label');
   return (
     <div className="customers-page">
+      <StaffTabs />
       <section className="customers-results" aria-label={label}>
         <p className="log-summary">
           {t('staff.list.total', { total: number.format(people.length) })}

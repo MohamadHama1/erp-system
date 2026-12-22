@@ -81,6 +81,26 @@ const sv: NoticeText = {
           'Så länge du hör till företaget. När en ägare raderar dig ur appen, eller raderar ' +
           'företaget, raderas de direkt.',
       },
+      'staff.leave': {
+        title: 'Din ledighet',
+        what:
+          'Ledigheten du ansöker om och sjukfrånvaron du anmäler: typ, dagar, din kommentar, om ' +
+          'den har godkänts, anteckningen om den fick avslag och vem som ändrade den senast. Att ' +
+          'du är sjukskriven är en uppgift om hälsa. Appen frågar aldrig vad du har för sjukdom, ' +
+          'och du behöver inte berätta det. Du, din chef och företagets ägare kan se din ' +
+          'ledighet, och ingen annan. Typen, din kommentar och anteckningen lagras krypterade.',
+        why:
+          'För att besluta om din ledighet, planera arbetet och ge dig den ledighet och den ' +
+          'sjuklön du har rätt till enligt lag.',
+        basis:
+          'Din anställning (GDPR artikel 6.1 b) samt semesterlagen och sjuklönelagen (artikel ' +
+          '6.1 c). För sjukfrånvaro: företagets skyldigheter inom arbetsrätten (artikel 9.2 b ' +
+          'och 3 kap. 2 § dataskyddslagen, 2018:218).',
+        kept:
+          'Två år efter slutet av det semesterår då ledigheten tog slut. Semesteråret går från 1 ' +
+          'april till 31 mars. När en ägare raderar dig ur appen, eller raderar företaget, ' +
+          'raderas den direkt.',
+      },
       'notifications.bell': {
         title: 'Aviseringar',
         what:

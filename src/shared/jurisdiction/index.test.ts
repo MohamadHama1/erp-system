@@ -31,6 +31,10 @@ describe('Sweden', () => {
     expect(se.timeZone).toBe('Europe/Stockholm');
   });
 
+  it('has the same days off everywhere', () => {
+    expect(se.holidaysByState).toBe(false);
+  });
+
   it('has 25%, 12%, 6% and 0%, with food at 6% for now', () => {
     expect(ratesOn(se, '2026-11-29')).toEqual({
       standard: 2500,
@@ -120,6 +124,11 @@ describe('Germany', () => {
   it('uses euros with 2 decimals, on Berlin time', () => {
     expect(de.currency).toEqual({ code: 'EUR', minorUnits: 2 });
     expect(de.timeZone).toBe('Europe/Berlin');
+  });
+
+  it('has days off that depend on the federal state', () => {
+    expect(de.holidaysByState).toBe(true);
+    expect(de.holidays(2027, { state: 'BY' }).length).toBeGreaterThan(de.holidays(2027).length);
   });
 
   it('has 19%, 7% and 0%', () => {

@@ -30,6 +30,43 @@ const companyDetails: Record<'SE' | 'DE', NoticeSectionText> = {
   },
 };
 
+const leaveWhat =
+  'The leave you ask for and the sick leave you report: its type, its days, your comment, whether ' +
+  'it was approved, the note if it wasn’t, and who last changed it. That you’re on sick leave is ' +
+  'health data. The app never asks what’s wrong, and you don’t need to say. You, your manager and ' +
+  'the company’s Owners can see your leave, and nobody else. Its type, your comment and the note ' +
+  'are stored encrypted.';
+const leaveWhy =
+  'To decide on your leave, plan the work, and give you the leave and the sick pay the law gives you.';
+
+const leave: Record<'SE' | 'DE', NoticeSectionText> = {
+  SE: {
+    title: 'Your leave',
+    what: leaveWhat,
+    why: leaveWhy,
+    basis:
+      'Your employment (GDPR Article 6(1)(b)) and the laws on paid leave and sick pay (Article ' +
+      '6(1)(c)). For sick leave, the company’s duties under employment law (Article 9(2)(b), with ' +
+      'chapter 3, section 2 of Sweden’s Data Protection Act, 2018:218).',
+    kept:
+      'Two years after the end of the leave year your leave ended in. The leave year runs from 1 ' +
+      'April to 31 March. When an Owner deletes you from the app, or deletes the company, it’s ' +
+      'deleted at once.',
+  },
+  DE: {
+    title: 'Your leave',
+    what: leaveWhat,
+    why: leaveWhy,
+    basis:
+      'Your employment (GDPR Article 6(1)(b)) and the laws on paid leave and sick pay (Article ' +
+      '6(1)(c)). For sick leave, the company’s duties under employment law (Article 9(2)(b), with ' +
+      '§ 26(3) of Germany’s Federal Data Protection Act, BDSG).',
+    kept:
+      'Two years after the end of the calendar year your leave ended in. When an Owner deletes ' +
+      'you from the app, or deletes the company, it’s deleted at once.',
+  },
+};
+
 const en: NoticeText = {
   language: 'en',
   name: 'English',
@@ -106,6 +143,7 @@ const en: NoticeText = {
           'As long as you belong to the company. When an Owner deletes you from the app, or ' +
           'deletes the company, they’re deleted at once.',
       },
+      'staff.leave': leave,
       'notifications.bell': {
         title: 'Notifications',
         what:

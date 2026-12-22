@@ -25,6 +25,8 @@ interface ProfileViewProps {
   saved?: boolean;
   onChange: (profile: StaffProfile) => void;
   onSessionEnded: () => void;
+  /** Under the work details: their leave. */
+  children?: ReactNode;
 }
 
 export function ProfileView({
@@ -33,6 +35,7 @@ export function ProfileView({
   saved = false,
   onChange,
   onSessionEnded,
+  children,
 }: ProfileViewProps) {
   const { t } = useTranslation();
   const { language } = usePreferences();
@@ -130,6 +133,8 @@ export function ProfileView({
           )}
         </p>
       </section>
+
+      {children}
     </div>
   );
 }

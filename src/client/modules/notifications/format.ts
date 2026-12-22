@@ -20,14 +20,23 @@ interface Line<T extends NotificationType> {
 const sentences: { [T in NotificationType]: (line: Line<T>, t: TFunction) => string } = {
   'member.joined': ({ label, params }, t) =>
     t('notifications.types.member.joined', { context: params.role, name: label }),
+  // Never what type of leave it is, nor that there is one to know about (SPEC-staff §8).
+  'leave.sent': ({ label }, t) => t('notifications.types.leave.sent', { name: label }),
+  'leave.approved': (_, t) => t('notifications.types.leave.approved'),
+  'leave.rejected': (_, t) => t('notifications.types.leave.rejected'),
+  'leave.cancelled': ({ label, params }, t) =>
+    t('notifications.types.leave.cancelled', { context: params.whose, name: label }),
 };
+
+const sentenceOf = <T extends NotificationType>(type: T, line: Line<T>, t: TFunction) =>
+  sentences[type](line, t);
 
 /** The line's text for the person looking. */
 export function notificationText(item: NotificationItem, t: TFunction): string {
   if (item.subject === 'gone') return t('notifications.gone');
   // The server checked the params against the type's schema when they were stored (notify.ts).
   const line = { label: item.subject.label, params: item.params, count: item.count };
-  return sentences[item.type](line as Line<typeof item.type>, t);
+  return sentenceOf(item.type, line as Line<typeof item.type>, t);
 }
 
 /** The badge on the bell: nothing at 0, and "99+" past 99. */

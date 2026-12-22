@@ -42,7 +42,17 @@ const item = (type: NotificationType, params: Record<string, string>): Notificat
 /** One example of each type, for every value its params can take that changes the text. */
 const examples: Record<NotificationType, NotificationItem[]> = {
   'member.joined': ['owner', 'manager', 'employee'].map((role) => item('member.joined', { role })),
+  'leave.sent': [item('leave.sent', {})],
+  'leave.approved': [item('leave.approved', {})],
+  'leave.rejected': [item('leave.rejected', {})],
+  'leave.cancelled': ['yours', 'theirs'].map((whose) => item('leave.cancelled', { whose })),
 };
+/** About the reader's own leave, so there's no one to name. */
+const aboutTheReader = [
+  ...examples['leave.approved'],
+  ...examples['leave.rejected'],
+  ...examples['leave.cancelled'].slice(0, 1),
+];
 
 describe('notificationText', () => {
   it('has examples for every registered type', () => {
@@ -53,11 +63,12 @@ describe('notificationText', () => {
     'says every type in %s, with the label and no key left',
     (language) => {
       const t = translators[language as keyof typeof languages];
-      const texts = Object.values(examples)
-        .flat()
-        .map((example) => notificationText(example, t));
-      for (const text of texts) {
-        expect(text).toContain('Oskar Nyberg');
+      const all = Object.values(examples).flat();
+      const texts = all.map((example) => notificationText(example, t));
+      for (const [index, text] of texts.entries()) {
+        const example = all[index];
+        const named = example !== undefined && !aboutTheReader.includes(example);
+        expect(text.includes('Oskar Nyberg'), text).toBe(named);
         expect(text).not.toMatch(/notifications\.|\{\{|undefined/);
       }
       // Each role reads differently.
