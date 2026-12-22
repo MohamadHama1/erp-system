@@ -22,6 +22,8 @@ import {
   exportsPerHour,
   registerPrivacyRoutes,
 } from './modules/privacy/routes.ts';
+import { leaveResolver } from './modules/staff/leave.ts';
+import { registerLeaveRoutes } from './modules/staff/leave-routes.ts';
 import { registerStaffRoutes } from './modules/staff/routes.ts';
 import { runDailyJob } from './jobs/daily.ts';
 import { registerJobRoutes } from './jobs/routes.ts';
@@ -159,7 +161,12 @@ export async function buildApp(
   identity?.register(app);
   if (identity !== undefined && options.identity !== undefined) {
     const { db, now = () => new Date() } = options.identity;
-    registerNotificationRoutes(app, { sources: identity.notificationSources, now });
+    const { names, resolvers } = identity.notificationSources;
+    registerNotificationRoutes(app, {
+      // Each module resolves its own kinds of item (SPEC-notifications §4).
+      sources: { names, resolvers: { ...resolvers, leave: leaveResolver(identity.contacts) } },
+      now,
+    });
     registerCompanyRoutes(app, {
       config,
       transaction: identity.companyTransaction,
@@ -174,12 +181,14 @@ export async function buildApp(
       now,
     });
     registerCustomerRoutes(app, { config, now });
-    registerNoteRoutes(app, { names: identity.notificationSources.names, now });
-    registerStaffRoutes(app, {
+    registerNoteRoutes(app, { names, now });
+    const staff = {
       contacts: identity.contacts,
       transaction: identity.companyTransaction,
       now,
-    });
+    };
+    registerStaffRoutes(app, staff);
+    registerLeaveRoutes(app, { ...staff, config });
     // Export and deletion (SPEC-privacy, T28): every module that stores personal data registers
     // its handler; identity's comes first and is erased last.
     const privacy = createPrivacyRegistry(config, identity.personalData.handler);

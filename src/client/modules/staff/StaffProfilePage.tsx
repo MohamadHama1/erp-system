@@ -1,16 +1,20 @@
-// One person's profile (SPEC-staff §13, T34), at /c/<workspace>/staff/<id>: their work details, for
-// themselves, their manager and the Owners. To anyone else it's a page that doesn't exist (§11).
+// One person's profile (SPEC-staff §13, T34), at /c/<workspace>/staff/<id>: their work details
+// and their leave (T35), for themselves, their manager and the Owners. To anyone else it's a page
+// that doesn't exist (§11).
 import { ArrowLeft } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useLocation, useNavigate, useParams } from 'react-router';
 import type { StaffProfile } from '../../../shared/staff/profile.ts';
+import { useSession } from '../identity/session.tsx';
 import { staffHref, type ProfileState } from './paths.ts';
+import { PersonLeave } from './PersonLeave.tsx';
 import { ProfileView } from './ProfileView.tsx';
 import { NotLoaded, useLoaded } from './useLoaded.tsx';
 
 export default function StaffProfilePage() {
   const { t } = useTranslation();
+  const { session } = useSession();
   const { workspace = '', id = '' } = useParams();
   const navigate = useNavigate();
   const location = useLocation();
@@ -47,6 +51,10 @@ export default function StaffProfilePage() {
       saved={saved}
       onChange={person.set}
       onSessionEnded={person.sessionEnded}
-    />
+    >
+      <PersonLeave
+        {...(person.data.userId === session.user.id ? {} : { personId: person.data.id })}
+      />
+    </ProfileView>
   );
 }

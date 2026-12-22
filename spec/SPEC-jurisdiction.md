@@ -45,6 +45,7 @@ interface Jurisdiction {
   };
   validators: Validators; // §5
   holidays(year: number, options?: HolidayOptions): Holiday[]; // §6
+  readonly holidaysByState: boolean; // §6: whether the federal state has to be known (T35)
   invoiceRules: InvoiceRules; // §7: requiredFields, fieldsFor(situation), the notes
   leave: { minimumDays(workdaysPerWeek: number, options?): number; source }; // §8
   retention: { years: Record<RecordType, number>; source }; // §8
@@ -233,6 +234,14 @@ Where the wordings come from (checked 2026-11-29):
 - **DE:** 24 working days on a 6-day week (§ 3 BUrlG), scaled to the person's week: `24 × workdaysPerWeek / 6`, which is 20 for 5 days.
 - In the code: `leave.minimumDays(workdaysPerWeek, { startsAfterAugust31 })`, for 1 to 7 working days a week. In Sweden the week length doesn't change the 25 days.
 - The `staff` module uses these as the floor. A company may give more.
+
+**Leave requests** (T35, sources checked 2026-12-22):
+
+| | SE | DE | In the code |
+|---|---|---|---|
+| The leave year | 1 April to 31 March (Semesterlag 3 §) | The calendar year (§ 1 BUrlG) | `leave.yearOf(day)` |
+| Ill during vacation: the days go back | If the employee asks without delay (Semesterlag 15 §) | For days a doctor's certificate covers (§ 9 BUrlG) | `leave.illness` |
+| Half days | Not in the law, which counts whole days (Semesterlag 3 a §), so they're the company's own arrangement | Nothing to say | `leave.wholeDays` |
 
 **Retention:** in whole years, counted from the end of the year the record belongs to. The `privacy` module (T30) deletes nothing earlier.
 

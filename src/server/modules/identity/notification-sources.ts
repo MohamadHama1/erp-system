@@ -12,7 +12,12 @@ import { namesInCompany } from './members.ts';
 /** The members page, in the workspace. The browser's `membersHref` gives the same page. */
 export const membersPagePath = '/settings/members';
 
-export function identityNotificationSources(db: Database): NotificationSources {
+/** Everyone's names, and the resolver for identity's own items. Other modules bring theirs. */
+export interface IdentityNotificationSources extends Pick<NotificationSources, 'names'> {
+  readonly resolvers: Pick<NotificationSources['resolvers'], 'member'>;
+}
+
+export function identityNotificationSources(db: Database): IdentityNotificationSources {
   const resolveMembers: Resolver = async (scope, viewer, ids) => {
     const resolved = new Map<string, Resolved>();
     if (!can(viewer.role, 'members:manage') || ids.length === 0) return resolved;

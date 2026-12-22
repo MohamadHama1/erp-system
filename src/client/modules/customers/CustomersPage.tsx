@@ -4,7 +4,7 @@
 //   since it's often a person's name: it stays in the history's own state, so the back button and
 //   a customer's "back to the list" still find it.
 // - The server searches, sorts and counts; the page shows 50 at a time.
-import { ChevronLeft, ChevronRight, Plus, Search, Users } from 'lucide-react';
+import { Plus, Search, Users } from 'lucide-react';
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useLocation, useNavigate, useParams } from 'react-router';
@@ -19,6 +19,7 @@ import {
 } from '../../../shared/customers/customer.ts';
 import { can } from '../../../shared/identity/permissions.ts';
 import { SelectField } from '../../components/ui/fields.tsx';
+import { Pager } from '../../components/ui/Pager.tsx';
 import { ApiError, api } from '../../lib/api.ts';
 import { usePreferences } from '../../lib/PreferencesProvider.tsx';
 import { loginHref } from '../identity/paths.ts';
@@ -214,35 +215,13 @@ export default function CustomersPage() {
             ))}
           </tbody>
         </table>
-        {total > customerPageSize && (
-          <nav className="customers-pages" aria-label={t('customers.list.pages')}>
-            <button
-              type="button"
-              className="button-secondary"
-              disabled={view.page <= 1}
-              onClick={() => turnTo(view.page - 1)}
-            >
-              <ChevronLeft className="button-icon icon-directional" aria-hidden="true" />
-              {t('customers.list.previous')}
-            </button>
-            <p className="log-summary">
-              {t('customers.list.range', {
-                from: number.format((page.page - 1) * customerPageSize + 1),
-                to: number.format((page.page - 1) * customerPageSize + page.items.length),
-                total: number.format(total),
-              })}
-            </p>
-            <button
-              type="button"
-              className="button-secondary"
-              disabled={view.page * customerPageSize >= total}
-              onClick={() => turnTo(view.page + 1)}
-            >
-              {t('customers.list.next')}
-              <ChevronRight className="button-icon icon-directional" aria-hidden="true" />
-            </button>
-          </nav>
-        )}
+        <Pager
+          page={view.page}
+          shown={page.items.length}
+          total={total}
+          pageSize={customerPageSize}
+          onTurn={turnTo}
+        />
       </>
     );
   }

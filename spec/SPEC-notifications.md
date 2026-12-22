@@ -157,6 +157,7 @@ Both were decided on 2026-12-20, with the recommendations.
 
 - [x] A bell shows the unread count. The list opens the related item, and items can be marked as read one at a time or all at once.
 - [x] Event: someone you invited joined (T26).
-- [ ] Events: task assigned to you, comment on your task, leave request waiting for you, leave approved or rejected, invoice overdue. Each is added by its module and tested there.
+- [x] Events: leave waiting for you, leave approved or rejected, and leave cancelled (T35, SPEC-staff §8). None of them says what type of leave it is.
+- [ ] Events: task assigned to you, comment on your task, invoice overdue. Each is added by its module and tested there.
 - [x] The app checks for new notifications every 60 seconds. There are no websockets on shared hosting.
 - [x] Checking doesn't keep a session alive, and nobody sees a notification about an item they can't open.

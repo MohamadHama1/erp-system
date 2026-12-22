@@ -11,6 +11,7 @@ import {
   customerNotes,
   customers,
   memberships,
+  staffProfiles,
   users,
   type Role,
 } from '../src/server/db/schema/index.ts';
@@ -83,10 +84,17 @@ async function givePassword(db: Database, userId: string, hash: string, at: Date
 /**
  * A new, fictional member of a demo workspace (an Employee of the first one unless named) with the
  * test password. Without 2FA, their first sign-in goes to 2FA setup; with it, they use the test
- * key like everyone else. One per test, so tests don't share a person.
+ * key like everyone else. One per test, so tests don't share a person. `manager` is the email of
+ * whoever approves their leave (T35).
  */
 export async function freshPerson(
-  options: { workspace?: string; twoFactor?: boolean; name?: string; role?: Role } = {},
+  options: {
+    workspace?: string;
+    twoFactor?: boolean;
+    name?: string;
+    role?: Role;
+    manager?: string;
+  } = {},
 ): Promise<{ name: string; email: string }> {
   const handle = createDatabase(testAppLogin());
   try {
@@ -111,6 +119,20 @@ export async function freshPerson(
       role: options.role ?? 'employee',
       createdAt: at,
     });
+    if (options.manager !== undefined) {
+      const [manager] = await handle.db
+        .select({ id: users.id })
+        .from(users)
+        .where(eq(users.email, options.manager));
+      if (manager === undefined) throw new Error('the manager isn’t there yet');
+      await forCompany(handle.db, company.id).insert(staffProfiles).values({
+        id: randomUUID(),
+        userId: id,
+        managerUserId: manager.id,
+        createdAt: at,
+        updatedAt: at,
+      });
+    }
     await givePassword(handle.db, id, await hashPassword(e2ePassword), at);
     if (options.twoFactor === true) {
       const cookieSecret = process.env.E2E_COOKIE_SECRET;

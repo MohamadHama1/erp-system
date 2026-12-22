@@ -1,5 +1,5 @@
 // The text fields the forms share (INP-1), for the browser and the server alike: the company
-// profile's (T27), the customers' (T32) and the staff profiles' (T34).
+// profile's (T27), the customers' (T32), the staff profiles' (T34) and leave's (T35).
 import { z } from 'zod';
 import type { Validator } from './jurisdiction/types.ts';
 
@@ -16,17 +16,25 @@ export const requiredText = (max: number) => text().min(1).max(max).refine(plain
 /** Control characters that don't belong in a text of several lines: all but line breaks and tabs. */
 const controlInLines = /[^\P{Cc}\n\t]/u;
 
-/** A text of several lines, such as a note (T33). Every line break is stored as `\n`. */
-export const requiredLines = (max: number) =>
+const lines = (min: number, max: number) =>
   z
     .string()
     .transform((value) => value.replace(/\r\n?/g, '\n'))
     .pipe(
       text()
-        .min(1)
+        .min(min)
         .max(max)
         .refine((value) => !controlInLines.test(value)),
     );
+
+/** A text of several lines, such as a note (T33). Every line break is stored as `\n`. */
+export const requiredLines = (max: number) => lines(1, max);
+
+/** The same, but an empty one is stored as nothing: a comment on leave (T35). */
+export const optionalLines = (max: number) =>
+  lines(0, max)
+    .nullable()
+    .transform((value) => (value === '' ? null : value));
 
 /** An optional text: an empty one is stored as nothing. */
 export const optionalText = (max: number) =>

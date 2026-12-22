@@ -30,7 +30,7 @@ import { seedDemoCustomers, seedDemoNotes } from '../src/server/modules/customer
 import { contactsInCompany } from '../src/server/modules/identity/members.ts';
 import { hashPassword } from '../src/server/modules/identity/passwords.ts';
 import { demoCompanies, seedDemoCompanies } from '../src/server/modules/identity/seed.ts';
-import { seedDemoProfiles } from '../src/server/modules/staff/seed.ts';
+import { seedDemoLeave, seedDemoProfiles } from '../src/server/modules/staff/seed.ts';
 import { createFieldCipher } from '../src/server/security/field-crypto.ts';
 import { csrfHeaders } from './setup/csrf.ts';
 import { testAppLogin, testMigrateLogin, truncateAllTables } from './setup/db.ts';
@@ -56,6 +56,7 @@ const attemptedChanges: Record<string, Record<string, unknown>> = {
   customer_tags: { tag: 'changed by the sweep' },
   customers: { name: 'changed by the sweep' },
   invitations: { role: 'owner' },
+  leave_requests: { status: 'cancelled' },
   memberships: { status: 'disabled' },
   notifications: { count: 99 },
   security_events: { outcome: 'changed by the sweep' },
@@ -142,19 +143,21 @@ const ownerOf = (company: typeof seedA) => company.people.find((p) => p.role ===
 /** An Employee of A: the sweeps sign in as them in A and try B. Nobody is in both (T23a). */
 const memberOfA = seedA.people.find((p) => p.role === 'employee');
 
-/** Seals the customers' VAT IDs, as the app does with its own key. */
-const { dataKey } = loadConfig({ NODE_ENV: 'test', APP_ORIGIN: 'https://erp.example.com' });
+/** The app's settings. The seed seals VAT IDs and leave with the same key, so the app can open them. */
+const config = loadConfig({ NODE_ENV: 'test', APP_ORIGIN: 'https://erp.example.com' });
 
-/** The seed's customers, their notes and the staff's work details, in both companies (T32 to T34). */
+/** The seed's customers, their notes, and the staff's work details and leave, in both (T32 to T35). */
 async function seedCompanyData(handle: DatabaseHandle, at: Date): Promise<void> {
   for (const { id, slug } of await handle.db.select().from(schema.companies)) {
     const scope = forCompany(handle.db, id);
-    const created = await seedDemoCustomers(scope, createFieldCipher(dataKey), slug, at);
+    const created = await seedDemoCustomers(scope, createFieldCipher(config.dataKey), slug, at);
     if (created === 0) throw new Error(`no demo customers for ${slug}`);
     if ((await seedDemoNotes(scope, slug)) === 0) throw new Error(`no demo notes for ${slug}`);
     const contacts = (ids: readonly string[]) => contactsInCompany(scope, handle.db, ids);
     const profiles = await seedDemoProfiles(scope, contacts, slug, at);
     if (profiles === 0) throw new Error(`no demo work details for ${slug}`);
+    const leave = await seedDemoLeave(scope, createFieldCipher(config.dataKey), contacts, slug, at);
+    if (leave === 0) throw new Error(`no demo leave for ${slug}`);
   }
 }
 
@@ -392,6 +395,8 @@ describe('routes', () => {
     }>;
     /** A company's work details, by person (T34). */
     staffOf(companyId: string): Promise<(typeof schema.staffProfiles.$inferSelect)[]>;
+    /** A company's leave (T35). */
+    leaveOf(companyId: string): Promise<(typeof schema.leaveRequests.$inferSelect)[]>;
   }
 
   /**
@@ -1090,6 +1095,92 @@ describe('routes', () => {
     }),
   } satisfies Record<string, (t: Sweep) => Promise<void>>);
 
+  // Leave (T35). As above: B's workspace refuses A's session, and each of B's leaves, whatever its
+  // status, is 404 in A's workspace.
+  const leaveRoute =
+    (
+      method: 'GET' | 'HEAD' | 'POST',
+      path: (leave: { id: string; memberId: string }) => string,
+      { own, payload }: { own: number; payload?: object },
+    ) =>
+    async (t: Sweep) => {
+      const cookie = await t.ownerOfA();
+      const before = await t.leaveOf(t.b.id);
+      expect(before.length).toBeGreaterThan(0);
+      const members = await t.membershipsOf(t.b.id);
+      for (const { id, userId } of before) {
+        const memberId = members.find((one) => one.userId === userId)?.id ?? '';
+        for (const [workspace, status] of [
+          [t.a.slug, own],
+          [t.b.slug, 401],
+        ] as const) {
+          const res = await t.request(method, `/api/c/${workspace}${path({ id, memberId })}`, {
+            cookie,
+            ...(payload === undefined ? {} : { payload }),
+          });
+          expect([workspace, res.statusCode]).toEqual([workspace, status]);
+          if (method === 'HEAD') expect(res.body).toBe('');
+          await t.expectNoDataOfB(res);
+        }
+        // One is enough where the path names none of them.
+        if (path({ id, memberId }) === path({ id: '', memberId: '' })) break;
+      }
+      expect(await t.leaveOf(t.b.id)).toEqual(before);
+    };
+  // A week in about seven months, clear of the demo leave.
+  const inDays = (days: number) =>
+    new Date(Date.now() + days * 24 * 60 * 60_000).toISOString().slice(0, 10);
+  Object.assign(companyRouteSweeps, {
+    'GET /api/c/:workspace/leave': async (t) => {
+      await leaveRoute('GET', () => '/leave', { own: 200 })(t);
+      await leaveRoute('GET', () => '/leave?view=team', { own: 200 })(t);
+      // By filter: B's people have no leave in A.
+      const ofPerson = (memberId: string) => `/leave?view=team&person=${memberId}`;
+      await leaveRoute('GET', ({ memberId }) => ofPerson(memberId), { own: 200 })(t);
+      const cookie = await t.ownerOfA();
+      for (const { id } of await t.membershipsOf(t.b.id)) {
+        const res = await t.request('GET', `/api/c/${t.a.slug}${ofPerson(id)}`, { cookie });
+        expect(res.json()).toEqual({ items: [], total: 0, page: 1 });
+      }
+    },
+    'HEAD /api/c/:workspace/leave': leaveRoute('HEAD', () => '/leave', { own: 200 }),
+    'GET /api/c/:workspace/leave/new': leaveRoute('GET', () => '/leave/new', { own: 200 }),
+    'HEAD /api/c/:workspace/leave/new': leaveRoute('HEAD', () => '/leave/new', { own: 200 }),
+    'GET /api/c/:workspace/leave/:id': leaveRoute('GET', ({ id }) => `/leave/${id}`, { own: 404 }),
+    'HEAD /api/c/:workspace/leave/:id': leaveRoute('HEAD', ({ id }) => `/leave/${id}`, {
+      own: 404,
+    }),
+    'POST /api/c/:workspace/leave': leaveRoute('POST', () => '/leave', {
+      own: 201,
+      payload: {
+        type: 'unpaid',
+        firstDay: inDays(200),
+        firstPart: 'morning',
+        lastDay: inDays(206),
+        lastPart: 'afternoon',
+        comment: null,
+      },
+    }),
+    'POST /api/c/:workspace/leave/:id/decision': leaveRoute(
+      'POST',
+      ({ id }) => `/leave/${id}/decision`,
+      { own: 404, payload: { decision: 'approved' } },
+    ),
+    'POST /api/c/:workspace/leave/:id/cancel': async (t) => {
+      for (const status of ['pending', 'approved']) {
+        await leaveRoute('POST', ({ id }) => `/leave/${id}/cancel`, {
+          own: 404,
+          payload: { status },
+        })(t);
+      }
+    },
+    'POST /api/c/:workspace/leave/:id/last-day': leaveRoute(
+      'POST',
+      ({ id }) => `/leave/${id}/last-day`,
+      { own: 404, payload: { from: inDays(0), to: inDays(1) } },
+    ),
+  } satisfies Record<string, (t: Sweep) => Promise<void>>);
+
   // Exporting one customer shares the export's route (T28).
   const exportSweep = companyRouteSweeps['POST /api/c/:workspace/privacy/export'];
   companyRouteSweeps['POST /api/c/:workspace/privacy/export'] = async (t) => {
@@ -1120,7 +1211,6 @@ describe('routes', () => {
   let app: FastifyInstance;
   let sweep: Sweep;
   let nextIp = 1;
-  const config = loadConfig({ NODE_ENV: 'test', APP_ORIGIN: 'https://erp.example.com' });
 
   beforeAll(async () => {
     await truncateAllTables(testMigrateLogin());
@@ -1174,6 +1264,10 @@ describe('routes', () => {
       .select()
       .from(schema.staffProfiles)
       .where(eq(schema.staffProfiles.companyId, b.id));
+    const leaveOfB = await handle.db
+      .select({ id: schema.leaveRequests.id, type: schema.leaveRequests.type })
+      .from(schema.leaveRequests)
+      .where(eq(schema.leaveRequests.companyId, b.id));
 
     const request: Sweep['request'] = async (method, url, options = {}) => {
       nextIp += 1;
@@ -1240,6 +1334,7 @@ describe('routes', () => {
           // As JSON writes a text with line breaks.
           ...notesOfB.flatMap((n) => [n.id, JSON.stringify(n.body).slice(1, -1)]),
           ...staffOfB.flatMap((s) => [s.id, s.phone ?? s.id, s.position ?? s.id]),
+          ...leaveOfB.flatMap((one) => [one.id, one.type]),
         ]) {
           expect(res.body).not.toContain(value);
         }
@@ -1284,6 +1379,12 @@ describe('routes', () => {
           .from(schema.staffProfiles)
           .where(eq(schema.staffProfiles.companyId, companyId))
           .orderBy(schema.staffProfiles.userId),
+      leaveOf: (companyId) =>
+        handle.db
+          .select()
+          .from(schema.leaveRequests)
+          .where(eq(schema.leaveRequests.companyId, companyId))
+          .orderBy(schema.leaveRequests.id),
       notificationsOf: (companyId) =>
         handle.db
           .select()

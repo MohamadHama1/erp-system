@@ -11,7 +11,6 @@ import type { Authenticate, Authorize } from '../../http/access.ts';
 import type { Mailer } from '../../mail/mailer.ts';
 import { loadCountryLookup, type CountryLookup } from '../../security/geo.ts';
 import { deriveKey } from '../../security/keys.ts';
-import type { NotificationSources } from '../notifications/resolve.ts';
 import { authSecret, createAuth } from './auth.ts';
 import { createBackupCodeCipher } from './backup-codes.ts';
 import { createAfterAnswer, createDelivery } from './delivery.ts';
@@ -21,7 +20,10 @@ import { identityPersonalData, type IdentityPersonalData } from './personal-data
 import { registerInvitationRoutes } from './invitation-routes.ts';
 import { contactsInCompany, type Contact } from './members.ts';
 import { registerMemberRoutes } from './members-routes.ts';
-import { identityNotificationSources } from './notification-sources.ts';
+import {
+  identityNotificationSources,
+  type IdentityNotificationSources,
+} from './notification-sources.ts';
 import { registerPasswordResetRoutes } from './password-reset-routes.ts';
 import { registerSecurityLogRoutes } from './security-log-routes.ts';
 import { loadBreachedPasswords } from './passwords.ts';
@@ -50,7 +52,7 @@ export interface Identity {
   /** Whether the signed-in role holds a permission (the matrix in shared/identity/permissions). */
   readonly authorize: Authorize;
   /** Names and members for the notification list (SPEC-notifications §4). */
-  readonly notificationSources: NotificationSources;
+  readonly notificationSources: IdentityNotificationSources;
   /** The names and emails of the company's members among these, for the staff pages (T34). */
   readonly contacts: (
     scope: CompanyScope,

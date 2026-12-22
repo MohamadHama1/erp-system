@@ -1299,3 +1299,32 @@ The 7 open questions in app.md §16:
 - **Tests:** 3,327 unit and database tests, 190 browser tests and the 4 website speed tests pass, with lint, formatting, the type check, knip, full coverage of `jurisdiction`, the bundle secrets check and the website budget clean. `pnpm audit --prod` finds no known vulnerabilities. Every design, in light and dark, passes the accessibility check. Breaking ten rules on purpose made a test fail nine times. The tenth, emptying the manager's link when they're deleted, the database does by itself too.
 - **Fixed in the tests:** the backup restore test took 5 seconds, its whole time limit, because it rebuilds the database from every migration. It has its own limit now.
 - **Next:** commit and open a PR, on your word. Then T35, leave requests.
+
+### T35: leave requests (built 2026-12-22)
+- **Asked:** "Start T35", after T34 was merged (PR #53).
+- **Built, as SPEC-staff §4 to §6 and §8 to §11 say:**
+  - Everyone asks for vacation, special or unpaid leave, with half days, and reports sick. The form counts the working days and names the public holidays it leaves out.
+  - Managers decide for their team and Owners for everyone. A rejection can have a note. An Owner's own leave is approved at once.
+  - The bell tells both sides, with the same words for every type of leave.
+  - The Staff page now has its two tabs, People and Leave. What waits for you comes first.
+- **Decided while building, within the spec:**
+  - **Sick leave shows as "Recorded",** not "Approved", since nobody approves an illness. It's in whole days.
+  - **Leave can't start before the oldest leave year the app still keeps.** The daily job would delete it the next night.
+  - Leave that falls only on weekends and holidays is refused.
+  - An approver sees who else is away: approved leave of the people they decide for, by name and dates, never the type.
+  - If someone else changed the leave meanwhile, the page says so and shows how it is now.
+- **Left for T36, with the balance:** the days left, the warning when there aren't enough, and the balance after approval.
+- **Privacy:**
+  - The type, the comment and the note are encrypted. The days aren't, because the overlap check and the calendar need them.
+  - **Someone ill during a vacation shows as one absence,** so two entries can't give it away.
+  - A page's address, its title and the browser's history never say "sick".
+  - A person's export has their leave, and deleting them deletes it. The daily job deletes leave two years after its leave year.
+  - The staff privacy notice has a new section, "Your leave". The impact assessment (GDPR Art. 35) is in COMPLIANCE.md, section 6. What's left is a low risk, with one point accepted: whoever steals the database can read the days.
+- **No new packages, and no GEN-2 item beyond the ones approved with the spec** (sick leave as health data).
+- **Found and fixed while building:**
+  - A year typed with five digits, such as 20270, would have made the form count through 18,000 years of holidays.
+  - Going back to a later page of the leave list could jump to the last page of the list before it.
+  - After moving the last day of sick leave, the focus went to the button instead of the message.
+- **Speed (p95, 300 people with 12,000 requests in each of two companies):** 78 ms for everyone's leave, 15 ms for what's waiting, 21 ms for one request and 10 ms for sending one. The limit is 300 ms.
+- **Tests:** 3,567 unit and database tests, 196 browser tests and the 4 website speed tests pass, with lint, formatting, the type check, knip, full coverage of `jurisdiction`, the bundle secrets check and the website budget clean. `pnpm audit --prod` finds no known vulnerabilities. The new pages pass the accessibility check in five looks: one for each design, covering light and dark, all four languages, desktop and phone between them. Breaking twelve rules on purpose made a test fail ten times. One of the other two showed a missing test, now added: leave that's still waiting doesn't count as "away". The last, deciding one's own leave, is also ruled out by the roles.
+- **Next:** commit and open a PR, on your word. Then T36, the leave balance.

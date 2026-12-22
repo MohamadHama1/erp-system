@@ -562,12 +562,13 @@ Phase 2 can run alongside Phase 1, and it only touches `src/shared/jurisdiction/
   - Linked to user accounts, with a manager. Only Owners edit them (`staff:manage`), and each person their own phone number.
   - Leave days default to the country minimum.
   - Minimal fields only (DB-5), and a section in the staff notice.
-- [ ] **T35 · Leave requests** (SPEC-staff §4 to §6, §8, §10).
+- [x] **T35 · Leave requests** (SPEC-staff §4 to §6, §8, §10). Built 2026-12-22.
   - Create, cancel, approve and reject. Sick leave is reported, not approved.
   - Notifications to both sides, which never say what type of leave it is.
   - The type of leave is encrypted (DB-3), sick leave has no reason, and colleagues see "Absent" for every type.
-  - Leave is deleted two years after its leave year. The impact assessment goes in COMPLIANCE.md.
+  - Leave is deleted two years after its leave year. The impact assessment is in COMPLIANCE.md, section 6.
 - [ ] **T36 · Leave balance** (SPEC-staff §7).
+  - The form and the request also get what T35 left out: the days left, the warning when there aren't enough, and the balance after approval (§4).
   - Counts working days only, excluding weekends and holidays from `jurisdiction`.
   - Half days allowed. The country's leave year, the first year and one adjustment per person and year.
   - The company page switches on Germany's town-only holidays (SPEC-jurisdiction, Open question 3).

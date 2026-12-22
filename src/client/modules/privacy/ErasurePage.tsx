@@ -36,6 +36,8 @@ export default function ErasurePage() {
           own: t('privacy.erase.own', { company }),
           gone: t('privacy.erase.gone'),
           loadFailed: t('privacy.erase.loadFailed'),
+          // Their leave goes too, and payroll may still need the days (SPEC-staff §10).
+          exportWhy: t('privacy.erase.exportWhy'),
           confirmIntro: (name) => t('privacy.erase.confirmIntro', { name }),
           typeLabel: t('privacy.erase.typeLabel'),
           mismatch: t('privacy.erase.mismatch'),

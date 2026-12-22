@@ -2,15 +2,26 @@
 // nothing else (DB-5). Their name and email are the account's own, never copied here.
 // - A member has no row until something is saved: the defaults stand in until then.
 // - Kept until the person is deleted (§10). Where they were someone's manager, that link is emptied.
+//
+// Leave requests and sick leave (§4, §5, §9, T35). That someone was ill is health data, so the type
+// of every leave is encrypted, with the comment and the note (DB-3), each tied to its row.
+// - The dates aren't encrypted: the overlap check, the team's list and the calendar need them. The
+//   impact assessment in COMPLIANCE.md §6 accepts that.
+// - There's no column for a reason, a diagnosis or a certificate, and there never will be (§15).
 import {
   date,
   datetime,
   index,
+  mysqlEnum,
   mysqlTable,
   smallint,
+  text,
   uniqueIndex,
   varchar,
 } from 'drizzle-orm/mysql-core';
+import type { IsoDate } from '../../../shared/jurisdiction/types.ts';
+import { dayParts } from '../../../shared/staff/day-count.ts';
+import { leaveStatuses } from '../../../shared/staff/leave.ts';
 import { companies, users } from './identity.ts';
 
 const timestamp = (name: string) => datetime(name, { mode: 'date', fsp: 3 });
@@ -46,5 +57,55 @@ export const staffProfiles = mysqlTable(
     uniqueIndex('staff_profiles_person_unique').on(table.companyId, table.userId),
     // A Manager's team.
     index('staff_profiles_manager_idx').on(table.companyId, table.managerUserId),
+  ],
+);
+
+/** A calendar day, YYYY-MM-DD, with no time zone to shift it. */
+const day = (name: string) => date(name, { mode: 'string' }).$type<IsoDate>();
+
+export const leaveRequests = mysqlTable(
+  'leave_requests',
+  {
+    /** A random UUID (TEN-1), and part of what the encrypted columns are tied to. */
+    id: varchar('id', { length: 36 }).primaryKey(),
+    companyId: varchar('company_id', { length: 36 })
+      .notNull()
+      .references(() => companies.id),
+    /** Whose leave it is. It goes with their account. */
+    userId: varchar('user_id', { length: 36 })
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    /** Encrypted: one letter for each type, so every ciphertext is as long as the next. */
+    type: varchar('type', { length: 64 }).notNull(),
+    firstDay: day('first_day').notNull(),
+    /** `afternoon` when it starts at midday. */
+    firstPart: mysqlEnum('first_part', dayParts).notNull(),
+    lastDay: day('last_day').notNull(),
+    /** `morning` when it ends at midday. */
+    lastPart: mysqlEnum('last_part', dayParts).notNull(),
+    /** Encrypted: people write private things here. */
+    comment: text('comment'),
+    /** Encrypted. Only a rejection has one. */
+    decisionNote: text('decision_note'),
+    /** Sick leave and an Owner's own leave start as approved. */
+    status: mysqlEnum('status', leaveStatuses).notNull(),
+    /** Who last decided it, cancelled it or moved its last day. Emptied when they're deleted. */
+    decidedBy: varchar('decided_by', { length: 36 }).references(() => users.id, {
+      onDelete: 'set null',
+    }),
+    /** Stays when `decided_by` is emptied, so the page can still say "A former member". */
+    decidedAt: timestamp('decided_at'),
+    /** The first day it's no longer kept: two years after its leave year, whatever its type (§10). */
+    deleteOn: day('delete_on').notNull(),
+    createdAt: timestamp('created_at').notNull(),
+    updatedAt: timestamp('updated_at').notNull(),
+  },
+  (table) => [
+    // A person's own leave, and the overlap check.
+    index('leave_requests_person_idx').on(table.companyId, table.userId, table.firstDay),
+    // What waits for a decision, and who is away.
+    index('leave_requests_status_idx').on(table.companyId, table.status, table.firstDay),
+    // The daily job (§10).
+    index('leave_requests_delete_on_idx').on(table.deleteOn),
   ],
 );

@@ -226,6 +226,7 @@ One daily job, after the backup. Each step deletes in batches, logs how many row
 | Security log entries | 90 days old (LOG-4). Moved here from the app's in-process timer |
 | Expired sessions, sign-up requests, reset links, used or expired invitations, throttles | As SPEC-identity says. Moved here from the in-process timer |
 | Notifications | 90 days after their last update (SPEC-notifications §5) |
+| Leave, of every type | Two years after the end of the leave year it ended in (SPEC-staff §10, T35) |
 | Reserved workspace addresses | 90 days after the company was deleted (§7) |
 | Records kept for the law | When `jurisdiction.retention` ends, through each handler's `expire` (none yet: invoices arrive in T43) |
 | Uploaded files nothing points to | 24 hours after they were written (the orphan sweep) |

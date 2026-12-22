@@ -85,6 +85,7 @@ export const de: Jurisdiction = {
     bic: validateBic,
   },
   holidays: germanHolidays,
+  holidaysByState: true,
   invoiceRules: germanInvoiceRules,
   leave: germanLeave,
   retention: { years: { vouchers: 8, books: 10, correspondence: 6 }, source: abgabenordnung },

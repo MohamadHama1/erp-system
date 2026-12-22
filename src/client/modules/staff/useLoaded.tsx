@@ -1,4 +1,4 @@
-// Loading what a staff page shows (T34), and what it says while it can't: loading, not there, or
+// Loading what a staff page shows (T34, T35), and what it says while it can't: loading, not there, or
 // not reachable. A session that has ended goes to the login page, and comes back here after it.
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -19,7 +19,8 @@ export interface Loaded<T> {
   sessionEnded: () => void;
 }
 
-export function useLoaded<T>(path: string): Loaded<T> {
+/** Loads `path`, and again when it changes. `keep` leaves the old data there meanwhile. */
+export function useLoaded<T>(path: string, { keep = false } = {}): Loaded<T> {
   const { workspace = '' } = useParams();
   const navigate = useNavigate();
   const [load, setLoad] = useState<Load>('loading');
@@ -36,7 +37,7 @@ export function useLoaded<T>(path: string): Loaded<T> {
   useEffect(() => {
     let current = true;
     setLoad('loading');
-    setData(undefined);
+    if (!keep) setData(undefined);
     api
       .get<T>(path)
       .then((found) => {
@@ -54,7 +55,7 @@ export function useLoaded<T>(path: string): Loaded<T> {
     return () => {
       current = false;
     };
-  }, [path, attempt, sessionEnded]);
+  }, [path, keep, attempt, sessionEnded]);
 
   const set = useCallback((next: T) => {
     setData(next);
@@ -91,13 +92,16 @@ export function NotLoaded({
   load,
   retry,
   back,
+  of = 'staff',
 }: Pick<Loaded<unknown>, 'load' | 'retry'> & {
   back?: ReactNode;
+  /** What it's loading, for the words. */
+  of?: 'staff' | 'staff.leave';
 }) {
   const { t } = useTranslation();
   if (load === 'failed') {
     return (
-      <Blocked title={t('staff.failedTitle')} text={t('staff.failed')}>
+      <Blocked title={t(`${of}.failedTitle`)} text={t(`${of}.failed`)}>
         <button type="button" className="button-secondary" onClick={retry}>
           {t('identity.twoFactor.retry')}
         </button>
@@ -107,14 +111,14 @@ export function NotLoaded({
   }
   if (load === 'gone') {
     return (
-      <Blocked title={t('staff.goneTitle')} text={t('staff.gone')}>
+      <Blocked title={t(`${of}.goneTitle`)} text={t(`${of}.gone`)}>
         {back}
       </Blocked>
     );
   }
   return (
     <p className="page-loading" role="status">
-      {t('staff.loading')}
+      {t(`${of}.loading`)}
     </p>
   );
 }

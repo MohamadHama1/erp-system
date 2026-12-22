@@ -20,6 +20,7 @@ import {
   companies,
   companyProfiles,
   jobRuns,
+  leaveRequests,
   memberships,
   notifications,
   retiredWorkspaces,
@@ -128,6 +129,26 @@ async function seed(): Promise<void> {
       updatedAt: now,
     })),
   );
+  const [person] = members;
+  if (person === undefined) throw new Error('the seed has no members');
+  await db.insert(leaveRequests).values({
+    id: randomUUID(),
+    companyId: company.id,
+    userId: person.userId,
+    type: 'v1:already-encrypted-with-DATA_KEY',
+    firstDay: '2026-03-29',
+    firstPart: 'morning',
+    lastDay: '2026-10-25',
+    lastPart: 'morning',
+    comment: 'v1:already-encrypted-with-DATA_KEY',
+    decisionNote: null,
+    status: 'approved',
+    decidedBy: null,
+    decidedAt: now,
+    deleteOn: '2029-04-01',
+    createdAt: now,
+    updatedAt: now,
+  });
   await db.insert(jobRuns).values({
     id: randomUUID(),
     name: 'daily',

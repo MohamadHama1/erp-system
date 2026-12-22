@@ -18,3 +18,27 @@ export function editProfileHref(workspace: string, id: string): string {
 export interface ProfileState {
   done?: 'saved';
 }
+
+/** The Leave tab (T35), for Owners and Managers. An Employee's leave is on their own staff page. */
+export function leaveHref(workspace: string): string {
+  return `${staffHref(workspace)}/leave`;
+}
+
+export function newLeaveHref(workspace: string): string {
+  return `${leaveHref(workspace)}/new`;
+}
+
+export function leaveDetailHref(workspace: string, id: string): string {
+  return `${leaveHref(workspace)}/${encodeURIComponent(id)}`;
+}
+
+/** For the form: which kind to start with. In the history's own state, as an address is logged. */
+export interface NewLeaveState {
+  sick?: boolean;
+}
+
+/** For one leave: where its way back leads, and what the form just did, to say once. */
+export interface LeaveState {
+  from?: string;
+  done?: 'sent' | 'recorded' | 'approvedAtOnce';
+}

@@ -53,6 +53,9 @@ function otherSources(code: CountryCode): { key: string; source: Source }[] {
     ...invoiceRules.requiredFields.map((field) => ({ key: field.reference, source: field.source })),
     ...notes.flatMap((note) => (note ? [{ key: 'invoice note', source: note.source }] : [])),
     { key: 'minimum leave', source: pack.leave.source },
+    { key: 'leave year', source: pack.leave.yearSource },
+    { key: 'illness during leave', source: pack.leave.illness.source },
+    ...(pack.leave.wholeDays ? [{ key: 'half days', source: pack.leave.wholeDays }] : []),
     { key: 'retention', source: pack.retention.source },
     ...pack.legalPages.map((page) => ({ key: `legal page "${page.id}"`, source: page.source })),
     ...[null, ...germanStates].flatMap((state) => {

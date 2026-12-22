@@ -34,6 +34,9 @@ const CustomerErasurePage = lazy(() => import('./modules/customers/CustomerErasu
 const StaffPage = lazy(() => import('./modules/staff/StaffPage.tsx'));
 const StaffProfilePage = lazy(() => import('./modules/staff/StaffProfilePage.tsx'));
 const StaffFormPage = lazy(() => import('./modules/staff/StaffFormPage.tsx'));
+const LeavePage = lazy(() => import('./modules/staff/LeavePage.tsx'));
+const LeaveFormPage = lazy(() => import('./modules/staff/LeaveFormPage.tsx'));
+const LeaveDetailPage = lazy(() => import('./modules/staff/LeaveDetailPage.tsx'));
 const ErasurePage = lazy(() => import('./modules/privacy/ErasurePage.tsx'));
 const NoticePage = lazy(() => import('./modules/privacy/NoticePage.tsx'));
 const PasswordResetRequestPage = lazy(
@@ -117,6 +120,9 @@ export function App() {
         <Route path="customers/:id/edit" element={<CustomerFormPage />} />
         <Route path="customers/:id/delete" element={<CustomerErasurePage />} />
         <Route path="staff" element={<StaffPage />} />
+        <Route path="staff/leave" element={<LeavePage />} />
+        <Route path="staff/leave/new" element={<LeaveFormPage />} />
+        <Route path="staff/leave/:id" element={<LeaveDetailPage />} />
         <Route path="staff/:id" element={<StaffProfilePage />} />
         <Route path="staff/:id/edit" element={<StaffFormPage />} />
         {placeholders.map((item) =>

@@ -12,6 +12,7 @@ export const noticeSectionIds = [
   'identity.account',
   'identity.security',
   'staff.profile',
+  'staff.leave',
   'notifications.bell',
   'customers.notes',
   'company.details',

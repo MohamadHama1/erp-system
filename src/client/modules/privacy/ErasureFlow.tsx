@@ -58,6 +58,8 @@ export interface ErasureSubject<Preview extends CustomerErasurePreview> {
     own?: string;
     gone: string;
     loadFailed: string;
+    /** One more reason to export first. */
+    exportWhy?: string;
     confirmIntro: (name: string) => string;
     typeLabel: string;
     mismatch: string;
@@ -331,7 +333,7 @@ export function ErasureFlow<Preview extends CustomerErasurePreview>({
           {t('privacy.erase.exportTitle')}
         </h3>
         <p className="members-card-intro">
-          {t('privacy.erase.exportIntro', { name: preview.name })}
+          {t('privacy.erase.exportIntro', { name: preview.name })} {texts.exportWhy}
         </p>
         {pending === 'export' ? (
           reauth('export')

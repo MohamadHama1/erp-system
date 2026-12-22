@@ -1,17 +1,13 @@
 // Reading and writing employee profiles (SPEC-staff §3, §6, §9, T34), always through the company
 // scope (TEN-1).
-// - Who may see one is part of the query (ADM-1): an Owner everyone, a Manager their team and
-//   themselves, an Employee themselves. A team is the people whose manager they are and whose role
-//   still fits, so someone who was promoted, or a Manager who isn't one any more, drops out at once.
+// - Who may see one is part of the query (ADM-1, reach.ts): an Owner everyone, a Manager their team
+//   and themselves, an Employee themselves.
 // - Saving locks the company's row first, as deletions do, so the two take turns: a profile can't be
 //   saved for someone who is just being deleted, nor with a manager who is.
 import { randomUUID } from 'node:crypto';
-import { and, eq, inArray, or, type SQL } from 'drizzle-orm';
-import { reachOf } from '../../../shared/identity/permissions.ts';
-import type { SessionRole } from '../../../shared/identity/session.ts';
+import { and, eq, inArray, type SQL } from 'drizzle-orm';
 import type { CountryCode } from '../../../shared/jurisdiction/types.ts';
 import {
-  managedRoles,
   mayManage,
   minimumLeaveHalfDays,
   type StaffProfile,
@@ -22,15 +18,14 @@ import { memberships, staffProfiles } from '../../db/schema/index.ts';
 import type { CompanyTransaction } from '../identity/company-record.ts';
 import type { Contact } from '../identity/members.ts';
 import type { CompanyScope } from '../identity/scope.ts';
+import { withinReach, type Asker } from './reach.ts';
 
 type Row = typeof staffProfiles.$inferSelect;
 /** What an Owner changes, as the table holds it. */
 type Columns = Pick<Row, 'phone' | 'position' | 'startDate' | 'leaveHalfDays' | 'managerUserId'>;
 
-/** Who is asking. */
-export interface Viewer {
-  readonly userId: string;
-  readonly role: SessionRole;
+/** Who is asking, and the country whose least leave counts. */
+export interface Viewer extends Asker {
   readonly country: CountryCode;
 }
 
@@ -54,25 +49,6 @@ const nothingYet: Columns = {
   leaveHalfDays: null,
   managerUserId: null,
 };
-
-/** The profiles `viewer` may see. */
-function withinReach(viewer: Viewer): SQL | undefined {
-  const own = eq(memberships.userId, viewer.userId);
-  switch (reachOf(viewer.role, 'staff:read')) {
-    case 'all':
-      return undefined;
-    case 'team':
-      return or(
-        own,
-        and(
-          eq(staffProfiles.managerUserId, viewer.userId),
-          inArray(memberships.role, [...managedRoles[viewer.role]]),
-        ),
-      );
-    default:
-      return own;
-  }
-}
 
 export function createStaffProfiles(options: {
   /** Names and emails of the company's members, from identity. */
@@ -99,7 +75,7 @@ export function createStaffProfiles(options: {
       })
       .from(memberships)
       .leftJoin(staffProfiles, eq(staffProfiles.userId, memberships.userId))
-      .where(and(withinReach(viewer), which));
+      .where(and(withinReach(viewer, 'staff:read'), which));
     if (rows.length === 0) return [];
 
     const managerIds = [...new Set(rows.flatMap((row) => row.managerUserId ?? []))];

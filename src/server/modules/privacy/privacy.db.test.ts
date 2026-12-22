@@ -269,6 +269,7 @@ describe('exports (§5)', () => {
       'notifications/notifications.csv',
       'customers/notes-written.csv',
       'staff/profile.json',
+      'staff/leave.json',
       'README.txt',
       'manifest.json',
     ]);
@@ -336,6 +337,8 @@ describe('exports (§5)', () => {
       'customers/notes.csv',
       'staff/profiles.json',
       'staff/profiles.csv',
+      'staff/leave.json',
+      'staff/leave.csv',
       'README.txt',
       'manifest.json',
     ]);

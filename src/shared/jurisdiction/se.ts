@@ -102,6 +102,7 @@ export const se: Jurisdiction = {
     bic: validateBic,
   },
   holidays: swedishHolidays,
+  holidaysByState: false,
   invoiceRules: swedishInvoiceRules,
   leave: swedishLeave,
   retention: { years: { vouchers: 7, books: 7, correspondence: 7 }, source: bokforingslagen },

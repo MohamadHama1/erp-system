@@ -13,7 +13,7 @@ import {
 import { contactsInCompany } from '../src/server/modules/identity/members.ts';
 import { forCompany } from '../src/server/modules/identity/scope.ts';
 import { seedDemoCompanies } from '../src/server/modules/identity/seed.ts';
-import { demoProfiles, seedDemoProfiles } from '../src/server/modules/staff/seed.ts';
+import { demoProfiles, seedDemoLeave, seedDemoProfiles } from '../src/server/modules/staff/seed.ts';
 import { createFieldCipher } from '../src/server/security/field-crypto.ts';
 
 interface Seeder {
@@ -55,8 +55,9 @@ const seeders: Seeder[] = [
     },
   },
   {
-    name: 'demo work details (staff, T34)',
-    async run(db) {
+    name: 'demo work details and leave (staff, T34, T35)',
+    async run(db, config) {
+      const cipher = createFieldCipher(config.dataKey);
       const parts: string[] = [];
       for (const slug of Object.keys(demoProfiles)) {
         const [company] = await db
@@ -65,16 +66,15 @@ const seeders: Seeder[] = [
           .where(eq(companies.slug, slug));
         if (company === undefined) continue;
         const scope = forCompany(db, company.id);
-        const created = await seedDemoProfiles(
-          scope,
-          (ids) => contactsInCompany(scope, db, ids),
-          slug,
-        );
+        const contacts = (ids: readonly string[]) => contactsInCompany(scope, db, ids);
+        const created = await seedDemoProfiles(scope, contacts, slug);
         parts.push(
           created > 0
             ? `${created} in ${slug}`
             : `none in ${slug}, which has some already or none of the demo people`,
         );
+        const leave = await seedDemoLeave(scope, cipher, contacts, slug);
+        parts.push(leave > 0 ? `${leave} times off there` : 'and no new leave');
       }
       return parts.join('; ') || 'no demo company to give them to';
     },
