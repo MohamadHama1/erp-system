@@ -416,6 +416,8 @@ test('script text in a leave’s comment and note shows as plain text (INP-2)', 
   await approvers.getByRole('button', { name: 'Reject' }).click();
   await approvers.getByLabel('Note (optional)').fill(note);
   await approvers.getByRole('button', { name: 'Reject the leave' }).click();
+  // The note is on the page while it's typed too, so this waits until it's saved.
+  await expect(approvers.getByText('The leave is rejected.')).toBeVisible();
   await expect(approvers.getByText(note)).toBeVisible();
   await expectNothingInjected(approvers);
   await context.close();
