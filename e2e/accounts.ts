@@ -12,6 +12,7 @@ import {
   customers,
   memberships,
   users,
+  type Role,
 } from '../src/server/db/schema/index.ts';
 import { seedDemoCustomers, seedDemoNotes } from '../src/server/modules/customers/seed.ts';
 import { hashPassword } from '../src/server/modules/identity/passwords.ts';
@@ -80,12 +81,12 @@ async function givePassword(db: Database, userId: string, hash: string, at: Date
 }
 
 /**
- * A new, fictional employee of a demo workspace (the first one unless another is named) with the
+ * A new, fictional member of a demo workspace (an Employee of the first one unless named) with the
  * test password. Without 2FA, their first sign-in goes to 2FA setup; with it, they use the test
  * key like everyone else. One per test, so tests don't share a person.
  */
 export async function freshPerson(
-  options: { workspace?: string; twoFactor?: boolean; name?: string } = {},
+  options: { workspace?: string; twoFactor?: boolean; name?: string; role?: Role } = {},
 ): Promise<{ name: string; email: string }> {
   const handle = createDatabase(testAppLogin());
   try {
@@ -107,7 +108,7 @@ export async function freshPerson(
       id: randomUUID(),
       companyId: company.id,
       userId: id,
-      role: 'employee',
+      role: options.role ?? 'employee',
       createdAt: at,
     });
     await givePassword(handle.db, id, await hashPassword(e2ePassword), at);

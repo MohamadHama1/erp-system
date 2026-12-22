@@ -22,6 +22,7 @@ import {
   exportsPerHour,
   registerPrivacyRoutes,
 } from './modules/privacy/routes.ts';
+import { registerStaffRoutes } from './modules/staff/routes.ts';
 import { runDailyJob } from './jobs/daily.ts';
 import { registerJobRoutes } from './jobs/routes.ts';
 import { listStaticFiles, registerClient } from './http/static.ts';
@@ -174,6 +175,11 @@ export async function buildApp(
     });
     registerCustomerRoutes(app, { config, now });
     registerNoteRoutes(app, { names: identity.notificationSources.names, now });
+    registerStaffRoutes(app, {
+      contacts: identity.contacts,
+      transaction: identity.companyTransaction,
+      now,
+    });
     // Export and deletion (SPEC-privacy, T28): every module that stores personal data registers
     // its handler; identity's comes first and is erased last.
     const privacy = createPrivacyRegistry(config, identity.personalData.handler);

@@ -470,6 +470,7 @@
         "password_reset_completed": "Passwort über Zurücksetzung geändert",
         "password_reset_link_invalid": "Link zum Zurücksetzen hat nicht funktioniert",
         "alert_sent": "Sicherheitshinweis gesendet",
+        "staff_profile_updated": "Arbeitsdaten geändert",
         "company_updated": "Firmendaten geändert",
         "company_bank_details_changed": "Bankverbindung geändert",
         "company_country_changed": "Land geändert",
@@ -713,6 +714,7 @@
       "customers": "Kunde: Name, Kontaktdaten und Anschrift",
       "customer_tags": "Tags am Kunden",
       "customer_notes": "Notizen zu Kunden",
+      "staff_profiles": "Arbeitsdaten: Telefon, Position, Eintrittsdatum, Urlaubstage und vorgesetzte Person",
       "security_events": "Einträge im Sicherheitsprotokoll"
     },
     "member": {
@@ -973,6 +975,72 @@
       "confirmIntro": "{{name}}, die Angaben und die Tags sind danach endgültig weg.",
       "typeLabel": "Geben Sie zur Bestätigung den Namen des Kunden ein",
       "mismatch": "Das ist nicht der Name des Kunden. Geben Sie ihn wie angezeigt ein."
+    }
+  },
+  "staff": {
+    "back": "Personal & Urlaub",
+    "loading": "Arbeitsdaten werden geladen…",
+    "failedTitle": "Die Arbeitsdaten wurden nicht geladen",
+    "failed": "Unterwegs ist etwas schiefgelaufen. Versuchen Sie es erneut.",
+    "goneTitle": "Profil nicht gefunden",
+    "gone": "Diese Person wurde gelöscht, Sie dürfen ihre Arbeitsdaten nicht sehen, oder die Adresse ist falsch.",
+    "needsManager": "Ohne vorgesetzte Person",
+    "fields": {
+      "name": "Name",
+      "position": "Position",
+      "manager": "Vorgesetzte Person",
+      "startDate": "Eintrittsdatum",
+      "leaveDays": "Urlaubstage pro Jahr",
+      "phone": "Telefon",
+      "email": "E-Mail"
+    },
+    "list": {
+      "label": "Personen",
+      "contact": "Kontakt",
+      "total": "Personen: {{total}}",
+      "waiting": "Ohne vorgesetzte Person: {{total}}",
+      "aloneOwner": "Sie sind hier bisher allein.",
+      "invite": "Personen unter Mitglieder einladen",
+      "aloneManager": "Ihnen ist noch niemand zugeordnet. Ein Inhaber legt fest, wer wem vorgesetzt ist."
+    },
+    "detail": {
+      "title": "Arbeitsdaten",
+      "edit": "Bearbeiten",
+      "saved": "Die Änderungen sind gespeichert.",
+      "empty": "Nicht ausgefüllt",
+      "noManager": "Noch niemand. Bis dahin übernehmen die Inhaber von {{company}}.",
+      "isOwner": "Niemand. Inhabern ist niemand vorgesetzt.",
+      "seenOwn": "Nur Sie, Ihre vorgesetzte Person und die Inhaber von {{company}} können das sehen.",
+      "seen": "Nur {{name}}, die vorgesetzte Person und die Inhaber von {{company}} können das sehen.",
+      "notice": "Wie die Firma Ihre Daten verwendet"
+    },
+    "phone": {
+      "label": "Ihre dienstliche Telefonnummer",
+      "hint": "Lassen Sie das Feld leer, um sie zu entfernen.",
+      "add": "Ihre Nummer hinzufügen",
+      "change": "Ihre Nummer ändern",
+      "saved": "Ihre Nummer ist gespeichert."
+    },
+    "form": {
+      "title": "{{name}} bearbeiten",
+      "intro": "{{name}} sieht, was Sie hier ändern. Name und E-Mail-Adresse stammen aus dem eigenen Konto.",
+      "noManager": "Noch niemand",
+      "managerHint": {
+        "employee": "Ein Manager oder ein Inhaber. Diese Person sieht die Arbeitsdaten.",
+        "manager": "Ein Inhaber. Managern ist immer ein Inhaber vorgesetzt."
+      },
+      "leaveHint": "Mindestens {{minimum}}, die das Gesetz vorsieht. Halbe Tage gehen auch.",
+      "noAccessTitle": "Sie können Arbeitsdaten nicht ändern",
+      "noAccess": "Nur die Inhaber von {{company}} ändern sie. Ihre eigene Telefonnummer können Sie auf Ihrer Seite ändern.",
+      "conflict": "Jemand anderes hat diese Daten geändert, während Sie sie bearbeitet haben. Ihre Änderungen wurden nicht gespeichert.",
+      "failed": "Etwas ist schiefgelaufen, es wurde nichts gespeichert. Versuchen Sie es erneut.",
+      "errors": {
+        "manager": "Diese Person kann nicht mehr vorgesetzt sein. Wählen Sie jemand anderen.",
+        "startDate": "Geben Sie ein vollständiges Datum ab 1950 ein, oder lassen Sie das Feld leer.",
+        "leaveFormat": "Geben Sie ganze oder halbe Tage ein, zum Beispiel {{example}}.",
+        "leaveMinimum": "Das Gesetz sieht mindestens {{minimum}} Tage vor.",
+        "leaveMaximum": "Höchstens {{maximum}} Tage."
+      }
     }
   }
 }

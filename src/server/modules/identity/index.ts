@@ -1,7 +1,8 @@
 // The identity module (spec/SPEC-identity.md). T18 added company sign-up, T19 sign-in, sessions
 // and the session guard, T20 two-factor authentication, T21 invitations and members, with the
 // first permission, T22 password reset, T23 the full permission matrix, and T24 the Owner's
-// security log page and the security alerts. T26 gave the notifications its names and members.
+// security log page and the security alerts. T26 gave the notifications its names and members, and
+// T34 the staff pages people's names and emails.
 import type { FastifyInstance } from 'fastify';
 import type { AppConfig } from '../../config/env.ts';
 import type { Database } from '../../db/client.ts';
@@ -18,6 +19,7 @@ import { createAlerts, type Alerts } from './alerts.ts';
 import { companyTransaction, type CompanyTransaction } from './company-record.ts';
 import { identityPersonalData, type IdentityPersonalData } from './personal-data.ts';
 import { registerInvitationRoutes } from './invitation-routes.ts';
+import { contactsInCompany, type Contact } from './members.ts';
 import { registerMemberRoutes } from './members-routes.ts';
 import { identityNotificationSources } from './notification-sources.ts';
 import { registerPasswordResetRoutes } from './password-reset-routes.ts';
@@ -26,6 +28,7 @@ import { loadBreachedPasswords } from './passwords.ts';
 import { registerSessionRoutes } from './session-routes.ts';
 import { registerSignupRoutes } from './signup-routes.ts';
 import { createSignInPlaces } from './sign-in-places.ts';
+import type { CompanyScope } from './scope.ts';
 import { createSessionGuard } from './tenant.ts';
 import { createLoginThrottle } from './throttle.ts';
 import { registerTwoFactorRoutes } from './two-factor-routes.ts';
@@ -48,6 +51,11 @@ export interface Identity {
   readonly authorize: Authorize;
   /** Names and members for the notification list (SPEC-notifications §4). */
   readonly notificationSources: NotificationSources;
+  /** The names and emails of the company's members among these, for the staff pages (T34). */
+  readonly contacts: (
+    scope: CompanyScope,
+    userIds: readonly string[],
+  ) => Promise<Map<string, Contact>>;
   /** The company's own row with its scope, for the company module's settings (T27). */
   readonly companyTransaction: CompanyTransaction;
   /** Emails to people about security (LOG-3), such as every Owner hearing of new bank details. */
@@ -75,6 +83,7 @@ export function createIdentity(config: AppConfig, options: IdentityOptions): Ide
     authorize: (request, permission) =>
       request.identity !== null && can(request.identity.role, permission),
     notificationSources: identityNotificationSources(db),
+    contacts: (scope, userIds) => contactsInCompany(scope, db, userIds),
     companyTransaction: companyTransaction(db),
     alerts,
     personalData: identityPersonalData({

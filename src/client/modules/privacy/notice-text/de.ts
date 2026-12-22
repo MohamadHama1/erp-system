@@ -74,6 +74,23 @@ const de: NoticeText = {
           'Stunden nach der letzten. Länder und Browser eines Inhabers 400 Tage nach der letzten ' +
           'Nutzung.',
       },
+      'staff.profile': {
+        title: 'Ihre Arbeitsdaten',
+        what:
+          'Ihre dienstliche Telefonnummer, Ihre Position, Ihr Eintrittsdatum, Ihre Urlaubstage ' +
+          'pro Jahr und wer Ihnen vorgesetzt ist. Sehen können sie die Inhaber der Firma, die ' +
+          'Ihnen vorgesetzte Person und Sie selbst, sonst niemand. Die Telefonnummer können Sie ' +
+          'selbst ändern.',
+        why:
+          'Um Sie zu erreichen, die Arbeit zu organisieren und zu wissen, wie viel Urlaub Ihnen ' +
+          'zusteht.',
+        basis:
+          'Ihr Beschäftigungsverhältnis (Art. 6 Abs. 1 lit. b DSGVO), für die Urlaubstage auch ' +
+          'das Bundesurlaubsgesetz (Art. 6 Abs. 1 lit. c DSGVO).',
+        kept:
+          'Solange Sie zur Firma gehören. Löscht ein Inhaber Sie aus der App oder löscht er die ' +
+          'Firma, werden sie sofort gelöscht.',
+      },
       'notifications.bell': {
         title: 'Benachrichtigungen',
         what:

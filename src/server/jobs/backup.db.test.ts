@@ -5,6 +5,7 @@ import { mkdir, mkdtemp, readFile, readdir, rm, stat, writeFile } from 'node:fs/
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Readable } from 'node:stream';
+import { eq } from 'drizzle-orm';
 import type mysql from 'mysql2/promise';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import {
@@ -19,10 +20,12 @@ import {
   companies,
   companyProfiles,
   jobRuns,
+  memberships,
   notifications,
   retiredWorkspaces,
   securityEvents,
   sessions,
+  staffProfiles,
   users,
 } from '../db/schema/index.ts';
 import { seedDemoCompanies } from '../modules/identity/seed.ts';
@@ -106,6 +109,25 @@ async function seed(): Promise<void> {
     createdAt: now,
     updatedAt: now,
   });
+  // The first column that holds a day and no time (T34): one before 1970, one on a clock change.
+  const members = await db
+    .select({ userId: memberships.userId })
+    .from(memberships)
+    .where(eq(memberships.companyId, company.id))
+    .limit(2);
+  await db.insert(staffProfiles).values(
+    members.map(({ userId }, index) => ({
+      id: randomUUID(),
+      companyId: company.id,
+      userId,
+      phone: '+46 70 174 06 05',
+      startDate: index === 0 ? '1969-12-31' : '2026-03-29',
+      leaveHalfDays: 51,
+      managerUserId: null,
+      createdAt: now,
+      updatedAt: now,
+    })),
+  );
   await db.insert(jobRuns).values({
     id: randomUUID(),
     name: 'daily',
@@ -181,22 +203,27 @@ const header = (schema = schemaVersion()) => ({
 });
 
 describe('the database backup (§9, DB-4)', () => {
-  it('restores into an empty database exactly, every table and value', async () => {
-    await seed();
-    const before = await everyRow();
-    expect(Object.values(before).filter((rows) => rows.length > 0).length).toBeGreaterThan(6);
-    const file = await backUp();
-    expect(file).toBe(join(storageDir, 'backups', 'db', '2026-12-21.jsonl.gz.enc'));
+  // Rebuilds the database from every migration, so it takes longer with each new one: 5 s at T34.
+  it(
+    'restores into an empty database exactly, every table and value',
+    { timeout: 30_000 },
+    async () => {
+      await seed();
+      const before = await everyRow();
+      expect(Object.values(before).filter((rows) => rows.length > 0).length).toBeGreaterThan(6);
+      const file = await backUp();
+      expect(file).toBe(join(storageDir, 'backups', 'db', '2026-12-21.jsonl.gz.enc'));
 
-    await dropAllTables(testMigrateLogin());
-    try {
-      const result = await restoreBackup({ file, key, login: testMigrateLogin() });
-      expect(result.schema).toBe(schemaVersion());
-      expect(await everyRow()).toEqual(before);
-    } finally {
-      await runMigrations(testMigrateLogin());
-    }
-  });
+      await dropAllTables(testMigrateLogin());
+      try {
+        const result = await restoreBackup({ file, key, login: testMigrateLogin() });
+        expect(result.schema).toBe(schemaVersion());
+        expect(await everyRow()).toEqual(before);
+      } finally {
+        await runMigrations(testMigrateLogin());
+      }
+    },
+  );
 
   it('leaves out sessions and other short-lived secrets, so everyone signs in again', async () => {
     await seed();
@@ -266,7 +293,7 @@ describe('the database backup (§9, DB-4)', () => {
     expect(await rowsIn('users')).toBe(0);
   });
 
-  it('checks the whole file before it even connects', async () => {
+  it('checks the whole file before it even connects', { timeout: 20_000 }, async () => {
     // Only the last byte, part of the tag, is wrong, and the file is too long to be read in one
     // go: the header alone reads fine. Nothing listens on port 1, so a restore that connected
     // first would fail with the connection's error instead.

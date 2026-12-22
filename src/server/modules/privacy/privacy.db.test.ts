@@ -268,6 +268,7 @@ describe('exports (§5)', () => {
       'identity/security-log.csv',
       'notifications/notifications.csv',
       'customers/notes-written.csv',
+      'staff/profile.json',
       'README.txt',
       'manifest.json',
     ]);
@@ -333,6 +334,8 @@ describe('exports (§5)', () => {
       'customers/customers.json',
       'customers/customers.csv',
       'customers/notes.csv',
+      'staff/profiles.json',
+      'staff/profiles.csv',
       'README.txt',
       'manifest.json',
     ]);

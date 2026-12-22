@@ -54,12 +54,21 @@ async function withPeople(db: Database, rows: readonly MembershipRow[]): Promise
   });
 }
 
-/** The names of the people among `ids` who are members of this company, and no one else's. */
-export async function namesInCompany(
+/** Someone's name and email, as their account has them. */
+export interface Contact {
+  readonly name: string;
+  readonly email: string;
+}
+
+/**
+ * The names and emails of the people among `ids` who are members of this company, and no one
+ * else's, by user ID.
+ */
+export async function contactsInCompany(
   scope: CompanyScope,
   db: Database,
   ids: readonly string[],
-): Promise<Map<string, string>> {
+): Promise<Map<string, Contact>> {
   if (ids.length === 0) return new Map();
   const members = await scope
     .select({ userId: memberships.userId })
@@ -67,7 +76,7 @@ export async function namesInCompany(
     .where(inArray(memberships.userId, [...ids]));
   if (members.length === 0) return new Map();
   const people = await db
-    .select({ id: users.id, name: users.name })
+    .select({ id: users.id, name: users.name, email: users.email })
     .from(users)
     .where(
       inArray(
@@ -75,7 +84,17 @@ export async function namesInCompany(
         members.map((member) => member.userId),
       ),
     );
-  return new Map(people.map((person) => [person.id, person.name]));
+  return new Map(people.map(({ id, ...contact }) => [id, contact]));
+}
+
+/** The same people's names only. */
+export async function namesInCompany(
+  scope: CompanyScope,
+  db: Database,
+  ids: readonly string[],
+): Promise<Map<string, string>> {
+  const contacts = await contactsInCompany(scope, db, ids);
+  return new Map([...contacts].map(([id, { name }]) => [id, name]));
 }
 
 const roleOrder: Record<Role, number> = { owner: 0, manager: 1, employee: 2 };

@@ -28,6 +28,7 @@ import {
 } from '../../components/ui/dropdown-menu.tsx';
 import { IconButton } from '../../components/ui/icon-button.tsx';
 import { ApiError, api } from '../../lib/api.ts';
+import { telOf } from '../../lib/phone.ts';
 import { usePreferences } from '../../lib/PreferencesProvider.tsx';
 import { minutesAndSeconds } from '../identity/countdown.ts';
 import { loginHref } from '../identity/paths.ts';
@@ -36,7 +37,7 @@ import { downloadExport } from '../privacy/download.ts';
 import { mailtoOf } from '../privacy/paths.ts';
 import { ReauthPrompt } from '../privacy/ReauthPrompt.tsx';
 import { CustomerNotes } from './CustomerNotes.tsx';
-import { addressLines, countryName, telOf } from './format.ts';
+import { addressLines, countryName } from './format.ts';
 import { firstView, queryOf } from './list-view.ts';
 import {
   customersHref,

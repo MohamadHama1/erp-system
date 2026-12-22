@@ -7,6 +7,7 @@
 //   and a member's name on the page that deletes them.
 // - T32 (2026-12-22): every free-text field of a customer, in the list, on their page, in the form
 //   and its question, and on the page that deletes them; and a note about them (T33).
+// - T34 (2026-12-22): a member's name and position on the staff pages, and as someone's manager.
 // Emails, ID numbers and bank details can't hold these: they must be valid ones. The fixtures fail
 // the test on any page error, console error or CSP violation; here a dialog, an injected element or
 // a script fails it too.
@@ -328,6 +329,43 @@ test('script text in a customer’s details shows as plain text wherever they do
   await expect(
     page.getByRole('heading', { level: 2, name: `Delete ${typed.name} permanently` }),
   ).toBeVisible();
+  await expectNothingInjected(page);
+
+  expect(problems).toEqual([]);
+});
+
+test('script text in a name or a position shows as plain text on the staff pages (INP-2)', async ({
+  page,
+  baseURL,
+}) => {
+  watch(page);
+  const manager = `<img src=x onerror=alert(1)> Ek`;
+  const employee = `<script>alert(2)</script> Haddad`;
+  const position = `"><img src=x onerror=alert(3)> javascript:alert(4)`;
+  const company = await freshCompany();
+  await freshPerson({ workspace: company.slug, name: manager, role: 'manager' });
+  await freshPerson({ workspace: company.slug, name: employee });
+  await signIn(page, baseURL ?? '', company.owner.email, company.slug);
+
+  await page.goto(`/c/${company.slug}/staff`);
+  await page.getByRole('link', { name: employee }).click();
+  await expect(page.getByRole('heading', { level: 2, name: employee })).toBeVisible();
+  await expectNothingInjected(page);
+  await page.getByRole('link', { name: 'Edit' }).click();
+  await expect(page.getByRole('heading', { level: 2, name: `Edit ${employee}` })).toBeVisible();
+  await page.getByLabel('Position').fill(position);
+  await page.getByLabel('Manager').selectOption({ label: manager });
+  await expectNothingInjected(page);
+  await page.getByRole('button', { name: 'Save' }).click();
+
+  // Their page, then the list.
+  await expect(page.getByText('The changes are saved.')).toBeVisible();
+  await expect(page.getByText(position)).toBeVisible();
+  await expect(page.getByRole('definition').filter({ hasText: manager })).toBeVisible();
+  await expectNothingInjected(page);
+  await page.goto(`/c/${company.slug}/staff`);
+  await expect(page.getByRole('cell').getByText(position)).toBeVisible();
+  await expect(page.getByRole('cell').getByText(manager)).toHaveCount(2);
   await expectNothingInjected(page);
 
   expect(problems).toEqual([]);

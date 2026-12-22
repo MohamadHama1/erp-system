@@ -889,6 +889,7 @@ Written 2026-12-11, before any T22 code, against the code T18–T21 built.
 | Calendar | `calendar:read` | all | all | all |
 | | `calendar:write` | all | all | own |
 | Employee profiles | `staff:read` | all | team | own |
+| | `staff:manage` (change anyone's, T34) | all | | |
 | Leave | `leave:request` | own | own | own |
 | | `leave:approve` | all | team | |
 | Security log, data export, deletion | `security-log:read`, `privacy:export`, `privacy:delete` | all | | |

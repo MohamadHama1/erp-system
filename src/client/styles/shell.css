@@ -1677,6 +1677,73 @@
     display: none;
   }
 
+  /* ---------- Staff (T34): the customers' list, details and form, with these differences ---------- */
+  .staff-name {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 2px 8px;
+  }
+
+  .staff-tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+  }
+
+  .staff-tag-icon {
+    inline-size: 14px;
+    block-size: 14px;
+    flex: none;
+  }
+
+  .staff-empty,
+  .staff-phone-saved {
+    color: var(--muted-foreground);
+  }
+
+  .staff-phone-change {
+    display: block;
+    margin-block-start: 2px;
+  }
+
+  .staff-phone-saved {
+    display: block;
+    font-size: 0.875rem;
+  }
+
+  .staff-phone-saved:empty {
+    display: none;
+  }
+
+  .staff-phone-form {
+    margin-block-start: 12px;
+  }
+
+  .staff-phone-form .field {
+    margin-block-end: 12px;
+  }
+
+  .staff-phone-buttons {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .staff-phone-buttons .button-primary {
+    inline-size: auto;
+  }
+
+  @media (min-width: 768px) {
+    .staff-table .customers-row {
+      grid-template-columns: minmax(0, 1.5fr) minmax(0, 1.5fr) minmax(0, 1fr) minmax(0, 0.8fr);
+    }
+
+    .staff-label {
+      display: none;
+    }
+  }
+
   /* "Leave without saving?", over the page. */
   .question {
     max-inline-size: min(440px, calc(100vw - 32px));

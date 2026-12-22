@@ -558,7 +558,7 @@ Phase 2 can run alongside Phase 1, and it only touches `src/shared/jurisdiction/
   - Each records its author and time. Authors change and delete their own; Owners and Managers can delete anyone's.
   - An archived customer's notes can only be read.
   - In a customer's, a member's and the company's export, and in the staff privacy notice.
-- [ ] **T34 · Employee profiles** (SPEC-staff §3).
+- [x] **T34 · Employee profiles** (SPEC-staff §3). Built 2026-12-22.
   - Linked to user accounts, with a manager. Only Owners edit them (`staff:manage`), and each person their own phone number.
   - Leave days default to the country minimum.
   - Minimal fields only (DB-5), and a section in the staff notice.

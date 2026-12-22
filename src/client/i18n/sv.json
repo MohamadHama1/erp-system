@@ -470,6 +470,7 @@
         "password_reset_completed": "Lösenord ändrat via återställning",
         "password_reset_link_invalid": "Länken för lösenordsåterställning fungerade inte",
         "alert_sent": "Säkerhetsvarning skickad",
+        "staff_profile_updated": "Anställningsuppgifter ändrade",
         "company_updated": "Företagsuppgifter ändrade",
         "company_bank_details_changed": "Bankuppgifter ändrade",
         "company_country_changed": "Land ändrat",
@@ -713,6 +714,7 @@
       "customers": "Kund: namn, kontaktuppgifter och adress",
       "customer_tags": "Taggar på kunden",
       "customer_notes": "Anteckningar om kunder",
+      "staff_profiles": "Anställningsuppgifter: telefon, befattning, startdatum, semesterdagar och chef",
       "security_events": "Händelser i säkerhetsloggen"
     },
     "member": {
@@ -973,6 +975,72 @@
       "confirmIntro": "{{name}}, uppgifterna och taggarna är sedan borta för alltid.",
       "typeLabel": "Skriv kundens namn för att bekräfta",
       "mismatch": "Det är inte kundens namn. Skriv det som det visas."
+    }
+  },
+  "staff": {
+    "back": "Personal och ledighet",
+    "loading": "Hämtar anställningsuppgifterna…",
+    "failedTitle": "Anställningsuppgifterna kunde inte hämtas",
+    "failed": "Något gick fel på vägen. Försök igen.",
+    "goneTitle": "Profilen hittades inte",
+    "gone": "Personen har raderats, du får inte se uppgifterna, eller så är adressen fel.",
+    "needsManager": "Behöver en chef",
+    "fields": {
+      "name": "Namn",
+      "position": "Befattning",
+      "manager": "Närmaste chef",
+      "startDate": "Startdatum",
+      "leaveDays": "Semesterdagar per år",
+      "phone": "Telefon",
+      "email": "E-post"
+    },
+    "list": {
+      "label": "Personer",
+      "contact": "Kontakt",
+      "total": "Personer: {{total}}",
+      "waiting": "Utan chef: {{total}}",
+      "aloneOwner": "Du är ensam här än så länge.",
+      "invite": "Bjud in personer under Medlemmar",
+      "aloneManager": "Ingen har dig som närmaste chef än. En ägare väljer vem som är chef för vem."
+    },
+    "detail": {
+      "title": "Anställningsuppgifter",
+      "edit": "Redigera",
+      "saved": "Ändringarna är sparade.",
+      "empty": "Inte ifyllt",
+      "noManager": "Ingen än. Tills vidare är det ägarna av {{company}}.",
+      "isOwner": "Ingen. Ägare har ingen chef.",
+      "seenOwn": "Bara du, din chef och ägarna av {{company}} kan se det här.",
+      "seen": "Bara {{name}}, personens chef och ägarna av {{company}} kan se det här.",
+      "notice": "Så använder företaget dina uppgifter"
+    },
+    "phone": {
+      "label": "Ditt telefonnummer i jobbet",
+      "hint": "Lämna tomt för att ta bort det.",
+      "add": "Lägg till ditt nummer",
+      "change": "Ändra ditt nummer",
+      "saved": "Ditt nummer är sparat."
+    },
+    "form": {
+      "title": "Redigera {{name}}",
+      "intro": "{{name}} ser det du ändrar här. Namnet och e-postadressen kommer från det egna kontot.",
+      "noManager": "Ingen än",
+      "managerHint": {
+        "employee": "En chef eller en ägare. Den personen ser uppgifterna.",
+        "manager": "En ägare. En chef har alltid en ägare som närmaste chef."
+      },
+      "leaveHint": "Minst {{minimum}}, som lagen ger. Halva dagar går också bra.",
+      "noAccessTitle": "Du kan inte ändra anställningsuppgifter",
+      "noAccess": "Bara ägarna av {{company}} ändrar dem. Ditt eget telefonnummer kan du ändra på din sida.",
+      "conflict": "Någon annan ändrade uppgifterna medan du redigerade, så dina ändringar sparades inte.",
+      "failed": "Något gick fel, så inget sparades. Försök igen.",
+      "errors": {
+        "manager": "Den personen kan inte vara närmaste chef längre. Välj någon annan.",
+        "startDate": "Ange ett helt datum från 1950 och framåt, eller lämna tomt.",
+        "leaveFormat": "Ange hela eller halva dagar, till exempel {{example}}.",
+        "leaveMinimum": "Lagen ger minst {{minimum}} dagar.",
+        "leaveMaximum": "Högst {{maximum}} dagar."
+      }
     }
   }
 }

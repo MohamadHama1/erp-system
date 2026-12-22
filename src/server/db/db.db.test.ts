@@ -95,6 +95,7 @@ describe('migrations', () => {
       'security_events',
       'sessions',
       'signup_requests',
+      'staff_profiles',
       'two_factors',
       'users',
       'verifications',

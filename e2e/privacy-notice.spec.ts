@@ -141,6 +141,7 @@ test.describe('the staff privacy notice', () => {
     await expect(notice.getByRole('heading', { level: 3 })).toHaveText([
       'Ditt konto',
       'Inloggning och säkerhet',
+      'Dina anställningsuppgifter',
       'Aviseringar',
       'Anteckningar om kunder',
       'Företagsuppgifterna',
