@@ -1209,3 +1209,38 @@ The 7 open questions in app.md §16:
 - **Still open, by design:** what waits for later modules (tasks/todo.md, Checkpoint D), and what waits for the first deploy: security pass 2, the nightly job on Hostinger and the first restore test (DB-4).
 - **Approved by the owner** ("Approve Checkpoint D"). The approval covers phase 4 as built, not a deploy: the owner still decides when the first one happens.
 - **Next:** T31, the specs for customers and staff, which the owner approves before anything is built.
+
+### T31: the specs for customers and staff (written 2026-12-22, waiting for the owner's approval)
+- **Asked:** "Start T31", after Checkpoint D's merge (PR #49).
+- **Written:** [SPEC-customers](spec/SPEC-customers.md) (T32, T33) and [SPEC-staff](spec/SPEC-staff.md) (T34 to T36). No code yet.
+- **Nothing is decided until the owner approves.** Each spec ends with its open questions, a recommendation for each, and what would change in app.md.
+- **Where the recommendations differ from app.md:**
+  - **Sick leave has no reason field.** app.md planned an encrypted one. Neither country's law asks an employee to tell their employer what the illness is, and IMY says employers normally don't need diagnoses.
+  - **Sick leave is reported, not approved.** app.md has every type waiting for approval.
+  - **Colleagues see "Absent" for every type of leave.** If only sick leave said "Absent", the word itself would mean "ill".
+- **The other open questions:**
+  - customers: who changes and deletes notes, VAT IDs from the whole EU, and hiding the VAT ID from Employees
+  - staff: who edits profiles, carried-over days entered by hand, and keeping leave for two years
+- **GEN-2 items the approval would cover:** customers' contact details and VAT IDs, employment data, sick leave (health data under GDPR, though not PHI under HIPAA), and a new right for Owners to manage profiles.
+- **Found while writing:** SPEC-jurisdiction lets a German company switch on holidays that apply only in some towns, but no page does it yet. T36 adds it to the company page, because the leave count depends on it.
+- **Sources:** the Swedish and German laws, IMY, the BAG, the European Commission's VAT ID table and the HIPAA definition, each read or searched on 2026-12-22 and linked in the specs.
+- **Next:** the owner approves or asks for changes. Then app.md is updated and T32 can start.
+
+### T31: both specs approved (2026-12-22)
+- **Approved by the owner** ("Approve both"): SPEC-customers and SPEC-staff, with the recommendations for all 9 open questions.
+- **This approves the GEN-2 items:**
+  - customers' contact details, notes and VAT IDs as new personal data, with the VAT ID encrypted
+  - employment data: phone, position, start date, leave days and manager
+  - sick leave, which is health data: only that someone is off sick and when. The type of leave is encrypted; the dates aren't, because the overlap check and the calendar need them (SPEC-staff §9)
+  - `staff:manage`, a new right for Owners
+- **Decided with the recommendations:**
+  - Authors change and delete their own notes. Owners and Managers can delete anyone's.
+  - VAT IDs from every EU country are accepted, checking the format only. Employees don't see them.
+  - Sick leave has no reason, and is recorded at once instead of approved.
+  - Colleagues see "Absent" for every type of leave.
+  - Only Owners edit profiles, and each person their own phone number.
+  - An Owner enters carried-over days once a year.
+  - Leave is kept for two years after its leave year, the same for every type.
+- **Changed in app.md:** the sick-leave line in §3, the customers and staff criteria and two rows of the permission matrix in §5, and the Deferred list in §13.
+- **todo.md:** T31 is done, and T32 to T36 now match their specs.
+- **Next:** commit and open a PR, on your word. Then T32, customers.

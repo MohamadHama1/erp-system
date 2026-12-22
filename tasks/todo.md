@@ -547,23 +547,28 @@ Phase 2 can run alongside Phase 1, and it only touches `src/shared/jurisdiction/
 - **Security pass 2** still runs before the first deploy. The owner decides when that is.
 
 ## Phase 5: customers, staff
-- [ ] **T31 · Specs:** `SPEC-customers` and `SPEC-staff`, approved by the owner.
-- [ ] **T32 · Customers.**
-  - List with search, tags, sorting and archive.
+- [x] **T31 · Specs:** `SPEC-customers` and `SPEC-staff`, approved by the owner on 2026-12-22 ("Approve both"), with the recommendations for all 9 open questions. This is the GEN-2 approval for the items in SPEC-customers §9 and SPEC-staff §12 (chat.md).
+- [ ] **T32 · Customers** (SPEC-customers §3 to §5, §7).
+  - List with search, tags, sorting and archive, within 300 ms (p95) with 10,000 customers.
   - Person or company, with contact details and VAT ID.
+  - `jurisdiction` checks every EU country's VAT ID format. The VAT ID is encrypted and tied to its row (DB-3), and Employees don't see it.
   - Matches the permission matrix.
-- [ ] **T33 · Customer notes,** recording their author and time.
-- [ ] **T34 · Employee profiles.**
-  - Linked to user accounts, with a manager.
+  - `privacy` exports and deletes one customer.
+- [ ] **T33 · Customer notes** (SPEC-customers §6), recording their author and time. Authors change and delete their own; Owners and Managers can delete anyone's.
+- [ ] **T34 · Employee profiles** (SPEC-staff §3).
+  - Linked to user accounts, with a manager. Only Owners edit them (`staff:manage`), and each person their own phone number.
   - Leave days default to the country minimum.
-  - Minimal fields only (DB-5).
-- [ ] **T35 · Leave requests.**
-  - Create, cancel, approve and reject.
-  - Notifications to both sides.
-  - The sick-leave reason is encrypted and shown as "absent" to others (DB-3).
-- [ ] **T36 · Leave balance.**
+  - Minimal fields only (DB-5), and a section in the staff notice.
+- [ ] **T35 · Leave requests** (SPEC-staff §4 to §6, §8, §10).
+  - Create, cancel, approve and reject. Sick leave is reported, not approved.
+  - Notifications to both sides, which never say what type of leave it is.
+  - The type of leave is encrypted (DB-3), sick leave has no reason, and colleagues see "Absent" for every type.
+  - Leave is deleted two years after its leave year. The impact assessment goes in COMPLIANCE.md.
+- [ ] **T36 · Leave balance** (SPEC-staff §7).
   - Counts working days only, excluding weekends and holidays from `jurisdiction`.
-  - Half days allowed.
+  - Half days allowed. The country's leave year, the first year and one adjustment per person and year.
+  - The company page switches on Germany's town-only holidays (SPEC-jurisdiction, Open question 3).
+  - Read the BAG's ruling 9 AZR 179/15 in full before building Germany's first-year rule: the spec cites it from a search summary.
 
 ### Checkpoint E
 
