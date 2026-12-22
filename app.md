@@ -90,7 +90,7 @@ All of this works in any of the four languages, on a phone or a laptop.
 **Clarified:**
 - **Customer history "messages":** V1 has no messaging, so the history shows quotes, invoices, appointments and notes.
 - **Account and customer deletion:** invoices must be kept by law (7–10 years depending on country and document). Deleting a person erases their personal data everywhere else and anonymises them in records that must be kept (GDPR Art. 17(3)(b)).
-- **Sick leave** reveals health data (GDPR Art. 9). Sick days are a leave type, but other colleagues see only "absent". Only the Owner, the employee and their manager see the reason, and it's stored encrypted (DB-3).
+- **Sick leave** reveals health data (GDPR Art. 9). The app stores the dates and the type of leave, with the type encrypted (DB-3), and never asks for a reason, a diagnosis or a certificate. Only the employee, their manager and the Owners see the type of leave. Colleagues see "Absent" for every type, so the word itself doesn't give an illness away (SPEC-staff §5 and §6, approved 2026-12-22).
 
 ---
 
@@ -168,14 +168,14 @@ These are the headline criteria. Each module's own spec adds detail before it's 
 | Area | Owner | Manager | Employee |
 |---|---|---|---|
 | Company settings, users and roles | full | none | none |
-| Customers | full | full | view, add notes |
+| Customers | full | full | view (without the VAT ID), add notes |
 | Projects and tasks | all | all | own tasks and projects they belong to |
 | Quotes and invoices | full | create, send, mark paid | none |
 | Cancel an issued invoice | yes | no | no |
 | Expenses | all | all | submit and view own |
 | Finance overview and reports | yes | yes | no |
 | Calendar | full | full | view all, edit own appointments |
-| Employee profiles | all | their team | own |
+| Employee profiles | view and edit all | view their team, edit own phone number | view own, edit own phone number |
 | Leave | approve anyone | approve their team | request own |
 | Security log, data export, deletion | yes | no | no |
 
@@ -215,16 +215,16 @@ These are the headline criteria. Each module's own spec adds detail before it's 
 - [x] ID numbers and bank details are encrypted at rest, and bank details change only with a fresh 2FA code and an email to every Owner.
 
 ### customers
-- [ ] List with search, tag filter and sorting. Customers can be a person or a company, with contact details, address and VAT ID.
-- [ ] Notes record their author and time. Tags are free text.
+- [ ] List with search, tag filter and sorting. Customers can be a person or a company, with contact details, address and VAT ID (any EU country's format; Employees don't see it).
+- [ ] Notes record their author and time. Authors change and delete their own; Owners and Managers can delete anyone's. Tags are free text.
 - [ ] Customers are archived instead of deleted. Real deletion goes through `privacy`.
 
 ### staff
 - [ ] Employee profile with name, email, phone, position, start date, annual leave days (defaults to the country minimum) and manager. Nothing else is collected (DB-5).
-- [ ] An employee requests leave by type (vacation, special, unpaid, sick), dates (half days allowed) and an optional comment. The request is pending, then approved, rejected or cancelled.
-- [ ] The manager approves their team's requests, and the Owner approves managers' requests. Both sides get notified.
+- [ ] An employee requests leave by type (vacation, special, unpaid), with dates (half days allowed) and an optional comment. The request is pending, then approved, rejected or cancelled. Sick leave is reported with dates only and recorded at once.
+- [ ] The manager approves their team's requests, and the Owner approves managers' requests. An Owner's own leave is approved at once. Both sides get notified.
 - [ ] Leave balance counts working days only: weekends and the company's public holidays don't count.
-- [ ] Approved leave shows in the calendar. Others see sick leave only as "absent" (see §3).
+- [ ] Approved leave shows in the calendar as "Absent", whatever its type (see §3).
 
 ### tasks
 - [ ] Projects have a name, description, optional customer, members, and a status (active, done or archived).
@@ -509,6 +509,17 @@ From the original list unless noted. Each line gets its own delta spec when it's
   - an Impressum per company, once companies have public pages
   - Owners editing their staff privacy notice
   - people exporting or deleting their own data without their Owner
+- **Added by the T31 specs (2026-12-22):**
+  - several contact people or addresses per customer
+  - spotting and merging duplicate customers
+  - renaming a tag everywhere at once
+  - checking VAT IDs against the EU's VIES service (a third-party service, GEN-2)
+  - a reminder to delete customers archived for a long time
+  - leave entered by a manager on someone's behalf
+  - counting only the weekdays a part-timer works, and weekend shifts
+  - a leave year that differs from the country's
+  - carrying leave days over automatically
+  - employees without an account, end dates of employment, and more than one manager
 - **Added by SPEC-website (2026-12-14):**
   - a switch on the website for its calm version (the system's reduced-motion setting decides in V1)
   - prerendering the website's facts and screens for visitors without JavaScript
