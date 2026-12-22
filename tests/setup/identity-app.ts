@@ -90,8 +90,15 @@ export interface IdentityApp {
   /** Everything the app logged since the last reset, for LOG-2's scans. */
   logText(): string;
   /** The security events of this name stored in the security log since the last reset, oldest first. */
-  stored(name: string): Promise<(typeof securityEvents.$inferSelect)[]>;
+  stored(name: string): Promise<StoredEvent[]>;
+  /**
+   * The ones stored while `act` runs. Events of the same moment come in no order of their own, so
+   * the last one stored needn't be the newest: this tells them apart by their IDs.
+   */
+  storedDuring(name: string, act: () => Promise<unknown>): Promise<StoredEvent[]>;
 }
+
+type StoredEvent = typeof securityEvents.$inferSelect;
 
 function cookieFrom(res: LightMyRequestResponse, name: string): string | undefined {
   const header = [res.headers['set-cookie'] ?? []].flat().find((c) => c.startsWith(`${name}=`));
@@ -183,6 +190,13 @@ export async function createIdentityApp(options: IdentityAppOptions = {}): Promi
     });
   };
 
+  const stored = (name: string): Promise<StoredEvent[]> =>
+    handle.db
+      .select()
+      .from(securityEvents)
+      .where(eq(securityEvents.event, name))
+      .orderBy(asc(securityEvents.createdAt), asc(securityEvents.id));
+
   return {
     app,
     db: handle.db,
@@ -273,11 +287,11 @@ export async function createIdentityApp(options: IdentityAppOptions = {}): Promi
     },
     events: (name) => logLines.filter((line) => line.includes(`"securityEvent":"${name}"`)),
     logText: () => logLines.join(''),
-    stored: (name) =>
-      handle.db
-        .select()
-        .from(securityEvents)
-        .where(eq(securityEvents.event, name))
-        .orderBy(asc(securityEvents.createdAt), asc(securityEvents.id)),
+    stored,
+    async storedDuring(name, act) {
+      const before = new Set((await stored(name)).map((event) => event.id));
+      await act();
+      return (await stored(name)).filter((event) => !before.has(event.id));
+    },
   };
 }

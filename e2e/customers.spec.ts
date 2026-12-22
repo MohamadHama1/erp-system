@@ -553,6 +553,7 @@ test.describe('customers', () => {
     await page.setViewportSize({ width: 1440, height: 900 });
     const company = await freshCompany();
     await giveCustomers(company.slug);
+    await giveNotes(company.slug, 'Öresund Bygg ApS', 2);
     await signIn(page, baseURL ?? '', company.owner.email, company.slug);
     await page.goto(`/c/${company.slug}/customers`);
     await page.getByRole('link', { name: 'Öresund Bygg ApS' }).click();
@@ -584,6 +585,12 @@ test.describe('customers', () => {
     ).toBeVisible();
     const what = page.getByRole('region', { name: 'What happens to their data' });
     await expect(what.getByRole('heading', { level: 4 })).toHaveText(['Deleted']);
+    await expect(
+      what.getByRole('listitem').filter({ hasText: 'Notes on customers' }),
+    ).toBeVisible();
+    await expect(
+      page.getByText('Öresund Bygg ApS’s details, tags and notes are gone for good afterwards.'),
+    ).toBeVisible();
     expect(await axeViolations(page)).toEqual([]);
     const typed = page.getByLabel('Type the customer’s name to confirm');
     const submit = page.getByRole('button', { name: 'Delete Öresund Bygg ApS' });

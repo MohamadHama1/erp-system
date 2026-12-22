@@ -21,7 +21,9 @@ import {
 import { missingForInvoicing } from '../../../shared/company/ready.ts';
 import type { CompanyView, LogoSaved } from '../../../shared/company/view.ts';
 import { getJurisdiction } from '../../../shared/jurisdiction/index.ts';
+import type { CountryCode } from '../../../shared/jurisdiction/types.ts';
 import type { AppConfig } from '../../config/env.ts';
+import { retryOnClash } from '../../db/batches.ts';
 import { sendError } from '../../http/errors.ts';
 import { noBody, parseBody, type ZodTypeProvider } from '../../http/validation.ts';
 import { logSecurityEvent } from '../../security/events.ts';
@@ -48,6 +50,8 @@ export interface CompanyRouteOptions {
   transaction: CompanyTransaction;
   alerts: Alerts;
   documents: CompanyDocuments;
+  /** What other modules keep by the country's rules, moved with the company (§7). */
+  onCountryChange: (scope: CompanyScope, country: CountryCode) => Promise<void>;
   /** Counts a logo upload against the company's hourly limit (RATE-1). */
   logoLimit: CompanyLimit;
   now: () => Date;
@@ -74,7 +78,7 @@ const logoQuery = z.strictObject({
 const logoBody = z.instanceof(Buffer);
 
 export function registerCompanyRoutes(app: FastifyInstance, options: CompanyRouteOptions): void {
-  const { config, transaction, alerts, documents, logoLimit, now } = options;
+  const { config, transaction, alerts, documents, onCountryChange, logoLimit, now } = options;
   const routes = app.withTypeProvider<ZodTypeProvider>();
   const store = createProfileStore(createFieldCipher(config.dataKey));
   const files = logoFiles(config.storageDir);
@@ -208,18 +212,21 @@ export function registerCompanyRoutes(app: FastifyInstance, options: CompanyRout
       const at = now();
       if (!(await requireRecentReauth(request, reply, me, at))) return reply;
       const { country } = request.body;
-      const result = await transaction(me.companyId, async (scope, record) => {
-        if (record.country === country) {
-          return {
-            from: null,
-            view: await viewOf(scope, await store.read(scope, record), country),
-          };
-        }
-        if (await documents.any(scope)) return 'locked' as const;
-        await store.changeCountry(scope, record, country, at);
-        const stored = await store.read(scope, { ...record, country });
-        return { from: record.country, view: await viewOf(scope, stored, country) };
-      });
+      const result = await retryOnClash(() =>
+        transaction(me.companyId, async (scope, record) => {
+          if (record.country === country) {
+            return {
+              from: null,
+              view: await viewOf(scope, await store.read(scope, record), country),
+            };
+          }
+          if (await documents.any(scope)) return 'locked' as const;
+          await store.changeCountry(scope, record, country, at);
+          await onCountryChange(scope, country);
+          const stored = await store.read(scope, { ...record, country });
+          return { from: record.country, view: await viewOf(scope, stored, country) };
+        }),
+      );
       if (result === 'locked') return sendError(request, reply, 409, { code: 'COUNTRY_LOCKED' });
       if (result.from !== null) {
         logSecurityEvent(request, 'company_country_changed', 'succeeded', {

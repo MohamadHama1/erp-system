@@ -202,6 +202,7 @@ Sick leave may overlap approved vacation, and those days go back to the balance.
 - **Leave is deleted two years after the end of the leave year it ended in,** whatever the type. The daily job does it (SPEC-privacy §10).
   - **Why two years:** Swedish claims about vacation end then (Semesterlag 33 §), and it's longer than the twelve months Germany looks back for repeated illness ([§ 3 EntgFG](https://www.gesetze-im-internet.de/entgfg/__3.html)).
   - **Why the same for all:** a shorter period only for sick leave would show which rows are sick leave.
+  - **When the company moves to the other country** (SPEC-company §7), the day follows the new country's leave year, both ways (Checkpoint E).
 - **Profiles and adjustments** are kept until the person is deleted.
 - **Deleting a person** (SPEC-privacy §6) deletes their profile, leave and adjustments. Where they were someone's manager, the link is emptied and that profile says **Needs a manager** (T34). Where they decided a request, it shows "A former member". The page suggests exporting first, in case payroll still needs the days.
 - **A person's own export (T34)** has their profile and how many people they're the manager of, not who: that's about those people.

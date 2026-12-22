@@ -699,7 +699,7 @@
       "current": "{{company}} arbeitet nach den Regeln von {{country}} für Steuern, Rechnungen und freie Tage.",
       "locked": "Das Land kann nicht mehr geändert werden: {{company}} hat schon ein Angebot oder eine Rechnung, Entwürfe eingeschlossen.",
       "change": "Land ändern",
-      "explain": "Dann gelten die Regeln von {{country}} für Steuern, Rechnungen und freie Tage. Steuer- und Bankangaben werden geleert, und die Nummernformate gehen auf die von {{country}} zurück. Anschrift und Zahlungsziel bleiben.",
+      "explain": "Dann gelten die Regeln von {{country}} für Steuern, Rechnungen und freie Tage. Steuer- und Bankangaben werden geleert, und die Nummernformate gehen auf die von {{country}} zurück. Anschrift und Zahlungsziel bleiben. Auch das Urlaubsjahr folgt den Regeln von {{country}}, deshalb müssen gutgeschriebene oder abgezogene Urlaubstage neu eingetragen werden.",
       "confirm": "Nach {{country}} wechseln",
       "cancel": "Abbrechen",
       "reauthIntro": "Der Wechsel nach {{country}} ändert die Regeln für alle Dokumente. Bestätigen Sie deshalb zuerst, dass Sie es sind.",
@@ -722,7 +722,7 @@
       "signup_requests": "Registrierungen",
       "verifications": "Laufende Anmeldungen",
       "notifications": "Benachrichtigungen",
-      "customers": "Kunde: Name, Kontaktdaten und Anschrift",
+      "customers": "Kunde: Name, Kontaktdaten, Anschrift und USt-IdNr.",
       "customer_tags": "Tags am Kunden",
       "customer_notes": "Notizen zu Kunden",
       "staff_profiles": "Arbeitsdaten: Telefon, Position, Eintrittsdatum, Urlaubstage und vorgesetzte Person",
@@ -755,9 +755,9 @@
         "security-log": "Bis zum {{day}}. Das Sicherheitsprotokoll bewahrt jeden Eintrag 90 Tage auf, um Missbrauch aufklären zu können, und löscht ihn dann."
       },
       "exportTitle": "Zuerst die Daten exportieren",
-      "exportIntro": "Eine ZIP-Datei mit allem, was ERP System über {{name}} speichert, zum Aufbewahren oder zur Weitergabe an die Person.",
+      "exportIntro": "Eine ZIP-Datei mit allem, was ERP System über {{name}} speichert, zum Aufbewahren oder Weitergeben.",
       "exportWhy": "Die Lohnabrechnung braucht die Arbeitsdaten und Abwesenheiten vielleicht noch.",
-      "exportButton": "Daten der Person exportieren",
+      "exportButton": "Daten exportieren",
       "exportReauth": "Geben Sie einen Code aus Ihrer Authenticator-App ein, um die Daten von {{name}} zu exportieren.",
       "confirmTitle": "Endgültig löschen",
       "confirmIntro": "{{name}} wird überall abgemeldet und kann sich nicht mehr anmelden. Die E-Mail-Adresse kann danach wieder verwendet werden.",
@@ -986,7 +986,7 @@
       "loadFailed": "Beim Laden ist etwas schiefgelaufen. Gehen Sie zurück zu den Kunden und versuchen Sie es erneut.",
       "ownerOnlyTitle": "Nur ein Inhaber kann einen Kunden löschen",
       "ownerOnlyBody": "Fragen Sie einen Inhaber von {{company}}. Inhaber und Manager können Kunden archivieren.",
-      "confirmIntro": "{{name}}, die Angaben und die Tags sind danach endgültig weg.",
+      "confirmIntro": "Die Angaben zu {{name}}, die Tags und die Notizen sind danach endgültig weg.",
       "typeLabel": "Geben Sie zur Bestätigung den Namen des Kunden ein",
       "mismatch": "Das ist nicht der Name des Kunden. Geben Sie ihn wie angezeigt ein."
     }

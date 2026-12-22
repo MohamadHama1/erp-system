@@ -699,7 +699,7 @@
       "current": "{{company}} följer reglerna i {{country}} för skatt, fakturor och lediga dagar.",
       "locked": "Landet kan inte ändras längre: {{company}} har en offert eller en faktura, utkast inräknade.",
       "change": "Byt land",
-      "explain": "Då gäller reglerna i {{country}} för skatt, fakturor och lediga dagar. Skatte- och bankuppgifterna töms, och nummerserierna går tillbaka till dem som gäller för {{country}}. Adressen och betalningsvillkoren finns kvar.",
+      "explain": "Då gäller reglerna i {{country}} för skatt, fakturor och lediga dagar. Skatte- och bankuppgifterna töms, och nummerserierna går tillbaka till dem som gäller för {{country}}. Adressen och betalningsvillkoren finns kvar. Semesteråret följer också reglerna i {{country}}, så semesterdagar som lagts till eller dragits av måste anges igen.",
       "confirm": "Flytta till {{country}}",
       "cancel": "Avbryt",
       "reauthIntro": "Att flytta till {{country}} ändrar reglerna som alla dokument följer, så bekräfta först att det är du.",
@@ -722,7 +722,7 @@
       "signup_requests": "Registreringar",
       "verifications": "Pågående inloggningar",
       "notifications": "Aviseringar",
-      "customers": "Kund: namn, kontaktuppgifter och adress",
+      "customers": "Kund: namn, kontaktuppgifter, adress och momsregistreringsnummer",
       "customer_tags": "Taggar på kunden",
       "customer_notes": "Anteckningar om kunder",
       "staff_profiles": "Anställningsuppgifter: telefon, befattning, startdatum, semesterdagar och chef",
@@ -755,9 +755,9 @@
         "security-log": "Till och med {{day}}. Säkerhetsloggen sparar varje händelse i 90 dagar för att kunna utreda missbruk och raderar den sedan."
       },
       "exportTitle": "Exportera uppgifterna först",
-      "exportIntro": "En ZIP-fil med det ERP System har om {{name}}, att spara eller ge till personen.",
+      "exportIntro": "En ZIP-fil med det ERP System har om {{name}}, att spara eller lämna ut.",
       "exportWhy": "Lönehanteringen kan fortfarande behöva anställningsuppgifterna och ledigheten.",
-      "exportButton": "Exportera personens uppgifter",
+      "exportButton": "Exportera uppgifterna",
       "exportReauth": "Ange en kod från din autentiseringsapp för att exportera uppgifterna om {{name}}.",
       "confirmTitle": "Radera permanent",
       "confirmIntro": "{{name}} loggas ut överallt och kan inte logga in igen. E-postadressen kan användas igen efteråt.",
@@ -986,7 +986,7 @@
       "loadFailed": "Något gick fel när sidan hämtades. Gå tillbaka till kunderna och försök igen.",
       "ownerOnlyTitle": "Bara en ägare kan radera en kund",
       "ownerOnlyBody": "Fråga en ägare av {{company}}. Ägare och chefer kan arkivera kunder.",
-      "confirmIntro": "{{name}}, uppgifterna och taggarna är sedan borta för alltid.",
+      "confirmIntro": "Uppgifterna om {{name}}, taggarna och anteckningarna är sedan borta för alltid.",
       "typeLabel": "Skriv kundens namn för att bekräfta",
       "mismatch": "Det är inte kundens namn. Skriv det som det visas."
     }

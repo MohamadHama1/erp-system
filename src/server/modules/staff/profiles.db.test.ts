@@ -509,14 +509,14 @@ describe('two people at once', () => {
 
 describe('the logs (LOG-1, LOG-2)', () => {
   it('say who changed whose profile and which fields, never the values', async () => {
-    const saved = await save('layla', full(member.johan));
-    // The log is read in order of time, so the two can't share a moment.
-    t.clock.now += 1000;
-    await save('layla', { ...full(member.johan), leaveHalfDays: 60, updatedAt: saved.updatedAt });
-    const events = (await t.stored('staff_profile_updated')).filter(
-      (event) => event.targetUserId === people.layla.id,
-    );
-    const [first, second] = events.slice(-2);
+    const events = await t.storedDuring('staff_profile_updated', async () => {
+      const { updatedAt } = await save('layla', full(member.johan));
+      // The log is read in order of time, so the two can't share a moment.
+      t.clock.now += 1000;
+      await save('layla', { ...full(member.johan), leaveHalfDays: 60, updatedAt });
+    });
+    expect(events.map((event) => event.targetUserId)).toEqual([people.layla.id, people.layla.id]);
+    const [first, second] = events;
     expect(first).toMatchObject({
       outcome: 'succeeded',
       companyId,

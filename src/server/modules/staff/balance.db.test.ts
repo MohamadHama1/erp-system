@@ -5,6 +5,7 @@
 // tests/tenancy.db.test.ts. Everyone here is made up.
 // It's always Monday 11 January 2027, ten in the morning in Stockholm.
 import { randomUUID } from 'node:crypto';
+import { setTimeout as wait } from 'node:timers/promises';
 import { eq } from 'drizzle-orm';
 import type { LightMyRequestResponse } from 'fastify';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
@@ -21,8 +22,10 @@ import {
   companyProfiles,
   leaveAdjustments,
   leaveRequests,
+  memberships,
   sessions,
   staffProfiles,
+  users,
 } from '../../db/schema/index.ts';
 
 const workspace = 'nordvik-lund';
@@ -394,12 +397,31 @@ describe('the adjustment', () => {
     expect(await adjustments()).toHaveLength(1);
   });
 
+  it('waits for a deletion, then finds the person gone', async () => {
+    const vera = await t.addPerson('Vera Falk', `vera-${randomUUID()}@nordvik-lund.example`);
+    const id = await t.addMember(companyId, vera.id, 'employee');
+    const { running } = await t.db.transaction(async (tx) => {
+      // As `privacy` deletes a person: the company's row first, then what's theirs.
+      await tx.select().from(companies).where(eq(companies.id, companyId)).for('update');
+      const running = t.request('PUT', `${api}/staff/${id}/adjustment`, {
+        cookies: [session.astrid],
+        payload: { year: 2026, from: 0, to: 6 },
+      });
+      await wait(250); // it's past the session check, and waits for the company
+      await tx.delete(memberships).where(eq(memberships.id, id));
+      await tx.delete(users).where(eq(users.id, vera.id));
+      return { running };
+    });
+    expect((await running).statusCode).toBe(404);
+    expect(await adjustments()).toEqual([]);
+  });
+
   it('is in the security log by the name of its field, without the number (LOG-1, LOG-2)', async () => {
-    const before = (await t.stored('staff_profile_updated')).length;
-    await ok(adjust('layla', { year: 2026, from: 0, to: 113 }));
-    // Saved as it was: nothing happened.
-    await ok(adjust('layla', { year: 2026, from: 113, to: 113 }));
-    const events = (await t.stored('staff_profile_updated')).slice(before);
+    const events = await t.storedDuring('staff_profile_updated', async () => {
+      await ok(adjust('layla', { year: 2026, from: 0, to: 113 }));
+      // Saved as it was: nothing happened.
+      await ok(adjust('layla', { year: 2026, from: 113, to: 113 }));
+    });
     expect(events).toHaveLength(1);
     expect(JSON.stringify(events)).toContain('leaveAdjustment');
     expect(JSON.stringify(events)).toContain(people.layla.id);
