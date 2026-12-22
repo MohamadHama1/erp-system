@@ -109,3 +109,35 @@ export const leaveRequests = mysqlTable(
     index('leave_requests_delete_on_idx').on(table.deleteOn),
   ],
 );
+
+/**
+ * What an Owner added to a person's leave for one leave year, or took off it (§7, §9, T36), such as
+ * days saved from the year before. No row is the same as nothing. Kept until the person is deleted.
+ */
+export const leaveAdjustments = mysqlTable(
+  'leave_adjustments',
+  {
+    /** A random UUID (TEN-1). */
+    id: varchar('id', { length: 36 }).primaryKey(),
+    companyId: varchar('company_id', { length: 36 })
+      .notNull()
+      .references(() => companies.id),
+    /** Whose leave it changes. */
+    userId: varchar('user_id', { length: 36 })
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    /** The leave year's first day, by the country's rules when it was saved. */
+    yearStart: day('year_start').notNull(),
+    /** From −120 to 120. */
+    halfDays: smallint('half_days').notNull(),
+    updatedAt: timestamp('updated_at').notNull(),
+  },
+  // One for each person and leave year, and what a balance is read by.
+  (table) => [
+    uniqueIndex('leave_adjustments_person_year_unique').on(
+      table.companyId,
+      table.userId,
+      table.yearStart,
+    ),
+  ],
+);

@@ -1,14 +1,21 @@
-// Demo work details and leave for `pnpm db:seed` and the tenancy tests (T34, T35, SPEC-staff §3, §4),
-// for the people of both demo companies. All of it is made up (app.md §2): the phone numbers come from the ranges
-// Sweden's PTS and Germany's Bundesnetzagentur keep free for films and books.
+// Demo work details, leave and leave adjustments for `pnpm db:seed` and the tenancy tests (T34 to
+// T36, SPEC-staff §3, §4, §7), for the people of both demo companies. All of it is made up (app.md
+// §2): the phone numbers come from the ranges Sweden's PTS and Germany's Bundesnetzagentur keep free
+// for films and books.
 import { randomUUID } from 'node:crypto';
 import { eq } from 'drizzle-orm';
 import { addDays } from '../../../shared/days.ts';
+import { getJurisdiction } from '../../../shared/jurisdiction/index.ts';
 import type { IsoDate } from '../../../shared/jurisdiction/types.ts';
 import type { LeaveSpan } from '../../../shared/staff/day-count.ts';
 import { leaveDeletedOn, type LeaveStatus, type LeaveType } from '../../../shared/staff/leave.ts';
 import { staffProfileBody } from '../../../shared/staff/profile.ts';
-import { leaveRequests, memberships, staffProfiles } from '../../db/schema/index.ts';
+import {
+  leaveAdjustments,
+  leaveRequests,
+  memberships,
+  staffProfiles,
+} from '../../db/schema/index.ts';
 import type { FieldCipher } from '../../security/field-crypto.ts';
 import type { Contact } from '../identity/members.ts';
 import type { CompanyScope } from '../identity/scope.ts';
@@ -319,5 +326,40 @@ export async function seedDemoLeave(
     };
   });
   if (rows.length > 0) await scope.insert(leaveRequests).values(rows);
+  return rows.length;
+}
+
+/** Days an Owner added to this leave year, by the person's email: saved ones, or carried over. */
+export const demoAdjustments: Readonly<Record<string, Readonly<Record<string, number>>>> = {
+  'nordvik-lund': {
+    'layla.haddad@nordvik-lund.example': 3,
+    'johan.ek@nordvik-lund.example': 1.5,
+  },
+  'bergmann-haustechnik': { 'mehmet.yilmaz@bergmann-haustechnik.example': 2 },
+};
+
+/**
+ * Gives some of a demo company's people days on top for the leave year it is now. Safe to run again:
+ * a company that has any is left as it is. Returns how many were created.
+ */
+export async function seedDemoAdjustments(
+  scope: CompanyScope,
+  contacts: (userIds: readonly string[]) => Promise<Map<string, Contact>>,
+  workspace: string,
+  now = new Date(),
+): Promise<number> {
+  const country = demoCompanies.find((company) => company.slug === workspace)?.country;
+  if (country === undefined || (await scope.count(leaveAdjustments)) > 0) return 0;
+  const members = await scope.select({ userId: memberships.userId }).from(memberships);
+  const people = await contacts(members.map((member) => member.userId));
+  const today = now.toISOString().slice(0, 10) as IsoDate;
+  const yearStart = getJurisdiction(country).leave.yearOf(today).start;
+
+  const rows = [...people].flatMap(([userId, { email }]) => {
+    const days = demoAdjustments[workspace]?.[email];
+    if (days === undefined) return [];
+    return { id: randomUUID(), userId, yearStart, halfDays: days * 2, updatedAt: now };
+  });
+  if (rows.length > 0) await scope.insert(leaveAdjustments).values(rows);
   return rows.length;
 }

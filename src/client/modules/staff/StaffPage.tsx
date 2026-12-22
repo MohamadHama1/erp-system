@@ -1,20 +1,20 @@
 // Staff (SPEC-staff §13, T34), at /c/<workspace>/staff. For Owners everyone, for Managers their team
 // and themselves: a table on wide screens and one card per person on phones, from the same markup.
-// For Employees it's their own work details and their leave (T35). The list and the reach are the
-// server's (ADM-1).
+// For Employees it's their own work details, vacation days (T36) and leave (T35). The list and the
+// reach are the server's (ADM-1).
 import { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useParams } from 'react-router';
 import { can, reachOf } from '../../../shared/identity/permissions.ts';
+import type { StaffMember } from '../../../shared/staff/balance.ts';
 import { needsManager, type StaffList, type StaffProfile } from '../../../shared/staff/profile.ts';
 import { usePreferences } from '../../lib/PreferencesProvider.tsx';
 import { membersHref } from '../identity/paths.ts';
 import { useSession } from '../identity/session.tsx';
 import { byName, daysText } from './draft.ts';
 import { profileHref } from './paths.ts';
-import { PersonLeave } from './PersonLeave.tsx';
+import { Person } from './Person.tsx';
 import { PersonTags } from './PersonTags.tsx';
-import { ProfileView } from './ProfileView.tsx';
 import { StaffTabs } from './StaffTabs.tsx';
 import { NotLoaded, useLoaded } from './useLoaded.tsx';
 
@@ -38,15 +38,7 @@ export default function StaffPage() {
   if (reachOf(session.role, 'staff:read') === 'own') {
     const own = people.find((person) => person.userId === session.user.id);
     if (own === undefined) return <NotLoaded load="gone" retry={staff.retry} />;
-    return (
-      <ProfileView
-        profile={own}
-        onChange={(changed) => staff.set({ people: [changed] })}
-        onSessionEnded={staff.sessionEnded}
-      >
-        <PersonLeave />
-      </ProfileView>
-    );
+    return <OwnPage id={own.id} />;
   }
 
   const number = new Intl.NumberFormat(language);
@@ -101,6 +93,13 @@ export default function StaffPage() {
       </section>
     </div>
   );
+}
+
+/** An Employee's own page. The list told their membership's ID, and their balance comes with it. */
+function OwnPage({ id }: { id: string }) {
+  const { workspace = '' } = useParams();
+  const path = `/api/c/${encodeURIComponent(workspace)}/staff/${encodeURIComponent(id)}`;
+  return <Person loaded={useLoaded<StaffMember>(path)} />;
 }
 
 function PersonRow({ person, href }: { person: StaffProfile; href: string }) {

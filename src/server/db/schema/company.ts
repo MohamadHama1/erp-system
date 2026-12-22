@@ -7,7 +7,10 @@
 //   (security/field-crypto.ts). 255 characters holds the longest IBAN sealed.
 // - Not encrypted: the BIC, the register details and managing directors (public, printed on every
 //   business letter), the address and the switches. All are classified in COMPLIANCE.md.
+// - `municipal_days` (T36) is the town-only holidays the company has switched on. It came later, so
+//   it starts empty for the companies already there.
 // - The logo's file lives under STORAGE_DIR/uploads (logo.ts); the row keeps its random name.
+import { sql } from 'drizzle-orm';
 import {
   boolean,
   customType,
@@ -20,7 +23,7 @@ import {
 } from 'drizzle-orm/mysql-core';
 import { legalForms } from '../../../shared/company/profile.ts';
 import { germanStates } from '../../../shared/jurisdiction/holidays.ts';
-import type { GermanState } from '../../../shared/jurisdiction/types.ts';
+import type { GermanState, HolidayId } from '../../../shared/jurisdiction/types.ts';
 import { companies } from './identity.ts';
 
 const timestamp = (name: string) => datetime(name, { mode: 'date', fsp: 3 });
@@ -31,6 +34,13 @@ const namesText = customType<{ data: string[]; driverData: string }>({
   dataType: () => 'text',
   toDriver: (value) => JSON.stringify(value),
   fromDriver: (value) => JSON.parse(value) as string[],
+});
+
+/** Town-only holidays by their ID, already checked by the schema: a short JSON list. */
+const holidayIds = customType<{ data: HolidayId[]; driverData: string }>({
+  dataType: () => 'varchar(255)',
+  toDriver: (value) => JSON.stringify(value),
+  fromDriver: (value) => JSON.parse(value) as HolidayId[],
 });
 
 export const logoTypes = ['png', 'jpeg'] as const;
@@ -58,6 +68,9 @@ export const companyProfiles = mysqlTable(
     smallBusinessExempt: boolean('small_business_exempt').notNull(),
     fSkatt: boolean('f_skatt').notNull(),
     state: mysqlEnum('state', germanStates as [GermanState, ...GermanState[]]),
+    municipalDays: holidayIds('municipal_days')
+      .notNull()
+      .default(sql`'[]'`),
     legalForm: mysqlEnum('legal_form', legalForms),
     seat: varchar('seat', { length: 60 }),
     registerCourt: varchar('register_court', { length: 100 }),

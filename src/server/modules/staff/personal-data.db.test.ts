@@ -1,5 +1,5 @@
 // Exporting and deleting people's work details and leave against the test database (SPEC-staff §10,
-// SPEC-privacy §5 and §6, T34, T35): what the files hold, that a person's own export has no
+// SPEC-privacy §5 and §6, T34 to T36): what the files hold, that a person's own export has no
 // colleague in it, what happens to the profiles of the people they were the manager of and to the
 // leave they decided, and the demo data. Everyone here is made up.
 import { randomUUID } from 'node:crypto';
@@ -16,13 +16,26 @@ import type { IsoDate } from '../../../shared/jurisdiction/types.ts';
 import { overlaps } from '../../../shared/staff/day-count.ts';
 import type { StaffList, StaffProfile, StaffProfileSave } from '../../../shared/staff/profile.ts';
 import { leaveProblem, type LeaveType } from '../../../shared/staff/leave.ts';
-import { companies, leaveRequests, staffProfiles } from '../../db/schema/index.ts';
+import {
+  companies,
+  leaveAdjustments,
+  leaveRequests,
+  staffProfiles,
+} from '../../db/schema/index.ts';
 import { createFieldCipher } from '../../security/field-crypto.ts';
 import { contactsInCompany } from '../identity/members.ts';
 import { forCompany } from '../identity/scope.ts';
 import { demoCompanies, seedDemoCompanies } from '../identity/seed.ts';
 import { leaveFields } from './leave-fields.ts';
-import { demoLeave, demoProfiles, demoSpan, seedDemoLeave, seedDemoProfiles } from './seed.ts';
+import {
+  demoAdjustments,
+  demoLeave,
+  demoProfiles,
+  demoSpan,
+  seedDemoAdjustments,
+  seedDemoLeave,
+  seedDemoProfiles,
+} from './seed.ts';
 
 const workspace = 'nordvik-lund';
 const api = `/api/c/${workspace}`;
@@ -113,6 +126,20 @@ async function addLeave(
     ...rest,
   });
   return id;
+}
+/** What an Owner added to someone's leave for one leave year, in half days. */
+async function addAdjustment(who: Who, yearStart: IsoDate, halfDays: number): Promise<Date> {
+  t.clock.now += 1000;
+  const updatedAt = new Date(t.clock.now);
+  await t.db.insert(leaveAdjustments).values({
+    id: randomUUID(),
+    companyId,
+    userId: people[who].id,
+    yearStart,
+    halfDays,
+    updatedAt,
+  });
+  return updatedAt;
 }
 const leaveRow = async (id: string) => {
   const [row] = await t.db.select().from(leaveRequests).where(eq(leaveRequests.id, id));
@@ -265,10 +292,42 @@ describe('exporting', () => {
     }
   });
 
+  it('gives the days added to a leave year: everyone’s to the company, their own to a person', async () => {
+    const layla = await addAdjustment('layla', '2026-04-01', 7);
+    const omar = await addAdjustment('omar', '2026-04-01', -4);
+    const company = await exportOf({ scope: 'company' });
+    const { adjustments } = JSON.parse(fileOf(company, 'staff/leave-adjustments.json')) as {
+      adjustments: { memberId: string }[];
+    };
+    expect(adjustments).toHaveLength(2);
+    expect(adjustments).toContainEqual({
+      memberId: people.omar.id,
+      yearStart: '2026-04-01',
+      days: -2,
+      updatedAt: omar.toISOString(),
+    });
+    const csv = fileOf(company, 'staff/leave-adjustments.csv');
+    expect(csv).toContain('member_id,year_start,days,updated_at');
+    expect(csv).toContain(`${people.layla.id},2026-04-01,3.5,${layla.toISOString()}`);
+
+    const own = await exportOf({ scope: 'member', memberId: member.layla });
+    expect(JSON.parse(fileOf(own, 'staff/leave-adjustments.json'))).toEqual({
+      adjustments: [
+        {
+          memberId: people.layla.id,
+          yearStart: '2026-04-01',
+          days: 3.5,
+          updatedAt: layla.toISOString(),
+        },
+      ],
+    });
+  });
+
   it('says so when a person has nothing saved yet', async () => {
     const res = await exportOf({ scope: 'member', memberId: member.omar });
     expect(JSON.parse(fileOf(res, 'staff/profile.json'))).toEqual({ profile: null, managerOf: 0 });
     expect(JSON.parse(fileOf(res, 'staff/leave.json'))).toEqual({ leave: [] });
+    expect(JSON.parse(fileOf(res, 'staff/leave-adjustments.json'))).toEqual({ adjustments: [] });
   });
 });
 
@@ -339,9 +398,31 @@ describe('deleting', () => {
     expect(seen.json()).toMatchObject({ comment: 'Fjällen', changed: { by: null } });
   });
 
+  it('a person takes the days added to their leave, and nobody else’s', async () => {
+    await addAdjustment('johan', '2026-04-01', 6);
+    await addAdjustment('johan', '2027-04-01', 2);
+    await addAdjustment('layla', '2026-04-01', 4);
+    const shown = await t.request('GET', `${api}/privacy/members/${member.johan}/erasure`, {
+      cookies: [owner],
+    });
+    expect(shown.json<{ outcomes: object[] }>().outcomes).toContainEqual({
+      table: 'leave_adjustments',
+      action: 'deleted',
+      rows: 2,
+    });
+    const res = await t.request('POST', `${api}/privacy/members/${member.johan}/erase`, {
+      cookies: [owner],
+      payload: { email: people.johan.email },
+    });
+    expect(res.statusCode, res.body).toBe(200);
+    const left = await t.db.select().from(leaveAdjustments);
+    expect(left.map((row) => row.userId)).toEqual([people.layla.id]);
+  });
+
   it('the company takes everyone’s with it, and leaves the other company’s', async () => {
     await save('layla', { managerId: member.johan });
     await addLeave('layla', 'sick', { by: 'johan' });
+    await addAdjustment('layla', '2026-04-01', 4);
     const at = new Date(t.clock.now);
     await seedDemoCompanies(t.db, at);
     const [bergmann] = await t.db
@@ -356,6 +437,8 @@ describe('deleting', () => {
     expect(theirs).toBe(demoLeave['bergmann-haustechnik']?.length);
     // Safe to run again.
     expect(await seedDemoLeave(scope, cipher, contacts, 'bergmann-haustechnik', at)).toBe(0);
+    expect(await seedDemoAdjustments(scope, contacts, 'bergmann-haustechnik', at)).toBe(1);
+    expect(await seedDemoAdjustments(scope, contacts, 'bergmann-haustechnik', at)).toBe(0);
     const res = await t.request('POST', `${api}/privacy/company/delete`, {
       cookies: [owner],
       payload: { workspace, exported: true },
@@ -367,6 +450,8 @@ describe('deleting', () => {
     const leaveLeft = await t.db.select().from(leaveRequests);
     expect(leaveLeft.map((row) => row.companyId)).toEqual(leaveLeft.map(() => bergmann?.id));
     expect(leaveLeft).toHaveLength(theirs);
+    const adjustmentsLeft = await t.db.select().from(leaveAdjustments);
+    expect(adjustmentsLeft.map((row) => row.companyId)).toEqual([bergmann?.id]);
   });
 });
 
@@ -384,7 +469,7 @@ describe('the demo leave', () => {
         }));
         for (const [index, { leave, span }] of seeded.entries()) {
           const { type, who } = leave;
-          const context = { country, state: null, startDate: null };
+          const context = { country, state: null, municipalDays: [], startDate: null };
           // Sick leave was reported on its first day, as the rules want.
           const problem =
             type === 'sick'
@@ -408,6 +493,17 @@ describe('the demo leave', () => {
       expect(leave.some((one) => one.status === 'pending')).toBe(true);
       expect(leave.some((one) => one.status === 'approved' && one.week > 0)).toBe(true);
       expect(leave.some((one) => one.type === 'sick')).toBe(true);
+    }
+  });
+});
+
+describe('the demo adjustments', () => {
+  it('are for people who are there, in both companies', () => {
+    for (const { slug, people: demoPeople } of demoCompanies) {
+      const emails = demoPeople.map((one) => one.email);
+      const adjusted = Object.keys(demoAdjustments[slug] ?? {});
+      expect(adjusted.length).toBeGreaterThan(0);
+      for (const email of adjusted) expect(emails).toContain(email);
     }
   });
 });

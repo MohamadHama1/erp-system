@@ -22,6 +22,7 @@ import { ApiError, api } from '../../lib/api.ts';
 import { fieldCodesFromServer } from '../../lib/field-codes.ts';
 import { usePreferences } from '../../lib/PreferencesProvider.tsx';
 import { useSession } from '../identity/session.tsx';
+import { DaysLeft } from './DaysLeft.tsx';
 import { daysText } from './draft.ts';
 import { LawLink } from './LawLink.tsx';
 import { dayProblemText, spanText } from './leave-format.ts';
@@ -312,6 +313,11 @@ function LeaveView({
         )}
         {leave.decisionNote !== null && (
           <Text term={t('staff.leave.fields.note')}>{leave.decisionNote}</Text>
+        )}
+        {leave.afterwards !== null && (
+          <div className="leave-after">
+            <DaysLeft years={leave.afterwards} />
+          </div>
         )}
         <OnVacation leave={leave} country={country} />
         {mine && status === 'approved' && !canCancel && (

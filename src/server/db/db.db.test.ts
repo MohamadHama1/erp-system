@@ -85,6 +85,7 @@ describe('migrations', () => {
       'invitations',
       'job_runs',
       'known_devices',
+      'leave_adjustments',
       'leave_requests',
       'login_throttles',
       'memberships',

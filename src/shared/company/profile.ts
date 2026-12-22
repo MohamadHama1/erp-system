@@ -8,9 +8,9 @@
 // Kleinunternehmer. The other country's fields stay empty.
 import { z } from 'zod';
 import { checked, optionalEmail, optionalText, requiredText } from '../fields.ts';
-import { germanStates } from '../jurisdiction/holidays.ts';
+import { germanStates, municipalDays } from '../jurisdiction/holidays.ts';
 import { getJurisdiction } from '../jurisdiction/index.ts';
-import type { CountryCode, GermanState, Validator } from '../jurisdiction/types.ts';
+import type { CountryCode, GermanState, HolidayId, Validator } from '../jurisdiction/types.ts';
 import { numberingPattern } from './numbering.ts';
 
 export const legalForms = ['sole-trader', 'gbr', 'gmbh', 'ug', 'other'] as const;
@@ -42,6 +42,8 @@ export interface CompanyProfile {
   fSkatt: boolean;
   /** Germany. */
   state: GermanState | null;
+  /** Germany: the holidays only some of the state's towns have, which this company's town has. */
+  municipalDays: HolidayId[];
   legalForm: LegalForm | null;
   /** Germany, a GmbH or UG only. */
   seat: string | null;
@@ -74,6 +76,7 @@ export function emptyProfile(country: CountryCode, name: string): CompanyProfile
     smallBusinessExempt: false,
     fSkatt: false,
     state: null,
+    municipalDays: [],
     legalForm: null,
     seat: null,
     registerCourt: null,
@@ -129,11 +132,15 @@ export const swedishDetails = z
     vatNumber: details.smallBusinessExempt ? null : details.vatNumber,
   }));
 
-/** Germany's details. The register details are kept for a GmbH or UG only. */
+/**
+ * Germany's details. The register details are kept for a GmbH or UG only, and a town-only holiday
+ * only in a state that has it.
+ */
 export const germanDetails = z
   .object({
     ...commonDetails('DE'),
     state: z.enum(germanStates).nullable(),
+    municipalDays: z.array(z.enum(municipalDays)).max(municipalDays.length),
     legalForm: z.enum(legalForms).nullable(),
     seat: optionalText(60),
     registerCourt: optionalText(100),
@@ -142,18 +149,22 @@ export const germanDetails = z
     supervisoryChair: optionalText(100),
   })
   .strict()
-  .transform((details) =>
-    isGmbh(details.legalForm)
-      ? details
+  .transform((details) => ({
+    ...details,
+    municipalDays: getJurisdiction('DE')
+      .municipalHolidays(details.state)
+      .map((holiday) => holiday.id)
+      .filter((id) => details.municipalDays.includes(id)),
+    ...(isGmbh(details.legalForm)
+      ? {}
       : {
-          ...details,
           seat: null,
           registerCourt: null,
           registerNumber: null,
           directors: [],
           supervisoryChair: null,
-        },
-  );
+        }),
+  }));
 
 export const detailsBody = { SE: swedishDetails, DE: germanDetails } as const;
 export type SwedishDetails = z.output<typeof swedishDetails>;

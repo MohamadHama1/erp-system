@@ -1328,3 +1328,31 @@ The 7 open questions in app.md §16:
 - **Speed (p95, 300 people with 12,000 requests in each of two companies):** 78 ms for everyone's leave, 15 ms for what's waiting, 21 ms for one request and 10 ms for sending one. The limit is 300 ms.
 - **Tests:** 3,567 unit and database tests, 196 browser tests and the 4 website speed tests pass, with lint, formatting, the type check, knip, full coverage of `jurisdiction`, the bundle secrets check and the website budget clean. `pnpm audit --prod` finds no known vulnerabilities. The new pages pass the accessibility check in five looks: one for each design, covering light and dark, all four languages, desktop and phone between them. Breaking twelve rules on purpose made a test fail ten times. One of the other two showed a missing test, now added: leave that's still waiting doesn't count as "away". The last, deciding one's own leave, is also ruled out by the roles.
 - **Next:** commit and open a PR, on your word. Then T36, the leave balance.
+
+### T36: the leave balance (built 2026-12-22)
+- **Asked:** "Start T36", after T35 was merged (PR #54).
+- **Built, as SPEC-staff §7 says:**
+  - Everyone sees their vacation days for a leave year as one line of sums, such as "25 for the year + 3 added − 9 approved = 19 left", with what waits for an answer below it. Managers see their team's and Owners everyone's.
+  - The leave form and a request that waits say what the days leave of each leave year, and warn when that's more than there is.
+  - An Owner adds days to someone's leave year or takes them off, such as saved ones. The page shows what the year before left and the country's rule with its source.
+  - The first year follows the law: 5 days in Sweden after 31 August, and a twelfth for each full month in Germany from 1 July.
+  - A German company chooses its town-only holidays on the company page, in Bayern, Sachsen and Thüringen.
+- **Sources read in full:** the BAG's ruling 9 AZR 179/15, which the spec had cited from a search summary. It says what the spec says: a job that starts on 1 July doesn't give the full year.
+- **Decided while building, within the spec:**
+  - Going below zero is a warning, not a refusal. The manager or Owner decides.
+  - Two Owners can't add the same days twice: a save names the number it started from.
+  - Changing someone's leave days a year changes past years too, since the app keeps no history of the number. An Owner puts a past year right with its adjustment.
+  - "Left from last year" goes by the leave recorded in the app.
+  - After a move to the other country, the old country's adjustments aren't counted.
+- **Privacy:**
+  - A balance that goes up can show that someone was ill on vacation, so only the person, their manager and the Owners see it. The list of people has no balances.
+  - A person's and the company's export have the days added or taken off, and deleting a person deletes them. The staff privacy notice mentions them, and COMPLIANCE.md classifies the new columns.
+  - The security log says that an Owner changed someone's days, never the number.
+- **No new packages, and no GEN-2 item beyond the ones approved with the spec.**
+- **Found and fixed while building:**
+  - If an Owner chose another leave year while a save was still on its way, the page jumped back to the first one.
+  - An error that came after pressing Escape showed up the next time the form opened. The phone number's form had this since T34.
+- **Speed (p95, 40 requests for the person and 12,000 more in the company):** 6 ms for someone's page with the balance, 5 ms for the leave form, 19 ms for a request and 9 ms for saving an adjustment. The limit is 300 ms.
+- **Tests:** 3,705 unit and database tests, 201 browser tests and the 4 website speed tests pass, with lint, formatting, the type check, knip, full coverage of `jurisdiction`, the bundle secrets check and the website budget clean. `pnpm audit --prod` finds no known vulnerabilities. The person page was looked at in all five designs, light and dark, and the new pages in all four languages and at phone width. Breaking sixteen rules on purpose made a test fail fifteen times. The sixteenth showed a missing test, now added: a balance never counts someone else's leave.
+- **For a local copy:** `pnpm db:migrate` adds the new table and column, and `pnpm db:seed` some saved days.
+- **Next:** commit and open a PR, on your word. Then Checkpoint E, where customers and staff are reviewed together.

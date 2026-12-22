@@ -185,10 +185,11 @@ export async function buildApp(
     const staff = {
       contacts: identity.contacts,
       transaction: identity.companyTransaction,
+      config,
       now,
     };
     registerStaffRoutes(app, staff);
-    registerLeaveRoutes(app, { ...staff, config });
+    registerLeaveRoutes(app, staff);
     // Export and deletion (SPEC-privacy, T28): every module that stores personal data registers
     // its handler; identity's comes first and is erased last.
     const privacy = createPrivacyRegistry(config, identity.personalData.handler);

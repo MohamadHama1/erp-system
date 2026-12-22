@@ -83,7 +83,8 @@ Owners have no approver, so they can cancel their own leave at any time. A reque
 - **The earliest day** is the first day of the oldest leave year the app still keeps (§10), or the person's own first day when that's later. Anything older would be deleted the next night.
 - **At least one working day:** leave that falls only on weekends and holidays is refused, sick leave too.
 - **Who else is away** means approved leave, of the people the approver decides for: names and dates, never the type. At most 20 are listed, with how many more there are.
-- **Not yet:** what's left, the warning when there isn't enough, and the balance after approval come with the balance in T36.
+
+**As built in T36:** the form says what the days leave of each leave year they touch, and warns when that's more than there is. The request can still be sent. Whoever opens a request that waits sees the same numbers, so the approver decides with them in view.
 
 ## 5. Sick leave (T35)
 
@@ -152,7 +153,15 @@ Sick leave may overlap approved vacation, and those days go back to the balance.
 - **It counts days, not pay.** Whether a day is paid is for payroll.
 - **One shared function** counts in the form and on the server, in whole half-days (integers), so the two can't disagree. The server's count decides.
 
-**Town-only holidays:** SPEC-jurisdiction's Open question 3 lets a German company switch on days that apply only in some towns, but no page does it yet. T36 adds the switches to the company page, for Bayern, Sachsen and Thüringen only. A German company that hasn't given its federal state gets only the nine national holidays, and the leave page says so.
+**Town-only holidays:** SPEC-jurisdiction's Open question 3 lets a German company switch on days that apply only in some towns. T36 added the switches to the company page, for Bayern, Sachsen and Thüringen only. A German company that hasn't given its federal state gets only the nine national holidays, and the leave page says so.
+
+**As built in T36:**
+- **The leave years to choose from** are those the app still keeps leave of (§10), this one and the next: four at most, from the one the job starts in.
+- **"Left from last year"** goes by the leave recorded in the app. For a year from before the company used it, an Owner enters what's really left as the adjustment.
+- **The adjustment** is up to 60 days either way. Going below zero is shown with a warning, not refused, by an adjustment or by approved leave.
+- **Changing someone's leave days a year** changes the past years too, since the app keeps one number and no history of it. An Owner puts a past year right with its adjustment.
+- **An adjustment belongs to a leave year by its first day.** After a move to the other country, whose leave year starts on another day, the old ones aren't counted.
+- **The rules on the page** also say what the law adds: in Sweden no days can be saved in a year when saved ones are taken, and in Germany days from a shortened first year carry over if the person asks.
 
 ## 8. Notifications
 
@@ -224,6 +233,11 @@ Sick leave may overlap approved vacation, and those days go back to the balance.
   - `&person=` on the team's list narrows it to one membership, for that person's page.
   - The lock is on the company's row, as for profiles and deletions (T34), not on the person's. A clash with one's own leave is 409 `LEAVE_OVERLAPS`. A status or last day that has changed is 409 `CHANGED_MEANWHILE`.
   - `decided_by` and `decided_at` hold who changed the leave last: approved, rejected or cancelled it, or moved its last day.
+- **As built in T36:**
+  - `?year=` is the calendar year the leave year starts in, and this one when it's left out. A year the app doesn't count is 422.
+  - The adjustment is sent as `{ year, from, to }` in half days. `from` is what it was: if another Owner has changed it since, it's 409 `CHANGED_MEANWHILE`, and nothing is added twice. The answer is the profile with its new balance.
+  - `GET /api/c/:ws/leave/new` also gives the person's balances, the days they were ill and the town-only holidays, so the form counts what's left without asking again. `GET /api/c/:ws/leave/:id` has what a request that waits would leave.
+  - The list of people has no balances. An Employee's page asks for their own.
 - **No new rate limits.** The general limits apply (RATE-1).
 - **LOG-2:** the type, comment and note never reach a log line, an error message or a URL.
 
@@ -246,6 +260,10 @@ Sick leave may overlap approved vacation, and those days go back to the balance.
   - **An Employee's leave** is under their work details, and so is anyone's on `/staff/:id`.
   - **The form** counts as the days are chosen, and names each public holiday it leaves out. In Sweden it says that half days of vacation are the company's own arrangement, with the law. For a German company without a federal state, it says that only nationwide holidays are left out.
   - **When leave changed meanwhile,** its page says so and shows how it is now.
+- **As built in T36:**
+  - **Vacation days** is a card between the work details and the leave: "25 for the year + 3 added − 9 approved = 19 left", with what waits below it and a choice of leave year. Under that are the reason a first year gives less, what the year before left, and the country's rule with its source.
+  - **An Owner's "Add or take off days"** opens in place, like the phone number. If another Owner was faster, the form says so, shows their number and keeps what was typed.
+  - **Town-only holidays** are checkboxes under the federal state on the company page, and only for a state that has them.
 
 ## 14. Threat model (GEN-1)
 
@@ -280,6 +298,13 @@ Sick leave may overlap approved vacation, and those days go back to the balance.
 | Denial of service | A request for 500 years, or thousands of requests | Dates capped at the next leave year; the general limit; pages of 20 | 422 past the cap |
 | Elevation of privilege | A Manager approves their own leave, or an Employee's from another team | Never one's own, except an Owner's; reach checked again when deciding | 403 and 404 |
 | Elevation of privilege | A former Manager still decides | The role and the team are read on every request | After a demotion, 403 |
+| Tampering | A Manager or an Employee changes a balance, their own included | `staff:manage` on the server, which only Owners have (T36) | 403 for both, and nothing saved |
+| Tampering | An adjustment that's out of proportion, in parts of a half day, or for a leave year the app doesn't count | Whole half days from −120 to 120, and only the leave years of §4's window (T36) | 422 for each, and nothing saved |
+| Tampering | Two Owners set the same adjustment at once, or one sets it while another deletes the person | The save names the number it started from, and takes turns on the company's row (T36) | 409 for the second one; 404 after the deletion, and no row left |
+| Tampering | A company adds days off by sending a town-only holiday of another federal state | Only the state's own town-only days are kept, and the count checks it again (T36) | The other state's day isn't stored, and changes no count |
+| Repudiation | "I never took days off your balance", or "I never switched that holiday off" | The security log records who, whose and which field, never the number (LOG-1, LOG-2; T36) | One entry for each change, without the number |
+| Information disclosure | A balance that goes up shows that someone fell ill on vacation | The balance goes only to those who may see the type of leave (§6), by the same reach (T36) | 404 for a colleague and another team's Manager, and no balance in the list of people |
+| Denial of service | Years of leave to count for one page | At most four leave years, read together with an index (T36) | Measured when it was built: under 20 ms (p95) with 40 requests for the person and 12,000 more in the company |
 
 ## 15. Boundaries
 
@@ -300,12 +325,14 @@ Sick leave may overlap approved vacation, and those days go back to the balance.
 ## 17. Project structure
 
 ```
-src/shared/staff/                the schemas, the day count, who approves whom
-src/shared/jurisdiction/         leave.ts gains the leave year, the first year, and the rules on carrying over and illness
+src/shared/staff/                the schemas, the day count, the balance, who approves whom
+src/shared/jurisdiction/         leave.ts gains the leave year, the first year, and the rules on carrying over and illness;
+                                 holidays.ts the town-only days a state has
 src/server/db/schema/staff.ts
 src/server/modules/staff/        profiles.ts, leave.ts, leave-fields.ts (the encrypted ones), leave-routes.ts, reach.ts (who sees whom),
-                                 absences.ts (for the calendar), routes.ts, personal-data.ts, retention.ts
-src/client/modules/staff/        people, one person, the Leave tab, the leave form, one request
+                                 absences.ts (for the calendar), balances.ts (T36), routes.ts, personal-data.ts, retention.ts
+src/server/modules/company/      holiday-settings.ts, the federal state and the town-only days
+src/client/modules/staff/        people, one person with their balance, the Leave tab, the leave form, one request
 src/client/lib/phone.ts          tel: links, shared with customers (T34)
 ```
 
@@ -343,5 +370,5 @@ All six were decided on 2026-12-22, with the recommendations.
 - [x] Employee profile with name, email, phone, position, start date, annual leave days (defaults to the country minimum) and manager. Nothing else is collected (DB-5). (T34)
 - [x] An employee requests leave by type (vacation, special, unpaid), with dates (half days allowed) and an optional comment. The request is pending, then approved, rejected or cancelled. Sick leave is reported with dates only and recorded at once. (T35)
 - [x] The manager approves their team's requests, and the Owner approves managers' requests. Both sides get notified. (T35)
-- [ ] Leave balance counts working days only: weekends and the company's public holidays don't count. (T36)
+- [x] Leave balance counts working days only: weekends and the company's public holidays don't count. (T36)
 - [ ] Approved leave shows in the calendar as "Absent", whatever its type. (The data in T35, the calendar in T47 to T49)

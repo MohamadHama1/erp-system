@@ -25,7 +25,7 @@ interface ProfileViewProps {
   saved?: boolean;
   onChange: (profile: StaffProfile) => void;
   onSessionEnded: () => void;
-  /** Under the work details: their leave. */
+  /** Under the work details: their vacation days and their leave. */
   children?: ReactNode;
 }
 

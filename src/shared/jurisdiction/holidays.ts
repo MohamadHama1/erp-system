@@ -1,6 +1,14 @@
 // Public holidays (SPEC-jurisdiction §6). Every date is calculated from the rule in the law, and
 // Easter with the Gregorian computus, so no year is hardcoded. Each day cites the law it comes from.
-import type { GermanState, Holiday, HolidayId, HolidayOptions, IsoDate, Source } from './types.ts';
+import type {
+  GermanState,
+  Holiday,
+  HolidayId,
+  HolidayOptions,
+  IsoDate,
+  MunicipalHoliday,
+  Source,
+} from './types.ts';
 
 const checked = '2026-11-29';
 const dayMs = 86_400_000;
@@ -228,7 +236,7 @@ const states: Readonly<Record<GermanState, StateRules>> = {
     ),
     extra: [epiphany, corpusChristi, allSaints],
     // Mariä Himmelfahrt in mainly Catholic municipalities; the Friedensfest in Augsburg only.
-    municipal: [assumption, peaceFestival],
+    municipal: [peaceFestival, assumption],
   },
   BE: {
     source: lawOf(
@@ -348,6 +356,16 @@ const states: Readonly<Record<GermanState, StateRules>> = {
 
 /** The 16 federal states, in the order of the law table above. */
 export const germanStates = Object.keys(states) as GermanState[];
+
+/** The days off that only some of a state's towns have, for a company to switch on. */
+export function germanMunicipalHolidays(state: GermanState | null): readonly MunicipalHoliday[] {
+  return state === null ? [] : states[state].municipal.map(({ id, name }) => ({ id, name }));
+}
+
+/** Every day that's town-only somewhere. */
+export const municipalDays: readonly HolidayId[] = [
+  ...new Set(germanStates.flatMap((state) => states[state].municipal.map((rule) => rule.id))),
+];
 
 /**
  * Germany's days off for a company in a federal state. Town-only days come back only when the

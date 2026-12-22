@@ -15,6 +15,7 @@ import {
   type Person,
 } from '../../../../tests/setup/identity-app.ts';
 import type { SessionRole } from '../../../shared/identity/session.ts';
+import type { StaffMember } from '../../../shared/staff/balance.ts';
 import type { StaffList, StaffProfile, StaffProfileSave } from '../../../shared/staff/profile.ts';
 import { companies, memberships, staffProfiles, users } from '../../db/schema/index.ts';
 
@@ -118,10 +119,13 @@ async function listed(by: Who): Promise<string[]> {
     .people.map((person) => person.name)
     .sort();
 }
+/** One profile, without the balance that comes with it (balance.db.test.ts). */
 async function one(who: Who, by: Who): Promise<StaffProfile> {
   const res = await get(`/${member[who]}`, by);
   expect(res.statusCode, res.body).toBe(200);
-  return res.json<StaffProfile>();
+  const { balance, ...profile } = res.json<StaffMember>();
+  expect(balance.years).toContainEqual(balance.year);
+  return profile;
 }
 const names = (...who: Who[]) => who.map((key) => cast[key][0]).sort();
 const errorOf = (res: LightMyRequestResponse) =>
@@ -161,8 +165,8 @@ describe('a profile', () => {
       manager: { id: member.johan, name: 'Johan Ek' },
     });
     expect(saved.updatedAt).not.toBeNull();
+    expect(await one('layla', 'astrid')).toEqual(saved);
     const read = await get(`/${member.layla}`, 'astrid');
-    expect(read.json()).toEqual(saved);
     expect(read.headers['cache-control']).toBe('no-store');
     // And clears them again.
     const cleared = await save('layla', { ...bare, updatedAt: saved.updatedAt });

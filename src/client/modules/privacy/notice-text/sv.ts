@@ -71,8 +71,9 @@ const sv: NoticeText = {
         title: 'Dina anställningsuppgifter',
         what:
           'Ditt telefonnummer i jobbet, din befattning, dagen du började, dina semesterdagar per ' +
-          'år och vem som är din chef. Företagets ägare, din chef och du kan se dem, och ingen ' +
-          'annan. Telefonnumret kan du ändra själv.',
+          'år, dagar som lagts till eller dragits av för ett semesterår, till exempel sparade ' +
+          'dagar, och vem som är din chef. Företagets ägare, din chef och du kan se dem, och ' +
+          'ingen annan. Telefonnumret kan du ändra själv.',
         why: 'För att nå dig, organisera arbetet och veta hur mycket semester du har.',
         basis:
           'Din anställning (GDPR artikel 6.1 b), och för semesterdagarna lagen om betald semester ' +

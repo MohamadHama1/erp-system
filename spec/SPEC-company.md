@@ -60,6 +60,7 @@ The address is always in the company's country. Invoices print the country's nam
 | Field | Rules | Required to invoice |
 |---|---|---|
 | Federal state | One of the 16 (`GermanState`). It sets the public holidays (`holidays(year, { state })`) | yes |
+| Town-only holidays (T36) | Checkboxes for the days only some of the state's towns have, in Bayern, Sachsen and Thüringen. All off at first. Another state's are never kept, and moving the company to another country clears them (SPEC-staff §7) | no |
 | Kleinunternehmer | On or off. Off by default | yes (has a default) |
 | Steuernummer | `validateSteuernummer` | at least one of the two (§ 14 Abs. 4 Nr. 2 UStG). A Kleinunternehmer needs one too |
 | USt-IdNr. | `validateUstIdNr` | |

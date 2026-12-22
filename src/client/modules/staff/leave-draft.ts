@@ -2,6 +2,7 @@
 // Checked and counted with the server's own rules, so a field shows what's wrong, and the form the
 // right number of days, before anything is sent. The server's answer has the final say.
 import type { IsoDate } from '../../../shared/jurisdiction/types.ts';
+import { leftAfter, type YearAfter } from '../../../shared/staff/balance.ts';
 import {
   countLeave,
   startOf,
@@ -16,6 +17,7 @@ import {
   leaveWindow,
   sickWindow,
   type LeaveContext,
+  type LeaveFormContext,
   type LeaveNew,
   type LeaveSend,
   type LeaveType,
@@ -108,8 +110,8 @@ export function windowOf(type: LeaveType, context: LeaveContext) {
   };
 }
 
-/** What the days chosen so far cost, or undefined while they don't make sense. */
-export function costOf(draft: LeaveDraft, context: LeaveContext): LeaveCount | undefined {
+/** The days chosen so far, or undefined while they don't make sense. */
+export function spanOf(draft: LeaveDraft, context: LeaveContext): LeaveSpan | undefined {
   const { firstDay, lastDay } = draft;
   const { firstDay: from, lastDay: until } = windowOf(draft.type, context);
   // Half-typed years are days too: 0002-02-08 is on its way to 2027. And days only compare as text
@@ -121,5 +123,19 @@ export function costOf(draft: LeaveDraft, context: LeaveContext): LeaveCount | u
     lastDay: lastDay as IsoDate,
     ...partsOf(draft),
   };
-  return endOf(span) < startOf(span) ? undefined : countLeave(span, context);
+  return endOf(span) < startOf(span) ? undefined : span;
+}
+
+/** What they cost in working days, and the holidays that aren't counted. */
+export function costOf(draft: LeaveDraft, context: LeaveContext): LeaveCount | undefined {
+  const span = spanOf(draft, context);
+  return span === undefined ? undefined : countLeave(span, context);
+}
+
+/** What a vacation leaves in each leave year it takes days from (§4). Only vacation takes any. */
+export function leftOf(draft: LeaveDraft, context: LeaveFormContext): YearAfter[] {
+  const span = draft.type === 'vacation' ? spanOf(draft, context) : undefined;
+  return span === undefined
+    ? []
+    : leftAfter(span, context.balances, context, { sick: context.sick });
 }

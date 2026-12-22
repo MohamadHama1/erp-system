@@ -224,7 +224,7 @@ These are the headline criteria. Each module's own spec adds detail before it's 
 - [x] Employee profile with name, email, phone, position, start date, annual leave days (defaults to the country minimum) and manager. Nothing else is collected (DB-5). (T34)
 - [x] An employee requests leave by type (vacation, special, unpaid), with dates (half days allowed) and an optional comment. The request is pending, then approved, rejected or cancelled. Sick leave is reported with dates only and recorded at once. (T35)
 - [x] The manager approves their team's requests, and the Owner approves managers' requests. An Owner's own leave is approved at once. Both sides get notified. (T35)
-- [ ] Leave balance counts working days only: weekends and the company's public holidays don't count.
+- [x] Leave balance counts working days only: weekends and the company's public holidays don't count. (T36)
 - [ ] Approved leave shows in the calendar as "Absent", whatever its type (see §3).
 
 ### tasks

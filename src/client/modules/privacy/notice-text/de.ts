@@ -78,9 +78,10 @@ const de: NoticeText = {
         title: 'Ihre Arbeitsdaten',
         what:
           'Ihre dienstliche Telefonnummer, Ihre Position, Ihr Eintrittsdatum, Ihre Urlaubstage ' +
-          'pro Jahr und wer Ihnen vorgesetzt ist. Sehen können sie die Inhaber der Firma, die ' +
-          'Ihnen vorgesetzte Person und Sie selbst, sonst niemand. Die Telefonnummer können Sie ' +
-          'selbst ändern.',
+          'pro Jahr, Tage, die Ihnen für ein Urlaubsjahr gutgeschrieben oder abgezogen wurden, ' +
+          'etwa übertragene, und wer Ihnen vorgesetzt ist. Sehen können sie die Inhaber der ' +
+          'Firma, die Ihnen vorgesetzte Person und Sie selbst, sonst niemand. Die Telefonnummer ' +
+          'können Sie selbst ändern.',
         why:
           'Um Sie zu erreichen, die Arbeit zu organisieren und zu wissen, wie viel Urlaub Ihnen ' +
           'zusteht.',

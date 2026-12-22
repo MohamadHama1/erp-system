@@ -210,6 +210,8 @@ describe('asking for leave', () => {
       changed: null,
       actions: ['cancel'],
       onVacation: 0,
+      // 25 days a year, and none of them used yet.
+      afterwards: [{ year: { start: '2026-04-01', end: '2027-03-31' }, left: 40, waiting: 0 }],
       alsoAway: null,
     });
     expect(await told()).toEqual([
@@ -302,9 +304,13 @@ describe('asking for leave', () => {
     await setProfile('layla', { startDate: '2024-03-01' });
     const swedish = await get('/new', 'layla');
     expect(swedish.headers['cache-control']).toBe('no-store');
-    expect(swedish.json<LeaveFormContext>()).toEqual({
+    // The balances and the sick leave in it are tested in balance.db.test.ts.
+    const { balances, sick, ...context } = swedish.json<LeaveFormContext>();
+    expect([balances.length > 0, sick]).toEqual([true, []]);
+    expect(context).toEqual({
       country: 'SE',
       state: null,
+      municipalDays: [],
       startDate: '2024-03-01',
       today: '2027-01-11',
       manager: 'Johan Ek',

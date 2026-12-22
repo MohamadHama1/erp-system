@@ -7,7 +7,7 @@ import {
   type CompanyProfile,
   type LegalForm,
 } from '../../../shared/company/profile.ts';
-import type { CountryCode, GermanState } from '../../../shared/jurisdiction/types.ts';
+import type { CountryCode, GermanState, HolidayId } from '../../../shared/jurisdiction/types.ts';
 import { fieldCodesOf, type FieldCodes } from '../../lib/field-codes.ts';
 
 /** The details form (Company, Taxes, Numbers), as the inputs hold it. */
@@ -26,6 +26,8 @@ export interface DetailsDraft {
   smallBusinessExempt: boolean;
   fSkatt: boolean;
   state: GermanState | '';
+  /** The holidays only the company's town has (SPEC-staff §7). The server keeps the state's own. */
+  municipalDays: readonly HolidayId[];
   legalForm: LegalForm | '';
   seat: string;
   registerCourt: string;
@@ -60,6 +62,7 @@ export function detailsDraftOf(profile: CompanyProfile): DetailsDraft {
     smallBusinessExempt: profile.smallBusinessExempt,
     fSkatt: profile.fSkatt,
     state: profile.state ?? '',
+    municipalDays: profile.municipalDays,
     legalForm: profile.legalForm ?? '',
     seat: text(profile.seat),
     registerCourt: text(profile.registerCourt),
@@ -103,6 +106,7 @@ export function detailsBodyOf(country: CountryCode, draft: DetailsDraft): object
   return {
     ...common,
     state: draft.state === '' ? null : draft.state,
+    municipalDays: draft.municipalDays,
     legalForm: draft.legalForm === '' ? null : draft.legalForm,
     seat: draft.seat,
     registerCourt: draft.registerCourt,

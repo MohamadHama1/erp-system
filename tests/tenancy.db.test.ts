@@ -30,7 +30,11 @@ import { seedDemoCustomers, seedDemoNotes } from '../src/server/modules/customer
 import { contactsInCompany } from '../src/server/modules/identity/members.ts';
 import { hashPassword } from '../src/server/modules/identity/passwords.ts';
 import { demoCompanies, seedDemoCompanies } from '../src/server/modules/identity/seed.ts';
-import { seedDemoLeave, seedDemoProfiles } from '../src/server/modules/staff/seed.ts';
+import {
+  seedDemoAdjustments,
+  seedDemoLeave,
+  seedDemoProfiles,
+} from '../src/server/modules/staff/seed.ts';
 import { createFieldCipher } from '../src/server/security/field-crypto.ts';
 import { csrfHeaders } from './setup/csrf.ts';
 import { testAppLogin, testMigrateLogin, truncateAllTables } from './setup/db.ts';
@@ -56,6 +60,7 @@ const attemptedChanges: Record<string, Record<string, unknown>> = {
   customer_tags: { tag: 'changed by the sweep' },
   customers: { name: 'changed by the sweep' },
   invitations: { role: 'owner' },
+  leave_adjustments: { halfDays: 99 },
   leave_requests: { status: 'cancelled' },
   memberships: { status: 'disabled' },
   notifications: { count: 99 },
@@ -146,7 +151,7 @@ const memberOfA = seedA.people.find((p) => p.role === 'employee');
 /** The app's settings. The seed seals VAT IDs and leave with the same key, so the app can open them. */
 const config = loadConfig({ NODE_ENV: 'test', APP_ORIGIN: 'https://erp.example.com' });
 
-/** The seed's customers, their notes, and the staff's work details and leave, in both (T32 to T35). */
+/** The seed's customers, their notes, and the staff's work details and leave, in both (T32 to T36). */
 async function seedCompanyData(handle: DatabaseHandle, at: Date): Promise<void> {
   for (const { id, slug } of await handle.db.select().from(schema.companies)) {
     const scope = forCompany(handle.db, id);
@@ -158,6 +163,8 @@ async function seedCompanyData(handle: DatabaseHandle, at: Date): Promise<void> 
     if (profiles === 0) throw new Error(`no demo work details for ${slug}`);
     const leave = await seedDemoLeave(scope, createFieldCipher(config.dataKey), contacts, slug, at);
     if (leave === 0) throw new Error(`no demo leave for ${slug}`);
+    const adjusted = await seedDemoAdjustments(scope, contacts, slug, at);
+    if (adjusted === 0) throw new Error(`no demo adjustments for ${slug}`);
   }
 }
 
@@ -397,6 +404,8 @@ describe('routes', () => {
     staffOf(companyId: string): Promise<(typeof schema.staffProfiles.$inferSelect)[]>;
     /** A company's leave (T35). */
     leaveOf(companyId: string): Promise<(typeof schema.leaveRequests.$inferSelect)[]>;
+    /** The leave adjustments of a company's people (T36). */
+    adjustmentsOf(companyId: string): Promise<(typeof schema.leaveAdjustments.$inferSelect)[]>;
   }
 
   /**
@@ -1038,7 +1047,9 @@ describe('routes', () => {
     async (t: Sweep) => {
       const cookie = await t.ownerOfA();
       const before = await t.staffOf(t.b.id);
+      const adjusted = await t.adjustmentsOf(t.b.id);
       expect(before.length).toBeGreaterThan(0);
+      expect(adjusted.length).toBeGreaterThan(0);
       const [member] = await t.membershipsOf(t.b.id);
       for (const [workspace, status] of [
         [t.a.slug, own],
@@ -1053,6 +1064,7 @@ describe('routes', () => {
         await t.expectNoDataOfB(res);
       }
       expect(await t.staffOf(t.b.id)).toEqual(before);
+      expect(await t.adjustmentsOf(t.b.id)).toEqual(adjusted);
     };
   const workDetails = {
     phone: null,
@@ -1089,6 +1101,11 @@ describe('routes', () => {
       await t.expectNoDataOfB(res);
       expect(await t.staffOf(t.a.id)).toEqual(before);
     },
+    'PUT /api/c/:workspace/staff/:id/adjustment': staffRoute(
+      'PUT',
+      (id) => `/staff/${id}/adjustment`,
+      { own: 404, payload: { year: new Date().getFullYear(), from: 0, to: 40 } },
+    ),
     'PUT /api/c/:workspace/staff/me/phone': staffRoute('PUT', () => '/staff/me/phone', {
       own: 200,
       payload: { phone: '070-174 06 99' },
@@ -1385,6 +1402,12 @@ describe('routes', () => {
           .from(schema.leaveRequests)
           .where(eq(schema.leaveRequests.companyId, companyId))
           .orderBy(schema.leaveRequests.id),
+      adjustmentsOf: (companyId) =>
+        handle.db
+          .select()
+          .from(schema.leaveAdjustments)
+          .where(eq(schema.leaveAdjustments.companyId, companyId))
+          .orderBy(schema.leaveAdjustments.id),
       notificationsOf: (companyId) =>
         handle.db
           .select()

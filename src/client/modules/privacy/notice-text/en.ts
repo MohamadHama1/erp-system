@@ -132,9 +132,10 @@ const en: NoticeText = {
       'staff.profile': {
         title: 'Your work details',
         what:
-          'Your phone number at work, your position, the day you started, your leave days a year ' +
-          'and who your manager is. The company’s Owners, your manager and you can see them, and ' +
-          'nobody else. You can change the phone number yourself.',
+          'Your phone number at work, your position, the day you started, your leave days a year, ' +
+          'days added to a leave year or taken off it, such as saved ones, and who your manager ' +
+          'is. The company’s Owners, your manager and you can see them, and nobody else. You can ' +
+          'change the phone number yourself.',
         why: 'To reach you, organise the work and know how much leave you have.',
         basis:
           'Your employment (GDPR Article 6(1)(b)), and for your leave days the law on paid leave ' +

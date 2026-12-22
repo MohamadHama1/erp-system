@@ -13,7 +13,12 @@ import {
 import { contactsInCompany } from '../src/server/modules/identity/members.ts';
 import { forCompany } from '../src/server/modules/identity/scope.ts';
 import { seedDemoCompanies } from '../src/server/modules/identity/seed.ts';
-import { demoProfiles, seedDemoLeave, seedDemoProfiles } from '../src/server/modules/staff/seed.ts';
+import {
+  demoProfiles,
+  seedDemoAdjustments,
+  seedDemoLeave,
+  seedDemoProfiles,
+} from '../src/server/modules/staff/seed.ts';
 import { createFieldCipher } from '../src/server/security/field-crypto.ts';
 
 interface Seeder {
@@ -55,7 +60,7 @@ const seeders: Seeder[] = [
     },
   },
   {
-    name: 'demo work details and leave (staff, T34, T35)',
+    name: 'demo work details and leave (staff, T34 to T36)',
     async run(db, config) {
       const cipher = createFieldCipher(config.dataKey);
       const parts: string[] = [];
@@ -75,6 +80,8 @@ const seeders: Seeder[] = [
         );
         const leave = await seedDemoLeave(scope, cipher, contacts, slug);
         parts.push(leave > 0 ? `${leave} times off there` : 'and no new leave');
+        const adjusted = await seedDemoAdjustments(scope, contacts, slug);
+        parts.push(adjusted > 0 ? `${adjusted} with saved days` : 'and no new saved days');
       }
       return parts.join('; ') || 'no demo company to give them to';
     },

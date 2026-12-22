@@ -120,6 +120,13 @@
       "when": 1797960451871,
       "tag": "0016_leave_requests",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "5",
+      "when": 1797969559753,
+      "tag": "0017_leave_balance",
+      "breakpoints": true
     }
   ]
 }

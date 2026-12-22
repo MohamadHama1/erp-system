@@ -20,6 +20,7 @@ import {
   companies,
   companyProfiles,
   jobRuns,
+  leaveAdjustments,
   leaveRequests,
   memberships,
   notifications,
@@ -106,6 +107,7 @@ async function seed(): Promise<void> {
     smallBusinessExempt: false,
     fSkatt: true,
     directors: [],
+    municipalDays: ['peace-festival', 'assumption-day'],
     taxNumber: 'v1:already-encrypted-with-DATA_KEY',
     createdAt: now,
     updatedAt: now,
@@ -147,6 +149,14 @@ async function seed(): Promise<void> {
     decidedAt: now,
     deleteOn: '2029-04-01',
     createdAt: now,
+    updatedAt: now,
+  });
+  await db.insert(leaveAdjustments).values({
+    id: randomUUID(),
+    companyId: company.id,
+    userId: person.userId,
+    yearStart: '2026-04-01',
+    halfDays: -3,
     updatedAt: now,
   });
   await db.insert(jobRuns).values({

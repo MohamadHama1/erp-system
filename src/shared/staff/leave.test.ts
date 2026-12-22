@@ -29,6 +29,7 @@ const sick = (firstDay: string, lastDay: string) => ({ type: 'sick' as const, fi
 const swedish: LeaveContext = {
   country: 'SE',
   state: null,
+  municipalDays: [],
   startDate: '2024-10-01',
   today: '2026-12-22',
 };

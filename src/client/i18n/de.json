@@ -691,6 +691,10 @@
       "locked": "Kann nicht mehr geändert werden: Das erste wurde schon ausgestellt.",
       "next": "Nächste: {{number}}"
     },
+    "municipal": {
+      "title": "Feiertage, die nur manche Gemeinden haben",
+      "hint": "Wählen Sie die aus, die am Ort von {{company}} gelten. Dafür wird niemandem Urlaub abgezogen."
+    },
     "country": {
       "current": "{{company}} arbeitet nach den Regeln von {{country}} für Steuern, Rechnungen und freie Tage.",
       "locked": "Das Land kann nicht mehr geändert werden: {{company}} hat schon ein Angebot oder eine Rechnung, Entwürfe eingeschlossen.",
@@ -723,6 +727,7 @@
       "customer_notes": "Notizen zu Kunden",
       "staff_profiles": "Arbeitsdaten: Telefon, Position, Eintrittsdatum, Urlaubstage und vorgesetzte Person",
       "leave_requests": "Abwesenheiten: Art, Tage, Status, Kommentar und Notiz",
+      "leave_adjustments": "Gutgeschriebene oder abgezogene Urlaubstage für ein Urlaubsjahr",
       "security_events": "Einträge im Sicherheitsprotokoll"
     },
     "member": {
@@ -1056,6 +1061,35 @@
       "people": "Personen",
       "leave": "Abwesenheiten",
       "waiting": "Warten auf Sie: {{total}}"
+    },
+    "balance": {
+      "title": "Urlaubstage",
+      "year": "Urlaubsjahr",
+      "entitled": "{{total}} für das Jahr",
+      "added": "{{total}} zusätzlich",
+      "takenOff": "{{total}} abgezogen",
+      "approved": "{{total}} genehmigt",
+      "left": "{{total}} übrig",
+      "waiting": "Warten auf Antwort: {{total}}",
+      "over": "Es ist mehr Urlaub genehmigt, als Tage da sind.",
+      "firstYear": "Das Arbeitsverhältnis beginnt am {{day}}, deshalb gibt es in diesem Urlaubsjahr {{total}} von {{yearly}} Tagen.",
+      "notStarted": "Das Arbeitsverhältnis beginnt am {{day}}, nach diesem Urlaubsjahr.",
+      "before": "Übrig aus {{year}}, nach den hier erfassten Abwesenheiten: {{total}}",
+      "saveAbove": "Bezahlte Tage über {{days}} hinaus können bis zu {{years}} Jahre lang angespart werden, aber nicht in einem Jahr, in dem angesparte Tage genommen werden.",
+      "pressingReasons": "Tage werden nur aus dringenden Gründen übertragen, betrieblichen oder persönlichen, und müssen dann in den ersten {{months}} Monaten genommen werden. Tage aus einem verkürzten ersten Jahr werden übertragen, wenn die Person es verlangt.",
+      "byOwner": "Die App überträgt oder streicht nie von selbst Tage: Ein Inhaber trägt sie hier ein.",
+      "failed": "Dieses Urlaubsjahr konnte nicht angezeigt werden. Versuchen Sie es erneut.",
+      "after": "Übrig für {{year}} nach dieser Abwesenheit: {{total}}",
+      "alsoWaiting": "Warten auch auf Antwort: {{total}}",
+      "tooMany": "Das ist mehr, als da ist. Tage zu viel: {{total}}",
+      "adjust": {
+        "open": "Tage hinzufügen oder abziehen",
+        "label": "Zusätzliche Tage für {{year}}",
+        "hint": "Zum Beispiel {{more}} für übertragene Tage, oder {{less}}, um Tage abzuziehen. Leer heißt keine.",
+        "format": "Geben Sie ganze oder halbe Tage ein, höchstens {{maximum}}, zum Beispiel {{example}}.",
+        "changed": "Jemand anderes hat diese Tage inzwischen geändert. Die Summe zeigt jetzt diesen Stand.",
+        "saved": "Die Tage für {{year}} sind gespeichert."
+      }
     },
     "leave": {
       "title": "Abwesenheit",

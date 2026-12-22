@@ -42,6 +42,7 @@ import {
   type BankDraft,
   type DetailsDraft,
 } from './draft.ts';
+import { MunicipalDays } from './MunicipalDays.tsx';
 
 type Load = 'loading' | 'ready' | 'forbidden' | 'failed';
 /** The parts with a Save button of their own. */
@@ -536,7 +537,10 @@ export default function CompanySettingsPage() {
 
   /** A text field of the details form. */
   const text = (
-    field: Exclude<keyof DetailsDraft, 'smallBusinessExempt' | 'fSkatt' | 'state' | 'legalForm'>,
+    field: Exclude<
+      keyof DetailsDraft,
+      'smallBusinessExempt' | 'fSkatt' | 'state' | 'municipalDays' | 'legalForm'
+    >,
     options: {
       maxLength: number;
       ltr?: boolean;
@@ -794,6 +798,12 @@ export default function CompanySettingsPage() {
                   options={legalFormOptions}
                   placeholder={t('company.choose')}
                   onChange={change('legalForm')}
+                />
+                <MunicipalDays
+                  company={company}
+                  state={details.state === '' ? null : details.state}
+                  chosen={details.municipalDays}
+                  onChange={change('municipalDays')}
                 />
               </>
             )}

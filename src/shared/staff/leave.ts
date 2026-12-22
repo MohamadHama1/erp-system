@@ -10,6 +10,7 @@ import { optionalLines } from '../fields.ts';
 import { getJurisdiction } from '../jurisdiction/index.ts';
 import type { CountryCode, IsoDate } from '../jurisdiction/types.ts';
 import type { LeaveAction } from './approval.ts';
+import type { LeaveBalance, YearAfter } from './balance.ts';
 import {
   countLeave,
   dayParts,
@@ -135,6 +136,9 @@ export interface LeaveContext extends HolidaysOf {
 export interface LeaveFormContext extends LeaveContext {
   /** The person's manager, or null when it's up to the Owners. */
   readonly manager: string | null;
+  /** Their balance in each leave year the app counts, and the sick leave that gives days back (T36). */
+  readonly balances: readonly LeaveBalance[];
+  readonly sick: readonly LeaveSpan[];
 }
 
 /** Why a request is refused, as a code next to the field that has to change. */
@@ -176,11 +180,13 @@ export function leaveProblem(leave: LeaveNew, context: LeaveContext): LeaveProbl
 export function lastDayProblem(
   span: LeaveSpan,
   lastDay: IsoDate,
-  { country, state, today }: Omit<LeaveContext, 'startDate'>,
+  { today, ...holidaysOf }: HolidaysOf & Pick<LeaveContext, 'today'>,
 ): LeaveProblem | undefined {
   if (lastDay < span.firstDay) return problem('lastDay', 'before-first');
-  if (lastDay > leaveWindow(country, today).latest) return problem('lastDay', 'too-late');
-  const { halfDays } = countLeave({ ...span, lastDay }, { country, state });
+  if (lastDay > leaveWindow(holidaysOf.country, today).latest) {
+    return problem('lastDay', 'too-late');
+  }
+  const { halfDays } = countLeave({ ...span, lastDay }, holidaysOf);
   return halfDays === 0 ? problem('lastDay', 'no-working-day') : undefined;
 }
 
@@ -224,6 +230,8 @@ export interface LeaveDetail extends LeaveItem {
   actions: LeaveAction[];
   /** For sick leave: the half days of approved vacation it falls on, which go back (§5.3). */
   onVacation: number;
+  /** For vacation that waits: what each leave year it's in has left once it's approved. */
+  afterwards: YearAfter[] | null;
   /** For whoever decides it: who else they manage is away on those days, the first ones to leave first. */
   alsoAway: { people: AwayPerson[]; total: number } | null;
 }

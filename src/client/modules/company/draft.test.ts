@@ -45,6 +45,16 @@ describe('the details form', () => {
     expect(german).not.toHaveProperty('fSkatt');
   });
 
+  it('sends the town-only holidays as chosen: the schema keeps the state’s own', () => {
+    const profile = { ...emptyProfile('DE', 'Bergmann Haustechnik GmbH'), state: 'BY' as const };
+    const draft = detailsDraftOf({ ...profile, municipalDays: ['assumption-day'] });
+    expect(detailsBodyOf('DE', draft)).toMatchObject({ municipalDays: ['assumption-day'] });
+    // Another state's choice stays on the form until it's saved, and isn't wrong there.
+    const moved = { ...draft, street: 'Lindenstraße 4', postalCode: '01067', city: 'Dresden' };
+    expect(checkDetails('DE', { ...moved, state: 'SN' })).toBeUndefined();
+    expect(detailsBodyOf('SE', draft)).not.toHaveProperty('municipalDays');
+  });
+
   it('passes a complete Swedish form, and names what’s wrong in one that isn’t', () => {
     expect(checkDetails('SE', swedish())).toBeUndefined();
     expect(
