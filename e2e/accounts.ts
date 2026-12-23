@@ -13,6 +13,7 @@ import {
   memberships,
   projects,
   staffProfiles,
+  taskComments,
   tasks,
   users,
   type Role,
@@ -365,6 +366,32 @@ export async function giveTasks(workspace: string, given: readonly GivenTask[]):
         };
       }),
     );
+  } finally {
+    await handle.close();
+  }
+}
+
+/** Gives a task this many comments, a minute apart, by nobody who still has an account. */
+export async function giveComments(workspace: string, title: string, count: number): Promise<void> {
+  const handle = createDatabase(testAppLogin());
+  try {
+    const [found] = await handle.db
+      .select({ id: tasks.id, companyId: tasks.companyId })
+      .from(tasks)
+      .innerJoin(companies, eq(companies.id, tasks.companyId))
+      .where(and(eq(companies.slug, workspace), eq(tasks.title, title)));
+    if (found === undefined) throw new Error(`${workspace} has no ${title}`);
+    const now = Date.now();
+    await forCompany(handle.db, found.companyId)
+      .insert(taskComments)
+      .values(
+        Array.from({ length: count }, (_, i) => ({
+          id: randomUUID(),
+          taskId: found.id,
+          body: `Comment ${i + 1}`,
+          createdAt: new Date(now - (count - i) * 60_000),
+        })),
+      );
   } finally {
     await handle.close();
   }

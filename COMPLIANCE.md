@@ -4,7 +4,7 @@ This file is the evidence side of [security_Rules.md](security_Rules.md). It lis
 
 Update it in the same change as any schema change. A schema change isn't done until every new column is listed here.
 
-**Last updated:** 2026-12-23 (T39: tasks, and who has which)
+**Last updated:** 2026-12-23 (T41: comments on tasks)
 
 ---
 
@@ -99,6 +99,9 @@ Update it in the same change as any schema change. A schema change isn't done un
 | `tasks` | `assignee_user_id`, `due_on`, `priority`, `status`, `done_at` | Personal once it's someone's: who has which task, by when, how far it is and when it was finished. The same people see it. The app makes no statistics about people from it (§16) | Sharing out the work, and seeing what's late. Same legal basis | `assignee_user_id` is emptied when that person is deleted, or taken off the project while the task is open. The rest goes with the task |
 | `tasks` | `created_by`, `updated_by` | Personal: who created the task and who changed it last, from their sessions. Whoever sees the task sees both names | Knowing whom to ask. Same legal basis | Emptied when that person is deleted: the page then says "A former member" |
 | `tasks` | `id`, `company_id`, `project_id`, `created_at`, `updated_at` | Non-personal: which project it belongs to, and when it was created and last changed | Finding the task, and noticing two people changing it at once | Same row |
+| `task_comments` | `body` | Personal: what the company's staff wrote about a task, in their own words (SPEC-tasks §8 and §10, T41). The page says who can read it, and asks people to leave health and other private details out. Seen by whoever can open the task: Owners, Managers, the people on its project and whoever has it; it's a 404 for anyone else (ADM-1). Never logged (LOG-2), never in a notification, and never in the export of the member who wrote it. A customer's export has the comments on their projects' tasks, without the names of staff | Working out together how a task is done. Legal basis: the company's legitimate interest in organising its work (GDPR Art. 6(1)(f)) | Until its author, an Owner or a Manager deletes it, or the task or the project is deleted, or the company deletes itself. Deleting a person or a customer doesn't change the text |
+| `task_comments` | `author_user_id` | Personal: which member of staff wrote it, from their session. Never in the customer's export: it's about the employee | Showing colleagues whom to answer, and letting only the author change it. Same legal basis | Emptied when the author's account is deleted: the comment then shows "A former member" |
+| `task_comments` | `id`, `company_id`, `task_id`, `created_at`, `edited_at` | Personal once linked to the author: which task the comment is on, and when it was written and last changed. Those two times are in the author's own export | Showing the comments in order, and saying when one was changed | Same row |
 | `job_runs` | `id`, `name`, `started_at`, `finished_at`, `outcome`, `steps` | Non-personal: when the daily job ran, how it ended, and each step's name, row or file count and error code (SPEC-privacy §11, T30) | Knowing that backups and retention ran, and noticing a missed night | Kept with the database; nothing in it is tied to a person |
 | `retired_workspaces` | `slug_skeleton`, `free_from` | Non-personal: a deleted company's workspace address, as its look-alike skeleton, and the day it can be taken again. Nothing about the company or a person is kept with it (SPEC-privacy §7, T28) | Refusing the address at sign-up for 90 days, so nobody receives the old company's bookmarks and links | 90 days, then free; the daily job (T30) deletes the row |
 

@@ -1,5 +1,5 @@
-// Which projects and tasks someone may see, and whom a task can be given to (SPEC-tasks §5, T38 and
-// T39): the record-level half of ADM-1, as conditions on `projects`, `tasks` and `memberships`.
+// Which projects and tasks someone may see, and whom a task can be given to (SPEC-tasks §5, T38 to
+// T41): the record-level half of ADM-1, as conditions on `projects`, `tasks` and `memberships`.
 // They're part of every query, counts included, so nothing out of reach is shown or counted. Who is
 // on a project is read each time, so someone taken off it loses it at once.
 import { and, eq, exists, inArray, or, sql, type SQL } from 'drizzle-orm';
@@ -37,6 +37,18 @@ export function projectsWithinReach(scope: CompanyScope, asker: Asker): SQL | un
 export function tasksWithinReach(scope: CompanyScope, asker: Asker): SQL | undefined {
   if (reachOf(asker.role, 'tasks:read') === 'all') return undefined;
   return or(eq(tasks.assigneeUserId, asker.userId), isOn(scope, asker.userId, tasks.projectId));
+}
+
+/** Who can open this task, as a condition on `memberships`: the rule above, from the task's side. */
+export function canOpen(
+  scope: CompanyScope,
+  { assigneeUserId, projectId }: Pick<typeof tasks.$inferSelect, 'assigneeUserId' | 'projectId'>,
+): SQL | undefined {
+  return or(
+    inArray(memberships.role, seeEverything),
+    assigneeUserId === null ? undefined : eq(memberships.userId, assigneeUserId),
+    projectId === null ? undefined : isOn(scope, memberships.userId, projectId),
+  );
 }
 
 /**

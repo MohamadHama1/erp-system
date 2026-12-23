@@ -430,7 +430,8 @@
         "company": "Firmendaten",
         "privacy": "Export und Löschung",
         "signup": "Registrierung von Firmen",
-        "alerts": "Hinweise"
+        "alerts": "Hinweise",
+        "tasks": "Aufgaben"
       },
       "events": {
         "rate_limit_exceeded": "Anfragelimit erreicht",
@@ -480,7 +481,8 @@
         "privacy_person_deleted": "Mitglied endgültig gelöscht",
         "privacy_customer_deleted": "Kunde endgültig gelöscht",
         "privacy_company_deleted": "Unternehmen gelöscht",
-        "job_trigger_refused": "Aufruf eines geplanten Jobs abgelehnt"
+        "job_trigger_refused": "Aufruf eines geplanten Jobs abgelehnt",
+        "task_comment_removed": "Fremder Kommentar zu einer Aufgabe gelöscht"
       },
       "alerts": {
         "owner-change": "Änderung bei den Inhabern",
@@ -541,7 +543,9 @@
         "cancelled_theirs": "Abwesenheit storniert: {{name}}"
       },
       "task": {
-        "assigned": "{{name}} hat Ihnen eine Aufgabe gegeben: {{title}}"
+        "assigned": "{{name}} hat Ihnen eine Aufgabe gegeben: {{title}}",
+        "commented_one": "{{name}} hat {{title}} kommentiert",
+        "commented_more": "Neue Kommentare zu {{title}}, zuletzt von {{name}}"
       }
     }
   },
@@ -735,6 +739,7 @@
       "projects": "Projekte: Name, Beschreibung, Daten und wer sie angelegt hat",
       "project_members": "Mitgliedschaft in Projekten",
       "tasks": "Aufgaben: wer sie hat, und wer sie angelegt oder zuletzt geändert hat",
+      "task_comments": "Kommentare zu Aufgaben",
       "security_events": "Einträge im Sicherheitsprotokoll"
     },
     "member": {
@@ -1225,9 +1230,42 @@
       "wasAdded": "{{title}} ist angelegt.",
       "meanwhile": "Jemand anderes hat diese Aufgabe inzwischen geändert. So sieht sie jetzt aus.",
       "deleteTitle": "{{title}} löschen?",
-      "deleteBody": "Sie wird für alle gelöscht, und das lässt sich nicht rückgängig machen.",
+      "deleteBody": "Sie wird mit ihren Kommentaren für alle gelöscht, und das lässt sich nicht rückgängig machen.",
       "deleteConfirm": "Aufgabe löschen",
       "keep": "Behalten"
+    },
+    "comments": {
+      "title": "Kommentare",
+      "newLabel": "Neuer Kommentar",
+      "add": "Kommentar hinzufügen",
+      "adding": "Wird hinzugefügt…",
+      "loading": "Die Kommentare werden geladen…",
+      "failed": "Die Kommentare wurden nicht geladen.",
+      "empty": "Noch keine Kommentare. Stellen Sie eine Frage oder schreiben Sie, wie es vorangeht.",
+      "emptyArchived": "Keine Kommentare.",
+      "older": "Frühere anzeigen",
+      "loadingOlder": "Wird geladen…",
+      "olderFailed": "Die früheren Kommentare wurden nicht geladen. Versuchen Sie es erneut.",
+      "edited": "Bearbeitet am {{date}}",
+      "former": "Ein ehemaliges Mitglied",
+      "edit": "Kommentar vom {{date}} bearbeiten",
+      "editLabel": "Kommentar ändern",
+      "delete": "Kommentar vom {{date}} löschen",
+      "deleteQuestion": "Diesen Kommentar für alle löschen? Das lässt sich nicht rückgängig machen.",
+      "deleteConfirm": "Kommentar löschen",
+      "deleting": "Wird gelöscht…",
+      "wasAdded": "Kommentar hinzugefügt.",
+      "wasSaved": "Kommentar gespeichert.",
+      "wasDeleted": "Kommentar gelöscht.",
+      "length": "{{length}} von {{max}} Zeichen",
+      "required": "Schreiben Sie zuerst etwas.",
+      "tooLong": "Ein Kommentar fasst {{max}} Zeichen, dieser hat {{length}}. Kürzen Sie ihn oder teilen Sie ihn auf.",
+      "unusable": "Einige Zeichen in diesem Text lassen sich nicht speichern. Fügen Sie ihn noch einmal als einfachen Text ein.",
+      "problem": {
+        "failed": "Etwas ist schiefgelaufen, es wurde nichts geändert. Versuchen Sie es erneut.",
+        "archived": "Jemand hat dieses Projekt inzwischen archiviert, es wurde nichts geändert. Kopieren Sie, was Sie geschrieben haben, und laden Sie die Seite dann neu.",
+        "gone": "Jemand hat diesen Kommentar inzwischen gelöscht. Fügen Sie Ihren Text als neuen Kommentar hinzu, falls er noch gebraucht wird."
+      }
     },
     "form": {
       "newIntro": "Für den Anfang reicht ein Titel.",

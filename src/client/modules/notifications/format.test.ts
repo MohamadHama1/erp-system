@@ -49,6 +49,11 @@ const examples: Record<NotificationType, NotificationItem[]> = {
   'task.assigned': [
     { ...item('task.assigned', {}), subject: { label: 'Fix the boiler', path: '/tasks/1' } },
   ],
+  'task.commented': [1, 2].map((count) => ({
+    ...item('task.commented', {}),
+    count,
+    subject: { label: 'Fix the boiler', path: '/tasks/1' },
+  })),
 };
 /** About the reader's own leave, so there's no one to name. */
 const aboutTheReader = [
@@ -101,6 +106,36 @@ describe('notificationText', () => {
       const byNobody = { ...given, actor: { name: null } };
       expect(notificationText(byNobody, translators[language])).toBe(text);
     }
+  });
+
+  it('says who commented on which task, and of several who wrote last', () => {
+    const [one, several] = examples['task.commented'];
+    if (one === undefined || several === undefined) throw new Error('no examples');
+    for (const [language, single, many] of [
+      [
+        'en',
+        'Oskar Nyberg commented on Fix the boiler',
+        'New comments on Fix the boiler, the latest from Oskar Nyberg',
+      ],
+      [
+        'sv',
+        'Oskar Nyberg kommenterade Fix the boiler',
+        'Nya kommentarer till Fix the boiler, senast från Oskar Nyberg',
+      ],
+      [
+        'de',
+        'Oskar Nyberg hat Fix the boiler kommentiert',
+        'Neue Kommentare zu Fix the boiler, zuletzt von Oskar Nyberg',
+      ],
+    ] as const) {
+      expect(notificationText(one, translators[language])).toBe(single);
+      expect(notificationText(several, translators[language])).toBe(many);
+      expect(notificationText({ ...several, count: 10 }, translators[language])).toBe(many);
+    }
+    // Ten from one person isn't “and 9 others”, and a deleted one still has a name to go by.
+    expect(notificationText({ ...one, actor: { name: null } }, translators.en)).toBe(
+      'A former member commented on Fix the boiler',
+    );
   });
 
   it('says only “no longer available” for an item that’s gone', () => {

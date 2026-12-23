@@ -202,7 +202,8 @@ These are the headline criteria. Each module's own spec adds detail before it's 
 - [x] A bell shows the unread count. The list opens the related item, and items can be marked as read one at a time or all at once.
 - [x] Event: someone you invited joined (added 2026-12-20, built in T26).
 - [x] Events: leave waiting for you, leave approved or rejected, leave cancelled. (T35)
-- [ ] Events: task assigned to you, comment on your task, invoice overdue. Each comes with its module.
+- [x] Events: task assigned to you, comment on a task you have or created. (T39, T41)
+- [ ] Event: invoice overdue. It comes with its module.
 - [x] The app checks for new notifications every 60 seconds. There are no websockets on shared hosting.
 - [x] Checking doesn't keep a session alive, and nobody sees a notification about an item they can't open.
 
@@ -229,10 +230,10 @@ These are the headline criteria. Each module's own spec adds detail before it's 
 
 ### tasks
 - [x] Projects have a name, description, optional customer, members, and a status (active, done or archived). Owners and Managers create and manage them. (T38, T39)
-- [ ] Tasks have a title, description, optional project, assignee, due date, priority (low, normal, high, urgent), status (to do, in progress, done) and comments.
+- [x] Tasks have a title, description, optional project, assignee, due date, priority (low, normal, high, urgent), status (to do, in progress, done) and comments. (T39, T41)
 - [x] The list view filters by assignee, project, status and due date. The kanban board moves tasks between status columns by drag and drop, with a keyboard and a menu alternative. Cards sort by due date and priority. (T39, T40)
-- [ ] An Employee sees and changes the tasks assigned to them and every task in their projects, and no others.
-- [ ] Assigning a task or commenting on one sends a notification.
+- [x] An Employee sees and changes the tasks assigned to them and every task in their projects, and no others. (T38 to T41)
+- [x] Assigning a task or commenting on one sends a notification. (T39, T41)
 
 ### sales
 - [ ] **Quotes:** a customer, line items (description, quantity, unit, net unit price, VAT rate from the company's country) and a valid-until date. Status is draft, sent, accepted, rejected or expired.

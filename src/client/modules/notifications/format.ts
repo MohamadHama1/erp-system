@@ -29,6 +29,14 @@ const sentences: { [T in NotificationType]: (line: Line<T>, t: TFunction) => str
     t('notifications.types.leave.cancelled', { context: params.whose, name: label }),
   'task.assigned': ({ label, actor }, t) =>
     t('notifications.types.task.assigned', { name: actor, title: label }),
+  // Several in one line (§3): `count` is how many comments, not how many people, so it only says
+  // that there are more, and who wrote last.
+  'task.commented': ({ label, actor, count }, t) =>
+    t('notifications.types.task.commented', {
+      context: count > 1 ? 'more' : 'one',
+      name: actor,
+      title: label,
+    }),
 };
 
 const sentenceOf = <T extends NotificationType>(type: T, line: Line<T>, t: TFunction) =>

@@ -37,7 +37,11 @@ import {
 } from '../src/server/modules/staff/seed.ts';
 import { createFieldCipher } from '../src/server/security/field-crypto.ts';
 import { csrfHeaders } from './setup/csrf.ts';
-import { seedDemoProjects, seedDemoTasks } from '../src/server/modules/tasks/seed.ts';
+import {
+  seedDemoComments,
+  seedDemoProjects,
+  seedDemoTasks,
+} from '../src/server/modules/tasks/seed.ts';
 import { testAppLogin, testMigrateLogin, truncateAllTables } from './setup/db.ts';
 import { totpCode } from './setup/totp.ts';
 import { giveTwoFactor } from './setup/two-factor.ts';
@@ -70,6 +74,7 @@ const attemptedChanges: Record<string, Record<string, unknown>> = {
   security_events: { outcome: 'changed by the sweep' },
   sessions: { userAgent: 'changed by the sweep' },
   staff_profiles: { position: 'changed by the sweep' },
+  task_comments: { body: 'changed by the sweep' },
   tasks: { title: 'changed by the sweep' },
 };
 
@@ -155,7 +160,7 @@ const memberOfA = seedA.people.find((p) => p.role === 'employee');
 /** The app's settings. The seed seals VAT IDs and leave with the same key, so the app can open them. */
 const config = loadConfig({ NODE_ENV: 'test', APP_ORIGIN: 'https://erp.example.com' });
 
-/** The seed's customers, notes, work details, leave, projects and tasks, in both (T32 to T39). */
+/** The seed's customers, notes, work details, leave, projects, tasks and comments, in both. */
 async function seedCompanyData(handle: DatabaseHandle, at: Date): Promise<void> {
   for (const { id, slug } of await handle.db.select().from(schema.companies)) {
     const scope = forCompany(handle.db, id);
@@ -173,6 +178,8 @@ async function seedCompanyData(handle: DatabaseHandle, at: Date): Promise<void> 
     if (projects === 0) throw new Error(`no demo projects for ${slug}`);
     const tasks = await seedDemoTasks(scope, contacts, slug, at);
     if (tasks === 0) throw new Error(`no demo tasks for ${slug}`);
+    const comments = await seedDemoComments(scope, contacts, slug);
+    if (comments === 0) throw new Error(`no demo comments for ${slug}`);
   }
 }
 
@@ -419,6 +426,8 @@ describe('routes', () => {
       members: (typeof schema.projectMembers.$inferSelect)[];
     }>;
     tasksOf(companyId: string): Promise<(typeof schema.tasks.$inferSelect)[]>;
+    /** The comments on a company's tasks (T41). */
+    commentsOf(companyId: string): Promise<(typeof schema.taskComments.$inferSelect)[]>;
   }
 
   /**
@@ -1463,6 +1472,73 @@ describe('routes', () => {
     }),
     'DELETE /api/c/:workspace/tasks/:id': taskRoute('DELETE', (id) => `/tasks/${id}`, { own: 404 }),
   } satisfies Record<string, (t: Sweep) => Promise<void>>);
+  // Comments (T41). Each of B's answers 404 with its task and all, and it isn't found under one of
+  // A's own tasks either.
+  const commentRoute =
+    (
+      method: 'GET' | 'HEAD' | 'POST' | 'PUT' | 'DELETE',
+      path: (taskId: string, commentId: string) => string,
+      payload?: object,
+    ) =>
+    async (t: Sweep): Promise<void> => {
+      const cookie = await t.ownerOfA();
+      const before = await t.commentsOf(t.b.id);
+      expect(before.length).toBeGreaterThan(0);
+      const [own] = await t.tasksOf(t.a.id);
+      const underOwn = method === 'PUT' || method === 'DELETE';
+      for (const { id, taskId } of before) {
+        for (const [workspace, task, status] of [
+          [t.a.slug, taskId, 404],
+          [t.b.slug, taskId, 401],
+          ...(underOwn ? [[t.a.slug, own?.id ?? '', 404] as const] : []),
+        ] as const) {
+          const res = await t.request(method, `/api/c/${workspace}${path(task, id)}`, {
+            cookie,
+            ...(payload === undefined ? {} : { payload }),
+          });
+          expect([workspace, res.statusCode]).toEqual([workspace, status]);
+          if (method === 'HEAD') expect(res.body).toBe('');
+          await t.expectNoDataOfB(res);
+        }
+      }
+      expect(await t.commentsOf(t.b.id)).toEqual(before);
+    };
+  Object.assign(companyRouteSweeps, {
+    'GET /api/c/:workspace/tasks/:id/comments': async (t: Sweep) => {
+      await commentRoute('GET', (task) => `/tasks/${task}/comments`)(t);
+      // A cursor made from B's comment gives A's own earlier ones, or none, and never B's.
+      const cookie = await t.ownerOfA();
+      const [own] = await t.commentsOf(t.a.id);
+      for (const comment of await t.commentsOf(t.b.id)) {
+        const before = `${comment.createdAt.getTime() + 1}.${comment.id}`;
+        const res = await t.request(
+          'GET',
+          `/api/c/${t.a.slug}/tasks/${own?.taskId ?? ''}/comments?before=${before}`,
+          { cookie },
+        );
+        expect(res.statusCode).toBe(200);
+        await t.expectNoDataOfB(res);
+      }
+    },
+    'HEAD /api/c/:workspace/tasks/:id/comments': commentRoute(
+      'HEAD',
+      (task) => `/tasks/${task}/comments`,
+    ),
+    'POST /api/c/:workspace/tasks/:id/comments': commentRoute(
+      'POST',
+      (task) => `/tasks/${task}/comments`,
+      { body: 'Written by the sweep' },
+    ),
+    'PUT /api/c/:workspace/tasks/:id/comments/:commentId': commentRoute(
+      'PUT',
+      (task, comment) => `/tasks/${task}/comments/${comment}`,
+      { body: 'Changed by the sweep' },
+    ),
+    'DELETE /api/c/:workspace/tasks/:id/comments/:commentId': commentRoute(
+      'DELETE',
+      (task, comment) => `/tasks/${task}/comments/${comment}`,
+    ),
+  } satisfies Record<string, (t: Sweep) => Promise<void>>);
 
   // Exporting one customer shares the export's route (T28).
   const exportSweep = companyRouteSweeps['POST /api/c/:workspace/privacy/export'];
@@ -1559,6 +1635,10 @@ describe('routes', () => {
       .select({ id: schema.tasks.id, title: schema.tasks.title })
       .from(schema.tasks)
       .where(eq(schema.tasks.companyId, b.id));
+    const commentsOfB = await handle.db
+      .select({ id: schema.taskComments.id, body: schema.taskComments.body })
+      .from(schema.taskComments)
+      .where(eq(schema.taskComments.companyId, b.id));
 
     const request: Sweep['request'] = async (method, url, options = {}) => {
       nextIp += 1;
@@ -1628,6 +1708,7 @@ describe('routes', () => {
           ...leaveOfB.flatMap((one) => [one.id, one.type]),
           ...projectsOfB.flatMap((project) => [project.id, project.name]),
           ...tasksOfB.flatMap((task) => [task.id, task.title]),
+          ...commentsOfB.flatMap((c) => [c.id, JSON.stringify(c.body).slice(1, -1)]),
         ]) {
           expect(res.body).not.toContain(value);
         }
@@ -1702,6 +1783,12 @@ describe('routes', () => {
           .from(schema.tasks)
           .where(eq(schema.tasks.companyId, companyId))
           .orderBy(schema.tasks.id),
+      commentsOf: (companyId) =>
+        handle.db
+          .select()
+          .from(schema.taskComments)
+          .where(eq(schema.taskComments.companyId, companyId))
+          .orderBy(schema.taskComments.id),
       notificationsOf: (companyId) =>
         handle.db
           .select()

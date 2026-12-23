@@ -1,5 +1,5 @@
 // One task (SPEC-tasks §4, §13, T39), at /c/<workspace>/tasks/<id>: where it stands, what's to be
-// done, whose it is and until when.
+// done, whose it is and until when, and what people say about it (§8, T41).
 // - Its status is the main thing to change, so it's changed right here. The change says which status
 //   it started from, so a page that's behind changes nothing and shows the task as it is now.
 // - In an archived project a task can only be read.
@@ -9,6 +9,7 @@ import { ArrowLeft, Ellipsis, Pencil, Trash2 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useLocation, useNavigate, useParams } from 'react-router';
+import { reachOf } from '../../../shared/identity/permissions.ts';
 import {
   taskStatuses,
   type Task,
@@ -26,6 +27,7 @@ import { NotLoaded, useLoaded } from '../../components/useLoaded.tsx';
 import { ApiError, api } from '../../lib/api.ts';
 import { formatDay } from '../../lib/dates.ts';
 import { usePreferences } from '../../lib/PreferencesProvider.tsx';
+import { useSession } from '../identity/session.tsx';
 import {
   editTaskHref,
   originHref,
@@ -35,6 +37,7 @@ import {
   type TaskState,
 } from './paths.ts';
 import { ProjectStatusTag, SwitchedOff } from './ProjectTags.tsx';
+import { TaskComments } from './TaskComments.tsx';
 import { DueTag, PriorityTag, statusIcons, TaskStatusTag } from './TaskTags.tsx';
 
 type Message = 'added' | 'saved' | 'failed' | 'meanwhile';
@@ -43,6 +46,7 @@ export default function TaskPage() {
   const { t } = useTranslation();
   const { language } = usePreferences();
   const { workspace = '', id = '' } = useParams();
+  const { session } = useSession();
   const navigate = useNavigate();
   const location = useLocation();
   const { from, done } = (location.state ?? {}) as TaskState;
@@ -57,6 +61,8 @@ export default function TaskPage() {
   const messageBox = useRef<HTMLParagraphElement>(null);
   const question = useRef<HTMLHeadingElement>(null);
   const more = useRef<HTMLButtonElement>(null);
+  /** Leaving a task that's just been deleted asks nothing about a half-written comment on it. */
+  const deleted = useRef(false);
 
   const pageName = task?.title ?? t('platform.modules.tasks.title');
   useEffect(() => {
@@ -127,6 +133,7 @@ export default function TaskPage() {
     setBusy('delete');
     try {
       await api.delete(path);
+      deleted.current = true;
       void navigate(originHref(workspace, from), {
         replace: true,
         state:
@@ -349,6 +356,17 @@ export default function TaskPage() {
           )}
         </p>
       </section>
+
+      <TaskComments
+        key={path}
+        path={path}
+        inProject={project !== null}
+        archived={archived}
+        canManage={reachOf(session.role, 'tasks:write') === 'all'}
+        letGo={deleted}
+        onSessionEnded={sessionEnded}
+        onGone={gone}
+      />
     </div>
   );
 }

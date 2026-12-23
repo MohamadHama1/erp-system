@@ -1,11 +1,20 @@
-// Demo projects (T38) and tasks (T39) for `pnpm db:seed` and the tenancy tests (SPEC-tasks §15), in
-// both demo companies, for some of their demo customers. All of it is made up (app.md §2).
+// Demo projects (T38), tasks (T39) and comments (T41) for `pnpm db:seed` and the tenancy tests
+// (SPEC-tasks §15), in both demo companies, for some of their demo customers. All of it is made up
+// (app.md §2).
 import { randomUUID } from 'node:crypto';
 import { addDays } from '../../../shared/days.ts';
 import type { IsoDate } from '../../../shared/jurisdiction/types.ts';
+import { commentBody } from '../../../shared/tasks/comment.ts';
 import { projectBody, type ProjectStatus } from '../../../shared/tasks/project.ts';
 import { taskBody, type TaskPriority, type TaskStatus } from '../../../shared/tasks/task.ts';
-import { customers, memberships, projectMembers, projects, tasks } from '../../db/schema/index.ts';
+import {
+  customers,
+  memberships,
+  projectMembers,
+  projects,
+  taskComments,
+  tasks,
+} from '../../db/schema/index.ts';
 import type { CompanyScope } from '../identity/scope.ts';
 import type { Contact } from '../identity/members.ts';
 
@@ -512,5 +521,145 @@ export async function seedDemoTasks(
     };
   });
   if (rows.length > 0) await scope.insert(tasks).values(rows);
+  return rows.length;
+}
+
+interface DemoComment {
+  /** By title, one of the company's demo tasks. */
+  readonly task: string;
+  /** By email. Someone who can open it (§5). */
+  readonly by: string;
+  /** Hours after the task was created. */
+  readonly after: number;
+  readonly body: string;
+  /** Changed by its author an hour later. */
+  readonly edited?: true;
+}
+
+/** By workspace address, as the tasks are. Each task's oldest first. */
+export const demoComments: Readonly<Record<string, readonly DemoComment[]>> = {
+  'nordvik-lund': [
+    {
+      task: 'Räkna beslagen i förråd B',
+      by: layla,
+      after: 30,
+      body: '212 gångjärn och 96 handtag. Två lådor saknar etikett.',
+    },
+    {
+      task: 'Ring Kafé Måsen om bordens höjd',
+      by: layla,
+      after: 20,
+      body: 'Ringde i morse men ingen svarade. Försöker igen efter lunch.',
+    },
+    {
+      task: 'Ring Kafé Måsen om bordens höjd',
+      by: johan,
+      after: 26,
+      body: 'De är lättast att nå före 11.\nFråga också om de vill ha fotstöd på barborden.',
+    },
+    {
+      task: 'Ring Kafé Måsen om bordens höjd',
+      by: layla,
+      after: 47,
+      body: 'Två bord i barhöjd, 110 cm. De andra fyra ska vara vanliga, 74 cm. Fotstöd: de återkommer.',
+      edited: true,
+    },
+    {
+      task: 'Beställ ek till sex bordsskivor',
+      by: johan,
+      after: 52,
+      body: 'Sågverket har 40 mm ek från nästa vecka. Beställer åtta skivor, så har vi två i reserv.',
+    },
+    {
+      task: 'Samla bilder på klara möbler',
+      by: astrid,
+      after: 5,
+      body: 'Ta gärna med matbordet i valnöt.',
+    },
+    {
+      task: 'Samla bilder på klara möbler',
+      by: layla,
+      after: 28,
+      body: 'Det är med. Åtta av tio är klara.',
+    },
+  ],
+  'bergmann-haustechnik': [
+    {
+      task: 'Fotos der vier Heizungskeller sammeln',
+      by: mehmet,
+      after: 40,
+      body: 'Haus 4 fehlt noch, dort war niemand da.',
+    },
+    {
+      task: 'Heizlast für Haus 3 berechnen',
+      by: mehmet,
+      after: 18,
+      body: 'Welchen U-Wert soll ich für das gedämmte Dach nehmen?',
+    },
+    {
+      task: 'Heizlast für Haus 3 berechnen',
+      by: lukas,
+      after: 22,
+      body: '0,14. Das Datenblatt liegt im Ordner zu Haus 3.\nDie Fenster sind von 2008.',
+    },
+    {
+      task: 'Angebot für Haus 2 prüfen',
+      by: katrin,
+      after: 9,
+      body: 'Bitte die Demontage der alten Anlage getrennt ausweisen.',
+    },
+    {
+      task: 'Angebot für Haus 2 prüfen',
+      by: lukas,
+      after: 31,
+      body: 'Ist geändert. Es fehlt nur noch der Preis für den Speicher.',
+      edited: true,
+    },
+    {
+      task: 'Filter für die Lüftung bestellen',
+      by: mehmet,
+      after: 12,
+      body: 'Der Händler hat F7 auf Lager, G4 erst am Donnerstag.',
+    },
+  ],
+};
+
+/**
+ * Gives the demo tasks their comments. Safe to run again: a company that has comments is left as it
+ * is. A comment by someone who isn't in the company is left out. Returns how many were created.
+ */
+export async function seedDemoComments(
+  scope: CompanyScope,
+  /** The members' names and emails, from identity. */
+  contacts: (userIds: readonly string[]) => Promise<Map<string, Contact>>,
+  workspace: string,
+): Promise<number> {
+  if ((await scope.count(taskComments)) > 0) return 0;
+  const members = await scope.select({ userId: memberships.userId }).from(memberships);
+  const people = await contacts(members.map((member) => member.userId));
+  const idOf = new Map([...people].map(([id, { email }]) => [email, id]));
+  const byTitle = new Map(
+    (
+      await scope
+        .select({ id: tasks.id, title: tasks.title, createdAt: tasks.createdAt })
+        .from(tasks)
+    ).map((task) => [task.title, task]),
+  );
+  const hour = 60 * 60_000;
+  const rows = (demoComments[workspace] ?? []).flatMap((comment) => {
+    const task = byTitle.get(comment.task);
+    const author = idOf.get(comment.by);
+    if (task === undefined || author === undefined) return [];
+    const at = task.createdAt.getTime() + comment.after * hour;
+    return {
+      id: randomUUID(),
+      taskId: task.id,
+      authorUserId: author,
+      ...commentBody.parse({ body: comment.body }),
+      createdAt: new Date(at),
+      editedAt: comment.edited ? new Date(at + hour) : null,
+    };
+  });
+  if (rows.length > 0) await scope.insert(taskComments).values(rows);
   return rows.length;
 }

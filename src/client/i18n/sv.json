@@ -430,7 +430,8 @@
         "company": "Företagsuppgifter",
         "privacy": "Export och radering",
         "signup": "Registrering av företag",
-        "alerts": "Varningar"
+        "alerts": "Varningar",
+        "tasks": "Uppgifter"
       },
       "events": {
         "rate_limit_exceeded": "Gränsen för förfrågningar nåddes",
@@ -480,7 +481,8 @@
         "privacy_person_deleted": "Medlem raderad permanent",
         "privacy_customer_deleted": "Kund raderad permanent",
         "privacy_company_deleted": "Företaget raderat",
-        "job_trigger_refused": "Anrop till schemalagt jobb nekat"
+        "job_trigger_refused": "Anrop till schemalagt jobb nekat",
+        "task_comment_removed": "Någon annans kommentar till en uppgift raderad"
       },
       "alerts": {
         "owner-change": "Ändring bland ägarna",
@@ -541,7 +543,9 @@
         "cancelled_theirs": "Avbokad ledighet: {{name}}"
       },
       "task": {
-        "assigned": "{{name}} gav dig en uppgift: {{title}}"
+        "assigned": "{{name}} gav dig en uppgift: {{title}}",
+        "commented_one": "{{name}} kommenterade {{title}}",
+        "commented_more": "Nya kommentarer till {{title}}, senast från {{name}}"
       }
     }
   },
@@ -735,6 +739,7 @@
       "projects": "Projekt: namn, beskrivning, datum och vem som skapade dem",
       "project_members": "Medlemskap i projekt",
       "tasks": "Uppgifter: vem som har dem, och vem som skapade eller senast ändrade dem",
+      "task_comments": "Kommentarer till uppgifter",
       "security_events": "Händelser i säkerhetsloggen"
     },
     "member": {
@@ -1225,9 +1230,42 @@
       "wasAdded": "{{title}} har skapats.",
       "meanwhile": "Någon annan ändrade uppgiften under tiden. Så här ser den ut nu.",
       "deleteTitle": "Radera {{title}}?",
-      "deleteBody": "Den raderas för alla och det går inte att ångra.",
+      "deleteBody": "Den raderas för alla, med sina kommentarer, och det går inte att ångra.",
       "deleteConfirm": "Radera uppgiften",
       "keep": "Behåll den"
+    },
+    "comments": {
+      "title": "Kommentarer",
+      "newLabel": "Ny kommentar",
+      "add": "Lägg till kommentar",
+      "adding": "Lägger till…",
+      "loading": "Hämtar kommentarerna…",
+      "failed": "Kommentarerna kunde inte hämtas.",
+      "empty": "Inga kommentarer än. Ställ en fråga eller berätta hur det går.",
+      "emptyArchived": "Inga kommentarer.",
+      "older": "Visa tidigare",
+      "loadingOlder": "Hämtar…",
+      "olderFailed": "De tidigare kommentarerna kunde inte hämtas. Försök igen.",
+      "edited": "Redigerad {{date}}",
+      "former": "En tidigare medlem",
+      "edit": "Redigera kommentaren från {{date}}",
+      "editLabel": "Ändra kommentaren",
+      "delete": "Radera kommentaren från {{date}}",
+      "deleteQuestion": "Radera kommentaren för alla? Det går inte att ångra.",
+      "deleteConfirm": "Radera kommentar",
+      "deleting": "Raderar…",
+      "wasAdded": "Kommentaren är tillagd.",
+      "wasSaved": "Kommentaren är sparad.",
+      "wasDeleted": "Kommentaren är raderad.",
+      "length": "{{length}} av {{max}} tecken",
+      "required": "Skriv något först.",
+      "tooLong": "En kommentar rymmer {{max}} tecken, och den här har {{length}}. Korta den eller dela upp den.",
+      "unusable": "Några tecken i texten går inte att spara. Klistra in den igen som vanlig text.",
+      "problem": {
+        "failed": "Något gick fel och inget ändrades. Försök igen.",
+        "archived": "Någon annan arkiverade projektet under tiden, så inget ändrades. Kopiera det du har skrivit och ladda sedan om sidan.",
+        "gone": "Någon annan raderade kommentaren under tiden. Lägg till din text som en ny kommentar om den fortfarande behövs."
+      }
     },
     "form": {
       "newIntro": "Det räcker med en titel till att börja med.",

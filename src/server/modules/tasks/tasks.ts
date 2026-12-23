@@ -84,6 +84,24 @@ function assigneeOf(
   return { id: row.assigneeId, name, active: row.assigneeStatus === 'active' };
 }
 
+/**
+ * The task's row and its project's status, both locked until the transaction ends, or why it can't
+ * be changed: it's out of reach, or its project is archived.
+ */
+export async function lockedTask(
+  scope: CompanyScope,
+  asker: Asker,
+  id: string,
+): Promise<{ row: Row; archived: boolean } | undefined> {
+  const [found] = await scope
+    .select({ row: tasks, projectStatus: projects.status })
+    .from(tasks)
+    .leftJoin(projects, eq(projects.id, tasks.projectId))
+    .where(and(eq(tasks.id, id), tasksWithinReach(scope, asker)))
+    .for('update');
+  return found && { row: found.row, archived: found.projectStatus === 'archived' };
+}
+
 export function createTasks({ names, transaction }: ProjectSources) {
   async function one(
     scope: CompanyScope,
@@ -133,24 +151,6 @@ export function createTasks({ names, transaction }: ProjectSources) {
   /** Whoever created it, and any Owner or Manager (§5). */
   const mayDelete = (asker: Asker, row: Pick<Row, 'createdBy'>) =>
     reachOf(asker.role, 'tasks:write') === 'all' || row.createdBy === asker.userId;
-
-  /**
-   * The task's row and its project's status, both locked until the transaction ends, or why it can't
-   * be changed: it's out of reach, or its project is archived.
-   */
-  async function locked(
-    scope: CompanyScope,
-    asker: Asker,
-    id: string,
-  ): Promise<{ row: Row; archived: boolean } | undefined> {
-    const [found] = await scope
-      .select({ row: tasks, projectStatus: projects.status })
-      .from(tasks)
-      .leftJoin(projects, eq(projects.id, tasks.projectId))
-      .where(and(eq(tasks.id, id), tasksWithinReach(scope, asker)))
-      .for('update');
-    return found && { row: found.row, archived: found.projectStatus === 'archived' };
-  }
 
   /** The time of a change: always later than the one before, so no two versions look the same. */
   const after = (row: Row, now: Date) =>
@@ -408,7 +408,7 @@ export function createTasks({ names, transaction }: ProjectSources) {
       { basedOn, now }: { basedOn: Date; now: Date },
     ): Promise<{ id: string } | TaskProblem> {
       return write(companyId, async (scope) => {
-        const found = await locked(scope, asker, id);
+        const found = await lockedTask(scope, asker, id);
         if (found === undefined) return 'not-found';
         const { row, archived } = found;
         if (archived) return 'archived';
@@ -435,7 +435,7 @@ export function createTasks({ names, transaction }: ProjectSources) {
       now: Date,
     ): Promise<{ id: string } | TaskProblem> {
       return write(companyId, async (scope) => {
-        const found = await locked(scope, asker, id);
+        const found = await lockedTask(scope, asker, id);
         if (found === undefined) return 'not-found';
         if (found.archived) return 'archived';
         if (found.row.status !== from) return 'changed-meanwhile';
@@ -449,7 +449,7 @@ export function createTasks({ names, transaction }: ProjectSources) {
 
     remove(companyId: string, asker: Asker, id: string): Promise<{ id: string } | TaskProblem> {
       return write(companyId, async (scope) => {
-        const found = await locked(scope, asker, id);
+        const found = await lockedTask(scope, asker, id);
         if (found === undefined) return 'not-found';
         if (!mayDelete(asker, found.row)) return 'not-the-creator';
         if (found.archived) return 'archived';

@@ -495,6 +495,7 @@ test('script text in a task shows as plain text wherever it does (INP-2)', async
   const project = `"><script>alert(2)</script> Bänkar`;
   const title = `<img src=x onerror=alert(3)> Beställ ek`;
   const description = `<script>alert(4)</script>\n<img src=x onerror=alert(5)> javascript:alert(6)`;
+  const comment = `<img src=x onerror=alert(7)>\n<a href="javascript:alert(8)">klicka</a>`;
   const company = await freshCompany();
   const theirs = await freshPerson({ workspace: company.slug, name: person, twoFactor: true });
   await signIn(page, baseURL ?? '', company.owner.email, company.slug);
@@ -518,6 +519,18 @@ test('script text in a task shows as plain text wherever it does (INP-2)', async
   await expect(page.getByText('onerror=alert(5)')).toHaveText(description, { useInnerText: true });
   await expect(page.getByRole('link', { name: project })).toBeVisible();
   await expect(page.getByRole('definition').filter({ hasText: person })).toBeVisible();
+
+  // A comment on it, read and being changed (T41).
+  await page.getByLabel('New comment').fill(comment);
+  await page.getByRole('button', { name: 'Add comment' }).click();
+  const written = page.getByRole('region', { name: 'Comments' }).getByRole('listitem');
+  await expect(written.getByText('onerror=alert(7)')).toHaveText(comment, { useInnerText: true });
+  await expect(written.getByRole('link')).toHaveCount(0);
+  await written.getByRole('button', { name: /^Edit the comment/ }).click();
+  await expect(page.getByLabel('Change the comment')).toHaveValue(comment);
+  await expectNothingInjected(page);
+  await written.getByRole('button', { name: 'Cancel' }).click();
+
   await page.getByRole('button', { name: `More actions for ${title}` }).click();
   await page.getByRole('menuitem', { name: 'Delete' }).click();
   await expect(page.getByRole('heading', { name: `Delete ${title}?` })).toBeVisible();
@@ -547,16 +560,32 @@ test('script text in a task shows as plain text wherever it does (INP-2)', async
   await expect(page.getByText(`${title} is now in In progress.`)).toHaveCount(1);
   await expectNothingInjected(page);
 
-  // The notification to the person who was given it.
+  // The notifications to the person who was given it: about the task, and about the comment.
   const context = await browser.newContext({ baseURL: baseURL ?? '' });
   const window = await context.newPage();
   watch(window);
   await signIn(window, baseURL ?? '', theirs.email, company.slug);
   await window.goto(`/c/${company.slug}/dashboard`);
-  await window.getByRole('button', { name: 'Notifications, 1 unread' }).click();
-  await expect(window.getByRole('menuitem').filter({ hasText: title })).toBeVisible();
+  await window.getByRole('button', { name: 'Notifications, 2 unread' }).click();
+  await expect(window.getByRole('menuitem').filter({ hasText: title })).toHaveCount(2);
+  await expectNothingInjected(window);
+
+  // Their answer, whose author's name is on the page of whoever reads it.
+  await window.getByRole('menuitem').filter({ hasText: 'commented on' }).click();
+  await window.getByLabel('New comment').fill('Ja.');
+  await window.getByRole('button', { name: 'Add comment' }).click();
+  await expect(window.getByText('Ja.')).toBeVisible();
   await expectNothingInjected(window);
   await context.close();
+  await page.bringToFront();
+  await page.goto(`/c/${company.slug}/dashboard`);
+  await page.getByRole('button', { name: 'Notifications, 1 unread' }).click();
+  await page
+    .getByRole('menuitem')
+    .filter({ hasText: `${person} commented on ${title}` })
+    .click();
+  await expect(written.last()).toContainText(person);
+  await expectNothingInjected(page);
 
   expect(problems).toEqual([]);
 });

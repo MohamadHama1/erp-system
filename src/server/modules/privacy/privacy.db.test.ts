@@ -273,6 +273,7 @@ describe('exports (§5)', () => {
       'staff/leave-adjustments.json',
       'tasks/projects.json',
       'tasks/tasks.json',
+      'tasks/comments-written.csv',
       'README.txt',
       'manifest.json',
     ]);
@@ -349,6 +350,8 @@ describe('exports (§5)', () => {
       'tasks/project-members.csv',
       'tasks/tasks.json',
       'tasks/tasks.csv',
+      'tasks/comments.json',
+      'tasks/comments.csv',
       'README.txt',
       'manifest.json',
     ]);

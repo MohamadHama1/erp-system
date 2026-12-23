@@ -1,8 +1,9 @@
 // The list with 10,000 tasks (SPEC-tasks §6 and §17, T39): the first page, each filter and each
 // status answer within 300 ms, 95 times out of 100, through the real routes, for an Owner, who sees
 // them all, and for an Employee, whose reach is worked out in the same query. So do the board's three
-// columns, which are asked for at the same moment (§7, T40). Another company has as
-// many, so the time includes keeping them apart. All made up.
+// columns, which are asked for at the same moment (§7, T40), and a task with 5,000 comments among
+// 10,000 (§8, T41). Another company has as many tasks, so the time includes keeping them apart. All
+// made up.
 import { randomUUID } from 'node:crypto';
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -12,8 +13,15 @@ import {
   type Person,
 } from '../../../../tests/setup/identity-app.ts';
 import { addDays } from '../../../shared/days.ts';
+import { commentPageSize, type CommentPage } from '../../../shared/tasks/comment.ts';
 import { taskPriorities, taskStatuses, type TaskPage } from '../../../shared/tasks/task.ts';
-import { memberships, projectMembers, projects, tasks } from '../../db/schema/index.ts';
+import {
+  memberships,
+  projectMembers,
+  projects,
+  taskComments,
+  tasks,
+} from '../../db/schema/index.ts';
 import { todayAt } from '../company/today.ts';
 
 const perCompany = 10_000;
@@ -229,5 +237,37 @@ describe.each(['owner', 'employee'] as const)('10,000 tasks, for an %s', (role) 
       t.request('GET', '/api/c/nordvik-lund/projects', { cookies: [sessions[role]] }),
     );
     expect(time, `${Math.round(time)} ms`).toBeLessThan(budgetMs);
+  });
+});
+
+describe('a task with 5,000 comments', () => {
+  it('shows the newest, and a page from the middle, within 300 ms (p95)', async () => {
+    // Layla's own, so both of them can open it.
+    const [one, other] = made.filter((task) => task.assigneeUserId === layla.id);
+    if (one === undefined || other === undefined) throw new Error('Layla has no tasks');
+    const at = Date.now();
+    const rows = Array.from({ length: 10_000 }, (_, i) => ({
+      id: randomUUID(),
+      companyId: one.companyId,
+      taskId: i % 2 === 0 ? one.id : other.id,
+      authorUserId: layla.id,
+      body: `Comment ${i}: `.padEnd(400, 'ring igen '),
+      createdAt: new Date(at - i * 60_000),
+    }));
+    for (let start = 0; start < rows.length; start += 1000) {
+      await t.db.insert(taskComments).values(rows.slice(start, start + 1000));
+    }
+    const middle = rows[5000];
+    for (const role of ['owner', 'employee'] as const) {
+      for (const query of ['', `?before=${middle?.createdAt.getTime()}.${middle?.id}`]) {
+        const ask = () =>
+          t.request('GET', `/api/c/nordvik-lund/tasks/${one.id}/comments${query}`, {
+            cookies: [sessions[role]],
+          });
+        expect((await ask()).json<CommentPage>().comments).toHaveLength(commentPageSize);
+        const time = await p95(ask);
+        expect(time, `${role} ${query}: ${Math.round(time)} ms`).toBeLessThan(budgetMs);
+      }
+    }
   });
 });

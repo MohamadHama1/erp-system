@@ -1508,3 +1508,27 @@ The 7 open questions in app.md §16:
 - **Tests:** 3,961 unit and database tests, 230 browser tests and the 4 website speed tests pass, with lint, formatting, the type check, knip, full coverage of `jurisdiction`, the bundle secrets check and the website budget clean. `pnpm audit --prod` finds no known vulnerabilities, GitHub has no open dependency or secret alerts, and gitleaks finds no secrets in the history. The board was looked at in all four languages and all five designs, some light and some dark, at desktop, tablet and phone width. 19 rules were broken on purpose, and a test fails for each. One needed a new check first: that the keyboard focus follows a card moved with the mouse.
 - **Not tested:** dragging on a real phone or tablet, and in Safari or Firefox. The browser tests use a simulated finger in Edge.
 - **Next:** commit and open a PR, on your word. Then T41, comments.
+
+### T41: comments (built 2026-12-23)
+- **Asked:** "Start T41", after T40 was merged (PR #60).
+- **Built, as SPEC-tasks §8 and §9 say:**
+  - A task's page has its comments, like a conversation: the oldest on top, the 20 newest shown, and **Show earlier** above them.
+  - Whoever can open the task reads and writes them. The author changes and deletes their own, and an Owner or a Manager can delete anyone's. In an archived project they can only be read.
+  - Whoever has the task and whoever created it hear about a new one in the bell, if they can still open the task.
+  - Deleting someone else's comment is in the security log, with whose it was and without its text.
+- **Decided while building, within the spec:**
+  - The customer notes and the comments now share one component and one set of rules, so they can't drift apart. The notes look the same as before.
+  - After you add a comment, or open a task again from the bell, the page also shows what others wrote meanwhile. It leaves a comment you're changing alone.
+  - Several comments in one bell line say "New comments on Fix the boiler, the latest from Anna". SPEC-notifications had "Anna and 9 others", but the count is of comments, not of people, so that could be untrue. The spec is corrected.
+  - The page says who can read a comment, which differs with and without a project, and asks people to leave out health and other private details.
+  - Deleting a task says that its comments go too, and doesn't ask about a half-written one.
+- **Privacy:**
+  - A customer's export has the comments on their projects' tasks, without the names of staff. A person's says when they commented, not what. The company's has everything.
+  - Deleting a person leaves their comments as "A former member".
+  - The staff notice covers comments, in Swedish, German and English. COMPLIANCE.md classifies the new columns.
+- **No new packages, and no GEN-2 item beyond the ones approved with the spec.**
+- **On the website:** Tasks no longer says "being built", because app.md now has all of its criteria ticked. That shows with the next deploy.
+- **Speed:** a task with 5,000 comments, among 10,000, shows its newest page and one from the middle within 300 ms (p95), for an Owner and for an Employee.
+- **Tests:** 4,028 unit and database tests, 237 browser tests and the 4 website speed tests pass, with lint, formatting, the type check, knip, full coverage of `jurisdiction`, the bundle secrets check and the website budget clean. `pnpm audit --prod` finds no known vulnerabilities, GitHub has no open dependency or secret alerts, and gitleaks finds no secrets in the history. The comments were looked at in English, Swedish and Arabic, light and dark, at desktop and phone width, in the default design. German is covered by the browser tests. 29 rules were broken on purpose, and a test fails for each. One needed a new check first: that refreshing the list leaves a comment being changed alone.
+- **For a local copy:** `pnpm db:migrate` adds the new table. `pnpm db:seed` adds 7 and 6 comments to the demo companies.
+- **Next:** commit and open a PR, on your word. That completes the `tasks` module. Then T42, quotes.
