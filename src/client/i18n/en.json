@@ -1192,6 +1192,28 @@
       "clear": "Clear the filters",
       "deleted": "{{title}} was deleted."
     },
+    "board": {
+      "layout": "Show as",
+      "list": "List",
+      "board": "Board",
+      "label": "Task board",
+      "move": "Move {{title}}",
+      "moveTo": "Move to…",
+      "empty": "No tasks here",
+      "shown": "{{shown}} of {{total}}",
+      "more": "Show more",
+      "moreOf": "Show more: {{status}}",
+      "moreFailed": "The rest didn’t load. Try again.",
+      "keys": "To move the task, press the space bar. Choose a column with the left and right arrow keys, then press the space bar again to drop it, or Escape to cancel.",
+      "picked": "{{title}} is picked up. Column: {{status}}.",
+      "over": "{{title}} is over {{status}}.",
+      "moved": "{{title}} is now in {{status}}.",
+      "stays": "{{title}} stays in {{status}}.",
+      "failed": "{{title}} couldn’t be moved, so it’s back where it was. Try again.",
+      "meanwhile": "Someone else changed {{title}} in the meantime. The board shows how it is now.",
+      "gone": "{{title}} isn’t there any more, or you can’t open it any more.",
+      "archived": "{{title}} can only be read now, because its project is archived."
+    },
     "detail": {
       "aboutTitle": "About the task",
       "more": "More actions for {{title}}",

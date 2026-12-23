@@ -88,14 +88,16 @@ Everyone sees what they have to do and by when, and a Manager sees whether a pro
 
 ## 7. The board (T40)
 
-- **Three columns:** To do, In progress and Done, with the number of tasks in each. It uses the list's filters, without the status. The page opens as a list or a board, and the choice is in the address.
+- **Three columns:** To do, In progress and Done, with the number of tasks in each. It uses the list's filters, without the status. The page opens as a list or a board, and the choice is in the address (`view=board`).
 - **Each column** shows its first 50 tasks, in the list's order, with **Show more**. There's no order of one's own within a column in V1 (§17).
 - **Three ways to move a card,** all calling the same route:
   1. **Drag it** with the mouse or a finger. On a touch screen, a long press starts it, so scrolling still works.
   2. **With the keyboard:** Space picks the card up, the arrow keys move it, Space drops it and Escape cancels. In Arabic, the arrows follow the mirrored columns. A screen reader hears each step.
   3. **"Move to…"** in the card's menu. WCAG 2.2 asks for a way without dragging, and gives this menu as its example ([2.5.7](https://www.w3.org/WAI/WCAG22/Understanding/dragging-movements), [G219](https://www.w3.org/WAI/WCAG22/Techniques/general/G219)).
-- **The card moves at once,** and goes back with a message if the server refuses.
-- **On a phone,** one column shows at a time, with the three as tabs above it. Cards move through their menu.
+- **Letting go** of a card outside the columns, or in its own, changes nothing. Escape does the same, and so does Tab.
+- **The card moves at once,** and goes back to its own place with a message if the server refuses. If someone else moved, deleted or archived it first, the board is fetched again.
+- **An archived project's board** can only be read: its cards have no menu, and can't be picked up.
+- **On a phone** (below 768 px), one column shows at a time, with the three as tabs above it. Cards move through their menu, and a message says where one went. The address has the open tab as its `status`, which on a board filters nothing.
 - **Reduced motion:** cards jump to their place instead of gliding.
 
 **The library: `@dnd-kit/core` 6.3.1** (MIT, no install scripts, two small packages besides `tslib`). app.md chose dnd-kit, and today there are two of them, checked on 2026-12-23:
@@ -288,7 +290,7 @@ All four were decided on 2026-12-23, with the recommendations.
 
 - [x] Projects have a name, description, optional customer, members, and a status (active, done or archived). (T38)
 - [ ] Tasks have a title, description, optional project, assignee, due date, priority (low, normal, high, urgent), status (to do, in progress, done) and comments. (T39, T41)
-- [ ] The list view filters by assignee, project, status and due date. The kanban board moves tasks between status columns by drag and drop, with a keyboard alternative. (T39, T40)
+- [x] The list view filters by assignee, project, status and due date. The kanban board moves tasks between status columns by drag and drop, with a keyboard alternative. (T39, T40)
 - [ ] Assigning a task or commenting on one sends a notification. (T39, T41)
 - [ ] An Employee sees and changes only their own tasks and those in their projects, whichever way they ask. (T38 to T41)
-- [ ] The list and the board answer within 300 ms (p95) with 10,000 tasks. (T39, T40)
+- [x] The list and the board answer within 300 ms (p95) with 10,000 tasks. (T39, T40)

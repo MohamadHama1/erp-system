@@ -44,7 +44,7 @@ import {
   type TaskState,
 } from './paths.ts';
 import { ProjectStatusTag, SwitchedOff } from './ProjectTags.tsx';
-import { TaskList } from './TaskList.tsx';
+import { TaskViews } from './TaskViews.tsx';
 import { tasksOf } from './task-view.ts';
 
 type Message =
@@ -63,7 +63,26 @@ export default function ProjectPage() {
   const location = useLocation();
   const { list, done, deletedTask } = (location.state ?? {}) as ProjectState;
   const path = `/api/c/${encodeURIComponent(workspace)}/projects/${encodeURIComponent(id)}`;
-  const { load, data: project, set, gone, retry, sessionEnded } = useLoaded<Project>(path);
+  const { load, data: project, set, update, gone, retry, sessionEnded } = useLoaded<Project>(path);
+  const counts = useRef(0);
+
+  /** Shows what a change here answered. A count still on its way would be from before it. */
+  function replace(next: Project): void {
+    counts.current += 1;
+    set(next);
+  }
+
+  /** Tasks have moved on the board, so the open ones are counted again. If that fails, it can wait. */
+  function countAgain(): void {
+    counts.current += 1;
+    const mine = counts.current;
+    api
+      .get<Project>(path)
+      .then((found) => {
+        if (counts.current === mine) update((now) => (now.id === found.id ? found : now));
+      })
+      .catch(() => undefined);
+  }
 
   const [message, setMessage] = useState<Message | undefined>(
     done === undefined ? undefined : { tone: 'notice', done },
@@ -126,7 +145,7 @@ export default function ProjectPage() {
     const hasTasks = error instanceof ApiError && error.code === 'PROJECT_HAS_TASKS';
     if (hasTasks || (error instanceof ApiError && error.code === 'CHANGED_MEANWHILE')) {
       try {
-        set(await api.get<Project>(path));
+        replace(await api.get<Project>(path));
         return hasTasks
           ? setAsking('hasTasks')
           : setMessage({ tone: 'alert', problem: 'meanwhile' });
@@ -144,7 +163,7 @@ export default function ProjectPage() {
     setBusy('status');
     try {
       const body: ProjectStatusChange = { from: status, to };
-      set(await api.post<Project>(`${path}/status`, body));
+      replace(await api.post<Project>(`${path}/status`, body));
       setMessage({ tone: 'notice', done: says });
     } catch (error) {
       await refused(error);
@@ -455,12 +474,17 @@ export default function ProjectPage() {
       </section>
 
       <section className="leave-section" aria-labelledby="project-tasks">
-        <div className="leave-section-header">
-          <h3 id="project-tasks" className="members-card-title">
-            {t('projects.detail.tasks')}
-          </h3>
-          {status === 'active' && (
-            <div className="leave-buttons">
+        <TaskViews
+          start={tasksHere}
+          readOnly={archived}
+          onChanged={countAgain}
+          heading={
+            <h3 id="project-tasks" className="members-card-title">
+              {t('projects.detail.tasks')}
+            </h3>
+          }
+          actions={
+            status === 'active' && (
               <Link
                 to={newTaskHref(workspace, id)}
                 state={{ from: { project: id, query: location.search } } satisfies TaskState}
@@ -469,10 +493,9 @@ export default function ProjectPage() {
                 <Plus className="button-icon" aria-hidden="true" />
                 {t('tasks.list.add')}
               </Link>
-            </div>
-          )}
-        </div>
-        <TaskList start={tasksHere} />
+            )
+          }
+        />
       </section>
     </div>
   );

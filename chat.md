@@ -1479,3 +1479,32 @@ The 7 open questions in app.md §16:
 - **Tests:** 3,945 unit and database tests, 220 browser tests and the 4 website speed tests pass, with lint, formatting, the type check, knip, full coverage of `jurisdiction`, the bundle secrets check and the website budget clean. `pnpm audit --prod` finds no known vulnerabilities, GitHub has no open dependency or secret alerts, and gitleaks finds no secrets in the history. The new pages were looked at in all four languages and all five designs, some light and some dark, at desktop, tablet and phone width. 22 rules were broken on purpose. 21 made a test fail. The last one, leaving a deleted person's tasks to nobody, is also done by the database itself, so removing it from the code changed nothing.
 - **For a local copy:** `pnpm db:migrate` adds the new table. `pnpm db:seed` adds 13 tasks to each demo company.
 - **Next:** commit and open a PR, on your word. Then T40, the board.
+
+### T40: the board (built 2026-12-23)
+- **Asked:** "Start T40", after T39 was merged (PR #59).
+- **Built, as SPEC-tasks §7 says:**
+  - The tasks show as a list or as a board, on the task page and on a project's page. The board has a column for To do, In progress and Done, with the number of tasks in each.
+  - A card moves in three ways: by dragging it with the mouse or a finger, with the keyboard, and through "Move to…" in its menu. A screen reader hears each step.
+  - It moves at once, and goes back with a message if the server refuses.
+  - On a phone, one column shows at a time, with the three as tabs.
+  - The server needed no changes: the board uses the list's routes and the move from T39.
+- **Decided while building, within the spec:**
+  - Letting go of a card outside the columns changes nothing.
+  - An archived project's board can only be read.
+  - A phone's open tab is in the address, so a reload or a link shows the same column.
+  - When two moves of one card follow each other quickly, the second waits for the first, and starts from what the server has.
+  - "Show more" asks for two pages at most, because the general limit is 100 requests a minute.
+- **Found and fixed while building:**
+  - A refused card went back below others with the same date and priority. It now goes back to its own place.
+  - Dropping a card above the board, over the filters, still moved it.
+  - The project page kept its old number of open tasks after a move on its board, and it asks before finishing a project because of that number. It now counts again.
+  - In two of the designs the columns were hard to tell from the page, so they have an edge now.
+- **New package: `@dnd-kit/core` 6.3.1,** approved with the spec. Its review (DEP-3):
+  - MIT, 47 million downloads a week, signed, no install scripts, not deprecated. The last release is from 2024-12-05, which the spec weighed.
+  - It brings `@dnd-kit/accessibility` 3.1.1 and `@dnd-kit/utilities` 3.2.2, both MIT and from the same authors. `tslib` was already here.
+  - Its code has no style tags, network calls, storage or `eval`, so the CSP is as strict as before.
+  - It loads only when someone opens the board, which is 18 kB compressed in all. One file of ours knows it, and the menu works without it.
+- **Speed:** with 10,000 tasks, the three columns asked for at once answer within 300 ms (p95), for an Owner and for an Employee.
+- **Tests:** 3,961 unit and database tests, 230 browser tests and the 4 website speed tests pass, with lint, formatting, the type check, knip, full coverage of `jurisdiction`, the bundle secrets check and the website budget clean. `pnpm audit --prod` finds no known vulnerabilities, GitHub has no open dependency or secret alerts, and gitleaks finds no secrets in the history. The board was looked at in all four languages and all five designs, some light and some dark, at desktop, tablet and phone width. 19 rules were broken on purpose, and a test fails for each. One needed a new check first: that the keyboard focus follows a card moved with the mouse.
+- **Not tested:** dragging on a real phone or tablet, and in Safari or Firefox. The browser tests use a simulated finger in Edge.
+- **Next:** commit and open a PR, on your word. Then T41, comments.

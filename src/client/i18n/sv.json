@@ -1192,6 +1192,28 @@
       "clear": "Rensa filtren",
       "deleted": "{{title}} har raderats."
     },
+    "board": {
+      "layout": "Visa som",
+      "list": "Lista",
+      "board": "Tavla",
+      "label": "Uppgiftstavla",
+      "move": "Flytta {{title}}",
+      "moveTo": "Flytta till…",
+      "empty": "Inga uppgifter här",
+      "shown": "{{shown}} av {{total}}",
+      "more": "Visa fler",
+      "moreOf": "Visa fler: {{status}}",
+      "moreFailed": "Resten kunde inte läsas in. Försök igen.",
+      "keys": "Tryck på mellanslag för att flytta uppgiften. Välj kolumn med vänster- och högerpil och tryck på mellanslag igen för att släppa den, eller Escape för att avbryta.",
+      "picked": "{{title}} är upplockad. Kolumn: {{status}}.",
+      "over": "{{title}} är över {{status}}.",
+      "moved": "{{title}} ligger nu under {{status}}.",
+      "stays": "{{title}} ligger kvar under {{status}}.",
+      "failed": "{{title}} kunde inte flyttas och ligger kvar där den var. Försök igen.",
+      "meanwhile": "Någon annan ändrade {{title}} under tiden. Tavlan visar hur den ser ut nu.",
+      "gone": "{{title}} finns inte längre, eller så kan du inte öppna den längre.",
+      "archived": "{{title}} kan bara läsas nu, eftersom projektet är arkiverat."
+    },
     "detail": {
       "aboutTitle": "Om uppgiften",
       "more": "Fler åtgärder för {{title}}",

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { taskListQuery } from '../../../shared/tasks/task.ts';
 import {
   askFor,
+  columnOnPhone,
   isNarrowed,
   myTasks,
   taskQueryOf,
@@ -21,6 +22,7 @@ describe('the task list in the address (§6)', () => {
       status: 'open',
       due: 'any',
       page: 1,
+      layout: 'list',
     });
     expect(taskQueryOf(myTasks, myTasks)).toBe('');
     const view: TaskView = { ...myTasks, assignee: layla, project: 'none', due: 'week', page: 2 };
@@ -42,6 +44,8 @@ describe('the task list in the address (§6)', () => {
           for (const due of ['any', 'overdue', 'today', 'week', 'none'] as const) {
             const view = { ...start, assignee, status, due, page: 3 };
             expect(taskViewOf(taskQueryOf(view, start), start)).toEqual(view);
+            const board = { ...view, layout: 'board', page: 1 } as const;
+            expect(taskViewOf(taskQueryOf(board, start), start)).toEqual(board);
           }
         }
       }
@@ -56,6 +60,7 @@ describe('the task list in the address (§6)', () => {
       '?due=2027-01-08',
       '?page=0',
       '?page=10000',
+      '?view=gantt',
       '?search=boiler',
     ]) {
       expect([query, taskViewOf(query, myTasks)]).toEqual([query, myTasks]);
@@ -65,7 +70,9 @@ describe('the task list in the address (§6)', () => {
   it('asks the server for what it shows, in words the server takes', () => {
     const view: TaskView = { ...tasksOf(terrace), status: 'done', page: 4 };
     const asked = Object.fromEntries(new URLSearchParams(askFor(view)));
-    expect(taskListQuery.parse(asked)).toEqual(view);
+    const { layout, ...list } = view;
+    expect(layout).toBe('list');
+    expect(taskListQuery.parse(asked)).toEqual(list);
   });
 
   it('is narrowed by a filter, and not by a page', () => {
@@ -79,5 +86,25 @@ describe('the task list in the address (§6)', () => {
     ] as const) {
       expect(isNarrowed({ ...myTasks, ...change }, myTasks)).toBe(true);
     }
+  });
+});
+
+describe('the board in the address (§7)', () => {
+  const board: TaskView = { ...myTasks, layout: 'board' };
+
+  it('is said there, and has no pages', () => {
+    expect(taskQueryOf(board, myTasks)).toBe('?view=board');
+    expect(taskViewOf('?view=board', myTasks)).toEqual(board);
+    expect(taskViewOf('?view=board&page=3', myTasks)).toEqual(board);
+  });
+
+  it('shows every status, so one in the address narrows nothing', () => {
+    // It’s the column a phone shows, and what the list goes back to.
+    const onPhone = { ...board, status: 'done' } as const;
+    expect(taskQueryOf(onPhone, myTasks)).toBe('?status=done&view=board');
+    expect(isNarrowed(onPhone, myTasks)).toBe(false);
+    expect(isNarrowed({ ...onPhone, due: 'today' }, myTasks)).toBe(true);
+    expect(columnOnPhone(board)).toBe('todo');
+    expect(columnOnPhone(onPhone)).toBe('done');
   });
 });
