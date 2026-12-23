@@ -1,7 +1,7 @@
 // What a notification says (SPEC-notifications §4, §8): each type's sentence in the person's
-// language, filled with the label its module resolved, the relative time, and the badge. Labels
-// are plain text, which React shows as text (INP-2). An item the person can no longer open says
-// only that, whatever it was.
+// language, filled with the label its module resolved and who did it where that matters, the
+// relative time, and the badge. Labels and names are plain text, which React shows as text (INP-2).
+// An item the person can no longer open says only that, whatever it was.
 import type { TFunction } from 'i18next';
 import type {
   NotificationItem,
@@ -9,9 +9,10 @@ import type {
   NotificationType,
 } from '../../../shared/notifications/types.ts';
 
-/** What a sentence is filled with: the item's label, and the type's own params. */
+/** What a sentence is filled with: the item's label, who did it, and the type's own params. */
 interface Line<T extends NotificationType> {
   label: string;
+  actor: string;
   params: NotificationParams<T>;
   count: number;
 }
@@ -26,6 +27,8 @@ const sentences: { [T in NotificationType]: (line: Line<T>, t: TFunction) => str
   'leave.rejected': (_, t) => t('notifications.types.leave.rejected'),
   'leave.cancelled': ({ label, params }, t) =>
     t('notifications.types.leave.cancelled', { context: params.whose, name: label }),
+  'task.assigned': ({ label, actor }, t) =>
+    t('notifications.types.task.assigned', { name: actor, title: label }),
 };
 
 const sentenceOf = <T extends NotificationType>(type: T, line: Line<T>, t: TFunction) =>
@@ -35,7 +38,12 @@ const sentenceOf = <T extends NotificationType>(type: T, line: Line<T>, t: TFunc
 export function notificationText(item: NotificationItem, t: TFunction): string {
   if (item.subject === 'gone') return t('notifications.gone');
   // The server checked the params against the type's schema when they were stored (notify.ts).
-  const line = { label: item.subject.label, params: item.params, count: item.count };
+  const line = {
+    label: item.subject.label,
+    actor: item.actor?.name ?? t('notifications.formerMember'),
+    params: item.params,
+    count: item.count,
+  };
   return sentenceOf(item.type, line as Line<typeof item.type>, t);
 }
 

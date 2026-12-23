@@ -168,17 +168,20 @@ const en: NoticeText = {
           'you’re deleted from the app, your name goes and the notes stay.',
       },
       'tasks.work': {
-        title: 'Your projects',
+        title: 'Your projects and tasks',
         what:
-          'Which projects you’re on, and which ones you created and when. The company’s Owners ' +
-          'and Managers can see all of it. The other people on a project can see that you’re on it.',
+          'Which projects you’re on, which tasks are yours, by when, and when they were ' +
+          'finished, which projects and tasks you created, and which tasks you changed last. The ' +
+          'company’s Owners and Managers can see all of it. The other people on a project can ' +
+          'see that you’re on it, and its tasks with your name.',
         why:
-          'So the work can be shared out, and the right people can open each project. The app ' +
-          'makes no statistics about people from it.',
+          'So the work can be shared out, the right people can open each project, and everyone ' +
+          'can see what’s left to do. The app makes no statistics about people from it.',
         basis: 'The company’s legitimate interest in organising its work (GDPR Article 6(1)(f)).',
         kept:
-          'Until someone takes you off the project, or deletes it. If you’re deleted from the ' +
-          'app, you’re taken off your projects, and the ones you created stay without your name.',
+          'Until someone takes you off the project, gives the task to someone else, or deletes ' +
+          'either. If you’re deleted from the app, you’re taken off your projects, and your ' +
+          'tasks and what you created stay without your name.',
       },
       'company.details': companyDetails,
     },

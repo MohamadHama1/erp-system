@@ -31,8 +31,9 @@ import type { ZodTypeProvider } from '../../http/validation.ts';
 import { logSecurityEvent } from '../../security/events.ts';
 import { createFieldCipher } from '../../security/field-crypto.ts';
 import { readHolidaySettings } from '../company/holiday-settings.ts';
+import { todayAt } from '../company/today.ts';
 import { signedIn } from '../identity/tenant.ts';
-import { adjustmentWriter, balanceReader, todayAt, type AdjustProblem } from './balances.ts';
+import { adjustmentWriter, balanceReader, type AdjustProblem } from './balances.ts';
 import { createStaffProfiles, type SaveProblem } from './profiles.ts';
 
 export type StaffRouteOptions = Parameters<typeof createStaffProfiles>[0] & {

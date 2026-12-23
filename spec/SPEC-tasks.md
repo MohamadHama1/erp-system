@@ -35,8 +35,8 @@ Everyone sees what they have to do and by when, and a Manager sees whether a pro
 
 - **Owners and Managers** create, change, archive and restore projects, and choose their members (a new permission, `projects:manage`). Employees see the projects they belong to.
 - **Done** means the work is finished. Its tasks can still be opened and changed, but nobody can add new ones. If tasks are still open, the page says how many before it changes the status.
-- **Archived** is read-only for everyone: the project, its tasks and their comments. It disappears from the list and from every "choose a project" field, and an Owner or Manager can restore it.
-- **Taking someone off a project** leaves their open tasks there without an assignee, unless they're an Owner or a Manager. The page says how many tasks that is before saving. Tasks they finished keep their name.
+- **Archived** is read-only for everyone: the project, its tasks and their comments. It disappears from the list and from every "choose a project" field, and an Owner or Manager can restore it. Its tasks leave the task list too, and show on the project's own page. Archiving asks first when tasks are still open.
+- **Taking someone off a project** leaves their open tasks there without an assignee, unless they're an Owner or a Manager. The page says how many tasks that is before saving. Tasks they finished keep their name, so they can still open those, but they can't hand them to anyone else.
 - **Deleting a project** works only while it has no tasks. Otherwise it's archived.
 - **When its customer is archived,** the project stays linked to them. When the customer is deleted, see §9.
 
@@ -75,12 +75,15 @@ Everyone sees what they have to do and by when, and a Manager sees whether a pro
 - **Employees see the names of the people on their projects,** because they work with them. They get names only: no email, phone or role.
 - **Someone switched off** keeps their tasks, marked as switched off, and can't be given new ones.
 - **What someone can't see is 404,** the same as a task that doesn't exist.
+- **What a task already has can stay when it's saved:** its project when that's done by now, and its assignee when they're switched off.
+- **Moving a task to another project** keeps its assignee only if they can open it there. Otherwise the form says that nobody has the task now.
 
 ## 6. The list (T39)
 
 - **It opens on "My tasks":** the person's own open tasks, the soonest due date first, then by priority. Tasks without a date come last.
-- **Filters:** assignee (me, a person, unassigned, anyone), project (one, or none), status (open, or one of the three) and due date (overdue, today, the next 7 days, no date). They work together. Done tasks show the most recently finished first.
-- **The filters are in the address,** as IDs and codes only, so the back button and a shared link work. Names and titles never go there (LOG-2).
+- **Filters:** assignee (me, a person, unassigned, anyone), project (one, or none), status (open, or one of the three) and due date (overdue, today, the next 7 days, no date). They work together. Done tasks show the most recently finished first. The next 7 days start today, and a finished task is never overdue.
+- **An Employee can look for a colleague** once they've chosen a project, because those are the names they know (§5).
+- **The filters are in the address,** as IDs and codes only, so a shared link works, and the list is as it was left when someone comes back from a task. Names and titles never go there (LOG-2).
 - **Pages** of 50, with the total. The first page answers within 300 ms (p95) with 10,000 tasks.
 
 ## 7. The board (T40)
@@ -125,6 +128,7 @@ The rules are those of customer notes (SPEC-customers §6), so people learn them
 | `task.commented` | The assignee and the person who created the task, if they can still see it | "Anna commented on Fix the boiler" |
 
 - **Nobody hears about their own action,** and ten comments make one line (SPEC-notifications §3).
+- **When it's sent:** when a task gets a new assignee, by creating it or by saving a change. Not when anything else about it changes.
 - **The params are empty.** The title is looked up each time, with the access check of §5, so someone taken off a project sees "no longer available" without the title.
 
 **Deleting a customer**
@@ -135,7 +139,7 @@ The rules are those of customer notes (SPEC-customers §6), so people learn them
 
 **Exports**
 - **A customer's:** the projects linked to them, with their tasks and comments, without the names of staff.
-- **A person's:** the projects they belong to, the tasks assigned to or created by them (title, status and dates), and when they commented. Not the comments' text, which can be about someone else.
+- **A person's:** the projects they belong to, the tasks assigned to them, created by them or last changed by them (title, status and dates), and when they commented. Not the comments' text, which can be about someone else.
 - **The company's:** everything.
 
 **The staff notice** gains a section, **your tasks and comments:** what's stored, why, who sees it and for how long. It says that the app makes no statistics about people from it.
@@ -171,12 +175,13 @@ The rules are those of customer notes (SPEC-customers §6), so people learn them
 | Route | Who | Does |
 |---|---|---|
 | `GET /api/c/:ws/projects?status=&language=&page=` | `tasks:read` | The projects within reach, by name in the reader's alphabet, 50 a page. Their open tasks are counted from T39 |
-| `GET /api/c/:ws/projects/:id` | `tasks:read` | One project with its members' names |
+| `GET /api/c/:ws/projects/:id` | `tasks:read` | One project with its members' names and how many tasks it has. For Owners and Managers, also how many open tasks each member would lose |
 | `POST /api/c/:ws/projects`, `PUT …/:id` | `projects:manage` | Adds or saves one, with its members |
 | `POST /api/c/:ws/projects/:id/status` | `projects:manage` | `{ from, to }`: active, done or archived. A page that's behind gets 409 `CHANGED_MEANWHILE` |
 | `DELETE /api/c/:ws/projects/:id` | `projects:manage` | Deletes one without tasks |
 | `GET /api/c/:ws/tasks?assignee=&project=&status=&due=&page=` | `tasks:read` | One page. The board asks it once per column |
-| `GET /api/c/:ws/tasks/people?project=` | `tasks:write` | The people the asker can assign to: an ID and a name. T38 built it for a project's people; `project=` comes with T39 |
+| `GET /api/c/:ws/tasks/people?project=` | `tasks:write` | The people the asker can assign to: an ID, a name and whether they're active, and which one the asker is. Someone switched off is there to filter by, never to choose |
+| `GET /api/c/:ws/tasks/projects` | `tasks:read` | The projects to choose from: within reach and not archived, the active ones first |
 | `GET /api/c/:ws/tasks/:id` | `tasks:read` | One task |
 | `POST /api/c/:ws/tasks`, `PUT …/:id` | `tasks:write` | Adds or saves one |
 | `POST /api/c/:ws/tasks/:id/status` | `tasks:write` | `{ from, to }` (§4) |
@@ -281,7 +286,7 @@ All four were decided on 2026-12-23, with the recommendations.
 
 ## 20. Acceptance criteria (app.md §5, tasks)
 
-- [ ] Projects have a name, description, optional customer, members, and a status (active, done or archived). (T38)
+- [x] Projects have a name, description, optional customer, members, and a status (active, done or archived). (T38)
 - [ ] Tasks have a title, description, optional project, assignee, due date, priority (low, normal, high, urgent), status (to do, in progress, done) and comments. (T39, T41)
 - [ ] The list view filters by assignee, project, status and due date. The kanban board moves tasks between status columns by drag and drop, with a keyboard alternative. (T39, T40)
 - [ ] Assigning a task or commenting on one sends a notification. (T39, T41)

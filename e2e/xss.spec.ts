@@ -9,6 +9,8 @@
 //   and its question, and on the page that deletes them; and a note about them (T33).
 // - T34 (2026-12-22): a member's name and position on the staff pages, and as someone's manager.
 // - T35 (2026-12-22): a leave request's comment and the note with a rejection, for both who read them.
+// - T38, T39 (2026-12-23): a project's and a task's name, description and people, in their lists,
+//   forms, filters and questions, and in the notification to whoever is given the task.
 // Emails, ID numbers and bank details can't hold these: they must be valid ones. The fixtures fail
 // the test on any page error, console error or CSP violation; here a dialog, an injected element or
 // a script fails it too.
@@ -479,6 +481,65 @@ test('script text in a project shows as plain text wherever it does (INP-2)', as
   await page.goto(`${theirs}/delete`);
   await expect(page.getByRole('link', { name: project })).toBeVisible();
   await expectNothingInjected(page);
+
+  expect(problems).toEqual([]);
+});
+
+test('script text in a task shows as plain text wherever it does (INP-2)', async ({
+  page,
+  browser,
+  baseURL,
+}) => {
+  watch(page);
+  const person = `<img src=x onerror=alert(1)> Berg`;
+  const project = `"><script>alert(2)</script> Bänkar`;
+  const title = `<img src=x onerror=alert(3)> Beställ ek`;
+  const description = `<script>alert(4)</script>\n<img src=x onerror=alert(5)> javascript:alert(6)`;
+  const company = await freshCompany();
+  const theirs = await freshPerson({ workspace: company.slug, name: person, twoFactor: true });
+  await signIn(page, baseURL ?? '', company.owner.email, company.slug);
+  await page.goto(`/c/${company.slug}/projects/new`);
+  await page.getByLabel('Name').fill(project);
+  await page.getByRole('checkbox', { name: person }).check();
+  await page.getByRole('button', { name: 'Create project' }).click();
+  await expect(page.getByRole('heading', { level: 2, name: project })).toBeVisible();
+
+  // The form: the project and the people it offers.
+  await page.getByRole('link', { name: 'New task' }).click();
+  await page.getByLabel('Title').fill(title);
+  await page.getByLabel('Description').fill(description);
+  await expect(page.getByLabel('Project').locator('option:checked')).toHaveText(project);
+  await page.getByLabel('Assigned to').selectOption({ label: person });
+  await expectNothingInjected(page);
+  await page.getByRole('button', { name: 'Create task' }).click();
+
+  // Its page, with the question about deleting it.
+  await expect(page.getByRole('heading', { level: 2, name: title })).toBeVisible();
+  await expect(page.getByText('onerror=alert(5)')).toHaveText(description, { useInnerText: true });
+  await expect(page.getByRole('link', { name: project })).toBeVisible();
+  await expect(page.getByRole('definition').filter({ hasText: person })).toBeVisible();
+  await page.getByRole('button', { name: `More actions for ${title}` }).click();
+  await page.getByRole('menuitem', { name: 'Delete' }).click();
+  await expect(page.getByRole('heading', { name: `Delete ${title}?` })).toBeVisible();
+  await expectNothingInjected(page);
+
+  // The list, with its filters, and the project's own.
+  await page.goto(`/c/${company.slug}/tasks?assignee=anyone`);
+  await expect(page.getByRole('link', { name: title })).toBeVisible();
+  await expect(page.getByRole('cell').getByText(person)).toBeVisible();
+  await expect(page.getByLabel('Project').getByRole('option', { name: project })).toHaveCount(1);
+  await expectNothingInjected(page);
+
+  // The notification to the person who was given it.
+  const context = await browser.newContext({ baseURL: baseURL ?? '' });
+  const window = await context.newPage();
+  watch(window);
+  await signIn(window, baseURL ?? '', theirs.email, company.slug);
+  await window.goto(`/c/${company.slug}/dashboard`);
+  await window.getByRole('button', { name: 'Notifications, 1 unread' }).click();
+  await expect(window.getByRole('menuitem').filter({ hasText: title })).toBeVisible();
+  await expectNothingInjected(window);
+  await context.close();
 
   expect(problems).toEqual([]);
 });

@@ -3,8 +3,8 @@
 // session gate but outside the shell), and the app behind the session gate, one route group per
 // page, each owned by the module noted in nav.ts; the Owner's members, security log and company
 // pages sit under Settings, with deleting a member (privacy, T28) under the members page. The
-// customer pages (T32), the staff pages (T34) and the project pages (T38) are the first of the
-// daily-work modules; the others are placeholders so far.
+// customer pages (T32), the staff pages (T34), the project pages (T38) and the task pages (T39) are
+// the first of the daily-work modules; the others are placeholders so far.
 // Pages are lazy-loaded, so the first load only includes the frame (SPEC-platform §8.1,
 // SPEC-identity §7–9).
 import { lazy, type ReactNode } from 'react';
@@ -40,6 +40,9 @@ const LeaveDetailPage = lazy(() => import('./modules/staff/LeaveDetailPage.tsx')
 const ProjectsPage = lazy(() => import('./modules/tasks/ProjectsPage.tsx'));
 const ProjectPage = lazy(() => import('./modules/tasks/ProjectPage.tsx'));
 const ProjectFormPage = lazy(() => import('./modules/tasks/ProjectFormPage.tsx'));
+const TasksPage = lazy(() => import('./modules/tasks/TasksPage.tsx'));
+const TaskPage = lazy(() => import('./modules/tasks/TaskPage.tsx'));
+const TaskFormPage = lazy(() => import('./modules/tasks/TaskFormPage.tsx'));
 const ErasurePage = lazy(() => import('./modules/privacy/ErasurePage.tsx'));
 const NoticePage = lazy(() => import('./modules/privacy/NoticePage.tsx'));
 const PasswordResetRequestPage = lazy(
@@ -48,7 +51,7 @@ const PasswordResetRequestPage = lazy(
 const PasswordResetPage = lazy(() => import('./modules/identity/PasswordResetPage.tsx'));
 
 /** The pages whose module isn't built yet. */
-const built: readonly string[] = ['customers', 'projects', 'staff'];
+const built: readonly string[] = ['customers', 'projects', 'staff', 'tasks'];
 const placeholders = navItems.filter((item) => !built.includes(item.key));
 
 /** A fresh gate for each workspace, so nothing of one workspace's session carries into another. */
@@ -127,6 +130,10 @@ export function App() {
         <Route path="projects/new" element={<ProjectFormPage key="new" />} />
         <Route path="projects/:id" element={<ProjectPage />} />
         <Route path="projects/:id/edit" element={<ProjectFormPage />} />
+        <Route path="tasks" element={<TasksPage />} />
+        <Route path="tasks/new" element={<TaskFormPage key="new" />} />
+        <Route path="tasks/:id" element={<TaskPage />} />
+        <Route path="tasks/:id/edit" element={<TaskFormPage />} />
         <Route path="staff" element={<StaffPage />} />
         <Route path="staff/leave" element={<LeavePage />} />
         <Route path="staff/leave/new" element={<LeaveFormPage />} />

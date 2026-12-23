@@ -526,6 +526,7 @@
     "older": "Show older",
     "unread": "Unread",
     "gone": "This item is no longer available",
+    "formerMember": "A former member",
     "types": {
       "member": {
         "joined_owner": "{{name}} joined as Owner",
@@ -538,6 +539,9 @@
         "rejected": "Your leave was rejected",
         "cancelled_yours": "Your leave was cancelled",
         "cancelled_theirs": "Leave cancelled: {{name}}"
+      },
+      "task": {
+        "assigned": "{{name}} gave you a task: {{title}}"
       }
     }
   },
@@ -730,6 +734,7 @@
       "leave_adjustments": "Leave days added or taken off for a leave year",
       "projects": "Projects: name, description, dates and who created them",
       "project_members": "Membership of projects",
+      "tasks": "Tasks: who has them, and who created or last changed them",
       "security_events": "Security log entries"
     },
     "member": {
@@ -1039,7 +1044,8 @@
       "emptyDone": "Projects that are marked as done move here.",
       "emptyArchivedTitle": "No archived projects",
       "emptyArchived": "Archived projects move here, out of the way.",
-      "deleted": "{{name}} was deleted."
+      "deleted": "{{name}} was deleted.",
+      "openTasks": "Open tasks"
     },
     "detail": {
       "edit": "Edit",
@@ -1073,7 +1079,18 @@
       "deleteBody": "It’s deleted for everyone, and that can’t be undone. If you might need it again, archive it instead.",
       "deleteConfirm": "Delete project",
       "deleting": "Deleting…",
-      "keep": "Keep it"
+      "keep": "Keep it",
+      "tasks": "Tasks",
+      "taskCount": "{{open}} open, {{all}} in all",
+      "noTasks": "None yet",
+      "doneTitle": "Mark {{name}} as done?",
+      "archiveTitle": "Archive {{name}}?",
+      "openTasks": "Open tasks in it: {{open}}.",
+      "doneBody": "They stay open and can still be finished. The project just takes no new ones.",
+      "archiveBody": "They stay as they are, and nobody can change them until the project is restored.",
+      "hasTasksTitle": "{{name}} can’t be deleted",
+      "hasTasks": "It has tasks, and they would go with it. Archive it instead: everything is kept, out of the way.",
+      "hasTasksArchived": "It has tasks, and they would go with it. It can stay archived, out of the way, as long as you need it."
     },
     "form": {
       "newTitle": "New project",
@@ -1105,6 +1122,107 @@
         "customer": "This customer has been archived or deleted. Choose another one, or none.",
         "people": "Someone you ticked can’t be added any more. The list is up to date now: check it and save again.",
         "invalid": "Check this field."
+      },
+      "losing": "Open tasks that nobody will have once you save: {{open}}."
+    }
+  },
+  "tasks": {
+    "back": "Tasks",
+    "backToProject": "Back to the project",
+    "loading": "Loading the task…",
+    "goneTitle": "Task not found",
+    "gone": "This task has been deleted, you can’t open it any more, or the address is wrong.",
+    "failedTitle": "The task didn’t load",
+    "failed": "Something went wrong on the way. Try again.",
+    "unassigned": "Unassigned",
+    "noProject": "No project",
+    "noDate": "No date",
+    "personOff": "{{name}} (switched off)",
+    "priorities": {
+      "low": "Low",
+      "normal": "Normal",
+      "high": "High",
+      "urgent": "Urgent"
+    },
+    "statuses": {
+      "todo": "To do",
+      "in_progress": "In progress",
+      "done": "Done"
+    },
+    "due": {
+      "overdue": "Overdue",
+      "today": "Today"
+    },
+    "fields": {
+      "title": "Title",
+      "project": "Project",
+      "assignee": "Assigned to",
+      "dueOn": "Due date",
+      "priority": "Priority",
+      "status": "Status"
+    },
+    "list": {
+      "label": "Task list",
+      "filters": "Filters",
+      "task": "Task",
+      "me": "Me",
+      "anyone": "Anyone",
+      "someone": "Someone else",
+      "anyProject": "Any project",
+      "otherProject": "Another project",
+      "projectDone": "{{name}} (done)",
+      "open": "All open",
+      "anyDate": "Any date",
+      "overdue": "Overdue",
+      "today": "Today",
+      "week": "Next 7 days",
+      "without": "Without a date",
+      "add": "New task",
+      "loading": "Loading the tasks…",
+      "failed": "The tasks didn’t load. Try again.",
+      "total": "Tasks: {{total}}",
+      "finished": "Finished {{date}}",
+      "emptyMineTitle": "Nothing on your list",
+      "emptyMine": "You have no open tasks. What you’re given, or take on yourself, shows up here.",
+      "seeAll": "Show everyone’s open tasks",
+      "emptyProjectTitle": "No open tasks",
+      "emptyProject": "Nothing is waiting to be done in this project.",
+      "noMatchTitle": "No tasks match",
+      "noMatch": "Try other filters, or clear them.",
+      "clear": "Clear the filters",
+      "deleted": "{{title}} was deleted."
+    },
+    "detail": {
+      "aboutTitle": "About the task",
+      "more": "More actions for {{title}}",
+      "createdBy": "Created by {{name}} on {{date}}",
+      "createdByFormer": "Created by a former member on {{date}}",
+      "changedBy": "Last changed by {{name}} on {{date}}",
+      "changedByFormer": "Last changed by a former member on {{date}}",
+      "isArchived": "This task’s project is archived. The task can’t change until the project is restored.",
+      "wasAdded": "{{title}} is created.",
+      "meanwhile": "Someone else changed this task in the meantime. This is how it looks now.",
+      "deleteTitle": "Delete {{title}}?",
+      "deleteBody": "It’s deleted for everyone, and that can’t be undone.",
+      "deleteConfirm": "Delete task",
+      "keep": "Keep it"
+    },
+    "form": {
+      "newIntro": "A title is enough to start with.",
+      "editTitle": "Edit {{title}}",
+      "hintWithout": "Whoever has the task, and every Owner and Manager, can read this. Leave out health and other private details.",
+      "assigneeDropped": "{{name}} isn’t on this project, so nobody has the task now.",
+      "assigneeOwn": "Without a project, it’s always your own task.",
+      "saveNew": "Create task",
+      "isArchived": "This task’s project is archived. Restore the project first, then edit the task.",
+      "openTask": "Open the task",
+      "conflict": "Someone else changed this task while you were editing, so your changes weren’t saved.",
+      "errors": {
+        "title": "Enter a title.",
+        "project": "That project can’t take new tasks any more. Choose another one, or none.",
+        "people": "The people on that project didn’t load. Choose it again.",
+        "assignee": "This person can’t be given the task any more. Choose someone else.",
+        "dueOn": "Choose a date between 2000 and 2099."
       }
     }
   },

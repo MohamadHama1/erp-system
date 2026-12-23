@@ -41,13 +41,14 @@ import { retryOnClash } from '../../db/batches.ts';
 import { leaveRequests, memberships, staffProfiles } from '../../db/schema/index.ts';
 import type { FieldCipher } from '../../security/field-crypto.ts';
 import { readHolidaySettings } from '../company/holiday-settings.ts';
+import { todayAt } from '../company/today.ts';
 import type { CompanyTransaction } from '../identity/company-record.ts';
 import type { Contact } from '../identity/members.ts';
 import type { CompanyScope } from '../identity/scope.ts';
 import { notify } from '../notifications/notify.ts';
 import type { Resolved, Resolver } from '../notifications/resolve.ts';
 import { readAbsences } from './absences.ts';
-import { balanceReader, todayAt } from './balances.ts';
+import { balanceReader } from './balances.ts';
 import { leaveFields } from './leave-fields.ts';
 import { othersWithinReach, withinReach, type Asker } from './reach.ts';
 

@@ -141,7 +141,12 @@ test.describe('projects', () => {
     // The list says whom it's for and who's on it.
     await page.goto(home);
     await expect(page.getByText('Projects: 1')).toBeVisible();
-    await expect(page.getByRole('columnheader')).toHaveText(['Name', 'Customer', 'People']);
+    await expect(page.getByRole('columnheader')).toHaveText([
+      'Name',
+      'Customer',
+      'People',
+      'Open tasks',
+    ]);
     await expect(page.getByRole('row').nth(1)).toContainText('Kafé Måsen i Malmö');
     await expect(page.getByRole('row').nth(1)).toContainText('Åsa Lind');
     expect(await axeViolations(page)).toEqual([]);
@@ -150,7 +155,7 @@ test.describe('projects', () => {
     // Done, and open again.
     await page.getByRole('button', { name: 'Mark as done' }).click();
     await expect(page.getByText('Uteserveringen is done.')).toBeFocused();
-    await expect(page.getByText('Done', { exact: true })).toBeVisible();
+    await expect(page.locator('.member-tag', { hasText: 'Done' })).toBeVisible();
     await expect(page.getByRole('link', { name: 'Edit' })).toBeVisible();
     await page.getByRole('main').getByRole('link', { name: 'Projects' }).click();
     await expect(page.getByRole('heading', { level: 2, name: 'No active projects' })).toBeVisible();
@@ -293,8 +298,7 @@ test.describe('projects', () => {
     await listed(window).click();
     await expect(people(window)).toHaveText(['Noah Berg']);
     // Whoever created it isn't on it, so they aren't named.
-    await expect(window.getByText(/^Created /)).toBeVisible();
-    await expect(window.getByText(company.owner.name)).toHaveCount(0);
+    await expect(window.getByText(/^Created /)).toHaveText(/^Created [A-Z][a-z]+ \d+, \d{4}$/);
     await expect(window.getByRole('main').getByRole('button')).toHaveCount(0);
     await expect(window.getByRole('link', { name: 'Edit' })).toHaveCount(0);
     expect(await axeViolations(window)).toEqual([]);

@@ -10,6 +10,7 @@ import {
   CalendarDays,
   CalendarCheck,
   CalendarX,
+  SquareCheck,
   UserPlus,
   type LucideIcon,
 } from 'lucide-react';
@@ -43,6 +44,7 @@ const icons: Record<NotificationIcon, LucideIcon> = {
   calendar: CalendarDays,
   'calendar-check': CalendarCheck,
   'calendar-x': CalendarX,
+  'square-check': SquareCheck,
 };
 
 /** How long "New notifications: 2" stays in the live region, so the next one is a change too. */

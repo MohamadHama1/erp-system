@@ -1,6 +1,7 @@
 // Projects against the test database (SPEC-tasks §3, §5, §11, §14, T38): who may see and change
 // them (ADM-1), the fields' 422s (INP-1), whom a project can be for and who can be on it, the three
-// statuses, two people at once, and no name in the logs (LOG-2). The cross-company half is
+// statuses, what a project does with its tasks (T39), two people at once, and no name in the logs
+// (LOG-2). The tasks themselves are in tasks.db.test.ts. The cross-company half is
 // tests/tenancy.db.test.ts, export and deletion are in personal-data.db.test.ts, and the time a list
 // takes is in speed.db.test.ts. Everyone here is made up.
 import { randomUUID } from 'node:crypto';
@@ -20,12 +21,15 @@ import {
   type ProjectInput,
   type ProjectPage,
 } from '../../../shared/tasks/project.ts';
+import { emptyTask, type Task, type TaskInput } from '../../../shared/tasks/task.ts';
 import {
   companies,
   customers,
   memberships,
+  notifications,
   projectMembers,
   projects,
+  tasks,
 } from '../../db/schema/index.ts';
 
 const workspace = 'nordvik-lund';
@@ -61,6 +65,8 @@ afterAll(async () => {
 });
 
 beforeEach(async () => {
+  await t.db.delete(notifications);
+  await t.db.delete(tasks);
   await t.db.delete(projectMembers);
   await t.db.delete(projects);
   await t.db.delete(customers);
@@ -148,11 +154,13 @@ describe('adding and reading a project (§3)', () => {
       description: 'Sex bord.\nTolv stolar.',
       customer: { id: customerId, name: 'Kafé Måsen', archived: false },
       members: expect.arrayContaining([
-        { id: memberId.johan, name: 'Johan Ek', active: true },
-        { id: memberId.layla, name: 'Layla Haddad', active: true },
-        { id: memberId.omar, name: 'Omar Öst', active: true },
+        { id: memberId.johan, name: 'Johan Ek', active: true, openTasks: 0 },
+        { id: memberId.layla, name: 'Layla Haddad', active: true, openTasks: 0 },
+        { id: memberId.omar, name: 'Omar Öst', active: true, openTasks: 0 },
       ]) as unknown,
       status: 'active',
+      tasks: 0,
+      openTasks: 0,
       createdBy: 'Johan Ek',
       createdAt: new Date(t.clock.now).toISOString(),
       updatedAt: new Date(t.clock.now).toISOString(),
@@ -391,7 +399,12 @@ describe('the people (§3, §5)', () => {
       .set({ status: 'disabled' })
       .where(eq(memberships.id, memberId.sven));
     const now = await read(created.id);
-    expect(now.members).toContainEqual({ id: memberId.sven, name: 'Sven Åberg', active: false });
+    expect(now.members).toContainEqual({
+      id: memberId.sven,
+      name: 'Sven Åberg',
+      active: false,
+      openTasks: 0,
+    });
     const saved = await put(created.id, saveOf(now, { name: 'Ny uteservering' }));
     expect(saved.json<Project>().members).toHaveLength(2);
     const without = await put(
@@ -427,29 +440,35 @@ describe('choosing people (`GET …/tasks/people`)', () => {
     return res.json<AssignablePeople>().people;
   };
 
-  it('gives Owners and Managers everyone who’s active, by ID and name only', async () => {
+  it('gives Owners and Managers everyone, by ID and name only, and marks who’s switched off', async () => {
     await t.db
       .update(memberships)
       .set({ status: 'disabled' })
       .where(eq(memberships.id, memberId.sven));
     for (const who of ['astrid', 'johan'] as const) {
       const found = await ask(who);
-      expect(found).toHaveLength(4);
-      expect(found).toContainEqual({ id: memberId.layla, name: 'Layla Haddad' });
-      expect(JSON.stringify(found)).not.toContain('Sven');
+      expect(found).toHaveLength(5);
+      expect(found).toContainEqual({ id: memberId.layla, name: 'Layla Haddad', active: true });
+      expect(found).toContainEqual({ id: memberId.sven, name: 'Sven Åberg', active: false });
       expect(JSON.stringify(found)).not.toContain('@');
     }
   });
 
   it('gives an Employee only themselves, never the whole company', async () => {
-    expect(await ask('layla')).toEqual([{ id: memberId.layla, name: 'Layla Haddad' }]);
+    expect(await ask('layla')).toEqual([
+      { id: memberId.layla, name: 'Layla Haddad', active: true },
+    ]);
   });
 });
 
 describe('the list (§11)', () => {
-  it('has each project’s customer, its first three people by name and how many there are', async () => {
+  it('has each project’s customer, its first three people by name, and how many people and open tasks', async () => {
     const customerId = await addCustomer('Kafé Måsen');
     const created = await add('Uteservering', { customerId, memberIds: Object.values(memberId) });
+    await addTask('Bord', { projectId: created.id });
+    await addTask('Stolar', { projectId: created.id, status: 'in_progress' });
+    await addTask('Ritning', { projectId: created.id, status: 'done' });
+    await addTask('Något annat');
     expect((await list('?language=sv')).items).toEqual([
       {
         id: created.id,
@@ -458,6 +477,7 @@ describe('the list (§11)', () => {
         customer: { id: customerId, name: 'Kafé Måsen', archived: false },
         members: ['Astrid Lindqvist', 'Johan Ek', 'Layla Haddad'],
         memberCount: 5,
+        openTasks: 2,
       },
     ]);
   });
@@ -598,6 +618,131 @@ describe('two people at once (§14)', () => {
       { 'body.customerId': 'cannot_be_chosen' },
     ]);
     expect(await names()).toEqual([]);
+  });
+});
+
+/** A task, added by Johan. */
+async function addTask(title: string, more: Partial<TaskInput> = {}): Promise<Task> {
+  const res = await t.request('POST', `/api/c/${workspace}/tasks`, {
+    ...as('johan'),
+    payload: { ...emptyTask, title, ...more },
+  });
+  expect(res.statusCode, res.body).toBe(201);
+  return res.json<Task>();
+}
+async function readTask(id: string): Promise<Task> {
+  const res = await t.request('GET', `/api/c/${workspace}/tasks/${id}`, as('johan'));
+  return res.json<Task>();
+}
+
+describe('its tasks (§3, T39)', () => {
+  it('are counted: all of them, the open ones, and each person’s for whoever can take them off', async () => {
+    const { id } = await add('Uteservering', {
+      memberIds: [memberId.layla, memberId.omar, memberId.johan],
+    });
+    const other = await add('Hemsida', { memberIds: [memberId.layla] });
+    await addTask('Bord', { projectId: id, assigneeId: memberId.layla });
+    await addTask('Stolar', { projectId: id, assigneeId: memberId.layla, status: 'in_progress' });
+    await addTask('Ritning', { projectId: id, assigneeId: memberId.layla, status: 'done' });
+    await addTask('Tillstånd', { projectId: id, assigneeId: memberId.johan });
+    await addTask('Offert', { projectId: id });
+    await addTask('Texter', { projectId: other.id, assigneeId: memberId.layla });
+    const seen = await read(id);
+    expect([seen.tasks, seen.openTasks]).toEqual([5, 4]);
+    // Johan would keep his as a Manager, so there's nothing to warn about.
+    expect(Object.fromEntries(seen.members.map((one) => [one.name, one.openTasks]))).toEqual({
+      'Layla Haddad': 2,
+      'Omar Öst': 0,
+      'Johan Ek': 0,
+    });
+    // An Employee takes nobody off, and isn't told who has how many.
+    const byLayla = await read(id, 'layla');
+    expect([byLayla.tasks, byLayla.openTasks]).toEqual([5, 4]);
+    for (const person of byLayla.members) expect(person).not.toHaveProperty('openTasks');
+  });
+
+  it('lose their assignee when that person is taken off, if they’re open', async () => {
+    const created = await add('Uteservering', { memberIds: [memberId.layla, memberId.omar] });
+    const other = await add('Hemsida', { memberIds: [memberId.layla] });
+    const mine = { assigneeId: memberId.layla };
+    const open = await addTask('Bord', { projectId: created.id, ...mine });
+    const started = await addTask('Stolar', {
+      projectId: created.id,
+      ...mine,
+      status: 'in_progress',
+    });
+    const done = await addTask('Ritning', { projectId: created.id, ...mine, status: 'done' });
+    const omars = await addTask('Offert', { projectId: created.id, assigneeId: memberId.omar });
+    const elsewhere = await addTask('Texter', { projectId: other.id, ...mine });
+    const without = await addTask('Ring kommunen', mine);
+    await t.db.delete(notifications);
+
+    const saved = await put(created.id, saveOf(created, { memberIds: [memberId.omar] }), 'astrid');
+    expect(saved.statusCode, saved.body).toBe(200);
+    for (const { id, title } of [open, started]) {
+      const now = await readTask(id);
+      expect(now).toMatchObject({ title, assignee: null, updatedBy: 'Astrid Lindqvist' });
+    }
+    // A form that was open before is behind now: it can't put her back without a word.
+    expect(Date.parse((await readTask(open.id)).updatedAt)).toBeGreaterThan(
+      Date.parse(open.updatedAt),
+    );
+    // The finished one keeps her name, and nothing else changes.
+    for (const task of [done, omars, elsewhere, without]) {
+      expect(await readTask(task.id)).toEqual(task);
+    }
+    expect(await t.db.$count(notifications)).toBe(0);
+  });
+
+  it('stay with an Owner or a Manager who’s taken off, as they see every project', async () => {
+    const created = await add('Uteservering', { memberIds: [memberId.johan, memberId.astrid] });
+    const his = await addTask('Bord', { projectId: created.id, assigneeId: memberId.johan });
+    const hers = await addTask('Stolar', { projectId: created.id, assigneeId: memberId.astrid });
+    await put(created.id, saveOf(created, { memberIds: [] }));
+    expect(await readTask(his.id)).toEqual(his);
+    expect(await readTask(hers.id)).toEqual(hers);
+  });
+
+  it('stay as they are when the project is done or archived', async () => {
+    const created = await add('Uteservering', { memberIds: [memberId.layla] });
+    const task = await addTask('Bord', { projectId: created.id, assigneeId: memberId.layla });
+    await setStatus(created.id, 'active', 'done');
+    await setStatus(created.id, 'done', 'archived');
+    expect(await readTask(task.id)).toEqual({
+      ...task,
+      project: { id: created.id, name: 'Uteservering', status: 'archived' },
+    });
+    expect(await read(created.id)).toMatchObject({ tasks: 1, openTasks: 1 });
+  });
+
+  it('keep the project from being deleted, finished ones too', async () => {
+    const created = await add('Uteservering', { memberIds: [memberId.layla] });
+    const task = await addTask('Bord', { projectId: created.id, status: 'done' });
+    for (const status of ['active', 'archived'] as const) {
+      expect(refusal(await remove(created.id, 'astrid'))).toEqual([409, 'PROJECT_HAS_TASKS']);
+      if (status === 'active') await setStatus(created.id, 'active', 'archived');
+    }
+    expect(await t.db.$count(projectMembers)).toBe(1);
+    await setStatus(created.id, 'archived', 'active');
+    await t.request('DELETE', `/api/c/${workspace}/tasks/${task.id}`, as('johan'));
+    expect((await remove(created.id)).statusCode).toBe(204);
+  });
+
+  it('can’t slip in while the project is being deleted', async () => {
+    const { id } = await add('Uteservering');
+    const [removed, added] = await Promise.all([
+      remove(id),
+      t.request('POST', `/api/c/${workspace}/tasks`, {
+        ...as('johan'),
+        payload: { ...emptyTask, title: 'Bord', projectId: id },
+      }),
+    ]);
+    // Whoever came first wins, and a task never points at a project that's gone.
+    expect([
+      [204, 422],
+      [409, 201],
+    ]).toContainEqual([removed.statusCode, added.statusCode]);
+    expect(await t.db.$count(tasks)).toBe(added.statusCode === 201 ? 1 : 0);
   });
 });
 

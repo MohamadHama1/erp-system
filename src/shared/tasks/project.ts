@@ -80,6 +80,11 @@ export interface ProjectPerson {
   name: string;
   /** False once their account is switched off: they stay, marked, but can't be chosen again. */
   active: boolean;
+  /**
+   * How many open tasks lose their assignee if this person is taken off (§3, T39): none for an Owner
+   * or a Manager, who keep theirs. Only for whoever can take them off.
+   */
+  openTasks?: number;
 }
 
 export interface ProjectCustomer {
@@ -97,6 +102,7 @@ export interface ProjectListItem {
   /** The first `listedMembers`, by name. */
   members: string[];
   memberCount: number;
+  openTasks: number;
 }
 
 export interface ProjectPage {
@@ -114,6 +120,9 @@ export interface Project {
   customer: ProjectCustomer | null;
   members: ProjectPerson[];
   status: ProjectStatus;
+  /** All its tasks, and the ones that aren't done. A project with tasks can't be deleted (§3). */
+  tasks: number;
+  openTasks: number;
   /**
    * Who created it, null once they've been deleted. Left out for an Employee, who sees the names of
    * the people on their projects only (§5).
@@ -123,9 +132,14 @@ export interface Project {
   updatedAt: string;
 }
 
-/** `GET …/tasks/people`: whom the asker can choose, for a project or a task (§5). */
+/**
+ * `GET …/tasks/people`: whom the asker can choose, for a project or a task (§5). Those switched off
+ * are marked: they can't be chosen, but they may still have tasks to find and hand on.
+ */
 export interface AssignablePeople {
-  people: { id: string; name: string }[];
+  people: { id: string; name: string; active: boolean }[];
+  /** The asker's own membership's ID. */
+  you: string;
 }
 
 /** The refusals' field codes: a customer or a person who can't be chosen, whatever the reason. */

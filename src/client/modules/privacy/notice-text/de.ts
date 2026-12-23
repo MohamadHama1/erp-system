@@ -140,21 +140,23 @@ const de: NoticeText = {
           'Werden Sie aus der App gelöscht, verschwindet Ihr Name, die Notizen bleiben.',
       },
       'tasks.work': {
-        title: 'Ihre Projekte',
+        title: 'Ihre Projekte und Aufgaben',
         what:
-          'In welchen Projekten Sie sind, und welche Sie wann angelegt haben. Die Inhaber und ' +
-          'Manager der Firma können all das sehen. Die anderen in einem Projekt sehen, dass Sie ' +
-          'dabei sind.',
+          'In welchen Projekten Sie sind, welche Aufgaben Ihre sind, bis wann und wann sie ' +
+          'erledigt wurden, welche Projekte und Aufgaben Sie angelegt haben, und welche Aufgaben ' +
+          'Sie zuletzt geändert haben. Die Inhaber und Manager der Firma können all das sehen. Die anderen in einem ' +
+          'Projekt sehen, dass Sie dabei sind, und dessen Aufgaben mit Ihrem Namen.',
         why:
-          'Damit sich die Arbeit verteilen lässt und die richtigen Personen jedes Projekt öffnen ' +
-          'können. Die App erstellt daraus keine Statistiken über Personen.',
+          'Damit sich die Arbeit verteilen lässt, die richtigen Personen jedes Projekt öffnen ' +
+          'können und alle sehen, was noch zu tun ist. Die App erstellt daraus keine Statistiken ' +
+          'über Personen.',
         basis:
           'Das berechtigte Interesse der Firma, ihre Arbeit zu organisieren (Art. 6 Abs. 1 lit. f ' +
           'DSGVO).',
         kept:
-          'Bis jemand Sie aus dem Projekt nimmt oder es löscht. Werden Sie aus der App gelöscht, ' +
-          'werden Sie aus Ihren Projekten genommen, und die von Ihnen angelegten bleiben ohne ' +
-          'Ihren Namen.',
+          'Bis jemand Sie aus dem Projekt nimmt, die Aufgabe jemand anderem gibt oder eines von ' +
+          'beiden löscht. Werden Sie aus der App gelöscht, werden Sie aus Ihren Projekten ' +
+          'genommen, und Ihre Aufgaben und was Sie angelegt haben bleiben ohne Ihren Namen.',
       },
       'company.details': {
         title: 'Die Firmendaten',

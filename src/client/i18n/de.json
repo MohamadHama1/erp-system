@@ -526,6 +526,7 @@
     "older": "Ältere anzeigen",
     "unread": "Ungelesen",
     "gone": "Dieser Eintrag ist nicht mehr verfügbar",
+    "formerMember": "Ein ehemaliges Mitglied",
     "types": {
       "member": {
         "joined_owner": "{{name}} ist beigetreten (Rolle: Inhaber)",
@@ -538,6 +539,9 @@
         "rejected": "Ihre Abwesenheit wurde abgelehnt",
         "cancelled_yours": "Ihre Abwesenheit wurde storniert",
         "cancelled_theirs": "Abwesenheit storniert: {{name}}"
+      },
+      "task": {
+        "assigned": "{{name}} hat Ihnen eine Aufgabe gegeben: {{title}}"
       }
     }
   },
@@ -730,6 +734,7 @@
       "leave_adjustments": "Gutgeschriebene oder abgezogene Urlaubstage für ein Urlaubsjahr",
       "projects": "Projekte: Name, Beschreibung, Daten und wer sie angelegt hat",
       "project_members": "Mitgliedschaft in Projekten",
+      "tasks": "Aufgaben: wer sie hat, und wer sie angelegt oder zuletzt geändert hat",
       "security_events": "Einträge im Sicherheitsprotokoll"
     },
     "member": {
@@ -1039,7 +1044,8 @@
       "emptyDone": "Abgeschlossene Projekte landen hier.",
       "emptyArchivedTitle": "Keine archivierten Projekte",
       "emptyArchived": "Archivierte Projekte landen hier, aus dem Weg.",
-      "deleted": "{{name}} wurde gelöscht."
+      "deleted": "{{name}} wurde gelöscht.",
+      "openTasks": "Offene Aufgaben"
     },
     "detail": {
       "edit": "Bearbeiten",
@@ -1073,7 +1079,18 @@
       "deleteBody": "Es wird für alle gelöscht, und das lässt sich nicht rückgängig machen. Wenn Sie es noch brauchen könnten, archivieren Sie es stattdessen.",
       "deleteConfirm": "Projekt löschen",
       "deleting": "Wird gelöscht…",
-      "keep": "Behalten"
+      "keep": "Behalten",
+      "tasks": "Aufgaben",
+      "taskCount": "{{open}} offen, {{all}} insgesamt",
+      "noTasks": "Noch keine",
+      "doneTitle": "{{name}} abschließen?",
+      "archiveTitle": "{{name}} archivieren?",
+      "openTasks": "Offene Aufgaben darin: {{open}}.",
+      "doneBody": "Sie bleiben offen und können weiterhin erledigt werden. Das Projekt nimmt nur keine neuen mehr auf.",
+      "archiveBody": "Sie bleiben, wie sie sind, und niemand kann sie ändern, bis das Projekt wiederhergestellt ist.",
+      "hasTasksTitle": "{{name}} lässt sich nicht löschen",
+      "hasTasks": "Es enthält Aufgaben, die mit gelöscht würden. Archivieren Sie es stattdessen: Alles bleibt erhalten, aus dem Weg.",
+      "hasTasksArchived": "Es enthält Aufgaben, die mit gelöscht würden. Es kann im Archiv bleiben, aus dem Weg, solange Sie es brauchen."
     },
     "form": {
       "newTitle": "Neues Projekt",
@@ -1105,6 +1122,107 @@
         "customer": "Dieser Kunde wurde archiviert oder gelöscht. Wählen Sie einen anderen oder keinen.",
         "people": "Eine der angekreuzten Personen kann nicht mehr hinzugefügt werden. Die Liste ist jetzt aktuell: Prüfen Sie sie und speichern Sie erneut.",
         "invalid": "Prüfen Sie dieses Feld."
+      },
+      "losing": "Offene Aufgaben, die nach dem Speichern niemandem zugewiesen sind: {{open}}."
+    }
+  },
+  "tasks": {
+    "back": "Aufgaben",
+    "backToProject": "Zum Projekt",
+    "loading": "Aufgabe wird geladen…",
+    "goneTitle": "Aufgabe nicht gefunden",
+    "gone": "Diese Aufgabe wurde gelöscht, Sie können sie nicht mehr öffnen, oder die Adresse stimmt nicht.",
+    "failedTitle": "Die Aufgabe wurde nicht geladen",
+    "failed": "Unterwegs ist etwas schiefgelaufen. Versuchen Sie es erneut.",
+    "unassigned": "Nicht zugewiesen",
+    "noProject": "Kein Projekt",
+    "noDate": "Kein Datum",
+    "personOff": "{{name}} (deaktiviert)",
+    "priorities": {
+      "low": "Niedrig",
+      "normal": "Normal",
+      "high": "Hoch",
+      "urgent": "Dringend"
+    },
+    "statuses": {
+      "todo": "Zu erledigen",
+      "in_progress": "In Arbeit",
+      "done": "Erledigt"
+    },
+    "due": {
+      "overdue": "Überfällig",
+      "today": "Heute"
+    },
+    "fields": {
+      "title": "Titel",
+      "project": "Projekt",
+      "assignee": "Zugewiesen an",
+      "dueOn": "Fällig am",
+      "priority": "Priorität",
+      "status": "Status"
+    },
+    "list": {
+      "label": "Aufgabenliste",
+      "filters": "Filter",
+      "task": "Aufgabe",
+      "me": "Mich",
+      "anyone": "Alle",
+      "someone": "Jemand anderes",
+      "anyProject": "Alle Projekte",
+      "otherProject": "Ein anderes Projekt",
+      "projectDone": "{{name}} (abgeschlossen)",
+      "open": "Alle offenen",
+      "anyDate": "Alle Termine",
+      "overdue": "Überfällig",
+      "today": "Heute",
+      "week": "Nächste 7 Tage",
+      "without": "Ohne Datum",
+      "add": "Neue Aufgabe",
+      "loading": "Aufgaben werden geladen…",
+      "failed": "Die Aufgaben wurden nicht geladen. Versuchen Sie es erneut.",
+      "total": "Aufgaben: {{total}}",
+      "finished": "Erledigt am {{date}}",
+      "emptyMineTitle": "Nichts auf Ihrer Liste",
+      "emptyMine": "Sie haben keine offenen Aufgaben. Was Ihnen zugewiesen wird oder was Sie selbst übernehmen, erscheint hier.",
+      "seeAll": "Offene Aufgaben aller zeigen",
+      "emptyProjectTitle": "Keine offenen Aufgaben",
+      "emptyProject": "In diesem Projekt ist nichts zu erledigen.",
+      "noMatchTitle": "Keine passenden Aufgaben",
+      "noMatch": "Versuchen Sie andere Filter, oder setzen Sie sie zurück.",
+      "clear": "Filter zurücksetzen",
+      "deleted": "{{title}} wurde gelöscht."
+    },
+    "detail": {
+      "aboutTitle": "Über die Aufgabe",
+      "more": "Weitere Aktionen für {{title}}",
+      "createdBy": "Angelegt von {{name}} am {{date}}",
+      "createdByFormer": "Angelegt von einem ehemaligen Mitglied am {{date}}",
+      "changedBy": "Zuletzt geändert von {{name}} am {{date}}",
+      "changedByFormer": "Zuletzt geändert von einem ehemaligen Mitglied am {{date}}",
+      "isArchived": "Das Projekt dieser Aufgabe ist archiviert. Die Aufgabe lässt sich nicht ändern, bis das Projekt wiederhergestellt ist.",
+      "wasAdded": "{{title}} ist angelegt.",
+      "meanwhile": "Jemand anderes hat diese Aufgabe inzwischen geändert. So sieht sie jetzt aus.",
+      "deleteTitle": "{{title}} löschen?",
+      "deleteBody": "Sie wird für alle gelöscht, und das lässt sich nicht rückgängig machen.",
+      "deleteConfirm": "Aufgabe löschen",
+      "keep": "Behalten"
+    },
+    "form": {
+      "newIntro": "Für den Anfang reicht ein Titel.",
+      "editTitle": "{{title}} bearbeiten",
+      "hintWithout": "Wer die Aufgabe hat, kann das lesen, ebenso alle Inhaber und Manager. Lassen Sie Gesundheit und andere private Angaben weg.",
+      "assigneeDropped": "{{name}} gehört nicht zu diesem Projekt. Die Aufgabe ist jetzt niemandem zugewiesen.",
+      "assigneeOwn": "Ohne Projekt ist es immer Ihre eigene Aufgabe.",
+      "saveNew": "Aufgabe anlegen",
+      "isArchived": "Das Projekt dieser Aufgabe ist archiviert. Stellen Sie zuerst das Projekt wieder her und bearbeiten Sie dann die Aufgabe.",
+      "openTask": "Aufgabe öffnen",
+      "conflict": "Jemand anderes hat diese Aufgabe geändert, während Sie sie bearbeitet haben. Ihre Änderungen wurden nicht gespeichert.",
+      "errors": {
+        "title": "Geben Sie einen Titel ein.",
+        "project": "Dieses Projekt nimmt keine neuen Aufgaben mehr auf. Wählen Sie ein anderes oder keines.",
+        "people": "Die Personen in diesem Projekt wurden nicht geladen. Wählen Sie es erneut.",
+        "assignee": "Dieser Person kann die Aufgabe nicht mehr zugewiesen werden. Wählen Sie jemand anderen.",
+        "dueOn": "Wählen Sie ein Datum zwischen 2000 und 2099."
       }
     }
   },
