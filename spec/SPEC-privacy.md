@@ -228,7 +228,8 @@ One daily job, after the backup. Each step deletes in batches, logs how many row
 | Notifications | 90 days after their last update (SPEC-notifications §5) |
 | Leave, of every type | Two years after the end of the leave year it ended in (SPEC-staff §10, T35) |
 | Reserved workspace addresses | 90 days after the company was deleted (§7) |
-| Records kept for the law | When `jurisdiction.retention` ends, through each handler's `expire` (none yet: invoices arrive in T43) |
+| Records kept for the law | When `jurisdiction`'s date has passed, through each handler's `expire`: invoices at the end of the 8th year after their year of issue, accepted quotes after 8 years (SE) or 6 (DE) (SPEC-sales §11, T43) |
+| Quotes that came to nothing | Two years after their valid-until date (SPEC-sales §11, T43) |
 | Uploaded files nothing points to | 24 hours after they were written (the orphan sweep) |
 | Backups | 30 days old (§9) |
 

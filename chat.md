@@ -1376,3 +1376,48 @@ The 7 open questions in app.md §16:
 - **Still open, by design:** what waits for later modules (tasks/todo.md, Checkpoint E), and what waits for the first deploy: security pass 2, the nightly job on Hostinger and the first restore test (DB-4).
 - **Approved by the owner** ("Approve Checkpoint E"). The approval covers phase 5 as built, not a deploy: the owner still decides when the first one happens.
 - **Next:** commit and open a PR, on your word. After that T37, the specs for tasks and sales, which the owner approves before anything is built.
+
+### T37: the specs for tasks and sales (written 2026-12-23, waiting for the owner's approval)
+- **Asked:** "Start T37", after Checkpoint E's merge (PR #56).
+- **Written:** [SPEC-tasks](spec/SPEC-tasks.md) (T38 to T41) and [SPEC-sales](spec/SPEC-sales.md) (T42 to T45). No code yet, and nothing was installed.
+- **Nothing is decided until the owner approves.** Each spec ends with its open questions, a recommendation for each, and what would change in app.md.
+- **The open questions for tasks:** what Employees can change, who creates projects, an order of one's own on the board, and what happens to projects when their customer is deleted.
+- **The open questions for sales:** German e-invoices now or after V1, sending documents by email, customers in another country, cancelling a paid invoice, and how long documents are kept.
+- **The PDF library:** PDFKit 0.21.0 (MIT). Its documentation and source say it makes PDF/A-3 and attaches files, which ZUGFeRD needs. It hasn't been run yet, because that needs a download. T44 starts by checking a file with veraPDF.
+- **The board's library:** `@dnd-kit/core` 6.3.1 (MIT). The newer `@dnd-kit/react` adds a style tag that our CSP blocks.
+- **What the approval would cover (GEN-2 and new packages):**
+  - tasks: who has which task and what they commented, and the right `projects:manage` for Owners and Managers
+  - sales: copies of ID numbers and bank details, the buyer's name and address, and stored PDFs, with the ID numbers, bank details and PDFs encrypted
+  - `@dnd-kit/core`, `pdfkit` and `@types/pdfkit`, two Noto Sans font files (OFL 1.1), and veraPDF as a checker
+- **Found while writing:**
+  - VAT rates go by the day of supply. SPEC-jurisdiction says the invoice date. The code takes any date, so nothing built is wrong. T43 corrects the wording.
+  - A Swedish aktiebolag must print its registered seat on invoices and letters (ABL 28 kap. 5 §), and the company page doesn't ask for it. T43 adds it.
+  - From 2027-01-01, a German company with more than €800,000 turnover can't send PDF invoices to other German businesses any more. Smaller ones can until the end of 2027.
+- **Sources:** the Swedish and German laws, the German VAT guidance, WCAG 2.2, and the libraries' own documentation and source, read on 2026-12-23 and linked in the specs.
+- **Next:** the owner approves or asks for changes. Then app.md is updated and T38 can start.
+
+### T37: both specs approved (2026-12-23)
+- **Approved by the owner** ("Approve both"): SPEC-tasks and SPEC-sales, with the recommendations for all 9 open questions.
+- **This approves the GEN-2 items:**
+  - tasks: who has which task, when they finished it and what they commented, as new personal data
+  - sales: copies of the company's ID numbers and bank details, buyers' names and addresses, amounts and payment dates, and stored PDFs. The ID numbers, bank details and PDFs are encrypted.
+- **It also approves:**
+  - `projects:manage`, a new right for Owners and Managers
+  - `@dnd-kit/core` 6.3.1, `pdfkit` 0.21.0 and `@types/pdfkit` (all MIT), each installed in the task that needs it, with its DEP-3 review
+  - two Noto Sans font files (OFL 1.1), and veraPDF to check the PDFs, both downloaded in T44
+- **Decided with the recommendations, for tasks:**
+  - Employees change every task they can see: their own and those in their projects.
+  - Only Owners and Managers create projects.
+  - Cards sort by due date and priority, not by hand.
+  - Projects stay when their customer is deleted, without the link.
+- **Decided with the recommendations, for sales:**
+  - ZUGFeRD is the first extension after V1. V1 says when a PDF isn't enough for a German business.
+  - The app doesn't email quotes or invoices. People send the PDF themselves.
+  - For a customer in another country, the app explains the VAT risk and asks for a confirmation.
+  - A paid invoice can be cancelled. It shows "To repay" until the money is returned.
+  - Invoices are kept for 8 years in both countries, accepted quotes for 8 (Sweden) or 6 (Germany), and quotes that came to nothing for 2.
+- **One detail added on approval:** the new "Aktiebolag" question on the Swedish company page has no default, so nobody issues an invoice without having answered it.
+- **Changed in app.md:** the tasks and sales criteria and one row of the permission matrix in §5, the board and PDF libraries in §6, and the Deferred list in §13.
+- **Changed in the other specs:** SPEC-jurisdiction (VAT rates by the day of supply, the aktiebolag's details, how long invoices are kept), SPEC-company (two Swedish fields), SPEC-privacy (the retention table) and SPEC-identity (the new right). The code for these comes with T38 and T43.
+- **todo.md:** T37 is done, and T38 to T45 now match their specs.
+- **Next:** commit and open a PR, on your word. Then T38, projects.

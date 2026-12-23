@@ -585,32 +585,42 @@ Phase 2 can run alongside Phase 1, and it only touches `src/shared/jurisdiction/
 - **Security pass 2** still runs before the first deploy. The owner decides when that is.
 
 ## Phase 6: tasks, sales
-- [ ] **T37 · Specs:** `SPEC-tasks` and `SPEC-sales`, approved by the owner. The sales spec picks the PDF library and confirms it can produce PDF/A-3 for later e-invoicing.
-- [ ] **T38 · Projects:** members, optional customer, status.
-- [ ] **T39 · Task list.**
-  - Create, edit and filter.
-  - Matches the permission matrix.
+- [x] **T37 · Specs:** `SPEC-tasks` and `SPEC-sales`, approved by the owner on 2026-12-23 ("Approve both"), with the recommendations for all 9 open questions. This covers the GEN-2 items and packages in SPEC-tasks §12 and SPEC-sales §15 (chat.md). The PDF library is PDFKit. Its documentation says it makes PDF/A-3; T44 proves it.
+- [ ] **T38 · Projects** (SPEC-tasks §3, §5, §9).
+  - Name, description, members, optional customer, and a status: active, done or archived.
+  - Only Owners and Managers create and change them (`projects:manage`). Employees see the ones they belong to.
+  - Exports, deleting a person or a customer, and a section in the staff notice.
+- [ ] **T39 · Task list** (SPEC-tasks §4 to §6).
+  - Create, edit and filter, within 300 ms (p95) with 10,000 tasks.
+  - Matches the permission matrix. Nobody gets a task they can't open.
   - A notification when a task is assigned.
-- [ ] **T40 · Kanban.**
-  - dnd-kit, with a keyboard alternative.
-  - Moving a card updates the task's status.
-- [ ] **T41 · Comments,** with notifications.
-- [ ] **T42 · Quotes.**
+- [ ] **T40 · Kanban** (SPEC-tasks §7).
+  - `@dnd-kit/core` 6.3.1, with its DEP-3 review. By drag, by keyboard and through a menu.
+  - Moving a card updates the task's status. Cards sort by due date and priority.
+- [ ] **T41 · Comments** (SPEC-tasks §8), with notifications. Authors change and delete their own.
+- [ ] **T42 · Quotes** (SPEC-sales §3, §4, §7).
   - Line items, with totals calculated on the server by `jurisdiction` (INP-4).
-  - Statuses.
-- [ ] **T43 · Invoices.**
+  - Draft, sent, accepted, rejected and expired. Sending assigns the number and locks the quote.
+  - The company's country locks with its first quote, and the number format with its first sent one.
+- [ ] **T43 · Invoices** (SPEC-sales §5, §7, §8, §10 to §12).
   - Convert a quote into an invoice.
   - Gapless numbering, assigned at issue inside a transaction.
-  - The required-field check blocks issuing.
-  - Issued invoices are locked.
-- [ ] **T44 · Invoice and quote PDFs.**
-  - In EN, SV or DE.
-  - Logo, exemption notes and F-skatt.
-  - Generated in under 3 s on Hostinger.
-- [ ] **T45 · Payments and cancellation invoices.**
+  - The required-field check blocks issuing. VAT rates by the day of supply.
+  - Issued invoices are locked, in the database too, with encrypted copies of the company's details.
+  - "Aktiebolag" and "Seat" on the Swedish company page.
+  - The confirmation for customers in another country, and the notice about German e-invoices.
+  - Kept as long as the law says, then deleted by the nightly job (`expire`).
+- [ ] **T44 · Invoice and quote PDFs** (SPEC-sales §9).
+  - First: one PDF/A-3b file made with PDFKit passes veraPDF. If it doesn't, the choice goes back to the owner.
+  - PDFKit's DEP-3 review, and the two Noto Sans font files.
+  - In EN, SV or DE, with logo, exemption notes and F-skatt. Every required field is found in the file (app.md §12, criterion 3).
+  - Made once, stored encrypted, and served only through its route.
+  - Generated in under 3 s, and measured again on Hostinger after the first deploy.
+- [ ] **T45 · Payments and cancellation invoices** (SPEC-sales §6).
   - Mark as paid.
-  - A daily overdue job, with notifications.
-  - Cancellation invoices with their own number, referencing the original.
+  - Overdue invoices, with one notification each from the nightly job.
+  - Cancellation invoices with their own number, referencing the original. Owners only, with a fresh 2FA code.
+  - "To repay" when the invoice was already paid.
 
 ### Checkpoint F
 

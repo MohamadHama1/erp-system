@@ -882,6 +882,7 @@ Written 2026-12-11, before any T22 code, against the code T18–T21 built.
 | Customers | `customers:read`, `customers:note` | all | all | all |
 | | `customers:manage` (add, edit, archive) | all | all | |
 | Projects and tasks | `tasks:read`, `tasks:write` | all | all | own |
+| | `projects:manage` (create, change and archive projects, T38) | all | all | |
 | Quotes and invoices | `sales:read`, `sales:write` (create, send, mark paid) | all | all | |
 | Cancel an issued invoice | `invoices:cancel` | all | | |
 | Expenses | `expenses:read`, `expenses:write` | all | all | own |

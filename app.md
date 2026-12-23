@@ -169,7 +169,7 @@ These are the headline criteria. Each module's own spec adds detail before it's 
 |---|---|---|---|
 | Company settings, users and roles | full | none | none |
 | Customers | full | full | view (without the VAT ID), add notes |
-| Projects and tasks | all | all | own tasks and projects they belong to |
+| Projects and tasks | all | all | see and change own tasks and those in projects they belong to. They don't create or change projects |
 | Quotes and invoices | full | create, send, mark paid | none |
 | Cancel an issued invoice | yes | no | no |
 | Expenses | all | all | submit and view own |
@@ -228,9 +228,10 @@ These are the headline criteria. Each module's own spec adds detail before it's 
 - [ ] Approved leave shows in the calendar as "Absent", whatever its type (see §3).
 
 ### tasks
-- [ ] Projects have a name, description, optional customer, members, and a status (active, done or archived).
+- [ ] Projects have a name, description, optional customer, members, and a status (active, done or archived). Owners and Managers create and manage them.
 - [ ] Tasks have a title, description, optional project, assignee, due date, priority (low, normal, high, urgent), status (to do, in progress, done) and comments.
-- [ ] The list view filters by assignee, project, status and due date. The kanban board moves tasks between status columns by drag and drop, with a keyboard alternative.
+- [ ] The list view filters by assignee, project, status and due date. The kanban board moves tasks between status columns by drag and drop, with a keyboard and a menu alternative. Cards sort by due date and priority.
+- [ ] An Employee sees and changes the tasks assigned to them and every task in their projects, and no others.
 - [ ] Assigning a task or commenting on one sends a notification.
 
 ### sales
@@ -238,11 +239,13 @@ These are the headline criteria. Each module's own spec adds detail before it's 
 - [ ] An accepted quote converts to an invoice with the same lines.
 - [ ] **Invoice numbers** follow the company format and have no gaps. A number is assigned only when the invoice is issued.
 - [ ] **Required fields:** an invoice can't be issued while any field the country requires is missing, and the app lists what's missing.
+- [ ] **VAT rates** follow the day of supply, which every invoice states. For a customer in another country, the app explains the risk and asks for a confirmation.
 - [ ] **Small-business exemption:** no VAT lines, and the invoice carries the country's legal note.
 - [ ] **Totals:** the server calculates all totals in integer minor units (öre / cent) using `jurisdiction` (INP-4).
 - [ ] **PDF:** in EN, SV or DE, with the company logo, generated in under 3 seconds.
-- [ ] **Payment status:** open, then paid (with the payment date). An invoice is overdue when its due date passes unpaid.
-- [ ] **Locking:** issued invoices can't be edited. The Owner cancels one by creating a cancellation invoice (kreditfaktura / Stornorechnung) with its own number, which references the original.
+- [ ] **Payment status:** open, then paid (with the payment date). An invoice is overdue when its due date passes unpaid, and Owners and Managers are told once.
+- [ ] **Locking:** issued invoices can't be edited. The Owner cancels one by creating a cancellation invoice (kreditfaktura / Stornorechnung) with its own number, which references the original. It needs a fresh 2FA code. If the invoice was already paid, it shows "To repay" until the money is returned.
+- [ ] **Kept as long as the law says:** invoices for 8 years after the year of issue, and accepted quotes for 8 (SE) or 6 (DE), even when the customer is deleted. Quotes that came to nothing go 2 years after their valid-until date.
 
 ### calendar
 - [ ] Appointments have a title, start and end time, one or more staff, an optional customer, location and notes.
@@ -286,9 +289,9 @@ All of these are free and open source, with no paid tier needed. Each new depend
 | Frontend | React 19 + Vite, React Router, TanStack Query | Single-page app behind a login |
 | UI | Tailwind CSS 4 + shadcn/ui (Radix), Sonner | Accessible building blocks, designed with Impeccable and Emil Kowalski's skills |
 | i18n | i18next | EN/SV/DE/AR, with RTL handled by `dir` and logical CSS properties |
-| Charts / kanban | Recharts / dnd-kit | Free and accessible |
+| Charts / kanban | Recharts / dnd-kit (`@dnd-kit/core`) | Free and accessible |
 | Calendar | Own day, week and staff views | FullCalendar's staff view is paid. The final choice is made in `spec/SPEC-calendar.md`, free only. |
-| PDF | PDFKit or pdfmake, chosen in `spec/SPEC-sales.md` | Pure JavaScript, because shared hosting can't run a headless browser. It must not block e-invoicing later. |
+| PDF | PDFKit (chosen in `spec/SPEC-sales.md` §9) | Pure JavaScript, because shared hosting can't run a headless browser. Its documentation says it makes PDF/A-3, which German e-invoices need later; T44 checks that first. |
 | Email | Nodemailer over SMTP with a Hostinger mailbox | Included in the existing plan |
 | Background jobs | Hostinger cron running job scripts | Respects the 120 s request limit |
 | Tests | Vitest, Fastify `inject`, Playwright | Unit, API and browser tests |
@@ -471,7 +474,7 @@ From the original list unless noted. Each line gets its own delta spec when it's
 - **Sales:**
   - automatic payment reminders (betalningspåminnelse / Mahnung)
   - Stripe payment links (Stripe test mode is free)
-  - **e-invoicing:** Peppol BIS (SE), XRechnung/ZUGFeRD (DE)
+  - **e-invoicing:** ZUGFeRD (DE) as the first extension after V1 (SPEC-sales §10), then XRechnung (DE) and Peppol BIS (SE)
   - OCR payment references (SE)
 - **Finance:**
   - expense categories
@@ -521,6 +524,17 @@ From the original list unless noted. Each line gets its own delta spec when it's
   - a leave year that differs from the country's
   - carrying leave days over automatically
   - employees without an account, end dates of employment, and more than one manager
+- **Added by the T37 specs (2026-12-23):**
+  - an order of one's own within a column of the board, and columns of one's own
+  - several assignees on one task, and tasks that depend on each other
+  - notifications for a changed due date or status
+  - a task's due date in the calendar
+  - sending quotes and invoices by email from the app
+  - reverse charge, sales within the EU, exports, margin schemes and self-billing
+  - invoices before delivery, part payments, deposits and final invoices
+  - ROT and RUT deductions (SE), Skonto (DE), and rounding to whole kronor
+  - late fees, payment QR codes and other currencies
+  - tagged PDFs for screen readers
 - **Added by SPEC-website (2026-12-14):**
   - a switch on the website for its calm version (the system's reduced-motion setting decides in V1)
   - prerendering the website's facts and screens for visitors without JavaScript

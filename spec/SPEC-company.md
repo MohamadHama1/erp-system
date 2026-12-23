@@ -47,6 +47,8 @@ The address is always in the company's country. Invoices print the country's nam
 | Field | Rules | Required to invoice |
 |---|---|---|
 | Organisationsnummer | `validateOrganisationsnummer` | yes |
+| Aktiebolag (T43) | Yes or no. An aktiebolag prints its seat on quotes and invoices (ABL 28 kap. 5 §) | yes, without a default |
+| Seat (säte, T43) | 1–60 characters. Only for an aktiebolag | for an aktiebolag |
 | Momsbefrielse | On or off. Off by default | yes (has a default) |
 | Momsregistreringsnummer | `validateSwedishVatNumber`, and it must be this org. number's (`SE` + the 10 digits + `01`) | yes, unless momsbefrielse is on. Hidden while it's on, since it must not be printed then |
 | F-skatt | Yes or no. When yes, invoices print "Godkänd för F-skatt" (`jurisdiction`'s note) | yes (has a default: no) |
