@@ -33,6 +33,8 @@ export const permissions = frozen({
   // Projects and tasks: an Employee's own tasks and the projects they belong to.
   'tasks:read': { owner: 'all', manager: 'all', employee: 'own' },
   'tasks:write': { owner: 'all', manager: 'all', employee: 'own' },
+  /** Creating, changing and archiving projects, and choosing who is on them (SPEC-tasks §3, T38). */
+  'projects:manage': { owner: 'all', manager: 'all' },
 
   // Quotes and invoices
   'sales:read': { owner: 'all', manager: 'all' },

@@ -35,6 +35,7 @@ import { deriveKey } from '../../security/keys.ts';
 import { strictLimit } from '../../security/rate-limit.ts';
 import { readNoticeDetails } from '../company/notice-details.ts';
 import { customerNamed } from '../customers/personal-data.ts';
+import { projectsLinkedTo } from '../tasks/personal-data.ts';
 import type { Alerts } from '../identity/alerts.ts';
 import { sessionCookieName } from '../identity/auth.ts';
 import type { IdentityPersonalData, PrivacyMember } from '../identity/personal-data.ts';
@@ -303,12 +304,15 @@ export function registerPrivacyRoutes(app: FastifyInstance, options: PrivacyRout
       const me = signedIn(request);
       const customer = await customerNamed(me.company, request.params.id);
       if (customer === undefined) return sendError(request, reply, 404);
-      const outcomes = await previewErasure(registry, contextOf(me, now()), {
-        kind: 'customer',
-        customerId: customer.id,
-      });
+      const [outcomes, projects] = await Promise.all([
+        previewErasure(registry, contextOf(me, now()), {
+          kind: 'customer',
+          customerId: customer.id,
+        }),
+        projectsLinkedTo(me.company, customer.id),
+      ]);
       void reply.header('cache-control', 'no-store');
-      return { name: customer.name, outcomes } satisfies CustomerErasurePreview;
+      return { name: customer.name, outcomes, projects } satisfies CustomerErasurePreview;
     },
   );
 

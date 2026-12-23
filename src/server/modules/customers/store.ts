@@ -2,9 +2,8 @@
 // company scope (TEN-1). The VAT ID is sealed before it's written and opened after it's read, bound
 // to its company, column and row, so the rest of the module only ever sees the plain value.
 //
-// The orders and the search name their collations rather than using the database's default, which
-// differs between servers. Both are constants, picked by the reader's language from a fixed list
-// (INP-3), and exist in every MariaDB and MySQL version the app could meet at the host.
+// The search names its collation rather than using the database's default, which differs between
+// servers, as the orders do (db/alphabet.ts).
 import { randomUUID } from 'node:crypto';
 import {
   and,
@@ -33,6 +32,7 @@ import {
   type CustomerStatus,
   type CustomerTag,
 } from '../../../shared/customers/customer.ts';
+import { inAlphabet } from '../../db/alphabet.ts';
 import { retryOnClash } from '../../db/batches.ts';
 import { customers, customerTags } from '../../db/schema/index.ts';
 import type { FieldCipher } from '../../security/field-crypto.ts';
@@ -77,13 +77,6 @@ function matches(text: string): SQL | undefined {
       ? undefined
       : sql`regexp_replace(${customers.phone}, '[^0-9]', '') like ${`%${digits}%`}`,
   );
-}
-
-/** A text column in the reader's alphabet: å, ä and ö come last in Swedish, and with a and o elsewhere. */
-function inAlphabet(column: MySqlColumn, language: CustomerSearch['language']): SQL {
-  return language === 'sv'
-    ? sql`${column} collate utf8mb4_swedish_ci`
-    : sql`${column} collate utf8mb4_unicode_520_ci`;
 }
 
 /** The order, picked from the fixed sorts. The ID last keeps pages from overlapping. */

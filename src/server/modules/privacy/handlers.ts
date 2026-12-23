@@ -9,6 +9,7 @@ import { customersPersonalData } from '../customers/personal-data.ts';
 import { createCustomerStore } from '../customers/store.ts';
 import { notificationsPersonalData } from '../notifications/personal-data.ts';
 import { staffPersonalData } from '../staff/personal-data.ts';
+import { tasksPersonalData } from '../tasks/personal-data.ts';
 import { createPersonalDataRegistry, type PersonalDataRegistry } from './registry.ts';
 import type { PersonalDataHandler } from './types.ts';
 
@@ -34,5 +35,6 @@ export function createPrivacyRegistry(
   );
   registry.register(customersPersonalData(createCustomerStore(cipher)));
   registry.register(staffPersonalData(cipher));
+  registry.register(tasksPersonalData);
   return registry;
 }

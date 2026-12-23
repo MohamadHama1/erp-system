@@ -45,7 +45,7 @@ import {
   type LeaveState,
   type NewLeaveState,
 } from './paths.ts';
-import { NotLoaded, useLoaded } from './useLoaded.tsx';
+import { NotLoaded, useLoaded } from '../../components/useLoaded.tsx';
 
 /** The fields in the order they're shown, so the first wrong one takes focus. */
 const fieldOrder = ['firstDay', 'lastDay', 'comment'] as const;

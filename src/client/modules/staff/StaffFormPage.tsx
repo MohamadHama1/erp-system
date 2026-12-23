@@ -34,7 +34,7 @@ import {
   type ProfileDraft,
 } from './draft.ts';
 import { profileHref, staffHref, type ProfileState } from './paths.ts';
-import { Blocked, NotLoaded, useLoaded } from './useLoaded.tsx';
+import { Blocked, NotLoaded, useLoaded } from '../../components/useLoaded.tsx';
 
 /** The fields in the order they're shown, so the first wrong one takes focus. */
 const fieldOrder = [

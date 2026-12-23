@@ -61,6 +61,8 @@ export const personalTables = [
   'staff_profiles',
   'leave_requests',
   'leave_adjustments',
+  'projects',
+  'project_members',
   'security_events',
 ] as const;
 export type PersonalTable = (typeof personalTables)[number];
@@ -72,7 +74,10 @@ export type KeptBecause = (typeof keptReasons)[number];
 /** What deleting a person does to one table (§4). `rows` is how many of its rows are theirs. */
 export type Outcome =
   | { readonly table: PersonalTable; readonly action: 'deleted'; readonly rows: number }
-  /** The records stay; nothing in them leads back to the person any more. */
+  /**
+   * The records stay, without the link to the person. Text the company wrote in them stays as it is:
+   * for a customer's projects, the deletion page says so (SPEC-tasks §9).
+   */
   | { readonly table: PersonalTable; readonly action: 'anonymised'; readonly rows: number }
   /** The records stay unchanged, as the law or a security rule requires, until `until`. */
   | {
@@ -84,15 +89,33 @@ export type Outcome =
       readonly why: KeptBecause;
     };
 
-/** What the deletion page shows before the Owner confirms (§6, step 2), for a member. */
-export interface ErasurePreview {
+/** What the deletion page shows before the Owner confirms (§6, step 2), whoever it is. */
+export interface PersonErasurePreview {
   readonly name: string;
-  readonly email: string;
   readonly outcomes: readonly Outcome[];
 }
 
-/** The same for a customer, who is confirmed by name: many have no email. */
-export type CustomerErasurePreview = Omit<ErasurePreview, 'email'>;
+/** For a member. */
+export interface ErasurePreview extends PersonErasurePreview {
+  readonly email: string;
+}
+
+/** How many of the projects linked to a customer the deletion page lists. */
+export const maxLinkedProjects = 50;
+
+/** The first of those projects by name, and how many there are in all. */
+export interface LinkedProjects {
+  readonly items: readonly { readonly id: string; readonly name: string }[];
+  readonly total: number;
+}
+
+/**
+ * For a customer, who is confirmed by name: many have no email. Their projects stay, with whatever
+ * the text in them says about the customer, so the page lists them first (SPEC-tasks §9).
+ */
+export interface CustomerErasurePreview extends PersonErasurePreview {
+  readonly projects: LinkedProjects;
+}
 
 /** The answer to a person's deletion, for "<name> was deleted". */
 export interface ErasureDone {

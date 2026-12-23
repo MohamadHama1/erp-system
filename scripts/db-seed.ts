@@ -19,6 +19,7 @@ import {
   seedDemoLeave,
   seedDemoProfiles,
 } from '../src/server/modules/staff/seed.ts';
+import { demoProjects, seedDemoProjects } from '../src/server/modules/tasks/seed.ts';
 import { createFieldCipher } from '../src/server/security/field-crypto.ts';
 
 interface Seeder {
@@ -82,6 +83,24 @@ const seeders: Seeder[] = [
         parts.push(leave > 0 ? `${leave} times off there` : 'and no new leave');
         const adjusted = await seedDemoAdjustments(scope, contacts, slug);
         parts.push(adjusted > 0 ? `${adjusted} with saved days` : 'and no new saved days');
+      }
+      return parts.join('; ') || 'no demo company to give them to';
+    },
+  },
+  {
+    name: 'demo projects (tasks, T38)',
+    async run(db) {
+      const parts: string[] = [];
+      for (const slug of Object.keys(demoProjects)) {
+        const [company] = await db
+          .select({ id: companies.id })
+          .from(companies)
+          .where(eq(companies.slug, slug));
+        if (company === undefined) continue;
+        const scope = forCompany(db, company.id);
+        const contacts = (ids: readonly string[]) => contactsInCompany(scope, db, ids);
+        const created = await seedDemoProjects(scope, contacts, slug);
+        parts.push(created > 0 ? `${created} in ${slug}` : `${slug} already has projects`);
       }
       return parts.join('; ') || 'no demo company to give them to';
     },

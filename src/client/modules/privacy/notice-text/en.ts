@@ -167,6 +167,19 @@ const en: NoticeText = {
           'Until you, an Owner or a Manager deletes the note, or the customer is deleted. If ' +
           'you’re deleted from the app, your name goes and the notes stay.',
       },
+      'tasks.work': {
+        title: 'Your projects',
+        what:
+          'Which projects you’re on, and which ones you created and when. The company’s Owners ' +
+          'and Managers can see all of it. The other people on a project can see that you’re on it.',
+        why:
+          'So the work can be shared out, and the right people can open each project. The app ' +
+          'makes no statistics about people from it.',
+        basis: 'The company’s legitimate interest in organising its work (GDPR Article 6(1)(f)).',
+        kept:
+          'Until someone takes you off the project, or deletes it. If you’re deleted from the ' +
+          'app, you’re taken off your projects, and the ones you created stay without your name.',
+      },
       'company.details': companyDetails,
     },
   },

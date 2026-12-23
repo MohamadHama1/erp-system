@@ -16,9 +16,11 @@ const matrix: Record<string, Row> = {
   'customers:read': ['all', 'all', 'all'],
   'customers:note': ['all', 'all', 'all'],
   'customers:manage': ['all', 'all', null],
-  // Projects and tasks: Owner and Manager all; Employee own tasks and their projects.
+  // Projects and tasks: Owner and Manager all, and they create projects; Employee own tasks and
+  // their projects.
   'tasks:read': ['all', 'all', 'own'],
   'tasks:write': ['all', 'all', 'own'],
+  'projects:manage': ['all', 'all', null],
   // Quotes and invoices: Owner full; Manager create, send and mark paid; Employee none.
   'sales:read': ['all', 'all', null],
   'sales:write': ['all', 'all', null],

@@ -3,8 +3,8 @@
 // session gate but outside the shell), and the app behind the session gate, one route group per
 // page, each owned by the module noted in nav.ts; the Owner's members, security log and company
 // pages sit under Settings, with deleting a member (privacy, T28) under the members page. The
-// customer pages (T32) and the staff pages (T34) are the first of the daily-work modules; the others
-// are placeholders so far.
+// customer pages (T32), the staff pages (T34) and the project pages (T38) are the first of the
+// daily-work modules; the others are placeholders so far.
 // Pages are lazy-loaded, so the first load only includes the frame (SPEC-platform §8.1,
 // SPEC-identity §7–9).
 import { lazy, type ReactNode } from 'react';
@@ -37,6 +37,9 @@ const StaffFormPage = lazy(() => import('./modules/staff/StaffFormPage.tsx'));
 const LeavePage = lazy(() => import('./modules/staff/LeavePage.tsx'));
 const LeaveFormPage = lazy(() => import('./modules/staff/LeaveFormPage.tsx'));
 const LeaveDetailPage = lazy(() => import('./modules/staff/LeaveDetailPage.tsx'));
+const ProjectsPage = lazy(() => import('./modules/tasks/ProjectsPage.tsx'));
+const ProjectPage = lazy(() => import('./modules/tasks/ProjectPage.tsx'));
+const ProjectFormPage = lazy(() => import('./modules/tasks/ProjectFormPage.tsx'));
 const ErasurePage = lazy(() => import('./modules/privacy/ErasurePage.tsx'));
 const NoticePage = lazy(() => import('./modules/privacy/NoticePage.tsx'));
 const PasswordResetRequestPage = lazy(
@@ -45,7 +48,8 @@ const PasswordResetRequestPage = lazy(
 const PasswordResetPage = lazy(() => import('./modules/identity/PasswordResetPage.tsx'));
 
 /** The pages whose module isn't built yet. */
-const placeholders = navItems.filter((item) => item.key !== 'customers' && item.key !== 'staff');
+const built: readonly string[] = ['customers', 'projects', 'staff'];
+const placeholders = navItems.filter((item) => !built.includes(item.key));
 
 /** A fresh gate for each workspace, so nothing of one workspace's session carries into another. */
 function WorkspaceApp() {
@@ -119,6 +123,10 @@ export function App() {
         <Route path="customers/:id" element={<CustomerPage />} />
         <Route path="customers/:id/edit" element={<CustomerFormPage />} />
         <Route path="customers/:id/delete" element={<CustomerErasurePage />} />
+        <Route path="projects" element={<ProjectsPage />} />
+        <Route path="projects/new" element={<ProjectFormPage key="new" />} />
+        <Route path="projects/:id" element={<ProjectPage />} />
+        <Route path="projects/:id/edit" element={<ProjectFormPage />} />
         <Route path="staff" element={<StaffPage />} />
         <Route path="staff/leave" element={<LeavePage />} />
         <Route path="staff/leave/new" element={<LeaveFormPage />} />

@@ -26,6 +26,7 @@ import { leaveResolver } from './modules/staff/leave.ts';
 import { registerLeaveRoutes } from './modules/staff/leave-routes.ts';
 import { keepLeaveAsIn } from './modules/staff/retention.ts';
 import { registerStaffRoutes } from './modules/staff/routes.ts';
+import { registerTaskRoutes } from './modules/tasks/routes.ts';
 import { runDailyJob } from './jobs/daily.ts';
 import { registerJobRoutes } from './jobs/routes.ts';
 import { listStaticFiles, registerClient } from './http/static.ts';
@@ -192,6 +193,7 @@ export async function buildApp(
     };
     registerStaffRoutes(app, staff);
     registerLeaveRoutes(app, staff);
+    registerTaskRoutes(app, { names, transaction: identity.companyTransaction, now });
     // Export and deletion (SPEC-privacy, T28): every module that stores personal data registers
     // its handler; identity's comes first and is erased last.
     const privacy = createPrivacyRegistry(config, identity.personalData.handler);

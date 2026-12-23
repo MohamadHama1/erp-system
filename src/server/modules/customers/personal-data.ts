@@ -2,8 +2,8 @@
 // - One customer's export is their details with the VAT ID decrypted, their tags, and the notes
 //   about them with their times. Who wrote those stays out: that's about the employee, not the
 //   customer. The company's export holds everyone's, archived ones too, with the authors.
-// - Deleting a customer deletes them, their tags and their notes: nothing else points at them yet.
-//   `tasks`, `sales` and `calendar` each say in their own spec what they do then.
+// - Deleting a customer deletes them, their tags and their notes. Their projects stay without the link
+//   (tasks/personal-data.ts). `sales` and `calendar` each say in their own spec what they do then.
 // - A member's export says when they wrote notes, not what: the text is about someone else.
 //   Deleting the member leaves their notes without an author.
 import { desc, eq } from 'drizzle-orm';

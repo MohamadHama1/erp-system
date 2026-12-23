@@ -11,7 +11,7 @@ import { spanText } from './leave-format.ts';
 import { pageInstead } from './leave-view.ts';
 import { LeaveStatusTag } from './LeaveStatusTag.tsx';
 import { leaveDetailHref, type LeaveState } from './paths.ts';
-import { useLoaded } from './useLoaded.tsx';
+import { useLoaded } from '../../components/useLoaded.tsx';
 
 interface LeaveListProps {
   /** The list's name, for screen readers. */

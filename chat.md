@@ -1421,3 +1421,30 @@ The 7 open questions in app.md §16:
 - **Changed in the other specs:** SPEC-jurisdiction (VAT rates by the day of supply, the aktiebolag's details, how long invoices are kept), SPEC-company (two Swedish fields), SPEC-privacy (the retention table) and SPEC-identity (the new right). The code for these comes with T38 and T43.
 - **todo.md:** T37 is done, and T38 to T45 now match their specs.
 - **Next:** commit and open a PR, on your word. Then T38, projects.
+
+### T38: projects (built 2026-12-23)
+- **Asked:** "Start T38", after T37 was merged (PR #57).
+- **Built, as SPEC-tasks §3, §5 and §9 say:**
+  - A project has a name, a description, people, maybe a customer, and a status: active, done or archived.
+  - Owners and Managers create, change, finish, archive, restore and delete projects. The new right is `projects:manage`.
+  - An Employee sees only the projects they're on. Any other project is "not found", and the totals don't count it.
+  - The form finds a customer by typing. The same field can serve quotes and invoices later.
+- **Decided while building, within the spec:**
+  - An Employee isn't told who created a project, because that person may not be on it, and Employees see the names of the people on their projects only.
+  - A change of status says which status it started from. A page that's behind changes nothing and shows the project as it is now.
+  - Someone whose account is switched off stays on a project, marked. Once taken off, they can't be chosen until they're switched on again.
+  - An archived project can be deleted too.
+- **Privacy:**
+  - The page that deletes a customer lists their projects, which stay without the link. What the company wrote in them can still be about the customer, and the page says so.
+  - A person's export has the projects they're on or created, without the descriptions. A customer's has their projects, without the names of staff.
+  - The staff notice has a new section, "Your projects", in Swedish, German and English. It says that the app makes no statistics about people from them.
+  - COMPLIANCE.md classifies the new columns.
+- **Found and fixed while building:**
+  - Pressing Enter right after typing in the customer field chose the first customer of the list from before, so the wrong one. It now chooses only from the list for what's typed.
+  - A long name in a message made the page wider than a phone, on every page with such messages.
+  - COMPLIANCE.md and the staff notice gave different legal bases for who is on a project. Both now say the company's legitimate interest.
+- **Left for T39, because it needs tasks:** counting a project's open tasks, refusing to delete a project that has tasks, refusing new tasks in one that's done, what happens to the tasks of someone taken off a project, and the speed test with 200 projects and 10,000 tasks.
+- **No new packages, and no GEN-2 item beyond the ones approved with the spec.**
+- **Tests:** 3,795 unit and database tests, 210 browser tests and the 4 website speed tests pass, with lint, formatting, the type check, knip, full coverage of `jurisdiction`, the bundle secrets check and the website budget clean. `pnpm audit --prod` finds no known vulnerabilities, GitHub has no open dependency or secret alerts, and gitleaks finds no secrets. The new pages were looked at in all four languages, light and dark, at desktop and phone width. Breaking eleven rules on purpose made a test fail each time.
+- **For a local copy:** `pnpm db:migrate` adds the two new tables, and `pnpm db:seed` five projects in each demo company.
+- **Next:** commit and open a PR, on your word. Then T39, the task list.
