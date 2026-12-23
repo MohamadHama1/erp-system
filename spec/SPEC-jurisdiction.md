@@ -40,7 +40,7 @@ interface Jurisdiction {
   vat: {
     rateTable: Dated<VatRate>[]; // every rate, past and present
     rates(on: IsoDate): VatRate[]; // rates in force on that date
-    rate(id: VatRateId, on: IsoDate): VatRate | undefined; // e.g. 'food' on the invoice date
+    rate(id: VatRateId, on: IsoDate): VatRate | undefined; // e.g. 'food' on the day of supply
     smallBusinessExemption: Dated<SmallBusinessExemption>[];
   };
   validators: Validators; // §5
@@ -67,7 +67,7 @@ interface Dated<T> {
 }
 ```
 
-Sweden's temporary food VAT (§3) is why: a rate can apply only between two dates, and an invoice dated outside them must not get it.
+Sweden's temporary food VAT (§3) is why: a rate can apply only between two dates, and a supply made outside them must not get it.
 
 ## 3. Values per country
 
@@ -113,6 +113,8 @@ This matches what both laws require the invoice to show: the taxable amount and 
 | DE, Kleinunternehmer | 12 h × 95.00 | 1,140.00, exempt | none, plus the § 19 note | **€1,140.00** |
 | Rounding | 1 × 0.50 at 25% | 0.50 | 0.13 (from 0.125, half away from zero) | 0.63 |
 | Cancellation | the SE example, negated | −8,250.00; −398.00 | −2,062.50; −23.88 | **SEK −10,734.38** |
+
+**Which rate (corrected 2026-12-23, T37):** the one in force on the last day of supply. This spec used to say the invoice date, but both laws go by the supply (SPEC-sales §2, with the sources). `vat.rate(id, on)` takes any date, so T43 only corrects the code's comments.
 
 **Small-business exemption:** a company setting that the Owner declares; the app can't know the company's whole turnover.
 - While it's on, every rate is replaced by "exempt", and the invoice carries the country's note (§7).
@@ -202,7 +204,7 @@ Each day comes back with a stable `id` (which the app's languages translate), it
 | VAT rate, and VAT amount per rate | yes | yes |
 | Why no VAT is charged, when it isn't | a reference to the rule | the exemption note |
 | F-skatt | "Godkänd för F-skatt", when the company has it. The payer may rely on it when it's stated in a document such as the invoice ([SFL 10 kap. 12 §](https://www.riksdagen.se/sv/dokument-och-lagar/dokument/svensk-forfattningssamling/skatteforfarandelag-20111244_sfs-2011-1244/), [Skatteverket](https://www.skatteverket.se/foretag/drivaforetag/startaochregistrera/fochfaskatt.4.58d555751259e4d661680006355.html)) | — |
-| Company details for a GmbH | — | legal form, registered office, register court and number, managing directors ([§ 35a GmbHG](https://www.gesetze-im-internet.de/gmbhg/__35a.html)) |
+| Company details for an aktiebolag or a GmbH | company name, seat and org. number ([ABL 28 kap. 5 §](https://data.riksdagen.se/dokument/sfs-2005-551.html)). T43 adds this one | legal form, registered office, register court and number, managing directors ([§ 35a GmbHG](https://www.gesetze-im-internet.de/gmbhg/__35a.html)) |
 
 Sources for the lists: [riksdagen.se, ML (2023:200)](https://www.riksdagen.se/sv/dokument-och-lagar/dokument/svensk-forfattningssamling/mervardesskattelag-2023200_sfs-2023-200/), [Skatteverket: momslagens regler om fakturering](https://www.skatteverket.se/foretag/moms/saljavarorochtjanster/momslagensregleromfakturering.4.58d555751259e4d66168000403.html) and [§ 14 UStG](https://www.gesetze-im-internet.de/ustg_1980/__14.html). T16 copies each item verbatim from the law into the code, with its paragraph.
 
@@ -226,7 +228,7 @@ Where the wordings come from (checked 2026-11-29):
 - Since 2025, German businesses must be able to receive structured e-invoices (XRechnung or ZUGFeRD).
 - Issuing PDF invoices to other German businesses is allowed only until **2026-12-31**, or **2027-12-31** for companies whose previous-year turnover was at most €800,000. Kleinunternehmer are exempt.
 - [BMF: FAQ E-Rechnung](https://www.bundesfinanzministerium.de/Content/DE/FAQ/e-rechnung.html), [BMF-Schreiben 15.10.2025](https://www.bundesfinanzministerium.de/Content/DE/Downloads/BMF_Schreiben/Steuerarten/Umsatzsteuer/Umsatzsteuer-Anwendungserlass/2025-10-15-einfuehrung-obligatorische-e-rechnung.pdf?__blob=publicationFile).
-- V1 makes PDF invoices. E-invoicing is deferred (app.md §13), and T37 already checks that the PDF library can produce PDF/A-3, which ZUGFeRD needs.
+- V1 makes PDF invoices, as PDF/A-3, which ZUGFeRD needs. The owner decided on 2026-12-23 that ZUGFeRD is the first extension after V1. Until then, T43 adds these dates here, and the app says when a PDF isn't enough (SPEC-sales §10).
 
 ## 8. Leave, retention and legal pages (T16)
 
@@ -260,6 +262,8 @@ Where the wordings come from (checked 2026-11-29):
 | Invoices, receipts and other vouchers | 7 | 8 |
 | Books, ledgers and annual accounts | 7 | 10 |
 | Business letters and other records | 7 | 6 |
+
+**In Sweden, the 7 years start after the calendar year in which the company's financial year ended,** and the app doesn't know that year. So T43 adds a "keep until" date that counts one year more there: an invoice is kept to the end of the 8th year after its year of issue, as in Germany (SPEC-sales §11).
 
 **Legal pages** (the `privacy` module writes them in T29):
 - **SE:** a privacy notice.
@@ -297,7 +301,7 @@ No other module changes. That's the point of the interface.
 - **Untrusted input:** amounts, quantities, dates and ID strings typed by users. They reach this module only after Zod has checked their shape (INP-1); this module checks their meaning.
 - **Worth protecting:** the correctness of money and tax, and so the company's books and the customer's trust.
 - **Tampering:** the browser could send its own totals. The server recalculates every total and ignores the browser's (INP-4). Pure, integer-only code removes floating-point drift.
-- **Repudiation:** issued invoices are locked (sales); a dated rule keeps the rule in force on the invoice date.
+- **Repudiation:** issued invoices are locked (sales); a dated rule keeps the VAT rate that was in force on the day of supply.
 - **Information disclosure:** validators never echo input in their reasons. A Swedish sole trader's organisationsnummer is personal data (§5).
 - **Denial of service:** inputs are bounded by Zod (lengths, counts), and every function is linear in its input.
 - **Rules touched:** INP-4, INP-1 (with platform), REV-2.
