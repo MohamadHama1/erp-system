@@ -230,7 +230,7 @@ These are the headline criteria. Each module's own spec adds detail before it's 
 ### tasks
 - [x] Projects have a name, description, optional customer, members, and a status (active, done or archived). Owners and Managers create and manage them. (T38, T39)
 - [ ] Tasks have a title, description, optional project, assignee, due date, priority (low, normal, high, urgent), status (to do, in progress, done) and comments.
-- [ ] The list view filters by assignee, project, status and due date. The kanban board moves tasks between status columns by drag and drop, with a keyboard and a menu alternative. Cards sort by due date and priority.
+- [x] The list view filters by assignee, project, status and due date. The kanban board moves tasks between status columns by drag and drop, with a keyboard and a menu alternative. Cards sort by due date and priority. (T39, T40)
 - [ ] An Employee sees and changes the tasks assigned to them and every task in their projects, and no others.
 - [ ] Assigning a task or commenting on one sends a notification.
 

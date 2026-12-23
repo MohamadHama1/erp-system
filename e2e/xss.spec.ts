@@ -530,6 +530,23 @@ test('script text in a task shows as plain text wherever it does (INP-2)', async
   await expect(page.getByLabel('Project').getByRole('option', { name: project })).toHaveCount(1);
   await expectNothingInjected(page);
 
+  // The board: its card, the name of the card's menu, what a screen reader hears, and the message.
+  await page.getByRole('button', { name: 'Board' }).click();
+  const card = page.getByRole('listitem').filter({ has: page.getByRole('link', { name: title }) });
+  await expect(card.getByText(person)).toBeVisible();
+  await expect(card.getByText(project)).toBeVisible();
+  await page.getByRole('link', { name: title }).focus();
+  await page.keyboard.press('Space');
+  await expect(page.getByText(`${title} is picked up.`)).toHaveCount(1);
+  // The board listens for the next key from the next tick on.
+  await page.evaluate(() => new Promise((resolve) => setTimeout(resolve)));
+  await page.keyboard.press('Escape');
+  await expect(page.getByText(`${title} stays in To do.`)).toHaveCount(1);
+  await page.getByRole('button', { name: `Move ${title}` }).click();
+  await page.getByRole('menuitem', { name: 'In progress' }).click();
+  await expect(page.getByText(`${title} is now in In progress.`)).toHaveCount(1);
+  await expectNothingInjected(page);
+
   // The notification to the person who was given it.
   const context = await browser.newContext({ baseURL: baseURL ?? '' });
   const window = await context.newPage();

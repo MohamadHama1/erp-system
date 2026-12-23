@@ -299,7 +299,8 @@ test.describe('projects', () => {
     await expect(people(window)).toHaveText(['Noah Berg']);
     // Whoever created it isn't on it, so they aren't named.
     await expect(window.getByText(/^Created /)).toHaveText(/^Created [A-Z][a-z]+ \d+, \d{4}$/);
-    await expect(window.getByRole('main').getByRole('button')).toHaveCount(0);
+    // Only the choice between the tasks as a list and as a board.
+    await expect(window.getByRole('main').getByRole('button')).toHaveText(['List', 'Board']);
     await expect(window.getByRole('link', { name: 'Edit' })).toHaveCount(0);
     expect(await axeViolations(window)).toEqual([]);
 

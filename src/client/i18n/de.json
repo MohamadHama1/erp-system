@@ -1192,6 +1192,28 @@
       "clear": "Filter zurücksetzen",
       "deleted": "{{title}} wurde gelöscht."
     },
+    "board": {
+      "layout": "Anzeigen als",
+      "list": "Liste",
+      "board": "Board",
+      "label": "Aufgabenboard",
+      "move": "{{title}} verschieben",
+      "moveTo": "Verschieben nach…",
+      "empty": "Keine Aufgaben hier",
+      "shown": "{{shown}} von {{total}}",
+      "more": "Mehr anzeigen",
+      "moreOf": "Mehr anzeigen: {{status}}",
+      "moreFailed": "Der Rest konnte nicht geladen werden. Versuchen Sie es noch einmal.",
+      "keys": "Drücken Sie die Leertaste, um die Aufgabe zu verschieben. Wählen Sie mit den Pfeiltasten links und rechts eine Spalte. Drücken Sie noch einmal die Leertaste, um sie abzulegen, oder Escape, um abzubrechen.",
+      "picked": "{{title}} ist aufgenommen. Spalte: {{status}}.",
+      "over": "{{title}} ist über „{{status}}“.",
+      "moved": "{{title}} ist jetzt unter „{{status}}“.",
+      "stays": "{{title}} bleibt unter „{{status}}“.",
+      "failed": "{{title}} konnte nicht verschoben werden und ist wieder an der alten Stelle. Versuchen Sie es noch einmal.",
+      "meanwhile": "Jemand anderes hat {{title}} inzwischen geändert. Das Board zeigt den aktuellen Stand.",
+      "gone": "{{title}} gibt es nicht mehr, oder Sie können die Aufgabe nicht mehr öffnen.",
+      "archived": "{{title}} kann nur noch gelesen werden, weil das Projekt archiviert ist."
+    },
     "detail": {
       "aboutTitle": "Über die Aufgabe",
       "more": "Weitere Aktionen für {{title}}",

@@ -1,11 +1,11 @@
-// The tasks (SPEC-tasks §6, §13, T39), at /c/<workspace>/tasks: the reader's own open tasks first,
-// and everyone's they may see behind the filters (TaskList.tsx).
+// The tasks (SPEC-tasks §6, §7, §13, T39), at /c/<workspace>/tasks: the reader's own open tasks
+// first, and everyone's they may see behind the filters, as a list or a board (TaskViews.tsx).
 import { Plus } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useLocation, useNavigate, useParams } from 'react-router';
 import { newTaskHref, type TasksState, type TaskState } from './paths.ts';
-import { TaskList } from './TaskList.tsx';
+import { TaskViews } from './TaskViews.tsx';
 import { myTasks } from './task-view.ts';
 
 export default function TasksPage() {
@@ -34,17 +34,19 @@ export default function TasksPage() {
           {t('tasks.list.deleted', { title: deletedTitle })}
         </p>
       )}
-      <div className="leave-buttons">
-        <Link
-          to={newTaskHref(workspace)}
-          state={{ from: { query: search } } satisfies TaskState}
-          className="button-primary customers-add"
-        >
-          <Plus className="button-icon" aria-hidden="true" />
-          {t('tasks.list.add')}
-        </Link>
-      </div>
-      <TaskList start={myTasks} />
+      <TaskViews
+        start={myTasks}
+        actions={
+          <Link
+            to={newTaskHref(workspace)}
+            state={{ from: { query: search } } satisfies TaskState}
+            className="button-primary customers-add"
+          >
+            <Plus className="button-icon" aria-hidden="true" />
+            {t('tasks.list.add')}
+          </Link>
+        }
+      />
     </div>
   );
 }

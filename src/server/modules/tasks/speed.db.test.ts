@@ -1,6 +1,7 @@
 // The list with 10,000 tasks (SPEC-tasks §6 and §17, T39): the first page, each filter and each
 // status answer within 300 ms, 95 times out of 100, through the real routes, for an Owner, who sees
-// them all, and for an Employee, whose reach is worked out in the same query. Another company has as
+// them all, and for an Employee, whose reach is worked out in the same query. So do the board's three
+// columns, which are asked for at the same moment (§7, T40). Another company has as
 // many, so the time includes keeping them apart. All made up.
 import { randomUUID } from 'node:crypto';
 import { eq } from 'drizzle-orm';
@@ -207,6 +208,20 @@ describe.each(['owner', 'employee'] as const)('10,000 tasks, for an %s', (role) 
     expect(total).toBe(expected.length);
     const time = await p95(ask);
     expect(time, `${name}: ${Math.round(time)} ms`).toBeLessThan(budgetMs);
+  });
+
+  it('the board, all three of its columns, within 300 ms (p95)', async () => {
+    const time = await p95(async () => {
+      const columns = await Promise.all(
+        taskStatuses.map((status) =>
+          t.request('GET', `/api/c/nordvik-lund/tasks?assignee=anyone&status=${status}`, {
+            cookies: [sessions[role]],
+          }),
+        ),
+      );
+      return columns.find(({ statusCode }) => statusCode !== 200) ?? { statusCode: 200 };
+    });
+    expect(time, `${Math.round(time)} ms`).toBeLessThan(budgetMs);
   });
 
   it('the project list, with their open tasks counted, within 300 ms (p95)', async () => {

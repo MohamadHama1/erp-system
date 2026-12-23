@@ -15,6 +15,8 @@ export interface Loaded<T> {
   data: T | undefined;
   /** What a save answered, or `gone` when it turned out not to be there any more. */
   set: (data: T) => void;
+  /** Changes what's shown, from what it is at that moment. */
+  update: (change: (data: T) => T) => void;
   gone: () => void;
   retry: () => void;
   sessionEnded: () => void;
@@ -67,9 +69,13 @@ export function useLoaded<T>(
     setData(next);
     setLoad('ready');
   }, []);
+  const update = useCallback(
+    (change: (data: T) => T) => setData((now) => (now === undefined ? now : change(now))),
+    [],
+  );
   const gone = useCallback(() => setLoad('gone'), []);
   const retry = useCallback(() => setAttempt((count) => count + 1), []);
-  return { load, data, set, gone, retry, sessionEnded };
+  return { load, data, set, update, gone, retry, sessionEnded };
 }
 
 /** The card a page shows instead of its content. */

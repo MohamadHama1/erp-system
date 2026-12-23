@@ -595,7 +595,7 @@ Phase 2 can run alongside Phase 1, and it only touches `src/shared/jurisdiction/
   - Create, edit and filter, within 300 ms (p95) with 10,000 tasks.
   - Matches the permission matrix. Nobody gets a task they can't open.
   - A notification when a task is assigned.
-- [ ] **T40 · Kanban** (SPEC-tasks §7).
+- [x] **T40 · Kanban** (SPEC-tasks §7). Built 2026-12-23.
   - `@dnd-kit/core` 6.3.1, with its DEP-3 review. By drag, by keyboard and through a menu.
   - Moving a card updates the task's status. Cards sort by due date and priority.
 - [ ] **T41 · Comments** (SPEC-tasks §8), with notifications. Authors change and delete their own.
