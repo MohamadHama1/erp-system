@@ -39,7 +39,7 @@ notify(scope, {                    // the transaction's company scope: the compa
 - **Types are registered in code,** one file per module (`src/shared/notifications/types.ts` lists them). Each type has a params schema, an icon, its text in four languages (i18n keys with the params filled in), and the module whose resolver it uses (§4).
 - **Nobody is notified of their own action.** The actor is left out of the recipients.
 - **Only active members.** A recipient who isn't an active member of that company is skipped.
-- **Repeats are grouped.** If the recipient already has an unread notification of the same type about the same subject, it's updated instead: the count goes up, the latest actor and time replace the old ones, and it moves to the top. Ten comments on one task make one line: "Anna and 9 others commented on Fix the boiler".
+- **Repeats are grouped.** If the recipient already has an unread notification of the same type about the same subject, it's updated instead: the count goes up, the latest actor and time replace the old ones, and it moves to the top. Ten comments on one task make one line: "New comments on Fix the boiler, the latest from Anna". The count is how many there were, not how many people, so the line never says "and 9 others" (changed in T41).
 
 ## 4. Showing them: labels come from the source, every time
 
@@ -158,6 +158,7 @@ Both were decided on 2026-12-20, with the recommendations.
 - [x] A bell shows the unread count. The list opens the related item, and items can be marked as read one at a time or all at once.
 - [x] Event: someone you invited joined (T26).
 - [x] Events: leave waiting for you, leave approved or rejected, and leave cancelled (T35, SPEC-staff §8). None of them says what type of leave it is.
-- [ ] Events: task assigned to you, comment on your task, invoice overdue. Each is added by its module and tested there.
+- [x] Events: task assigned to you, comment on a task you have or created (T39 and T41, SPEC-tasks §9).
+- [ ] Event: invoice overdue. It's added by its module and tested there.
 - [x] The app checks for new notifications every 60 seconds. There are no websockets on shared hosting.
 - [x] Checking doesn't keep a session alive, and nobody sees a notification about an item they can't open.

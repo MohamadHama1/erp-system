@@ -64,6 +64,7 @@ export const personalTables = [
   'projects',
   'project_members',
   'tasks',
+  'task_comments',
   'security_events',
 ] as const;
 export type PersonalTable = (typeof personalTables)[number];

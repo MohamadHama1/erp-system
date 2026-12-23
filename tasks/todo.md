@@ -598,7 +598,10 @@ Phase 2 can run alongside Phase 1, and it only touches `src/shared/jurisdiction/
 - [x] **T40 · Kanban** (SPEC-tasks §7). Built 2026-12-23.
   - `@dnd-kit/core` 6.3.1, with its DEP-3 review. By drag, by keyboard and through a menu.
   - Moving a card updates the task's status. Cards sort by due date and priority.
-- [ ] **T41 · Comments** (SPEC-tasks §8), with notifications. Authors change and delete their own.
+- [x] **T41 · Comments** (SPEC-tasks §8), with notifications. Built 2026-12-23.
+  - Authors change and delete their own. Owners and Managers can delete anyone's, which the security log shows.
+  - The rules of customer notes, with one component for both.
+  - In the exports and the staff notice, and "A former member" once the author is deleted.
 - [ ] **T42 · Quotes** (SPEC-sales §3, §4, §7).
   - Line items, with totals calculated on the server by `jurisdiction` (INP-4).
   - Draft, sent, accepted, rejected and expired. Sending assigns the number and locks the quote.

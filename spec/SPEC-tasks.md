@@ -127,7 +127,7 @@ The rules are those of customer notes (SPEC-customers §6), so people learn them
 | Type | To | Text |
 |---|---|---|
 | `task.assigned` | The new assignee | "Anna gave you a task: Fix the boiler" |
-| `task.commented` | The assignee and the person who created the task, if they can still see it | "Anna commented on Fix the boiler" |
+| `task.commented` | The assignee and the person who created the task, if they can still see it | "Anna commented on Fix the boiler". From the second on: "New comments on Fix the boiler, the latest from Anna" |
 
 - **Nobody hears about their own action,** and ten comments make one line (SPEC-notifications §3).
 - **When it's sent:** when a task gets a new assignee, by creating it or by saving a change. Not when anything else about it changes.
@@ -289,8 +289,8 @@ All four were decided on 2026-12-23, with the recommendations.
 ## 20. Acceptance criteria (app.md §5, tasks)
 
 - [x] Projects have a name, description, optional customer, members, and a status (active, done or archived). (T38)
-- [ ] Tasks have a title, description, optional project, assignee, due date, priority (low, normal, high, urgent), status (to do, in progress, done) and comments. (T39, T41)
+- [x] Tasks have a title, description, optional project, assignee, due date, priority (low, normal, high, urgent), status (to do, in progress, done) and comments. (T39, T41)
 - [x] The list view filters by assignee, project, status and due date. The kanban board moves tasks between status columns by drag and drop, with a keyboard alternative. (T39, T40)
-- [ ] Assigning a task or commenting on one sends a notification. (T39, T41)
-- [ ] An Employee sees and changes only their own tasks and those in their projects, whichever way they ask. (T38 to T41)
+- [x] Assigning a task or commenting on one sends a notification. (T39, T41)
+- [x] An Employee sees and changes only their own tasks and those in their projects, whichever way they ask. (T38 to T41)
 - [x] The list and the board answer within 300 ms (p95) with 10,000 tasks. (T39, T40)

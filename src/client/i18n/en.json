@@ -430,7 +430,8 @@
         "company": "Company details",
         "privacy": "Export and deletion",
         "signup": "Company sign-up",
-        "alerts": "Alerts"
+        "alerts": "Alerts",
+        "tasks": "Tasks"
       },
       "events": {
         "rate_limit_exceeded": "Request limit reached",
@@ -480,7 +481,8 @@
         "privacy_person_deleted": "Member deleted permanently",
         "privacy_customer_deleted": "Customer deleted permanently",
         "privacy_company_deleted": "Company deleted",
-        "job_trigger_refused": "Scheduled job call refused"
+        "job_trigger_refused": "Scheduled job call refused",
+        "task_comment_removed": "Someone else’s comment on a task deleted"
       },
       "alerts": {
         "owner-change": "Owner change",
@@ -541,7 +543,9 @@
         "cancelled_theirs": "Leave cancelled: {{name}}"
       },
       "task": {
-        "assigned": "{{name}} gave you a task: {{title}}"
+        "assigned": "{{name}} gave you a task: {{title}}",
+        "commented_one": "{{name}} commented on {{title}}",
+        "commented_more": "New comments on {{title}}, the latest from {{name}}"
       }
     }
   },
@@ -735,6 +739,7 @@
       "projects": "Projects: name, description, dates and who created them",
       "project_members": "Membership of projects",
       "tasks": "Tasks: who has them, and who created or last changed them",
+      "task_comments": "Comments on tasks",
       "security_events": "Security log entries"
     },
     "member": {
@@ -1225,9 +1230,42 @@
       "wasAdded": "{{title}} is created.",
       "meanwhile": "Someone else changed this task in the meantime. This is how it looks now.",
       "deleteTitle": "Delete {{title}}?",
-      "deleteBody": "It’s deleted for everyone, and that can’t be undone.",
+      "deleteBody": "It’s deleted for everyone, with its comments, and that can’t be undone.",
       "deleteConfirm": "Delete task",
       "keep": "Keep it"
+    },
+    "comments": {
+      "title": "Comments",
+      "newLabel": "New comment",
+      "add": "Add comment",
+      "adding": "Adding…",
+      "loading": "Loading the comments…",
+      "failed": "The comments didn’t load.",
+      "empty": "No comments yet. Ask a question, or say how it’s going.",
+      "emptyArchived": "No comments.",
+      "older": "Show earlier",
+      "loadingOlder": "Loading…",
+      "olderFailed": "The earlier comments didn’t load. Try again.",
+      "edited": "Edited {{date}}",
+      "former": "A former member",
+      "edit": "Edit the comment from {{date}}",
+      "editLabel": "Change the comment",
+      "delete": "Delete the comment from {{date}}",
+      "deleteQuestion": "Delete this comment for everyone? That can’t be undone.",
+      "deleteConfirm": "Delete comment",
+      "deleting": "Deleting…",
+      "wasAdded": "Comment added.",
+      "wasSaved": "Comment saved.",
+      "wasDeleted": "Comment deleted.",
+      "length": "{{length}} of {{max}} characters",
+      "required": "Write something first.",
+      "tooLong": "A comment holds {{max}} characters, and this one has {{length}}. Shorten it, or split it in two.",
+      "unusable": "Some characters in this text can’t be saved. Paste it again as plain text.",
+      "problem": {
+        "failed": "Something went wrong, and nothing changed. Try again.",
+        "archived": "Someone archived this project in the meantime, so nothing changed. Copy anything you’ve typed, then reload the page.",
+        "gone": "Someone deleted this comment in the meantime. Add your text as a new comment if it’s still needed."
+      }
     },
     "form": {
       "newIntro": "A title is enough to start with.",

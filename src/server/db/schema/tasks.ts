@@ -1,9 +1,10 @@
-// Projects, who is on them (SPEC-tasks §3, §10, T38), and their tasks (§4, T39).
-// - Not encrypted: names, titles and descriptions are internal text, like the notes on customers. The
-//   forms ask people to leave health and other private details out (§10).
-// - Kept until someone deletes the project or the task, or the company is deleted. They outlive the
-//   people named in them and the customer a project was for: deleting any of those empties the link
-//   (§9).
+// Projects, who is on them (SPEC-tasks §3, §10, T38), their tasks (§4, T39) and the comments on those
+// (§8, T41).
+// - Not encrypted: names, titles, descriptions and comments are internal text, like the notes on
+//   customers. The forms ask people to leave health and other private details out (§10).
+// - Kept until someone deletes the project, the task or the comment, or the company is deleted. They
+//   outlive the people named in them and the customer a project was for: deleting any of those
+//   empties the link (§9).
 import {
   date,
   datetime,
@@ -13,6 +14,7 @@ import {
   uniqueIndex,
   varchar,
 } from 'drizzle-orm/mysql-core';
+import { maxCommentLength } from '../../../shared/tasks/comment.ts';
 import { maxDescriptionLength, projectStatuses } from '../../../shared/tasks/project.ts';
 import {
   maxTaskDescriptionLength,
@@ -114,5 +116,35 @@ export const tasks = mysqlTable(
     index('tasks_company_idx').on(table.companyId, table.status, table.dueOn),
     index('tasks_assignee_idx').on(table.companyId, table.assigneeUserId, table.status),
     index('tasks_project_idx').on(table.companyId, table.projectId, table.status),
+  ],
+);
+
+export const taskComments = mysqlTable(
+  'task_comments',
+  {
+    /** A random UUID (TEN-1). */
+    id: varchar('id', { length: 36 }).primaryKey(),
+    companyId: varchar('company_id', { length: 36 })
+      .notNull()
+      .references(() => companies.id),
+    /** It goes with its task. */
+    taskId: varchar('task_id', { length: 36 })
+      .notNull()
+      .references(() => tasks.id, { onDelete: 'cascade' }),
+    /** Who wrote it, from their session. Emptied when they're deleted. */
+    authorUserId: varchar('author_user_id', { length: 36 }).references(() => users.id, {
+      onDelete: 'set null',
+    }),
+    /** Plain text, with `\n` between lines. */
+    body: varchar('body', { length: maxCommentLength }).notNull(),
+    createdAt: timestamp('created_at').notNull(),
+    /** When the author last changed the text. */
+    editedAt: timestamp('edited_at'),
+  },
+  (table) => [
+    // A task's comments, in the order they're read.
+    index('task_comments_task_idx').on(table.taskId, table.createdAt, table.id),
+    // A member's comments, for their export and deletion.
+    index('task_comments_company_idx').on(table.companyId, table.authorUserId),
   ],
 );

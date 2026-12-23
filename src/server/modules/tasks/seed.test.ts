@@ -1,11 +1,12 @@
-// The demo projects and tasks are made up, fit the forms' own checks, and name only people,
-// customers and projects of their own demo company.
+// The demo projects, tasks and comments are made up, fit the forms' own checks, and name only people,
+// customers, projects and tasks of their own demo company.
 import { describe, expect, it } from 'vitest';
+import { commentBody } from '../../../shared/tasks/comment.ts';
 import { projectBody, projectStatuses } from '../../../shared/tasks/project.ts';
 import { taskBody, taskPriorities, taskStatuses } from '../../../shared/tasks/task.ts';
 import { demoCustomers } from '../customers/seed.ts';
 import { demoCompanies } from '../identity/seed.ts';
-import { demoProjects, demoTasks } from './seed.ts';
+import { demoComments, demoProjects, demoTasks } from './seed.ts';
 
 describe('the demo projects', () => {
   it('are in both demo companies, in every status', () => {
@@ -82,6 +83,45 @@ describe('the demo tasks', () => {
             project === undefined ? createdBy === assignee : project.members.includes(email);
           expect([title, email, sees]).toEqual([title, email, true]);
         }
+      }
+    },
+  );
+});
+
+describe('the demo comments', () => {
+  it('are in both demo companies: a conversation, and one that was changed', () => {
+    expect(Object.keys(demoComments)).toEqual(demoCompanies.map((company) => company.slug));
+    for (const comments of Object.values(demoComments)) {
+      expect(comments.some(({ edited }) => edited)).toBe(true);
+      const talks = comments.filter(({ task, by }) =>
+        comments.some((other) => other.task === task && other.by !== by),
+      );
+      expect(talks.length).toBeGreaterThan(0);
+    }
+  });
+
+  it.each(demoCompanies.map((company) => [company.slug, company] as const))(
+    '%s: each is valid, by someone who can open the task (§5), and in the past',
+    (slug, { people }) => {
+      const tasks = demoTasks[slug] ?? [];
+      const last = new Map<string, number>();
+      for (const { task: title, by, after, body } of demoComments[slug] ?? []) {
+        expect(commentBody.parse({ body })).toEqual({ body });
+        const index = tasks.findIndex((task) => task.title === title);
+        const task = tasks[index];
+        if (task === undefined) throw new Error(`no demo task ${title}`);
+        const role = people.find(({ email }) => email === by)?.role;
+        expect([title, role]).not.toEqual([title, undefined]);
+        const project = (demoProjects[slug] ?? []).find(({ name }) => name === task.project);
+        const sees =
+          role !== 'employee' || task.assignee === by || project?.members.includes(by) === true;
+        expect([title, by, sees]).toEqual([title, by, true]);
+        // How long ago the seed creates the task, in hours, and an hour to spare for a change.
+        const age =
+          task.finished === undefined ? (tasks.length - index) * 60 : (task.finished + 7) * 24;
+        expect(after + 1).toBeLessThan(age);
+        expect(after).toBeGreaterThan(last.get(title) ?? 0);
+        last.set(title, after);
       }
     },
   );

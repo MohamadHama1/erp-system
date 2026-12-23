@@ -100,6 +100,7 @@ describe('migrations', () => {
       'sessions',
       'signup_requests',
       'staff_profiles',
+      'task_comments',
       'tasks',
       'two_factors',
       'users',

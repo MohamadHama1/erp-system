@@ -1517,8 +1517,9 @@
     font-size: 0.8125rem;
   }
 
-  /* The notes: the field on top, then one note after another, with a line between them. */
-  .customer-notes > .members-card-title:focus {
+  /* A customer's notes and a task's comments, one after another with a line between them. The field
+     is above the notes, which have the newest on top, and below the comments, which end with it. */
+  .remarks > .members-card-title:focus {
     outline: none;
   }
 
@@ -1555,7 +1556,7 @@
     margin-block-start: 8px;
   }
 
-  .customer-notes-failed {
+  .remarks-failed {
     margin-block-start: 16px;
   }
 

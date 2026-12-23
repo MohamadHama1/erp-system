@@ -1,6 +1,7 @@
-// Projects (T38) and tasks (T39) in exports and deletions, against the test database (SPEC-tasks §9,
-// SPEC-privacy §5 to §7): what a customer's, a person's and the company's file hold, what each deletion leaves behind,
-// and the list the Owner sees before deleting a customer. Everyone here is made up.
+// Projects (T38), tasks (T39) and comments (T41) in exports and deletions, against the test database
+// (SPEC-tasks §9, SPEC-privacy §5 to §7): what a customer's, a person's and the company's file hold,
+// what each deletion leaves behind, and the list the Owner sees before deleting a customer. Everyone
+// here is made up.
 import { randomUUID } from 'node:crypto';
 import { asc } from 'drizzle-orm';
 import type { LightMyRequestResponse } from 'fastify';
@@ -12,9 +13,10 @@ import {
 } from '../../../../tests/setup/identity-app.ts';
 import { unzip } from '../../../../tests/fixtures/unzip.ts';
 import type { CustomerErasurePreview } from '../../../shared/privacy/api.ts';
+import type { CommentPage, TaskComment } from '../../../shared/tasks/comment.ts';
 import { emptyProject, type Project, type ProjectInput } from '../../../shared/tasks/project.ts';
 import { emptyTask, type Task, type TaskInput } from '../../../shared/tasks/task.ts';
-import { customers, projectMembers, projects, tasks } from '../../db/schema/index.ts';
+import { customers, projectMembers, projects, taskComments, tasks } from '../../db/schema/index.ts';
 
 const workspace = 'nordvik-lund';
 const api = `/api/c/${workspace}`;
@@ -81,6 +83,16 @@ async function addTask(session: string, title: string, more: Partial<TaskInput> 
   });
   expect(res.statusCode, res.body).toBe(201);
   return res.json<Task>();
+}
+/** A comment, a second after the last thing. */
+async function comment(session: string, taskId: string, body: string) {
+  t.clock.now += 1000;
+  const res = await t.request('POST', `${api}/tasks/${taskId}/comments`, {
+    cookies: [session],
+    payload: { body },
+  });
+  expect(res.statusCode, res.body).toBe(201);
+  return res.json<TaskComment>();
 }
 async function exportOf(payload: object): Promise<LightMyRequestResponse> {
   const res = await t.request('POST', `${api}/privacy/export`, {
@@ -205,8 +217,49 @@ describe('the company’s export', () => {
   });
 });
 
+describe('the comments in the company’s export', () => {
+  it('are all there, with who wrote each, and with formulas defused in the CSV', async () => {
+    const johan = await t.signIn(workspace, people.johan);
+    const { id: taskId } = await addTask(owner, 'Beställ bord');
+    const first = await comment(johan, taskId, 'Sex, i ek.\nOljade.');
+    t.clock.now += 1000;
+    const changed = await t.request('PUT', `${api}/tasks/${taskId}/comments/${first.id}`, {
+      cookies: [johan],
+      payload: { body: 'Åtta, i ek.\nOljade.' },
+    });
+    const { editedAt } = changed.json<TaskComment>();
+    const second = await comment(owner, taskId, '=1+1');
+    const res = await exportOf({ scope: 'company' });
+    expect(JSON.parse(fileOf(res, 'tasks/comments.json'))).toEqual({
+      comments: [
+        {
+          id: first.id,
+          taskId,
+          authorMemberId: people.johan.id,
+          body: 'Åtta, i ek.\nOljade.',
+          createdAt: first.createdAt,
+          editedAt,
+        },
+        {
+          id: second.id,
+          taskId,
+          authorMemberId: people.astrid.id,
+          body: '=1+1',
+          createdAt: second.createdAt,
+          editedAt: null,
+        },
+      ],
+    });
+    expect(fileOf(res, 'tasks/comments.csv')).toBe(
+      '\uFEFFid,task_id,author_member_id,body,created_at,edited_at\r\n' +
+        `${first.id},${taskId},${people.johan.id},"Åtta, i ek.\nOljade.",${first.createdAt},${editedAt}\r\n` +
+        `${second.id},${taskId},${people.astrid.id},'=1+1,${second.createdAt},\r\n`,
+    );
+  });
+});
+
 describe('a customer’s export', () => {
-  it('has the projects linked to them with their tasks, without anything about the staff', async () => {
+  it('has the projects linked to them with their tasks and comments, without anything about the staff', async () => {
     const customerId = await addCustomer('Kafé Måsen');
     const linked = await add(owner, 'Uteservering', {
       description: 'Sex bord.',
@@ -221,8 +274,13 @@ describe('a customer’s export', () => {
       assigneeId: memberId.layla,
       dueOn: '2027-01-08',
     });
-    await addTask(owner, 'Räkna lagret', { projectId: other.id });
+    const elsewhere = await addTask(owner, 'Räkna lagret', { projectId: other.id });
     await addTask(owner, 'Ring revisorn');
+    const layla = await t.signIn(workspace, people.layla);
+    const asked = await comment(layla, task.id, 'Vill de ha ek?');
+    await comment(owner, elsewhere.id, 'Något helt annat');
+    const answered = await comment(owner, task.id, 'Ja, oljad.');
+    const uncommented = await addTask(owner, 'Rita', { projectId: linked.id });
     const res = await exportOf({ scope: 'customer', customerId });
     const file = fileOf(res, 'tasks/projects.json');
     expect(JSON.parse(file)).toEqual({
@@ -243,6 +301,21 @@ describe('a customer’s export', () => {
               doneAt: null,
               createdAt: task.createdAt,
               updatedAt: task.updatedAt,
+              comments: [
+                { body: 'Vill de ha ek?', createdAt: asked.createdAt, editedAt: null },
+                { body: 'Ja, oljad.', createdAt: answered.createdAt, editedAt: null },
+              ],
+            },
+            {
+              title: 'Rita',
+              description: null,
+              dueOn: null,
+              priority: 'normal',
+              status: 'todo',
+              doneAt: null,
+              createdAt: uncommented.createdAt,
+              updatedAt: uncommented.updatedAt,
+              comments: [],
             },
           ],
         },
@@ -258,7 +331,7 @@ describe('a customer’s export', () => {
     });
     const everything = [...unzip(res.rawPayload).values()].map(({ data }) => data.toString('utf8'));
     const staff = ['Layla', 'Johan', people.layla.id, memberId.layla];
-    for (const theirs of [...staff, 'Lager', 'Räkna lagret', 'Ring revisorn']) {
+    for (const theirs of [...staff, 'Lager', 'Räkna lagret', 'Något helt annat', 'Ring revisorn']) {
       expect(everything.join()).not.toContain(theirs);
     }
   });
@@ -341,6 +414,30 @@ describe('a person’s export', () => {
       ],
     });
     for (const other of ['Åsa', 'Någon annans', people.layla.id]) expect(file).not.toContain(other);
+  });
+});
+
+describe('the comments in a person’s export', () => {
+  it('say when they wrote and changed theirs, never what or on which task', async () => {
+    const johan = await t.signIn(workspace, people.johan);
+    const { id } = await addTask(owner, 'Ring kommunen');
+    const first = await comment(johan, id, 'Åsa var sur.');
+    t.clock.now += 1000;
+    const changed = await t.request('PUT', `${api}/tasks/${id}/comments/${first.id}`, {
+      cookies: [johan],
+      payload: { body: 'Åsa var glad.' },
+    });
+    await comment(owner, id, 'Någon annans');
+    const second = await comment(johan, id, 'Ringt igen.');
+    const res = await exportOf({ scope: 'member', memberId: memberId.johan });
+    expect(fileOf(res, 'tasks/comments-written.csv')).toBe(
+      '\uFEFFcreated_at,edited_at\r\n' +
+        `${first.createdAt},${changed.json<TaskComment>().editedAt}\r\n${second.createdAt},\r\n`,
+    );
+    const everything = [...unzip(res.rawPayload).values()].map(({ data }) => data.toString('utf8'));
+    for (const text of ['Åsa', 'Någon annans', 'Ringt igen', 'Ring kommunen']) {
+      expect(everything.join()).not.toContain(text);
+    }
   });
 });
 
@@ -464,11 +561,44 @@ describe('deleting a member who has tasks', () => {
   });
 });
 
+describe('deleting a member who has commented', () => {
+  it('keeps the comments, without their name', async () => {
+    const johan = await t.signIn(workspace, people.johan);
+    const { id } = await addTask(owner, 'Ring kommunen');
+    const first = await comment(johan, id, 'Upptaget.');
+    const second = await comment(johan, id, 'Klart.');
+    const other = await comment(owner, id, 'Tack!');
+    const shown = (await get(`/privacy/members/${memberId.johan}/erasure`)).json<{
+      outcomes: unknown[];
+    }>();
+    expect(shown.outcomes).toContainEqual({
+      table: 'task_comments',
+      action: 'anonymised',
+      rows: 2,
+    });
+    const res = await post(`/privacy/members/${memberId.johan}/erase`, {
+      email: people.johan.email,
+    });
+    expect(res.statusCode, res.body).toBe(200);
+    const nameless = { author: null, mine: false };
+    expect((await get(`/tasks/${id}/comments`)).json<CommentPage>().comments).toEqual([
+      other,
+      { ...second, ...nameless },
+      { ...first, ...nameless },
+    ]);
+    expect(JSON.stringify(await t.db.select().from(taskComments))).not.toContain(people.johan.id);
+  });
+});
+
 describe('deleting the company', () => {
-  it('takes its projects, who’s on them and its tasks with it, and nobody else’s', async () => {
+  it('takes its projects, who’s on them, its tasks and comments with it, and nobody else’s', async () => {
     const customerId = await addCustomer('Kafé Måsen');
     const ours = await add(owner, 'Uteservering', { customerId, memberIds: [memberId.layla] });
-    await addTask(owner, 'Beställ bord', { projectId: ours.id, assigneeId: memberId.layla });
+    const { id: taskId } = await addTask(owner, 'Beställ bord', {
+      projectId: ours.id,
+      assigneeId: memberId.layla,
+    });
+    await comment(owner, taskId, 'Sex, i ek.');
     await addTask(owner, 'Ring kommunen');
     const otherId = await t.addCompany('bergmann-haustechnik', 'Bergmann Haustechnik GmbH', 'DE');
     const greta = await t.addPerson('Greta Bergmann', 'greta@bergmann.example');
@@ -490,8 +620,9 @@ describe('deleting the company', () => {
       projectId: theirs,
       userId: greta.id,
     });
+    const theirTask = randomUUID();
     await t.db.insert(tasks).values({
-      id: randomUUID(),
+      id: theirTask,
       companyId: otherId,
       projectId: theirs,
       title: 'Pumpe prüfen',
@@ -502,6 +633,14 @@ describe('deleting the company', () => {
       createdAt: at,
       updatedAt: at,
     });
+    await t.db.insert(taskComments).values({
+      id: randomUUID(),
+      companyId: otherId,
+      taskId: theirTask,
+      authorUserId: greta.id,
+      body: 'Läuft wieder.',
+      createdAt: at,
+    });
     const res = await post('/privacy/company/delete', { workspace, exported: true });
     expect(res.statusCode).toBe(204);
     const left = await t.db.select().from(projects).orderBy(asc(projects.id));
@@ -510,5 +649,8 @@ describe('deleting the company', () => {
       theirs,
     ]);
     expect((await t.db.select().from(tasks)).map((row) => row.title)).toEqual(['Pumpe prüfen']);
+    expect((await t.db.select().from(taskComments)).map((row) => row.body)).toEqual([
+      'Läuft wieder.',
+    ]);
   });
 });
