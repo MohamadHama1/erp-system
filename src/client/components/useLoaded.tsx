@@ -1,11 +1,12 @@
-// Loading what a staff page shows (T34, T35), and what it says while it can't: loading, not there, or
-// not reachable. A session that has ended goes to the login page, and comes back here after it.
-import { useCallback, useEffect, useState, type ReactNode } from 'react';
+// Loading what a page shows (staff T34, leave T35, projects T38), and what it says while it can't:
+// loading, not there, or not reachable. A session that has ended goes to the login page, and comes
+// back here after it.
+import { useCallback, useEffect, useId, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useParams } from 'react-router';
-import { ApiError, api } from '../../lib/api.ts';
-import { loginHref } from '../identity/paths.ts';
-import type { LoginState } from '../identity/session.tsx';
+import { ApiError, api } from '../lib/api.ts';
+import { loginHref } from '../modules/identity/paths.ts';
+import type { LoginState } from '../modules/identity/session.tsx';
 
 type Load = 'loading' | 'ready' | 'gone' | 'failed';
 
@@ -49,7 +50,7 @@ export function useLoaded<T>(path: string, { keep = false } = {}): Loaded<T> {
         if (!current) return;
         const status = error instanceof ApiError ? error.status : 0;
         if (status === 401) sessionEnded();
-        // 422: an address that isn't a member's at all.
+        // 422: an address that holds no ID at all.
         else setLoad(status === 404 || status === 422 ? 'gone' : 'failed');
       });
     return () => {
@@ -76,9 +77,10 @@ export function Blocked({
   text: string;
   children?: ReactNode;
 }) {
+  const id = useId();
   return (
-    <section className="card members-blocked" aria-labelledby="staff-blocked">
-      <h2 id="staff-blocked" className="members-title">
+    <section className="card members-blocked" aria-labelledby={id}>
+      <h2 id={id} className="members-title">
         {title}
       </h2>
       <p className="members-intro">{text}</p>
@@ -96,7 +98,7 @@ export function NotLoaded({
 }: Pick<Loaded<unknown>, 'load' | 'retry'> & {
   back?: ReactNode;
   /** What it's loading, for the words. */
-  of?: 'staff' | 'staff.leave';
+  of?: 'staff' | 'staff.leave' | 'projects';
 }) {
   const { t } = useTranslation();
   if (load === 'failed') {

@@ -128,7 +128,7 @@ The rules are those of customer notes (SPEC-customers §6), so people learn them
 - **The params are empty.** The title is looked up each time, with the access check of §5, so someone taken off a project sees "no longer available" without the title.
 
 **Deleting a customer**
-- The projects linked to them stay, without the link. Names, descriptions and comments are text the company wrote, so the app can't tell what's about the customer. The deletion page lists the projects, so the Owner can open and clean them first.
+- The projects linked to them stay, without the link. Names, descriptions and comments are text the company wrote, so the app can't tell what's about the customer. The deletion page lists the projects (the first 50 by name, and how many more there are), so the Owner can open and clean them first.
 
 **Deleting a person**
 - Their project memberships are deleted. Their tasks become unassigned, open or done. Where they created or changed a task, or wrote a comment, it shows "A former member".
@@ -170,13 +170,13 @@ The rules are those of customer notes (SPEC-customers §6), so people learn them
 
 | Route | Who | Does |
 |---|---|---|
-| `GET /api/c/:ws/projects?status=&page=` | `tasks:read` | The projects within reach, with their open tasks counted |
+| `GET /api/c/:ws/projects?status=&language=&page=` | `tasks:read` | The projects within reach, by name in the reader's alphabet, 50 a page. Their open tasks are counted from T39 |
 | `GET /api/c/:ws/projects/:id` | `tasks:read` | One project with its members' names |
 | `POST /api/c/:ws/projects`, `PUT …/:id` | `projects:manage` | Adds or saves one, with its members |
-| `POST /api/c/:ws/projects/:id/status` | `projects:manage` | Active, done or archived |
+| `POST /api/c/:ws/projects/:id/status` | `projects:manage` | `{ from, to }`: active, done or archived. A page that's behind gets 409 `CHANGED_MEANWHILE` |
 | `DELETE /api/c/:ws/projects/:id` | `projects:manage` | Deletes one without tasks |
 | `GET /api/c/:ws/tasks?assignee=&project=&status=&due=&page=` | `tasks:read` | One page. The board asks it once per column |
-| `GET /api/c/:ws/tasks/people?project=` | `tasks:write` | The people the asker can assign to: an ID and a name |
+| `GET /api/c/:ws/tasks/people?project=` | `tasks:write` | The people the asker can assign to: an ID and a name. T38 built it for a project's people; `project=` comes with T39 |
 | `GET /api/c/:ws/tasks/:id` | `tasks:read` | One task |
 | `POST /api/c/:ws/tasks`, `PUT …/:id` | `tasks:write` | Adds or saves one |
 | `POST /api/c/:ws/tasks/:id/status` | `tasks:write` | `{ from, to }` (§4) |
@@ -198,7 +198,7 @@ The rules are those of customer notes (SPEC-customers §6), so people learn them
 
 - **`/tasks`:** the list or the board, with the filters above and **New task**. On phones, each task is a card.
 - **`/tasks/:id`:** the task, with its status as the main action, and its comments below. **`/tasks/new`** and **`/tasks/:id/edit`** share one form.
-- **`/projects`:** the projects with their customer, members and open tasks. **`/projects/:id`:** the description, the people and its tasks, as a list or a board. **`/projects/new`** and **`/projects/:id/edit`** share one form.
+- **`/projects`:** the projects with their customer, members and open tasks, one status at a time, with the status in the address. **`/projects/:id`:** the description, the people and its tasks, as a list or a board. **`/projects/new`** and **`/projects/:id/edit`** share one form.
 - **Someone without `projects:manage`** sees no buttons for creating or changing projects. The server refuses regardless.
 - **Every page** has loading, empty and error states, all four languages, Arabic mirrored, and follows DESIGN.md. Titles and comments set their own text direction.
 

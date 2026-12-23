@@ -74,7 +74,7 @@ type Outcome =                                              // rows: how many of
 - **Nothing can be forgotten.** A test checks that every table in the schema belongs to exactly one handler, or to a short list of tables that hold nothing tied to a person: the migration history, `rate_limit_counters` (keyed hashes that can't be traced back), `job_runs` and `retired_workspaces`. A new module's table fails the build until it's declared. Another test checks every column appears in COMPLIANCE.md (DB-6).
 - **One transaction.** A deletion runs every handler's `erasePerson` in one database transaction: it all happens or none of it does. Files are deleted after the commit; a file left behind by a crash is removed by the daily orphan sweep (§10).
 - **Kept means unchanged.** Where the law requires the exact record, such as an issued invoice's buyer, the record stays as it is until its retention ends (`jurisdiction.retention`), then the daily job deletes it. Where it only needs the record, not the person, the link to the person is anonymised. Each module's spec says which applies to each of its tables.
-- **T28 registers the handlers that exist:** `identity`, `company` and `notifications`. Every later module brings its own. `customers` did in T32, the first with someone to delete who isn't a member: the other handlers have nothing about a customer. `staff` did in T34.
+- **T28 registers the handlers that exist:** `identity`, `company` and `notifications`. Every later module brings its own. `customers` did in T32, the first with someone to delete who isn't a member: the other handlers have nothing about a customer. `staff` did in T34, and `tasks` in T38, for projects.
 
 ## 5. Export (T28)
 

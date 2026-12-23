@@ -429,3 +429,56 @@ test('script text in a leave’s comment and note shows as plain text (INP-2)', 
 
   expect(problems).toEqual([]);
 });
+
+test('script text in a project shows as plain text wherever it does (INP-2)', async ({
+  page,
+  baseURL,
+}) => {
+  watch(page);
+  const customer = `"><img src=x onerror=alert(1)> Bygg`;
+  const person = `<img src=x onerror=alert(2)> Berg`;
+  const project = `<script>alert(3)</script> Bänkar`;
+  const description = `<img src=x onerror=alert(4)>\n<script>alert(5)</script> javascript:alert(6)`;
+  const company = await freshCompany();
+  await freshPerson({ workspace: company.slug, name: person });
+  await signIn(page, baseURL ?? '', company.owner.email, company.slug);
+  await page.goto(`/c/${company.slug}/customers/new`);
+  await page.getByLabel('Name').fill(customer);
+  await page.getByRole('button', { name: 'Add customer' }).click();
+  await expect(page.getByRole('heading', { level: 2, name: customer })).toBeVisible();
+  const theirs = page.url();
+
+  // The form: the customers it offers, the one chosen, and the people.
+  await page.goto(`/c/${company.slug}/projects/new`);
+  await page.getByLabel('Name').fill(project);
+  await page.getByLabel('Description').fill(description);
+  await page.getByRole('combobox', { name: 'Customer' }).fill('<img');
+  await expect(page.getByRole('option')).toHaveCount(1);
+  await expectNothingInjected(page);
+  await page.getByRole('option').click();
+  await expect(page.getByRole('button', { name: `Remove ${customer}` })).toBeVisible();
+  await page.getByRole('checkbox', { name: person }).check();
+  await expectNothingInjected(page);
+  await page.getByRole('button', { name: 'Create project' }).click();
+
+  // Its page, with the question about deleting it.
+  await expect(page.getByRole('heading', { level: 2, name: project })).toBeVisible();
+  await expect(page.getByText('onerror=alert(4)')).toHaveText(description, { useInnerText: true });
+  await expect(page.getByRole('link', { name: customer })).toBeVisible();
+  await expect(page.getByRole('listitem').getByText(person)).toBeVisible();
+  await page.getByRole('button', { name: `More actions for ${project}` }).click();
+  await page.getByRole('menuitem', { name: 'Delete' }).click();
+  await expect(page.getByRole('heading', { name: `Delete ${project}?` })).toBeVisible();
+  await expectNothingInjected(page);
+
+  // The list, and the customer's deletion page, which names the project.
+  await page.goto(`/c/${company.slug}/projects`);
+  await expect(page.getByRole('link', { name: project })).toBeVisible();
+  await expect(page.getByRole('cell').getByText(person)).toBeVisible();
+  await expectNothingInjected(page);
+  await page.goto(`${theirs}/delete`);
+  await expect(page.getByRole('link', { name: project })).toBeVisible();
+  await expectNothingInjected(page);
+
+  expect(problems).toEqual([]);
+});

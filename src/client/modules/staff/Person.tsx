@@ -6,7 +6,7 @@ import { useSession } from '../identity/session.tsx';
 import { Balance } from './Balance.tsx';
 import { PersonLeave } from './PersonLeave.tsx';
 import { ProfileView } from './ProfileView.tsx';
-import { NotLoaded, type Loaded } from './useLoaded.tsx';
+import { NotLoaded, type Loaded } from '../../components/useLoaded.tsx';
 
 interface PersonProps {
   loaded: Loaded<StaffMember>;

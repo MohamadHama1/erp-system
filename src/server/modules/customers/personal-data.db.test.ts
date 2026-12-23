@@ -130,6 +130,7 @@ describe('exporting a customer', () => {
     );
     expect([...unzip(res.rawPayload).keys()]).toEqual([
       'customers/customer.json',
+      'tasks/projects.json',
       'README.txt',
       'manifest.json',
     ]);
@@ -281,6 +282,7 @@ describe('deleting a customer', () => {
         { table: 'customer_tags', action: 'deleted', rows: 2 },
         { table: 'customer_notes', action: 'deleted', rows: 2 },
       ],
+      projects: { items: [], total: 0 },
     });
 
     const wrong = await erase(owner, customer.id, 'Kafé Masen');

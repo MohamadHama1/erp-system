@@ -11,6 +11,7 @@ import {
   customerNotes,
   customers,
   memberships,
+  projects,
   staffProfiles,
   users,
   type Role,
@@ -265,6 +266,50 @@ export async function giveNotes(workspace: string, customer: string, count: numb
           createdAt: new Date(now - i * 60_000),
         })),
       );
+  } finally {
+    await handle.close();
+  }
+}
+
+/** Gives a workspace this many plain, active projects with nobody on them. */
+export async function giveProjects(workspace: string, count: number): Promise<void> {
+  const handle = createDatabase(testAppLogin());
+  try {
+    const [company] = await handle.db
+      .select({ id: companies.id })
+      .from(companies)
+      .where(eq(companies.slug, workspace));
+    if (company === undefined) throw new Error(`there's no workspace ${workspace}`);
+    const at = new Date();
+    await forCompany(handle.db, company.id)
+      .insert(projects)
+      .values(
+        Array.from({ length: count }, (_, i) => ({
+          id: randomUUID(),
+          name: `Project ${String(i + 1).padStart(3, '0')}`,
+          status: 'active' as const,
+          createdAt: at,
+          updatedAt: at,
+        })),
+      );
+  } finally {
+    await handle.close();
+  }
+}
+
+/** Switches someone's account off, as an Owner does on the members page. */
+export async function switchOff(email: string): Promise<void> {
+  const handle = createDatabase(testAppLogin());
+  try {
+    const [person] = await handle.db
+      .select({ id: users.id })
+      .from(users)
+      .where(eq(users.email, email));
+    if (person === undefined) throw new Error(`there's no ${email}`);
+    await handle.db
+      .update(memberships)
+      .set({ status: 'disabled' })
+      .where(eq(memberships.userId, person.id));
   } finally {
     await handle.close();
   }

@@ -586,10 +586,11 @@ Phase 2 can run alongside Phase 1, and it only touches `src/shared/jurisdiction/
 
 ## Phase 6: tasks, sales
 - [x] **T37 · Specs:** `SPEC-tasks` and `SPEC-sales`, approved by the owner on 2026-12-23 ("Approve both"), with the recommendations for all 9 open questions. This covers the GEN-2 items and packages in SPEC-tasks §12 and SPEC-sales §15 (chat.md). The PDF library is PDFKit. Its documentation says it makes PDF/A-3; T44 proves it.
-- [ ] **T38 · Projects** (SPEC-tasks §3, §5, §9).
+- [x] **T38 · Projects** (SPEC-tasks §3, §5, §9). Built 2026-12-23.
   - Name, description, members, optional customer, and a status: active, done or archived.
   - Only Owners and Managers create and change them (`projects:manage`). Employees see the ones they belong to.
   - Exports, deleting a person or a customer, and a section in the staff notice.
+  - What needs tasks comes with T39: counting open tasks, `PROJECT_HAS_TASKS`, `PROJECT_DONE`, and what happens to the tasks of someone taken off a project.
 - [ ] **T39 · Task list** (SPEC-tasks §4 to §6).
   - Create, edit and filter, within 300 ms (p95) with 10,000 tasks.
   - Matches the permission matrix. Nobody gets a task they can't open.

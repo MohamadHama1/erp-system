@@ -16,7 +16,7 @@ import { profileHref } from './paths.ts';
 import { Person } from './Person.tsx';
 import { PersonTags } from './PersonTags.tsx';
 import { StaffTabs } from './StaffTabs.tsx';
-import { NotLoaded, useLoaded } from './useLoaded.tsx';
+import { NotLoaded, useLoaded } from '../../components/useLoaded.tsx';
 
 export default function StaffPage() {
   const { t } = useTranslation();

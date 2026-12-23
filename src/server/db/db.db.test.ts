@@ -92,6 +92,8 @@ describe('migrations', () => {
       'notifications',
       'owner_countries',
       'password_reset_tokens',
+      'project_members',
+      'projects',
       'rate_limit_counters',
       'retired_workspaces',
       'security_events',

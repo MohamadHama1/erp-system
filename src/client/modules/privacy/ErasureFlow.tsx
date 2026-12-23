@@ -8,13 +8,21 @@
 // The server decides who may do it and checks what was typed again: this page only says what it
 // found.
 import { ArrowLeft, Download } from 'lucide-react';
-import { useCallback, useEffect, useId, useRef, useState, type FormEvent } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type FormEvent,
+  type ReactNode,
+} from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate, useParams } from 'react-router';
 import type {
-  CustomerErasurePreview,
   ErasureDone,
   ExportRequest,
+  PersonErasurePreview,
 } from '../../../shared/privacy/api.ts';
 import { ApiError, api } from '../../lib/api.ts';
 import { usePreferences } from '../../lib/PreferencesProvider.tsx';
@@ -32,7 +40,7 @@ type Step = 'export' | 'erase';
 type Problem = { kind: ReauthProblem } | { kind: 'limit'; retryAfterSeconds: number };
 
 /** What differs between a member and a customer. */
-export interface ErasureSubject<Preview extends CustomerErasurePreview> {
+export interface ErasureSubject<Preview extends PersonErasurePreview> {
   /** The person's own address under the workspace's API, such as `/privacy/members/<id>`. */
   path: string;
   exported: (language: ExportRequest['language']) => ExportRequest;
@@ -48,6 +56,8 @@ export interface ErasureSubject<Preview extends CustomerErasurePreview> {
   };
   /** Shown under the name, such as a member's email. */
   detail?: (preview: Preview) => string;
+  /** One more card before the export, such as the projects that stay when a customer goes. */
+  extra?: (preview: Preview) => ReactNode;
   texts: {
     titleLoading: string;
     back: string;
@@ -58,6 +68,8 @@ export interface ErasureSubject<Preview extends CustomerErasurePreview> {
     own?: string;
     gone: string;
     loadFailed: string;
+    /** The heading and hint over the records that stay, when a member's don't fit. */
+    staying?: { title: string; hint: string };
     /** One more reason to export first. */
     exportWhy?: string;
     confirmIntro: (name: string) => string;
@@ -66,7 +78,7 @@ export interface ErasureSubject<Preview extends CustomerErasurePreview> {
   };
 }
 
-export function ErasureFlow<Preview extends CustomerErasurePreview>({
+export function ErasureFlow<Preview extends PersonErasurePreview>({
   subject,
 }: {
   subject: ErasureSubject<Preview>;
@@ -74,7 +86,7 @@ export function ErasureFlow<Preview extends CustomerErasurePreview>({
   const { t } = useTranslation();
   const { language } = usePreferences();
   const { workspace = '' } = useParams();
-  const { path, exported: exportOf, list, typed: confirmation, detail, texts } = subject;
+  const { path, exported: exportOf, list, typed: confirmation, detail, extra, texts } = subject;
   const navigate = useNavigate();
   const id = useId();
   const apiBase = `/api/c/${encodeURIComponent(workspace)}`;
@@ -299,8 +311,12 @@ export function ErasureFlow<Preview extends CustomerErasurePreview>({
           )}
           {groups.anonymised.length > 0 && (
             <div className="privacy-outcome" data-action="anonymised">
-              <h4 className="privacy-outcome-title">{t('privacy.erase.anonymised')}</h4>
-              <p className="field-hint">{t('privacy.erase.anonymisedHint')}</p>
+              <h4 className="privacy-outcome-title">
+                {texts.staying?.title ?? t('privacy.erase.anonymised')}
+              </h4>
+              <p className="field-hint">
+                {texts.staying?.hint ?? t('privacy.erase.anonymisedHint')}
+              </p>
               <ul className="privacy-outcome-list">
                 {groups.anonymised.map((line) => (
                   <li key={line.table}>{lineOf(line)}</li>
@@ -327,6 +343,8 @@ export function ErasureFlow<Preview extends CustomerErasurePreview>({
           )}
         </div>
       </section>
+
+      {extra?.(preview)}
 
       <section className="card members-card" aria-labelledby={`${id}-export`}>
         <h3 id={`${id}-export`} className="members-card-title">

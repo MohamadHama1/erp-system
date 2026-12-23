@@ -139,6 +139,23 @@ const de: NoticeText = {
           'Bis Sie, ein Inhaber oder ein Manager die Notiz löscht oder der Kunde gelöscht wird. ' +
           'Werden Sie aus der App gelöscht, verschwindet Ihr Name, die Notizen bleiben.',
       },
+      'tasks.work': {
+        title: 'Ihre Projekte',
+        what:
+          'In welchen Projekten Sie sind, und welche Sie wann angelegt haben. Die Inhaber und ' +
+          'Manager der Firma können all das sehen. Die anderen in einem Projekt sehen, dass Sie ' +
+          'dabei sind.',
+        why:
+          'Damit sich die Arbeit verteilen lässt und die richtigen Personen jedes Projekt öffnen ' +
+          'können. Die App erstellt daraus keine Statistiken über Personen.',
+        basis:
+          'Das berechtigte Interesse der Firma, ihre Arbeit zu organisieren (Art. 6 Abs. 1 lit. f ' +
+          'DSGVO).',
+        kept:
+          'Bis jemand Sie aus dem Projekt nimmt oder es löscht. Werden Sie aus der App gelöscht, ' +
+          'werden Sie aus Ihren Projekten genommen, und die von Ihnen angelegten bleiben ohne ' +
+          'Ihren Namen.',
+      },
       'company.details': {
         title: 'Die Firmendaten',
         what:

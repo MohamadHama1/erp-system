@@ -37,7 +37,7 @@ test.describe('desktop, 1440 px', () => {
       'page',
     );
     await expect(page).toHaveTitle('Customers · ERP System');
-    await nav.getByRole('link', { name: 'Projects' }).click();
+    await nav.getByRole('link', { name: 'Reports' }).click();
     await expect(page.getByText('Coming in a later step')).toBeVisible();
   });
 
@@ -209,7 +209,7 @@ for (const language of ['en', 'ar'] as const) {
     }) => {
       await page.setViewportSize({ width, height: 800 });
       await withPreferences(page, { language });
-      await page.goto(`${await signedIn()}/projects`);
+      await page.goto(`${await signedIn()}/reports`);
       await expect(page.locator('.placeholder')).toBeVisible();
       for (const design of designs) {
         await page.evaluate((d) => {

@@ -28,7 +28,7 @@ import { LawLink } from './LawLink.tsx';
 import { dayProblemText, spanText } from './leave-format.ts';
 import { LeaveStatusTag } from './LeaveStatusTag.tsx';
 import { leaveHref, staffHref, type LeaveState } from './paths.ts';
-import { NotLoaded, useLoaded } from './useLoaded.tsx';
+import { NotLoaded, useLoaded } from '../../components/useLoaded.tsx';
 
 type Done = NonNullable<LeaveState['done']> | 'approved' | 'rejected' | 'cancelled' | 'moved';
 type Problem = 'changed' | 'failed' | 'overlaps';

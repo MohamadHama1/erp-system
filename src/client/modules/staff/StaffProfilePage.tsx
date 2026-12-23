@@ -8,7 +8,7 @@ import { Link, useLocation, useNavigate, useParams } from 'react-router';
 import type { StaffMember } from '../../../shared/staff/balance.ts';
 import { staffHref, type ProfileState } from './paths.ts';
 import { Person } from './Person.tsx';
-import { useLoaded } from './useLoaded.tsx';
+import { useLoaded } from '../../components/useLoaded.tsx';
 
 export default function StaffProfilePage() {
   const { t } = useTranslation();

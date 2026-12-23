@@ -124,6 +124,19 @@ const sv: NoticeText = {
           'Tills du, en ägare eller en chef raderar anteckningen, eller kunden raderas. Om du ' +
           'raderas ur appen försvinner ditt namn, men anteckningarna finns kvar.',
       },
+      'tasks.work': {
+        title: 'Dina projekt',
+        what:
+          'Vilka projekt du är med i, och vilka du har skapat och när. Företagets ägare och chefer ' +
+          'kan se allt det. De andra i ett projekt kan se att du är med i det.',
+        why:
+          'För att kunna fördela arbetet och låta rätt personer öppna varje projekt. Appen gör ' +
+          'ingen statistik om personer av det.',
+        basis: 'Företagets berättigade intresse av att organisera arbetet (GDPR artikel 6.1 f).',
+        kept:
+          'Tills någon tar bort dig från projektet eller raderar det. Om du raderas ur appen tas ' +
+          'du bort från dina projekt, och de du har skapat finns kvar utan ditt namn.',
+      },
       'company.details': {
         title: 'Företagsuppgifterna',
         what:
