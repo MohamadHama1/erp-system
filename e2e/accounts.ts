@@ -13,14 +13,17 @@ import {
   memberships,
   projects,
   staffProfiles,
+  tasks,
   users,
   type Role,
 } from '../src/server/db/schema/index.ts';
+import { todayAt } from '../src/server/modules/company/today.ts';
 import { seedDemoCustomers, seedDemoNotes } from '../src/server/modules/customers/seed.ts';
 import { hashPassword } from '../src/server/modules/identity/passwords.ts';
 import { forCompany } from '../src/server/modules/identity/scope.ts';
 import { demoCompanies, seedDemoCompanies } from '../src/server/modules/identity/seed.ts';
 import { createFieldCipher } from '../src/server/security/field-crypto.ts';
+import { addDays } from '../src/shared/days.ts';
 import { testAppLogin } from '../tests/setup/db.ts';
 import { totpCode } from '../tests/setup/totp.ts';
 import { giveTwoFactor } from '../tests/setup/two-factor.ts';
@@ -292,6 +295,76 @@ export async function giveProjects(workspace: string, count: number): Promise<vo
           updatedAt: at,
         })),
       );
+  } finally {
+    await handle.close();
+  }
+}
+
+interface GivenTask {
+  title: string;
+  description?: string;
+  /** One of the company's projects, by name. */
+  project?: string;
+  /** Whose it is, by email. */
+  assignee?: string;
+  /** Days from today: late when below zero. */
+  due?: number;
+  priority?: 'low' | 'normal' | 'high' | 'urgent';
+  status?: 'todo' | 'in_progress' | 'done';
+}
+
+/** Gives a company tasks, each created a minute after the one before it. */
+export async function giveTasks(workspace: string, given: readonly GivenTask[]): Promise<void> {
+  const handle = createDatabase(testAppLogin());
+  try {
+    const [company] = await handle.db
+      .select({ id: companies.id, country: companies.country })
+      .from(companies)
+      .where(eq(companies.slug, workspace));
+    if (company === undefined) throw new Error(`there's no workspace ${workspace}`);
+    const scope = forCompany(handle.db, company.id);
+    const projectIds = new Map(
+      (await scope.select({ id: projects.id, name: projects.name }).from(projects)).map((one) => [
+        one.name,
+        one.id,
+      ]),
+    );
+    const people = new Map(
+      (
+        await handle.db
+          .select({ id: users.id, email: users.email })
+          .from(users)
+          .innerJoin(memberships, eq(memberships.userId, users.id))
+          .where(eq(memberships.companyId, company.id))
+      ).map((one) => [one.email, one.id]),
+    );
+    const known = (ids: ReadonlyMap<string, string>, name: string | undefined) => {
+      if (name === undefined) return null;
+      const id = ids.get(name);
+      if (id === undefined) throw new Error(`${workspace} has no ${name}`);
+      return id;
+    };
+    const now = new Date();
+    const today = todayAt(company.country, now);
+    await scope.insert(tasks).values(
+      given.map((task, i) => {
+        const at = new Date(now.getTime() - (given.length - i) * 60_000);
+        const status = task.status ?? 'todo';
+        return {
+          id: randomUUID(),
+          title: task.title,
+          description: task.description ?? null,
+          projectId: known(projectIds, task.project),
+          assigneeUserId: known(people, task.assignee),
+          dueOn: task.due === undefined ? null : addDays(today, task.due),
+          priority: task.priority ?? ('normal' as const),
+          status,
+          doneAt: status === 'done' ? at : null,
+          createdAt: at,
+          updatedAt: at,
+        };
+      }),
+    );
   } finally {
     await handle.close();
   }

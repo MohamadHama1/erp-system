@@ -7,6 +7,7 @@ import {
   draftOf,
   emptyDraft,
   sameDraft,
+  tasksLeftBehind,
   toggled,
 } from './draft.ts';
 
@@ -19,6 +20,8 @@ const project: Project = {
   customer: { id: '1c0f3e1c-6a55-4f0e-9d3d-0d6a7c3b1a04', name: 'Kafé Måsen', archived: false },
   members: [layla, sven],
   status: 'active',
+  tasks: 0,
+  openTasks: 0,
   createdBy: 'Johan Ek',
   createdAt: '2026-12-01T09:00:00.000Z',
   updatedAt: '2026-12-01T09:00:00.000Z',
@@ -71,9 +74,10 @@ describe('the project form', () => {
 describe('the people to choose from', () => {
   it('are everyone active, and those on the project who were switched off, by name', () => {
     const people = [
-      { id: layla.id, name: 'Layla Haddad' },
-      { id: 'omar', name: 'Omar Öst' },
-      { id: 'asa', name: 'Åsa Ek' },
+      layla,
+      { id: 'omar', name: 'Omar Öst', active: true },
+      { id: 'asa', name: 'Åsa Ek', active: true },
+      { id: 'bo', name: 'Bo Ek', active: false },
     ];
     expect(choosablePeople(people, project.members, 'sv')).toEqual([
       layla,
@@ -81,5 +85,18 @@ describe('the people to choose from', () => {
       sven,
       { id: 'asa', name: 'Åsa Ek', active: true },
     ]);
+  });
+});
+
+describe('the tasks left behind', () => {
+  it('are the open ones of everyone who isn’t ticked any more', () => {
+    const members = [
+      { ...layla, openTasks: 2 },
+      { ...sven, openTasks: 3 },
+    ];
+    expect(tasksLeftBehind(members, [layla.id, sven.id])).toBe(0);
+    expect(tasksLeftBehind(members, [layla.id])).toBe(3);
+    expect(tasksLeftBehind(members, [])).toBe(5);
+    expect(tasksLeftBehind([layla], [])).toBe(0);
   });
 });

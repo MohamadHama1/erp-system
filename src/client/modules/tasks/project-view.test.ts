@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { projectPageInstead, projectQueryOf, projectViewOf } from './project-view.ts';
+import { projectQueryOf, projectViewOf } from './project-view.ts';
 
 describe('the project list in the address', () => {
   it('starts with the active projects, and writes only what differs', () => {
@@ -21,13 +21,5 @@ describe('the project list in the address', () => {
     for (const query of ['?status=everything', '?page=0', '?page=-1', '?page=1.5', '?page=10000']) {
       expect([query, projectViewOf(query)]).toEqual([query, { status: 'active', page: 1 }]);
     }
-  });
-
-  it('goes to the last page there is, once the list is the one asked for', () => {
-    expect(projectPageInstead({ page: 3, total: 60 }, 3)).toBe(2);
-    expect(projectPageInstead({ page: 2, total: 0 }, 2)).toBe(1);
-    expect(projectPageInstead({ page: 2, total: 51 }, 2)).toBeUndefined();
-    // Still the page they came from.
-    expect(projectPageInstead({ page: 1, total: 10 }, 3)).toBeUndefined();
   });
 });

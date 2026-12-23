@@ -4,13 +4,14 @@
 //   reach every project, so the writes need no reach of their own.
 // - Every write locks the company's row first, as deletions do, so the two take turns: a project
 //   can't be saved for a customer, or with a person, who is just being deleted.
+// - A project's tasks follow it (T39): whoever is taken off loses the open ones they have there, and
+//   a project with tasks can't be deleted.
 import { randomUUID } from 'node:crypto';
-import { and, asc, eq, inArray } from 'drizzle-orm';
-import { can, reachOf } from '../../../shared/identity/permissions.ts';
+import { and, asc, count, eq, inArray, ne, notInArray, sql, sum } from 'drizzle-orm';
+import { can } from '../../../shared/identity/permissions.ts';
 import {
   listedMembers,
   projectPageSize,
-  type AssignablePeople,
   type Project,
   type ProjectCustomer,
   type ProjectDetails,
@@ -20,15 +21,20 @@ import {
 } from '../../../shared/tasks/project.ts';
 import { inAlphabet } from '../../db/alphabet.ts';
 import { retryOnClash } from '../../db/batches.ts';
-import { customers, memberships, projectMembers, projects } from '../../db/schema/index.ts';
+import { customers, memberships, projectMembers, projects, tasks } from '../../db/schema/index.ts';
 import type { CompanyTransaction } from '../identity/company-record.ts';
 import type { CompanyScope } from '../identity/scope.ts';
-import { projectsWithinReach, type Asker } from './reach.ts';
+import { projectsWithinReach, seeEverything, type Asker } from './reach.ts';
 
 type Row = typeof projects.$inferSelect;
 
 export type ProjectProblem =
-  'not-found' | 'archived' | 'changed-meanwhile' | 'no-such-customer' | 'no-such-person';
+  | 'not-found'
+  | 'archived'
+  | 'changed-meanwhile'
+  | 'no-such-customer'
+  | 'no-such-person'
+  | 'has-tasks';
 
 /** A project and the customer it's for, whose name is read each time. */
 const columns = {
@@ -61,6 +67,44 @@ export interface ProjectSources {
   transaction: CompanyTransaction;
 }
 
+const isOpen = ne(tasks.status, 'done');
+
+/** How many tasks these projects have, and how many of them are open. None means no entry. */
+async function taskCounts(
+  scope: CompanyScope,
+  projectIds: readonly string[],
+): Promise<ReadonlyMap<string | null, { tasks: number; openTasks: number }>> {
+  if (projectIds.length === 0) return new Map();
+  const rows = await scope
+    .select({ projectId: tasks.projectId, all: count(), open: sum(isOpen) })
+    .from(tasks)
+    .where(inArray(tasks.projectId, [...projectIds]))
+    .groupBy(tasks.projectId);
+  return new Map(
+    rows.map(({ projectId, all, open }) => [projectId, { tasks: all, openTasks: Number(open) }]),
+  );
+}
+
+/** How many open tasks each of these people would lose if they were taken off the project (§3). */
+async function openTasksToLose(
+  scope: CompanyScope,
+  projectId: string,
+): Promise<ReadonlyMap<string | null, number>> {
+  const rows = await scope
+    .select({ userId: tasks.assigneeUserId, open: count() })
+    .from(tasks)
+    .innerJoin(
+      memberships,
+      and(
+        eq(memberships.userId, tasks.assigneeUserId),
+        notInArray(memberships.role, seeEverything),
+      ),
+    )
+    .where(and(eq(tasks.projectId, projectId), isOpen))
+    .groupBy(tasks.assigneeUserId);
+  return new Map(rows.map(({ userId, open }) => [userId, open]));
+}
+
 export function createProjects({ names, transaction }: ProjectSources) {
   async function one(scope: CompanyScope, asker: Asker, id: string): Promise<Project | undefined> {
     const [row] = await scope
@@ -77,7 +121,11 @@ export function createProjects({ names, transaction }: ProjectSources) {
     const withCreator = can(asker.role, 'projects:manage');
     const userIds = members.map((member) => member.userId);
     if (withCreator && row.createdBy !== null) userIds.push(row.createdBy);
-    const nameOf = await names(scope, [...new Set(userIds)]);
+    const [nameOf, counts, toLose] = await Promise.all([
+      names(scope, [...new Set(userIds)]),
+      taskCounts(scope, [id]),
+      withCreator ? openTasksToLose(scope, id) : undefined,
+    ]);
     return {
       id: row.id,
       name: row.name,
@@ -86,9 +134,12 @@ export function createProjects({ names, transaction }: ProjectSources) {
       members: members.flatMap(({ id: memberId, userId, status }) => {
         const name = nameOf.get(userId);
         // Someone deleted a moment ago has no name.
-        return name === undefined ? [] : [{ id: memberId, name, active: status === 'active' }];
+        if (name === undefined) return [];
+        const person = { id: memberId, name, active: status === 'active' };
+        return [toLose === undefined ? person : { ...person, openTasks: toLose.get(userId) ?? 0 }];
       }),
       status: row.status,
+      ...(counts.get(id) ?? { tasks: 0, openTasks: 0 }),
       ...(withCreator ? { createdBy: nameOf.get(row.createdBy ?? '') ?? null } : {}),
       createdAt: row.createdAt.toISOString(),
       updatedAt: row.updatedAt.toISOString(),
@@ -146,6 +197,45 @@ export function createProjects({ names, transaction }: ProjectSources) {
       .select({ id: projectMembers.id, userId: projectMembers.userId })
       .from(projectMembers)
       .where(eq(projectMembers.projectId, projectId));
+
+  /**
+   * Empties the assignee of the open tasks these people have in the project (§3), as they can't open
+   * them any more. Owners and Managers still can, and what's finished keeps its name. The tasks count
+   * as changed, so a form that was open before is behind.
+   */
+  async function takeTasksFrom(
+    scope: CompanyScope,
+    projectId: string,
+    userIds: string[],
+    { by, now }: { by: string; now: Date },
+  ): Promise<void> {
+    if (userIds.length === 0) return;
+    const lose = await scope
+      .select({ userId: memberships.userId })
+      .from(memberships)
+      .where(
+        and(inArray(memberships.userId, userIds), notInArray(memberships.role, seeEverything)),
+      );
+    if (lose.length === 0) return;
+    await scope
+      .update(tasks)
+      .set({
+        assigneeUserId: null,
+        updatedBy: by,
+        // Always later than the change before, as `after` does for one row.
+        updatedAt: sql`greatest(${sql.param(now, tasks.updatedAt)}, ${tasks.updatedAt} + interval 1000 microsecond)`,
+      })
+      .where(
+        and(
+          eq(tasks.projectId, projectId),
+          inArray(
+            tasks.assigneeUserId,
+            lose.map(({ userId }) => userId),
+          ),
+          isOpen,
+        ),
+      );
+  }
 
   /** Puts exactly these people on the project. Only what differs is written, each row by its ID. */
   async function writeMembers(
@@ -205,7 +295,13 @@ export function createProjects({ names, transaction }: ProjectSources) {
                   rows.map((row) => row.id),
                 ),
               );
-      const nameOf = await names(scope, [...new Set(members.map((member) => member.userId))]);
+      const [nameOf, counts] = await Promise.all([
+        names(scope, [...new Set(members.map((member) => member.userId))]),
+        taskCounts(
+          scope,
+          rows.map((row) => row.id),
+        ),
+      ]);
       const { compare } = new Intl.Collator(language);
       return {
         items: rows.map((row) => {
@@ -220,33 +316,12 @@ export function createProjects({ names, transaction }: ProjectSources) {
             customer: customerOf(row),
             members: people.slice(0, listedMembers),
             memberCount: people.length,
+            openTasks: counts.get(row.id)?.openTasks ?? 0,
           };
         }),
         total,
         page,
       };
-    },
-
-    /** Whom the asker can choose: everyone who's active, or for an Employee themselves (§5). */
-    async people(scope: CompanyScope, asker: Asker): Promise<AssignablePeople['people']> {
-      const everyone = reachOf(asker.role, 'tasks:write') === 'all';
-      const rows = await scope
-        .select({ id: memberships.id, userId: memberships.userId })
-        .from(memberships)
-        .where(
-          and(
-            eq(memberships.status, 'active'),
-            everyone ? undefined : eq(memberships.userId, asker.userId),
-          ),
-        );
-      const nameOf = await names(
-        scope,
-        rows.map((row) => row.userId),
-      );
-      return rows.flatMap(({ id, userId }) => {
-        const name = nameOf.get(userId);
-        return name === undefined ? [] : [{ id, name }];
-      });
     },
 
     /** Adds a project in the name of whoever is signed in, and gives its ID. */
@@ -274,7 +349,7 @@ export function createProjects({ names, transaction }: ProjectSources) {
       companyId: string,
       id: string,
       { memberIds, ...details }: ProjectDetails,
-      { basedOn, now }: { basedOn: Date; now: Date },
+      { by, basedOn, now }: { by: string; basedOn: Date; now: Date },
     ): Promise<{ id: string } | ProjectProblem> {
       return write(companyId, async (scope) => {
         const row = await locked(scope, id);
@@ -286,6 +361,8 @@ export function createProjects({ names, transaction }: ProjectSources) {
         const chosen = await choose(scope, memberIds, had);
         if (chosen === undefined) return 'no-such-person';
         await writeMembers(scope, id, chosen, had);
+        const gone = had.map(({ userId }) => userId).filter((userId) => !chosen.includes(userId));
+        await takeTasksFrom(scope, id, gone, { by, now });
         await scope
           .update(projects)
           .set({ ...details, updatedAt: after(row, now) })
@@ -313,10 +390,11 @@ export function createProjects({ names, transaction }: ProjectSources) {
       });
     },
 
-    /** Deletes a project and takes everyone off it. */
+    /** Deletes a project without tasks, and takes everyone off it. */
     remove(companyId: string, id: string): Promise<{ id: string } | ProjectProblem> {
       return write(companyId, async (scope) => {
         if ((await locked(scope, id)) === undefined) return 'not-found';
+        if ((await scope.count(tasks, eq(tasks.projectId, id))) > 0) return 'has-tasks';
         await scope.delete(projectMembers).where(eq(projectMembers.projectId, id));
         await scope.delete(projects).where(eq(projects.id, id));
         return { id };

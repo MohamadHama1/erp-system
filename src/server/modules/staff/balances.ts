@@ -6,9 +6,7 @@
 //   names the number it started from, so two Owners can't undo each other's without noticing.
 import { randomUUID } from 'node:crypto';
 import { and, eq, gte, inArray, lte } from 'drizzle-orm';
-import { dayIn } from '../../../shared/days.ts';
-import { getJurisdiction } from '../../../shared/jurisdiction/index.ts';
-import type { CountryCode, IsoDate } from '../../../shared/jurisdiction/types.ts';
+import type { IsoDate } from '../../../shared/jurisdiction/types.ts';
 import {
   balanceIn,
   leaveYears,
@@ -27,6 +25,7 @@ import {
   staffProfiles,
 } from '../../db/schema/index.ts';
 import type { FieldCipher } from '../../security/field-crypto.ts';
+import { todayAt } from '../company/today.ts';
 import type { CompanyTransaction } from '../identity/company-record.ts';
 import type { CompanyScope } from '../identity/scope.ts';
 import { leaveFields } from './leave-fields.ts';
@@ -44,9 +43,6 @@ export interface Balances {
   /** The person's sick leave in them, whose days don't count as vacation (§5.3). */
   readonly sick: LeaveSpan[];
 }
-
-export const todayAt = (country: CountryCode, now: Date): IsoDate =>
-  dayIn(getJurisdiction(country).timeZone, now);
 
 /** Reads one person's balances, counted with the company's own holidays. */
 export function balanceReader(cipher: FieldCipher) {

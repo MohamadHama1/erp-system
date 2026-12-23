@@ -55,8 +55,8 @@ export function toggled(memberIds: readonly string[], id: string): readonly stri
 }
 
 /**
- * Whom the form lists, by name: everyone who can be chosen, and those on the project whose account
- * was switched off since. They stay until they're taken off, and can't be chosen again after that.
+ * Whom the form lists, by name: everyone active, and those on the project whose account was switched
+ * off since. They stay until they're taken off, and can't be chosen again after that.
  */
 export function choosablePeople(
   people: AssignablePeople['people'],
@@ -64,11 +64,21 @@ export function choosablePeople(
   language: string,
 ): ProjectPerson[] {
   const { compare } = new Intl.Collator(language);
-  const known = new Set(people.map((person) => person.id));
-  return [
-    ...people.map((person) => ({ ...person, active: true })),
-    ...members.filter((member) => !known.has(member.id)),
-  ].sort((a, b) => compare(a.name, b.name));
+  const active = people.filter((person) => person.active);
+  const known = new Set(active.map((person) => person.id));
+  return [...active, ...members.filter((member) => !known.has(member.id))].sort((a, b) =>
+    compare(a.name, b.name),
+  );
+}
+
+/** How many open tasks lose their assignee when the people who aren't ticked any more go (§3). */
+export function tasksLeftBehind(
+  members: readonly ProjectPerson[],
+  memberIds: readonly string[],
+): number {
+  return members
+    .filter((member) => !memberIds.includes(member.id))
+    .reduce((sum, member) => sum + (member.openTasks ?? 0), 0);
 }
 
 export function bodyOf(draft: ProjectDraft): ProjectInput {

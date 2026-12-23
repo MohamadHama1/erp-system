@@ -526,6 +526,7 @@
     "older": "Visa äldre",
     "unread": "Oläst",
     "gone": "Det här är inte längre tillgängligt",
+    "formerMember": "En tidigare medlem",
     "types": {
       "member": {
         "joined_owner": "{{name}} gick med som ägare",
@@ -538,6 +539,9 @@
         "rejected": "Din ledighet fick avslag",
         "cancelled_yours": "Din ledighet är avbokad",
         "cancelled_theirs": "Avbokad ledighet: {{name}}"
+      },
+      "task": {
+        "assigned": "{{name}} gav dig en uppgift: {{title}}"
       }
     }
   },
@@ -730,6 +734,7 @@
       "leave_adjustments": "Semesterdagar som lagts till eller dragits av för ett semesterår",
       "projects": "Projekt: namn, beskrivning, datum och vem som skapade dem",
       "project_members": "Medlemskap i projekt",
+      "tasks": "Uppgifter: vem som har dem, och vem som skapade eller senast ändrade dem",
       "security_events": "Händelser i säkerhetsloggen"
     },
     "member": {
@@ -1039,7 +1044,8 @@
       "emptyDone": "Projekt som klarmarkeras hamnar här.",
       "emptyArchivedTitle": "Inga arkiverade projekt",
       "emptyArchived": "Arkiverade projekt hamnar här, ur vägen.",
-      "deleted": "{{name}} har raderats."
+      "deleted": "{{name}} har raderats.",
+      "openTasks": "Öppna uppgifter"
     },
     "detail": {
       "edit": "Redigera",
@@ -1073,7 +1079,18 @@
       "deleteBody": "Det raderas för alla och går inte att ångra. Om du kan behöva det igen kan du arkivera det i stället.",
       "deleteConfirm": "Radera projektet",
       "deleting": "Raderar…",
-      "keep": "Behåll det"
+      "keep": "Behåll det",
+      "tasks": "Uppgifter",
+      "taskCount": "{{open}} öppna, {{all}} totalt",
+      "noTasks": "Inga än",
+      "doneTitle": "Klarmarkera {{name}}?",
+      "archiveTitle": "Arkivera {{name}}?",
+      "openTasks": "Öppna uppgifter i projektet: {{open}}.",
+      "doneBody": "De förblir öppna och kan fortfarande göras klara. Projektet tar bara inte emot nya.",
+      "archiveBody": "De blir kvar som de är, och ingen kan ändra dem förrän projektet har återställts.",
+      "hasTasksTitle": "{{name}} kan inte raderas",
+      "hasTasks": "Det har uppgifter som skulle försvinna med det. Arkivera det i stället: allt finns kvar, ur vägen.",
+      "hasTasksArchived": "Det har uppgifter som skulle försvinna med det. Det kan ligga kvar i arkivet, ur vägen, så länge ni behöver det."
     },
     "form": {
       "newTitle": "Nytt projekt",
@@ -1105,6 +1122,107 @@
         "customer": "Kunden har arkiverats eller raderats. Välj en annan eller ingen.",
         "people": "Någon du har kryssat i kan inte läggas till längre. Listan är uppdaterad nu: kontrollera den och spara igen.",
         "invalid": "Kontrollera fältet."
+      },
+      "losing": "Öppna uppgifter som ingen har när du har sparat: {{open}}."
+    }
+  },
+  "tasks": {
+    "back": "Uppgifter",
+    "backToProject": "Till projektet",
+    "loading": "Hämtar uppgiften…",
+    "goneTitle": "Uppgiften hittades inte",
+    "gone": "Uppgiften har raderats, du kan inte öppna den längre eller så är adressen fel.",
+    "failedTitle": "Uppgiften kunde inte hämtas",
+    "failed": "Något gick fel på vägen. Försök igen.",
+    "unassigned": "Ej tilldelad",
+    "noProject": "Inget projekt",
+    "noDate": "Inget datum",
+    "personOff": "{{name}} (avstängt konto)",
+    "priorities": {
+      "low": "Låg",
+      "normal": "Normal",
+      "high": "Hög",
+      "urgent": "Brådskande"
+    },
+    "statuses": {
+      "todo": "Att göra",
+      "in_progress": "Pågår",
+      "done": "Klar"
+    },
+    "due": {
+      "overdue": "Försenad",
+      "today": "I dag"
+    },
+    "fields": {
+      "title": "Titel",
+      "project": "Projekt",
+      "assignee": "Tilldelad",
+      "dueOn": "Slutdatum",
+      "priority": "Prioritet",
+      "status": "Status"
+    },
+    "list": {
+      "label": "Uppgiftslista",
+      "filters": "Filter",
+      "task": "Uppgift",
+      "me": "Mig",
+      "anyone": "Alla",
+      "someone": "Någon annan",
+      "anyProject": "Alla projekt",
+      "otherProject": "Ett annat projekt",
+      "projectDone": "{{name}} (klart)",
+      "open": "Alla öppna",
+      "anyDate": "Alla datum",
+      "overdue": "Försenade",
+      "today": "I dag",
+      "week": "Närmaste 7 dagarna",
+      "without": "Utan datum",
+      "add": "Ny uppgift",
+      "loading": "Hämtar uppgifterna…",
+      "failed": "Uppgifterna kunde inte hämtas. Försök igen.",
+      "total": "Uppgifter: {{total}}",
+      "finished": "Klar {{date}}",
+      "emptyMineTitle": "Inget på din lista",
+      "emptyMine": "Du har inga öppna uppgifter. Det du tilldelas eller själv tar på dig visas här.",
+      "seeAll": "Visa allas öppna uppgifter",
+      "emptyProjectTitle": "Inga öppna uppgifter",
+      "emptyProject": "Inget väntar på att bli gjort i projektet.",
+      "noMatchTitle": "Inga uppgifter matchar",
+      "noMatch": "Prova andra filter eller rensa dem.",
+      "clear": "Rensa filtren",
+      "deleted": "{{title}} har raderats."
+    },
+    "detail": {
+      "aboutTitle": "Om uppgiften",
+      "more": "Fler åtgärder för {{title}}",
+      "createdBy": "Skapad av {{name}} den {{date}}",
+      "createdByFormer": "Skapad av en tidigare medlem den {{date}}",
+      "changedBy": "Senast ändrad av {{name}} den {{date}}",
+      "changedByFormer": "Senast ändrad av en tidigare medlem den {{date}}",
+      "isArchived": "Uppgiftens projekt är arkiverat. Uppgiften kan inte ändras förrän projektet har återställts.",
+      "wasAdded": "{{title}} har skapats.",
+      "meanwhile": "Någon annan ändrade uppgiften under tiden. Så här ser den ut nu.",
+      "deleteTitle": "Radera {{title}}?",
+      "deleteBody": "Den raderas för alla och det går inte att ångra.",
+      "deleteConfirm": "Radera uppgiften",
+      "keep": "Behåll den"
+    },
+    "form": {
+      "newIntro": "Det räcker med en titel till att börja med.",
+      "editTitle": "Redigera {{title}}",
+      "hintWithout": "Den som har uppgiften och alla ägare och chefer kan läsa det här. Ta inte med hälsa eller andra privata uppgifter.",
+      "assigneeDropped": "{{name}} är inte med i projektet, så ingen har uppgiften nu.",
+      "assigneeOwn": "Utan projekt är det alltid din egen uppgift.",
+      "saveNew": "Skapa uppgift",
+      "isArchived": "Uppgiftens projekt är arkiverat. Återställ projektet först och redigera sedan uppgiften.",
+      "openTask": "Öppna uppgiften",
+      "conflict": "Någon annan ändrade uppgiften medan du redigerade, så dina ändringar sparades inte.",
+      "errors": {
+        "title": "Ange en titel.",
+        "project": "Projektet kan inte ta emot nya uppgifter längre. Välj ett annat eller inget.",
+        "people": "Personerna i projektet kunde inte hämtas. Välj det igen.",
+        "assignee": "Personen kan inte tilldelas uppgiften längre. Välj någon annan.",
+        "dueOn": "Välj ett datum mellan 2000 och 2099."
       }
     }
   },

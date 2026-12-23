@@ -46,6 +46,9 @@ const examples: Record<NotificationType, NotificationItem[]> = {
   'leave.approved': [item('leave.approved', {})],
   'leave.rejected': [item('leave.rejected', {})],
   'leave.cancelled': ['yours', 'theirs'].map((whose) => item('leave.cancelled', { whose })),
+  'task.assigned': [
+    { ...item('task.assigned', {}), subject: { label: 'Fix the boiler', path: '/tasks/1' } },
+  ],
 };
 /** About the reader's own leave, so there's no one to name. */
 const aboutTheReader = [
@@ -80,6 +83,24 @@ describe('notificationText', () => {
     expect(notificationText(item('member.joined', { role: 'employee' }), translators.en)).toBe(
       'Oskar Nyberg joined as Employee',
     );
+  });
+
+  it('says who gave the task and which, or “a former member” once they’re deleted', () => {
+    const given: NotificationItem = {
+      ...item('task.assigned', {}),
+      subject: { label: 'Fix the boiler', path: '/tasks/1' },
+    };
+    expect(notificationText(given, translators.en)).toBe(
+      'Oskar Nyberg gave you a task: Fix the boiler',
+    );
+    for (const [language, text] of [
+      ['en', 'A former member gave you a task: Fix the boiler'],
+      ['sv', 'En tidigare medlem gav dig en uppgift: Fix the boiler'],
+      ['de', 'Ein ehemaliges Mitglied hat Ihnen eine Aufgabe gegeben: Fix the boiler'],
+    ] as const) {
+      const byNobody = { ...given, actor: { name: null } };
+      expect(notificationText(byNobody, translators[language])).toBe(text);
+    }
   });
 
   it('says only “no longer available” for an item that’s gone', () => {

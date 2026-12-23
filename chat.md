@@ -1448,3 +1448,34 @@ The 7 open questions in app.md §16:
 - **Tests:** 3,795 unit and database tests, 210 browser tests and the 4 website speed tests pass, with lint, formatting, the type check, knip, full coverage of `jurisdiction`, the bundle secrets check and the website budget clean. `pnpm audit --prod` finds no known vulnerabilities, GitHub has no open dependency or secret alerts, and gitleaks finds no secrets. The new pages were looked at in all four languages, light and dark, at desktop and phone width. Breaking eleven rules on purpose made a test fail each time.
 - **For a local copy:** `pnpm db:migrate` adds the two new tables, and `pnpm db:seed` five projects in each demo company.
 - **Next:** commit and open a PR, on your word. Then T39, the task list.
+
+### T39: the task list (built 2026-12-23)
+- **Asked:** "Start T39", after T38 was merged (PR #58).
+- **Built, as SPEC-tasks §4 to §6 say:**
+  - A task has a title, a description, maybe a project, maybe someone who has it, a due date, a priority and a status. Late tasks and tasks due today are marked.
+  - The list opens on one's own open tasks, the soonest first. It filters by person, project, status and due date, and a project's page has the same list for its own tasks.
+  - The task's page changes the status with one click.
+  - An Employee sees and changes their own tasks and those in their projects. Any other task is "not found", and the totals don't count it.
+  - Whoever is given a task hears about it in the bell.
+- **What T38 left for now:**
+  - Projects count their open tasks. One that has tasks can't be deleted, only archived, and one that's done takes no new tasks.
+  - Finishing or archiving a project asks first when tasks are still open.
+  - Someone taken off a project loses their open tasks there, and the form says how many before saving. Owners and Managers keep theirs.
+- **Decided while building, within the spec:**
+  - Someone taken off a project can still open the tasks they have finished there, but can't hand them to anyone.
+  - An archived project's tasks leave the task list, and show on the project's own page.
+  - An Employee can filter by a colleague only within a project, because those are the names they know. They see the names of the Owners and Managers there too, since a task can be given to them.
+  - The bell speaks up only when a task gets a new assignee, not when anything else about it changes.
+- **Privacy:**
+  - A person's export has the tasks they have, created or changed last, without the descriptions. A customer's has the tasks of their projects, without the names of staff.
+  - Deleting a person leaves their tasks to nobody, open or done.
+  - The staff notice covers tasks, in Swedish, German and English. COMPLIANCE.md classifies the new columns.
+- **Found and fixed while building:**
+  - Choosing a person right after choosing a project lost the person when that project's people arrived a moment later. They now stay chosen.
+  - After cancelling "Mark as done", the keyboard focus went to another button than the one it came from.
+  - On a narrow tablet, a long priority in Swedish broke in the middle of the word.
+- **No new packages, and no GEN-2 item beyond the ones approved with the spec.**
+- **Speed:** with 10,000 tasks in 200 projects, and as many in another company, the list, each filter and each status answer within 300 ms (p95), for an Owner and for an Employee.
+- **Tests:** 3,945 unit and database tests, 220 browser tests and the 4 website speed tests pass, with lint, formatting, the type check, knip, full coverage of `jurisdiction`, the bundle secrets check and the website budget clean. `pnpm audit --prod` finds no known vulnerabilities, GitHub has no open dependency or secret alerts, and gitleaks finds no secrets in the history. The new pages were looked at in all four languages and all five designs, some light and some dark, at desktop, tablet and phone width. 22 rules were broken on purpose. 21 made a test fail. The last one, leaving a deleted person's tasks to nobody, is also done by the database itself, so removing it from the code changed nothing.
+- **For a local copy:** `pnpm db:migrate` adds the new table. `pnpm db:seed` adds 13 tasks to each demo company.
+- **Next:** commit and open a PR, on your word. Then T40, the board.

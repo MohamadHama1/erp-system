@@ -4,7 +4,7 @@ This file is the evidence side of [security_Rules.md](security_Rules.md). It lis
 
 Update it in the same change as any schema change. A schema change isn't done until every new column is listed here.
 
-**Last updated:** 2026-12-23 (T38: projects and who is on them)
+**Last updated:** 2026-12-23 (T39: tasks, and who has which)
 
 ---
 
@@ -95,6 +95,10 @@ Update it in the same change as any schema change. A schema change isn't done un
 | `projects` | `id`, `company_id`, `status`, `created_at`, `updated_at` | Non-personal: the project's status, and when it was created and last changed | Finding the project, and noticing two people changing it at once | Same row |
 | `project_members` | `user_id`, `project_id` | Personal: who is on which project (T38). The people on a project see each other's names, and no email, phone number or role. Owners and Managers choose them (`projects:manage`) | Letting an Employee see the projects they work on, and nothing else. Legal basis: the company's legitimate interest in organising its work (GDPR Art. 6(1)(f)), as the staff notice says | Until they're taken off the project, or they, the project or the company are deleted |
 | `project_members` | `id`, `company_id` | Non-personal | Finding the row | Same row |
+| `tasks` | `title`, `description` | Personal when the company's own text names someone (SPEC-tasks §4 and §10, T39). The form says who can read them, and asks people to leave health and other private details out. Seen by Owners, Managers, the people on the task's project and whoever has the task; it's a 404 for anyone else (ADM-1). Never logged and never in an address (LOG-2) | Knowing what there is to do. Legal basis: the company's legitimate interest in organising its work (GDPR Art. 6(1)(f)) | Until the task is deleted, or the company deletes itself. Deleting a person or a customer doesn't change the text |
+| `tasks` | `assignee_user_id`, `due_on`, `priority`, `status`, `done_at` | Personal once it's someone's: who has which task, by when, how far it is and when it was finished. The same people see it. The app makes no statistics about people from it (§16) | Sharing out the work, and seeing what's late. Same legal basis | `assignee_user_id` is emptied when that person is deleted, or taken off the project while the task is open. The rest goes with the task |
+| `tasks` | `created_by`, `updated_by` | Personal: who created the task and who changed it last, from their sessions. Whoever sees the task sees both names | Knowing whom to ask. Same legal basis | Emptied when that person is deleted: the page then says "A former member" |
+| `tasks` | `id`, `company_id`, `project_id`, `created_at`, `updated_at` | Non-personal: which project it belongs to, and when it was created and last changed | Finding the task, and noticing two people changing it at once | Same row |
 | `job_runs` | `id`, `name`, `started_at`, `finished_at`, `outcome`, `steps` | Non-personal: when the daily job ran, how it ended, and each step's name, row or file count and error code (SPEC-privacy §11, T30) | Knowing that backups and retention ran, and noticing a missed night | Kept with the database; nothing in it is tied to a person |
 | `retired_workspaces` | `slug_skeleton`, `free_from` | Non-personal: a deleted company's workspace address, as its look-alike skeleton, and the day it can be taken again. Nothing about the company or a person is kept with it (SPEC-privacy §7, T28) | Refusing the address at sign-up for 90 days, so nobody receives the old company's bookmarks and links | 90 days, then free; the daily job (T30) deletes the row |
 

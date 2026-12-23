@@ -1,5 +1,5 @@
-// Projects in exports and deletions, against the test database (SPEC-tasks §9, SPEC-privacy §5 to §7,
-// T38): what a customer's, a person's and the company's file hold, what each deletion leaves behind,
+// Projects (T38) and tasks (T39) in exports and deletions, against the test database (SPEC-tasks §9,
+// SPEC-privacy §5 to §7): what a customer's, a person's and the company's file hold, what each deletion leaves behind,
 // and the list the Owner sees before deleting a customer. Everyone here is made up.
 import { randomUUID } from 'node:crypto';
 import { asc } from 'drizzle-orm';
@@ -13,7 +13,8 @@ import {
 import { unzip } from '../../../../tests/fixtures/unzip.ts';
 import type { CustomerErasurePreview } from '../../../shared/privacy/api.ts';
 import { emptyProject, type Project, type ProjectInput } from '../../../shared/tasks/project.ts';
-import { customers, projectMembers, projects } from '../../db/schema/index.ts';
+import { emptyTask, type Task, type TaskInput } from '../../../shared/tasks/task.ts';
+import { customers, projectMembers, projects, tasks } from '../../db/schema/index.ts';
 
 const workspace = 'nordvik-lund';
 const api = `/api/c/${workspace}`;
@@ -70,6 +71,16 @@ async function add(session: string, name: string, more: Partial<ProjectInput> = 
   });
   expect(res.statusCode, res.body).toBe(201);
   return res.json<Project>();
+}
+/** A task, a second after the last thing. */
+async function addTask(session: string, title: string, more: Partial<TaskInput> = {}) {
+  t.clock.now += 1000;
+  const res = await t.request('POST', `${api}/tasks`, {
+    cookies: [session],
+    payload: { ...emptyTask, title, ...more },
+  });
+  expect(res.statusCode, res.body).toBe(201);
+  return res.json<Task>();
 }
 async function exportOf(payload: object): Promise<LightMyRequestResponse> {
   const res = await t.request('POST', `${api}/privacy/export`, {
@@ -134,17 +145,84 @@ describe('the company’s export', () => {
       `\uFEFFproject_id,member_id\r\n${first.id},${people.layla.id}\r\n`,
     );
   });
+
+  it('has every task and who has it, with formulas defused in the CSV', async () => {
+    const johan = await t.signIn(workspace, people.johan);
+    const { id: projectId } = await add(johan, 'Uteservering', { memberIds: [memberId.layla] });
+    const first = await addTask(johan, 'Beställ bord', {
+      description: 'Sex runda.\nTolv stolar.',
+      projectId,
+      assigneeId: memberId.layla,
+      dueOn: '2027-01-08',
+      priority: 'high',
+      status: 'done',
+    });
+    const second = await addTask(owner, '=1+1');
+    const res = await exportOf({ scope: 'company' });
+    expect(JSON.parse(fileOf(res, 'tasks/tasks.json'))).toEqual({
+      tasks: [
+        {
+          id: first.id,
+          title: 'Beställ bord',
+          description: 'Sex runda.\nTolv stolar.',
+          projectId,
+          assigneeMemberId: people.layla.id,
+          dueOn: '2027-01-08',
+          priority: 'high',
+          status: 'done',
+          doneAt: first.createdAt,
+          createdByMemberId: people.johan.id,
+          updatedByMemberId: people.johan.id,
+          createdAt: first.createdAt,
+          updatedAt: first.updatedAt,
+        },
+        {
+          id: second.id,
+          title: '=1+1',
+          description: null,
+          projectId: null,
+          assigneeMemberId: null,
+          dueOn: null,
+          priority: 'normal',
+          status: 'todo',
+          doneAt: null,
+          createdByMemberId: people.astrid.id,
+          updatedByMemberId: people.astrid.id,
+          createdAt: second.createdAt,
+          updatedAt: second.updatedAt,
+        },
+      ],
+    });
+    expect(fileOf(res, 'tasks/tasks.csv')).toBe(
+      '\uFEFFid,title,description,project_id,assignee_member_id,due_on,priority,status,done_at,' +
+        'created_by_member_id,updated_by_member_id,created_at,updated_at\r\n' +
+        `${first.id},Beställ bord,"Sex runda.\nTolv stolar.",${projectId},${people.layla.id},` +
+        `2027-01-08,high,done,${first.createdAt},${people.johan.id},${people.johan.id},` +
+        `${first.createdAt},${first.updatedAt}\r\n` +
+        `${second.id},'=1+1,,,,,normal,todo,,${people.astrid.id},${people.astrid.id},` +
+        `${second.createdAt},${second.updatedAt}\r\n`,
+    );
+  });
 });
 
 describe('a customer’s export', () => {
-  it('has the projects linked to them, without anything about the staff', async () => {
+  it('has the projects linked to them with their tasks, without anything about the staff', async () => {
     const customerId = await addCustomer('Kafé Måsen');
     const linked = await add(owner, 'Uteservering', {
       description: 'Sex bord.',
       customerId,
       memberIds: [memberId.layla, memberId.johan],
     });
-    await add(owner, 'Lager', { memberIds: [memberId.layla] });
+    const other = await add(owner, 'Lager', { memberIds: [memberId.layla] });
+    const empty = await add(owner, 'Skyltar', { customerId });
+    const task = await addTask(owner, 'Beställ bord', {
+      description: 'Sex runda.',
+      projectId: linked.id,
+      assigneeId: memberId.layla,
+      dueOn: '2027-01-08',
+    });
+    await addTask(owner, 'Räkna lagret', { projectId: other.id });
+    await addTask(owner, 'Ring revisorn');
     const res = await exportOf({ scope: 'customer', customerId });
     const file = fileOf(res, 'tasks/projects.json');
     expect(JSON.parse(file)).toEqual({
@@ -155,11 +233,32 @@ describe('a customer’s export', () => {
           status: 'active',
           createdAt: linked.createdAt,
           updatedAt: linked.updatedAt,
+          tasks: [
+            {
+              title: 'Beställ bord',
+              description: 'Sex runda.',
+              dueOn: '2027-01-08',
+              priority: 'normal',
+              status: 'todo',
+              doneAt: null,
+              createdAt: task.createdAt,
+              updatedAt: task.updatedAt,
+            },
+          ],
+        },
+        {
+          name: 'Skyltar',
+          description: null,
+          status: 'active',
+          createdAt: empty.createdAt,
+          updatedAt: empty.updatedAt,
+          tasks: [],
         },
       ],
     });
     const everything = [...unzip(res.rawPayload).values()].map(({ data }) => data.toString('utf8'));
-    for (const theirs of ['Layla', 'Johan', people.layla.id, memberId.layla, 'Lager']) {
+    const staff = ['Layla', 'Johan', people.layla.id, memberId.layla];
+    for (const theirs of [...staff, 'Lager', 'Räkna lagret', 'Ring revisorn']) {
       expect(everything.join()).not.toContain(theirs);
     }
   });
@@ -183,6 +282,62 @@ describe('a person’s export', () => {
         { name: 'Uteservering', status: 'active', member: true, created: true, ...dates(both) },
         { name: 'Lager', status: 'active', member: false, created: true, ...dates(created) },
         { name: 'Hemsida', status: 'active', member: true, created: false, ...dates(joined) },
+      ],
+    });
+    for (const other of ['Åsa', 'Någon annans', people.layla.id]) expect(file).not.toContain(other);
+  });
+
+  it('has the tasks they have, created or changed last, without the text or anyone else', async () => {
+    const johan = await t.signIn(workspace, people.johan);
+    const given = await addTask(owner, 'Beställ bord', {
+      description: 'Åsa vill ha runda.',
+      assigneeId: memberId.johan,
+      dueOn: '2027-01-08',
+    });
+    const created = await addTask(johan, 'Ring kommunen', { assigneeId: memberId.layla });
+    const finished = await addTask(owner, 'Räkna lagret', { assigneeId: memberId.layla });
+    const done = await t.request('POST', `${api}/tasks/${finished.id}/status`, {
+      cookies: [johan],
+      payload: { from: 'todo', to: 'done' },
+    });
+    const { doneAt, updatedAt } = done.json<Task>();
+    await addTask(owner, 'Någon annans', { assigneeId: memberId.layla });
+    const file = fileOf(
+      await exportOf({ scope: 'member', memberId: memberId.johan }),
+      'tasks/tasks.json',
+    );
+    const dates = (task: Task) => ({ createdAt: task.createdAt, updatedAt: task.updatedAt });
+    const open = { status: 'todo', dueOn: null, doneAt: null };
+    expect(JSON.parse(file)).toEqual({
+      tasks: [
+        {
+          ...open,
+          title: 'Beställ bord',
+          dueOn: '2027-01-08',
+          ...dates(given),
+          assigned: true,
+          created: false,
+          changed: false,
+        },
+        {
+          ...open,
+          title: 'Ring kommunen',
+          ...dates(created),
+          assigned: false,
+          created: true,
+          changed: true,
+        },
+        {
+          title: 'Räkna lagret',
+          status: 'done',
+          dueOn: null,
+          doneAt,
+          createdAt: finished.createdAt,
+          updatedAt,
+          assigned: false,
+          created: false,
+          changed: true,
+        },
       ],
     });
     for (const other of ['Åsa', 'Någon annans', people.layla.id]) expect(file).not.toContain(other);
@@ -267,7 +422,7 @@ describe('deleting a member', () => {
     expect(res.statusCode, res.body).toBe(200);
     expect((await get(`/projects/${made.id}`)).json()).toEqual({
       ...made,
-      members: [{ id: memberId.layla, name: 'Layla Haddad', active: true }],
+      members: [{ id: memberId.layla, name: 'Layla Haddad', active: true, openTasks: 0 }],
       createdBy: null,
     });
     expect((await get(`/projects/${joined.id}`)).json()).toEqual({ ...joined, members: [] });
@@ -279,10 +434,42 @@ describe('deleting a member', () => {
   });
 });
 
+describe('deleting a member who has tasks', () => {
+  it('leaves the tasks to nobody, open or done, and their name nowhere', async () => {
+    const johan = await t.signIn(workspace, people.johan);
+    const { id: projectId } = await add(owner, 'Uteservering', { memberIds: [memberId.johan] });
+    const open = await addTask(owner, 'Beställ bord', { projectId, assigneeId: memberId.johan });
+    const done = await addTask(owner, 'Ritning', { assigneeId: memberId.johan, status: 'done' });
+    const made = await addTask(johan, 'Ring kommunen', { assigneeId: memberId.layla });
+    const other = await addTask(owner, 'Räkna lagret', { assigneeId: memberId.layla });
+    const shown = (await get(`/privacy/members/${memberId.johan}/erasure`)).json<{
+      outcomes: unknown[];
+    }>();
+    expect(shown.outcomes).toContainEqual({ table: 'tasks', action: 'anonymised', rows: 3 });
+
+    const res = await post(`/privacy/members/${memberId.johan}/erase`, {
+      email: people.johan.email,
+    });
+    expect(res.statusCode, res.body).toBe(200);
+    for (const task of [open, done]) {
+      expect((await get(`/tasks/${task.id}`)).json()).toEqual({ ...task, assignee: null });
+    }
+    expect((await get(`/tasks/${made.id}`)).json()).toEqual({
+      ...made,
+      createdBy: null,
+      updatedBy: null,
+    });
+    expect((await get(`/tasks/${other.id}`)).json()).toEqual(other);
+    expect(JSON.stringify(await t.db.select().from(tasks))).not.toContain(people.johan.id);
+  });
+});
+
 describe('deleting the company', () => {
-  it('takes its projects and who’s on them with it, and nobody else’s', async () => {
+  it('takes its projects, who’s on them and its tasks with it, and nobody else’s', async () => {
     const customerId = await addCustomer('Kafé Måsen');
-    await add(owner, 'Uteservering', { customerId, memberIds: [memberId.layla] });
+    const ours = await add(owner, 'Uteservering', { customerId, memberIds: [memberId.layla] });
+    await addTask(owner, 'Beställ bord', { projectId: ours.id, assigneeId: memberId.layla });
+    await addTask(owner, 'Ring kommunen');
     const otherId = await t.addCompany('bergmann-haustechnik', 'Bergmann Haustechnik GmbH', 'DE');
     const greta = await t.addPerson('Greta Bergmann', 'greta@bergmann.example');
     await t.addMember(otherId, greta.id, 'owner');
@@ -303,6 +490,18 @@ describe('deleting the company', () => {
       projectId: theirs,
       userId: greta.id,
     });
+    await t.db.insert(tasks).values({
+      id: randomUUID(),
+      companyId: otherId,
+      projectId: theirs,
+      title: 'Pumpe prüfen',
+      assigneeUserId: greta.id,
+      priority: 'normal',
+      status: 'todo',
+      createdBy: greta.id,
+      createdAt: at,
+      updatedAt: at,
+    });
     const res = await post('/privacy/company/delete', { workspace, exported: true });
     expect(res.statusCode).toBe(204);
     const left = await t.db.select().from(projects).orderBy(asc(projects.id));
@@ -310,5 +509,6 @@ describe('deleting the company', () => {
     expect((await t.db.select().from(projectMembers)).map((row) => row.projectId)).toEqual([
       theirs,
     ]);
+    expect((await t.db.select().from(tasks)).map((row) => row.title)).toEqual(['Pumpe prüfen']);
   });
 });

@@ -2054,8 +2054,12 @@
 
   @media (min-width: 768px) {
     .projects-table .customers-row {
-      grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 1.4fr);
+      grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 1.4fr) minmax(0, 0.6fr);
     }
+  }
+
+  .projects-count {
+    font-variant-numeric: tabular-nums;
   }
 
   .projects-more {
@@ -2072,6 +2076,10 @@
 
   .project-question {
     overflow-wrap: anywhere;
+  }
+
+  .project-question .button-primary {
+    inline-size: auto;
   }
 
   .project-question > .members-card-title:focus,
@@ -2102,8 +2110,128 @@
   }
 
   .project-choices > .field-hint,
-  .project-choices > .field-error {
+  .project-choices > .field-error,
+  .project-losing {
     grid-column: 1 / -1;
+  }
+
+  .project-losing,
+  .task-dropped {
+    color: var(--warning);
+    font-size: 0.875rem;
+    font-weight: 600;
+  }
+
+  .project-losing:empty,
+  .task-dropped:empty {
+    display: none;
+  }
+
+  /* ---------- Tasks (T39): the customers' list, details and form, with these differences ---------- */
+  @media (min-width: 900px) {
+    .customers-filters[data-filters='3'] {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+  }
+
+  @media (max-width: 767px) {
+    /* The two tags beside each other, under the rest of the card. */
+    .tasks-table > tbody > .customers-row {
+      grid-template-columns: auto minmax(0, 1fr);
+      column-gap: 8px;
+    }
+
+    .tasks-table > tbody > .customers-row > td:not(.tasks-tag) {
+      grid-column: 1 / -1;
+    }
+
+    .tasks-tag {
+      margin-block-start: 4px;
+    }
+  }
+
+  @media (min-width: 768px) {
+    /* The tags hold one word or two, so their columns never get narrower than that. */
+    .tasks-table .customers-row {
+      grid-template-columns:
+        minmax(0, 2fr) minmax(0, 1.1fr) minmax(0, 1.1fr) minmax(7.5rem, 0.8fr)
+        minmax(8rem, 1fr);
+    }
+  }
+
+  /* Beside a date, on its line. */
+  .tasks-table .staff-tag {
+    vertical-align: middle;
+  }
+
+  /* Where a task stands, and the way to change it: one of three, the chosen one filled. */
+  .task-status {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 14px;
+  }
+
+  .task-status-note {
+    max-inline-size: 70ch;
+    color: var(--muted-foreground);
+    font-size: 0.875rem;
+  }
+
+  .segmented {
+    display: inline-flex;
+    max-inline-size: 100%;
+    padding: 3px;
+    border: 1px solid var(--input);
+    border-radius: var(--corner-control);
+    background: var(--card);
+    gap: 3px;
+  }
+
+  .segment {
+    display: inline-flex;
+    min-block-size: 40px;
+    align-items: center;
+    justify-content: center;
+    padding-inline: 14px;
+    border: 0;
+    border-radius: calc(var(--corner-control) - 4px);
+    background: transparent;
+    color: var(--card-foreground);
+    cursor: pointer;
+    font: inherit;
+    font-weight: 600;
+    gap: 6px;
+  }
+
+  .segment[aria-pressed='true'] {
+    background: var(--primary);
+    color: var(--primary-foreground);
+  }
+
+  .segment:focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+
+  .segment-icon {
+    inline-size: 16px;
+    block-size: 16px;
+    flex: none;
+  }
+
+  @media (max-width: 479px) {
+    .segmented {
+      display: flex;
+      inline-size: 100%;
+    }
+
+    .segment {
+      min-inline-size: 0;
+      flex: 1 1 auto;
+      padding-inline: 8px;
+      font-size: 0.875rem;
+    }
   }
 
   /* ---------- Choosing a customer in a form (T38) ---------- */
@@ -2215,6 +2343,11 @@
 
     .staff-tab:not([aria-current='page']):hover {
       color: var(--foreground);
+    }
+
+    .segment[aria-pressed='false']:hover {
+      background: var(--accent);
+      color: var(--accent-foreground);
     }
   }
 

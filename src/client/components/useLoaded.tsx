@@ -1,4 +1,4 @@
-// Loading what a page shows (staff T34, leave T35, projects T38), and what it says while it can't:
+// Loading what a page shows (staff T34, leave T35, projects T38, tasks T39), and what it says while it can't:
 // loading, not there, or not reachable. A session that has ended goes to the login page, and comes
 // back here after it.
 import { useCallback, useEffect, useId, useState, type ReactNode } from 'react';
@@ -20,8 +20,14 @@ export interface Loaded<T> {
   sessionEnded: () => void;
 }
 
-/** Loads `path`, and again when it changes. `keep` leaves the old data there meanwhile. */
-export function useLoaded<T>(path: string, { keep = false } = {}): Loaded<T> {
+/**
+ * Loads what's at a path, or what a function finds, and again when either changes: a function has
+ * to be the same one until then. `keep` leaves the old data there meanwhile.
+ */
+export function useLoaded<T>(
+  source: string | (() => Promise<T>),
+  { keep = false } = {},
+): Loaded<T> {
   const { workspace = '' } = useParams();
   const navigate = useNavigate();
   const [load, setLoad] = useState<Load>('loading');
@@ -39,8 +45,7 @@ export function useLoaded<T>(path: string, { keep = false } = {}): Loaded<T> {
     let current = true;
     setLoad('loading');
     if (!keep) setData(undefined);
-    api
-      .get<T>(path)
+    (typeof source === 'string' ? api.get<T>(source) : source())
       .then((found) => {
         if (!current) return;
         setData(found);
@@ -56,7 +61,7 @@ export function useLoaded<T>(path: string, { keep = false } = {}): Loaded<T> {
     return () => {
       current = false;
     };
-  }, [path, keep, attempt, sessionEnded]);
+  }, [source, keep, attempt, sessionEnded]);
 
   const set = useCallback((next: T) => {
     setData(next);
@@ -98,7 +103,7 @@ export function NotLoaded({
 }: Pick<Loaded<unknown>, 'load' | 'retry'> & {
   back?: ReactNode;
   /** What it's loading, for the words. */
-  of?: 'staff' | 'staff.leave' | 'projects';
+  of?: 'staff' | 'staff.leave' | 'projects' | 'tasks';
 }) {
   const { t } = useTranslation();
   if (load === 'failed') {

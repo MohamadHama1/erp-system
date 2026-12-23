@@ -34,6 +34,8 @@ export const notificationTypes = {
     icon: 'calendar-x',
     params: z.object({ whose: z.enum(['yours', 'theirs']) }).strict(),
   },
+  /** You were given a task (tasks, T39). Its title is the item's label, never in the params. */
+  'task.assigned': { subject: 'task', icon: 'square-check', params: nothing },
 } as const satisfies Record<
   string,
   { subject: string; icon: string; params: z.ZodType<Record<string, string | number>> }

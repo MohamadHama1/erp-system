@@ -2,7 +2,8 @@
 // …/projects/<id>/edit: one form.
 // - It's checked with the server's own schema first, and the server's answer has the final say.
 //   What's wrong shows next to its field, and the first such field takes focus.
-// - The people are the ones the server says can be chosen, and those on the project already.
+// - The people are the ones the server says can be chosen, and those on the project already. Before
+//   it's saved, the form says how many open tasks lose their assignee when some of them go (T39).
 // - If someone else saved in between, nothing is overwritten: the page offers their version.
 // - Leaving with unsaved changes asks first.
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type FormEvent } from 'react';
@@ -30,6 +31,7 @@ import {
   draftOf,
   emptyDraft,
   sameDraft,
+  tasksLeftBehind,
   toggled,
   type ProjectDraft,
 } from './draft.ts';
@@ -300,6 +302,7 @@ function ProjectForm({ workspace, people, choices, existing }: ProjectFormProps)
   }
 
   const peopleError = errorOf('memberIds');
+  const losing = tasksLeftBehind(project?.members ?? [], draft.memberIds);
   return (
     <div className="members-page customer-form">
       <UnsavedChanges unsaved={unsaved} />
@@ -398,6 +401,12 @@ function ProjectForm({ workspace, people, choices, existing }: ProjectFormProps)
                 hint={t('projects.form.peopleHint')}
                 error={peopleError}
               />
+              <p className="project-losing" role="status">
+                {losing > 0 &&
+                  t('projects.form.losing', {
+                    open: new Intl.NumberFormat(language).format(losing),
+                  })}
+              </p>
             </fieldset>
           </div>
         </section>

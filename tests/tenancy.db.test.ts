@@ -37,7 +37,7 @@ import {
 } from '../src/server/modules/staff/seed.ts';
 import { createFieldCipher } from '../src/server/security/field-crypto.ts';
 import { csrfHeaders } from './setup/csrf.ts';
-import { seedDemoProjects } from '../src/server/modules/tasks/seed.ts';
+import { seedDemoProjects, seedDemoTasks } from '../src/server/modules/tasks/seed.ts';
 import { testAppLogin, testMigrateLogin, truncateAllTables } from './setup/db.ts';
 import { totpCode } from './setup/totp.ts';
 import { giveTwoFactor } from './setup/two-factor.ts';
@@ -70,6 +70,7 @@ const attemptedChanges: Record<string, Record<string, unknown>> = {
   security_events: { outcome: 'changed by the sweep' },
   sessions: { userAgent: 'changed by the sweep' },
   staff_profiles: { position: 'changed by the sweep' },
+  tasks: { title: 'changed by the sweep' },
 };
 
 /**
@@ -154,7 +155,7 @@ const memberOfA = seedA.people.find((p) => p.role === 'employee');
 /** The app's settings. The seed seals VAT IDs and leave with the same key, so the app can open them. */
 const config = loadConfig({ NODE_ENV: 'test', APP_ORIGIN: 'https://erp.example.com' });
 
-/** The seed's customers, notes, work details, leave and projects, in both (T32 to T38). */
+/** The seed's customers, notes, work details, leave, projects and tasks, in both (T32 to T39). */
 async function seedCompanyData(handle: DatabaseHandle, at: Date): Promise<void> {
   for (const { id, slug } of await handle.db.select().from(schema.companies)) {
     const scope = forCompany(handle.db, id);
@@ -170,6 +171,8 @@ async function seedCompanyData(handle: DatabaseHandle, at: Date): Promise<void> 
     if (adjusted === 0) throw new Error(`no demo adjustments for ${slug}`);
     const projects = await seedDemoProjects(scope, contacts, slug, at);
     if (projects === 0) throw new Error(`no demo projects for ${slug}`);
+    const tasks = await seedDemoTasks(scope, contacts, slug, at);
+    if (tasks === 0) throw new Error(`no demo tasks for ${slug}`);
   }
 }
 
@@ -415,6 +418,7 @@ describe('routes', () => {
       projects: (typeof schema.projects.$inferSelect)[];
       members: (typeof schema.projectMembers.$inferSelect)[];
     }>;
+    tasksOf(companyId: string): Promise<(typeof schema.tasks.$inferSelect)[]>;
   }
 
   /**
@@ -1297,7 +1301,11 @@ describe('routes', () => {
     'HEAD /api/c/:workspace/projects/:id': projectRoute('HEAD', (id) => `/projects/${id}`, {
       own: 404,
     }),
-    'GET /api/c/:workspace/tasks/people': projectRoute('GET', () => '/tasks/people', { own: 200 }),
+    'GET /api/c/:workspace/tasks/people': async (t) => {
+      await projectRoute('GET', () => '/tasks/people', { own: 200 })(t);
+      // The people on a project of B's: there's no such project.
+      await projectRoute('GET', (id) => `/tasks/people?project=${id}`, { own: 404 })(t);
+    },
     'HEAD /api/c/:workspace/tasks/people': projectRoute('HEAD', () => '/tasks/people', {
       own: 200,
     }),
@@ -1320,6 +1328,140 @@ describe('routes', () => {
     'DELETE /api/c/:workspace/projects/:id': projectRoute('DELETE', (id) => `/projects/${id}`, {
       own: 404,
     }),
+  } satisfies Record<string, (t: Sweep) => Promise<void>>);
+
+  // Tasks (T39). As above, for each of B's tasks; and B's projects and people can't be chosen for a
+  // task of A's, nor looked for in A's list.
+  const taskRoute =
+    (
+      method: 'GET' | 'HEAD' | 'POST' | 'PUT' | 'DELETE',
+      path: (id: string) => string,
+      { own, payload }: { own: number; payload?: object },
+    ) =>
+    async (t: Sweep) => {
+      const cookie = await t.ownerOfA();
+      const before = await t.tasksOf(t.b.id);
+      expect(before.length).toBeGreaterThan(0);
+      for (const { id } of before) {
+        for (const [workspace, status] of [
+          [t.a.slug, own],
+          [t.b.slug, 401],
+        ] as const) {
+          const res = await t.request(method, `/api/c/${workspace}${path(id)}`, {
+            cookie,
+            ...(payload === undefined ? {} : { payload }),
+          });
+          expect([workspace, res.statusCode]).toEqual([workspace, status]);
+          if (method === 'HEAD') expect(res.body).toBe('');
+          await t.expectNoDataOfB(res);
+        }
+        // One is enough where the path names none of them.
+        if (path(id) === path('')) break;
+      }
+      expect(await t.tasksOf(t.b.id)).toEqual(before);
+    };
+  const newTask = {
+    title: 'Changed by the sweep',
+    description: null,
+    projectId: null,
+    assigneeId: null,
+    dueOn: null,
+    priority: 'normal',
+    status: 'todo',
+  };
+  /** B's project and person, chosen for a task in A's own workspace: refused like an unknown ID. */
+  const withSomethingOfB =
+    (method: 'POST' | 'PUT') =>
+    async (t: Sweep): Promise<void> => {
+      const cookie = await t.ownerOfA();
+      const before = await t.tasksOf(t.a.id);
+      const own = before.find((task) => task.status === 'todo');
+      const path = method === 'POST' ? '/tasks' : `/tasks/${own?.id ?? ''}`;
+      const theirProject = (await t.projectsOf(t.b.id)).projects.find((p) => p.status === 'active');
+      const [member] = await t.membershipsOf(t.b.id);
+      for (const [field, theirs] of [
+        ['projectId', { projectId: theirProject?.id }],
+        ['assigneeId', { assigneeId: member?.id }],
+      ] as const) {
+        const res = await t.request(method, `/api/c/${t.a.slug}${path}`, {
+          cookie,
+          payload: {
+            ...newTask,
+            ...theirs,
+            ...(method === 'POST' ? {} : { updatedAt: own?.updatedAt.toISOString() }),
+          },
+        });
+        expect([res.statusCode, res.json<{ error: { fields: unknown } }>().error.fields]).toEqual([
+          422,
+          { [`body.${field}`]: 'cannot_be_chosen' },
+        ]);
+        await t.expectNoDataOfB(res);
+      }
+      expect(await t.tasksOf(t.a.id)).toEqual(before);
+    };
+  Object.assign(companyRouteSweeps, {
+    'GET /api/c/:workspace/tasks': async (t) => {
+      const cookie = await t.ownerOfA();
+      const { projects: ofA } = await t.projectsOf(t.a.id);
+      const archived = new Set(ofA.filter((p) => p.status === 'archived').map((p) => p.id));
+      const tasksOfA = (await t.tasksOf(t.a.id)).filter(
+        (task) => !archived.has(task.projectId ?? ''),
+      );
+      for (const status of ['todo', 'in_progress', 'done']) {
+        const path = `/tasks?assignee=anyone&status=${status}`;
+        await taskRoute('GET', () => path, { own: 200 })(t);
+        // The total counts A's own only.
+        const res = await t.request('GET', `/api/c/${t.a.slug}${path}`, { cookie });
+        const total = tasksOfA.filter((task) => task.status === status).length;
+        expect(res.json()).toMatchObject({ total });
+      }
+      // B's project or person as a filter finds nothing.
+      const [project] = (await t.projectsOf(t.b.id)).projects;
+      const [member] = await t.membershipsOf(t.b.id);
+      for (const query of [
+        `assignee=anyone&project=${project?.id ?? ''}`,
+        `assignee=${member?.id ?? ''}`,
+      ]) {
+        const res = await t.request('GET', `/api/c/${t.a.slug}/tasks?${query}`, { cookie });
+        expect([query, res.statusCode, res.json()]).toEqual([
+          query,
+          200,
+          { items: [], total: 0, page: 1 },
+        ]);
+      }
+    },
+    'HEAD /api/c/:workspace/tasks': taskRoute('HEAD', () => '/tasks', { own: 200 }),
+    'GET /api/c/:workspace/tasks/projects': async (t) => {
+      await taskRoute('GET', () => '/tasks/projects', { own: 200 })(t);
+      const { projects: ofA } = await t.projectsOf(t.a.id);
+      const res = await t.request('GET', `/api/c/${t.a.slug}/tasks/projects`, {
+        cookie: await t.ownerOfA(),
+      });
+      expect(res.json<{ projects: unknown[] }>().projects).toHaveLength(
+        ofA.filter((project) => project.status !== 'archived').length,
+      );
+    },
+    'HEAD /api/c/:workspace/tasks/projects': taskRoute('HEAD', () => '/tasks/projects', {
+      own: 200,
+    }),
+    'GET /api/c/:workspace/tasks/:id': taskRoute('GET', (id) => `/tasks/${id}`, { own: 404 }),
+    'HEAD /api/c/:workspace/tasks/:id': taskRoute('HEAD', (id) => `/tasks/${id}`, { own: 404 }),
+    'POST /api/c/:workspace/tasks': async (t) => {
+      await withSomethingOfB('POST')(t);
+      await taskRoute('POST', () => '/tasks', { own: 201, payload: newTask })(t);
+    },
+    'PUT /api/c/:workspace/tasks/:id': async (t) => {
+      await withSomethingOfB('PUT')(t);
+      await taskRoute('PUT', (id) => `/tasks/${id}`, {
+        own: 404,
+        payload: { ...newTask, updatedAt: new Date().toISOString() },
+      })(t);
+    },
+    'POST /api/c/:workspace/tasks/:id/status': taskRoute('POST', (id) => `/tasks/${id}/status`, {
+      own: 404,
+      payload: { from: 'todo', to: 'done' },
+    }),
+    'DELETE /api/c/:workspace/tasks/:id': taskRoute('DELETE', (id) => `/tasks/${id}`, { own: 404 }),
   } satisfies Record<string, (t: Sweep) => Promise<void>>);
 
   // Exporting one customer shares the export's route (T28).
@@ -1413,6 +1555,10 @@ describe('routes', () => {
       .select({ id: schema.projects.id, name: schema.projects.name })
       .from(schema.projects)
       .where(eq(schema.projects.companyId, b.id));
+    const tasksOfB = await handle.db
+      .select({ id: schema.tasks.id, title: schema.tasks.title })
+      .from(schema.tasks)
+      .where(eq(schema.tasks.companyId, b.id));
 
     const request: Sweep['request'] = async (method, url, options = {}) => {
       nextIp += 1;
@@ -1481,6 +1627,7 @@ describe('routes', () => {
           ...staffOfB.flatMap((s) => [s.id, s.phone ?? s.id, s.position ?? s.id]),
           ...leaveOfB.flatMap((one) => [one.id, one.type]),
           ...projectsOfB.flatMap((project) => [project.id, project.name]),
+          ...tasksOfB.flatMap((task) => [task.id, task.title]),
         ]) {
           expect(res.body).not.toContain(value);
         }
@@ -1549,6 +1696,12 @@ describe('routes', () => {
           .where(eq(schema.projectMembers.companyId, companyId))
           .orderBy(schema.projectMembers.id),
       }),
+      tasksOf: (companyId) =>
+        handle.db
+          .select()
+          .from(schema.tasks)
+          .where(eq(schema.tasks.companyId, companyId))
+          .orderBy(schema.tasks.id),
       notificationsOf: (companyId) =>
         handle.db
           .select()

@@ -17,14 +17,10 @@ import {
 } from '../../../shared/tasks/project.ts';
 import { Pager } from '../../components/ui/Pager.tsx';
 import { useLoaded } from '../../components/useLoaded.tsx';
+import { pageInstead } from '../../lib/pages.ts';
 import { usePreferences } from '../../lib/PreferencesProvider.tsx';
 import { useSession } from '../identity/session.tsx';
-import {
-  projectPageInstead,
-  projectQueryOf,
-  projectViewOf,
-  type ProjectView,
-} from './project-view.ts';
+import { projectQueryOf, projectViewOf, type ProjectView } from './project-view.ts';
 import {
   newProjectHref,
   projectHref,
@@ -70,7 +66,9 @@ export default function ProjectsPage() {
 
   useEffect(() => {
     const instead =
-      load === 'ready' && data !== undefined ? projectPageInstead(data, view.page) : undefined;
+      load === 'ready' && data !== undefined
+        ? pageInstead(data, view.page, projectPageSize)
+        : undefined;
     if (instead !== undefined) show({ ...view, page: instead });
   }, [load, data, view, show]);
 
@@ -116,7 +114,7 @@ export default function ProjectsPage() {
         >
           <thead role="rowgroup">
             <tr className="customers-row customers-head" role="row">
-              {(['name', 'customer', 'people'] as const).map((column) => (
+              {(['name', 'customer', 'people', 'openTasks'] as const).map((column) => (
                 <th key={column} role="columnheader" scope="col">
                   {t(`projects.list.${column}`)}
                 </th>
@@ -202,7 +200,8 @@ function ProjectRow({
   state: ProjectState;
 }) {
   const { t } = useTranslation();
-  const { name, customer, members, memberCount } = project;
+  const { language } = usePreferences();
+  const { name, customer, members, memberCount, openTasks } = project;
   const more = memberCount - members.length;
   return (
     <tr className="customers-row" role="row">
@@ -242,6 +241,12 @@ function ProjectRow({
             )}
           </>
         )}
+      </td>
+      <td className="customers-contact projects-count" role="cell">
+        <span className="staff-label" aria-hidden="true">
+          {t('projects.list.openTasks')}:{' '}
+        </span>
+        {new Intl.NumberFormat(language).format(openTasks)}
       </td>
     </tr>
   );

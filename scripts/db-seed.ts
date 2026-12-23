@@ -19,7 +19,7 @@ import {
   seedDemoLeave,
   seedDemoProfiles,
 } from '../src/server/modules/staff/seed.ts';
-import { demoProjects, seedDemoProjects } from '../src/server/modules/tasks/seed.ts';
+import { demoProjects, seedDemoProjects, seedDemoTasks } from '../src/server/modules/tasks/seed.ts';
 import { createFieldCipher } from '../src/server/security/field-crypto.ts';
 
 interface Seeder {
@@ -88,7 +88,7 @@ const seeders: Seeder[] = [
     },
   },
   {
-    name: 'demo projects (tasks, T38)',
+    name: 'demo projects and tasks (T38, T39)',
     async run(db) {
       const parts: string[] = [];
       for (const slug of Object.keys(demoProjects)) {
@@ -101,6 +101,8 @@ const seeders: Seeder[] = [
         const contacts = (ids: readonly string[]) => contactsInCompany(scope, db, ids);
         const created = await seedDemoProjects(scope, contacts, slug);
         parts.push(created > 0 ? `${created} in ${slug}` : `${slug} already has projects`);
+        const tasks = await seedDemoTasks(scope, contacts, slug);
+        parts.push(tasks > 0 ? `${tasks} tasks there` : 'and no new tasks');
       }
       return parts.join('; ') || 'no demo company to give them to';
     },

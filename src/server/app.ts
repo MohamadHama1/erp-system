@@ -27,6 +27,7 @@ import { registerLeaveRoutes } from './modules/staff/leave-routes.ts';
 import { keepLeaveAsIn } from './modules/staff/retention.ts';
 import { registerStaffRoutes } from './modules/staff/routes.ts';
 import { registerTaskRoutes } from './modules/tasks/routes.ts';
+import { taskResolver } from './modules/tasks/tasks.ts';
 import { runDailyJob } from './jobs/daily.ts';
 import { registerJobRoutes } from './jobs/routes.ts';
 import { listStaticFiles, registerClient } from './http/static.ts';
@@ -166,7 +167,14 @@ export async function buildApp(
     const { names, resolvers } = identity.notificationSources;
     registerNotificationRoutes(app, {
       // Each module resolves its own kinds of item (SPEC-notifications §4).
-      sources: { names, resolvers: { ...resolvers, leave: leaveResolver(identity.contacts) } },
+      sources: {
+        names,
+        resolvers: {
+          ...resolvers,
+          leave: leaveResolver(identity.contacts),
+          task: taskResolver,
+        },
+      },
       now,
     });
     registerCompanyRoutes(app, {
