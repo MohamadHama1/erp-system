@@ -19,12 +19,14 @@ import {
   companies,
   companyProfiles,
   invitations,
+  invoices,
   knownDevices,
   leaveRequests,
   loginThrottles,
   notifications,
   ownerCountries,
   passwordResetTokens,
+  quotes,
   rateLimitCounters,
   retiredWorkspaces,
   securityEvents,
@@ -458,6 +460,41 @@ describe('uploads nothing points to', () => {
     expect((await readdir(folder)).sort()).toEqual([logo, saving].sort());
     expect((await readdir(root())).sort()).toEqual([companyId, 'notes', 'stray.png'].sort());
     expect(await readdir(join(root(), 'notes'))).toEqual(['readme.txt']);
+  });
+
+  it('go for the PDFs of quotes and invoices too, once their document is deleted (T44)', async () => {
+    const folder = join(storageDir, 'uploads', 'sales', companyId);
+    const [ofQuote, ofInvoice, expired, saving] = Array.from(
+      { length: 4 },
+      () => `${randomUUID()}.enc`,
+    ) as [string, string, string, string];
+    const document = (pdfFile: string, keepUntil: string) => ({
+      id: randomUUID(),
+      companyId,
+      datedOn: '2026-01-02',
+      language: 'sv' as const,
+      number: pdfFile.slice(0, 8),
+      pdfFile,
+      keepUntil,
+      createdAt: now,
+      updatedAt: now,
+    });
+    await t.db.insert(quotes).values([
+      { ...document(ofQuote, '2099-12-31'), status: 'sent' as const },
+      { ...document(expired, '2020-12-31'), status: 'sent' as const },
+    ]);
+    await t.db
+      .insert(invoices)
+      .values({ ...document(ofInvoice, '2099-12-31'), paymentTermsDays: 30 });
+    for (const name of [ofQuote, ofInvoice, expired]) await file(join(folder, name), 300 * day);
+    await file(join(folder, saving), orphanGraceMs - minute);
+
+    // Every file there has a row, or is too new to know.
+    expect(await step('orphan-uploads')).toBe(0);
+    // The night a document's time is over, its PDF goes with it.
+    expect(await step('quotes-and-invoices')).toBe(1);
+    expect(await step('orphan-uploads')).toBe(1);
+    expect((await readdir(folder)).sort()).toEqual([ofQuote, ofInvoice, saving].sort());
   });
 
   it('a company’s empty folder stays while the company exists', async () => {

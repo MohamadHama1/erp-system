@@ -21,6 +21,7 @@ import {
   type VatContext,
 } from '../../../shared/sales/lines.ts';
 import { documentPageSize, type SalesBasis } from '../../../shared/sales/document.ts';
+import { unprintable } from '../../../shared/sales/printable.ts';
 import { printedSeller } from '../../../shared/sales/printed.ts';
 import {
   quoteGaps,
@@ -69,8 +70,8 @@ export type QuoteProblem =
   | 'no-such-rate'
   | 'customer-deleted'
   | 'already-invoiced'
-  /** What's missing before it can be sent. */
-  | { readonly missing: Quote['missing'] };
+  /** What's missing before it can be sent, or can't be printed. */
+  | Pick<Quote, 'missing' | 'unprintable'>;
 
 export type Written = { readonly id: string } | QuoteProblem;
 
@@ -114,13 +115,17 @@ export function createQuotes({ cipher, names, transaction }: SalesSources) {
     const { profile, context } = basis;
     const { validUntil } = row;
     const buyer = customer === null ? null : { archived: customer.archivedAt !== null };
-    return {
+    const printed = {
       ...draftContent(lines, customer, row.language, basis),
       seller: printedSeller(context.country, profile),
+    };
+    return {
+      ...printed,
       missing: {
         quote: quoteGaps({ customer: buyer, lines, validUntil }, context),
         company: missingForQuotes(context.country, profile),
       } satisfies Quote['missing'],
+      unprintable: unprintable({ ...printed, reference: row.reference, text: row.text }),
     };
   }
 
@@ -129,6 +134,7 @@ export function createQuotes({ cipher, names, transaction }: SalesSources) {
     ...keptContent(row, lines),
     seller: openSeller(cipher, row),
     missing: { quote: [], company: [] },
+    unprintable: [],
   });
 
   async function one(
@@ -397,10 +403,13 @@ export function createQuotes({ cipher, names, transaction }: SalesSources) {
             : await scope.select().from(customers).where(eq(customers.id, row.customerId));
         const lines = (await linesOf(scope, id)).map(detailsOf);
         const view = draftView(row, lines, customer ?? null, basis);
-        const { missing, buyer, totals } = view;
-        if (missing.quote.length > 0 || missing.company.length > 0) return { missing };
+        const { missing, unprintable, buyer, totals } = view;
+        const notReady = { missing, unprintable };
+        if ([missing.quote, missing.company, unprintable].some((of) => of.length > 0)) {
+          return notReady;
+        }
         // The gaps above cover all three: this only tells the types so.
-        if (buyer === null || totals === null || row.validUntil === null) return { missing };
+        if (buyer === null || totals === null || row.validUntil === null) return notReady;
         // A rate or the exemption changed since the page was opened.
         if (totals.total !== total) return 'changed-meanwhile';
 

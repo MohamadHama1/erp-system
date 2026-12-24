@@ -6,10 +6,12 @@
 // - The customer's answer can be undone, until there's an invoice. A quote that has expired says so
 //   before it's accepted.
 // - An accepted quote becomes an invoice draft (T43), and then leads to it.
+// - One that was sent has its PDF to download (T44), whatever the answer was.
 import {
   CircleCheck,
   CircleX,
   Copy,
+  Download,
   Ellipsis,
   Pencil,
   ReceiptText,
@@ -59,7 +61,8 @@ type Said =
   | 'meanwhile'
   | 'notReady'
   | 'customerDeleted'
-  | 'alreadyInvoiced';
+  | 'alreadyInvoiced'
+  | 'pdfDamaged';
 
 const problems: Partial<Record<string, Said>> = {
   CHANGED_MEANWHILE: 'meanwhile',
@@ -67,6 +70,7 @@ const problems: Partial<Record<string, Said>> = {
   NOT_READY: 'notReady',
   CUSTOMER_DELETED: 'customerDeleted',
   ALREADY_INVOICED: 'alreadyInvoiced',
+  PDF_DAMAGED: 'pdfDamaged',
 };
 
 /** What's asked before it's done. */
@@ -95,9 +99,9 @@ export default function QuotePage() {
   if (quote === undefined || load !== 'ready') {
     return <NotLoaded load={load} retry={page.retry} back={back} of="quotes" />;
   }
-  const { status, number, customer, missing, invoice } = quote;
+  const { status, number, customer, missing, unprintable, invoice } = quote;
   const { country } = session.workspace;
-  const isMissing = missing.quote.length + missing.company.length > 0;
+  const isMissing = missing.quote.length + missing.company.length + unprintable.length > 0;
 
   const send = (total: number, updatedAt: string) =>
     act('send', async () => {
@@ -131,6 +135,7 @@ export default function QuotePage() {
     notReady: t('quotes.detail.notReady'),
     customerDeleted: t('quotes.detail.customerDeleted'),
     alreadyInvoiced: t('quotes.detail.alreadyInvoiced'),
+    pdfDamaged: t('sales.detail.pdfDamaged'),
     failed: t('sales.detail.actionFailed'),
   };
 
@@ -140,6 +145,11 @@ export default function QuotePage() {
   const copyButton = (main: boolean) => (
     <ActionButton icon={Copy} main={main} busy={busy === 'copy'} onClick={() => void page.copy()}>
       {t('sales.detail.copy')}
+    </ActionButton>
+  );
+  const downloadButton = (
+    <ActionButton icon={Download} busy={busy === 'download'} onClick={() => void page.download()}>
+      {t('sales.detail.download')}
     </ActionButton>
   );
   // Without the customer there's nobody to wait for, and with an invoice the answer is a fact.
@@ -213,6 +223,7 @@ export default function QuotePage() {
               >
                 {t('quotes.detail.reject')}
               </ActionButton>
+              {downloadButton}
             </>
           )}
           {status === 'accepted' && (
@@ -235,6 +246,7 @@ export default function QuotePage() {
                   {t('quotes.detail.openInvoice')}
                 </Link>
               )}
+              {downloadButton}
               {undoButton}
               {copyButton(false)}
             </>
@@ -242,6 +254,7 @@ export default function QuotePage() {
           {status === 'rejected' && (
             <>
               {copyButton(true)}
+              {downloadButton}
               {undoButton}
             </>
           )}
@@ -340,6 +353,7 @@ export default function QuotePage() {
         id={id}
         gaps={missing.quote}
         company={missing.company}
+        unprintable={unprintable}
         customerId={customer?.id ?? null}
         opened={opened}
         titleRef={missingTitle}

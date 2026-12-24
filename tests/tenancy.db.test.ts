@@ -10,7 +10,9 @@
 // - every route that needs a session refuses one without 2FA (ADM-2, AUTH-4), and only the listed
 //   setup routes are open before it (T20)
 import { randomBytes, randomUUID } from 'node:crypto';
-import { readFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { and, eq, getTableColumns, getTableName, inArray, is, sql } from 'drizzle-orm';
 import { getTableConfig, MySqlColumn, MySqlTable } from 'drizzle-orm/mysql-core';
 import type { FastifyInstance, LightMyRequestResponse } from 'fastify';
@@ -154,7 +156,13 @@ const ownerOf = (company: typeof seedA) => company.people.find((p) => p.role ===
 const memberOfA = seedA.people.find((p) => p.role === 'employee');
 
 /** The app's settings. The seed seals VAT IDs and leave with the same key, so the app can open them. */
-const config = loadConfig({ NODE_ENV: 'test', APP_ORIGIN: 'https://erp.example.com' });
+/** Company A's export makes the PDFs of its quotes and invoices here (T44). */
+const storageDir = mkdtempSync(join(tmpdir(), 'erp-tenancy-'));
+const config = loadConfig({
+  NODE_ENV: 'test',
+  APP_ORIGIN: 'https://erp.example.com',
+  STORAGE_DIR: storageDir,
+});
 
 /** The seed's customers, notes, work details, leave, projects, tasks, comments, quotes and invoices. */
 async function seedCompanyData(handle: DatabaseHandle, at: Date): Promise<void> {
@@ -1660,6 +1668,12 @@ describe('routes', () => {
     'HEAD /api/c/:workspace/quotes/basis': quoteRoute('HEAD', () => '/quotes/basis', { own: 200 }),
     'GET /api/c/:workspace/quotes/:id': quoteRoute('GET', (id) => `/quotes/${id}`, { own: 404 }),
     'HEAD /api/c/:workspace/quotes/:id': quoteRoute('HEAD', (id) => `/quotes/${id}`, { own: 404 }),
+    'GET /api/c/:workspace/quotes/:id/pdf': quoteRoute('GET', (id) => `/quotes/${id}/pdf`, {
+      own: 404,
+    }),
+    'HEAD /api/c/:workspace/quotes/:id/pdf': quoteRoute('HEAD', (id) => `/quotes/${id}/pdf`, {
+      own: 404,
+    }),
     'POST /api/c/:workspace/quotes': async (t) => {
       await quoteForCustomerOfB('POST')(t);
       await quoteRoute('POST', () => '/quotes', { own: 201, payload: newQuote })(t);
@@ -1798,6 +1812,12 @@ describe('routes', () => {
       (id) => `/invoices/${id}/review`,
       { own: 404 },
     ),
+    'GET /api/c/:workspace/invoices/:id/pdf': invoiceRoute('GET', (id) => `/invoices/${id}/pdf`, {
+      own: 404,
+    }),
+    'HEAD /api/c/:workspace/invoices/:id/pdf': invoiceRoute('HEAD', (id) => `/invoices/${id}/pdf`, {
+      own: 404,
+    }),
     'POST /api/c/:workspace/invoices': async (t) => {
       await invoiceForCustomerOfB('POST')(t);
       await invoiceRoute('POST', () => '/invoices', { own: 201, payload: newInvoice })(t);
@@ -2201,6 +2221,7 @@ describe('routes', () => {
     await app.close();
     await truncateAllTables(testMigrateLogin());
     await handle.close();
+    rmSync(storageDir, { recursive: true, force: true });
   });
 
   const key = (route: { methods: string[]; url: string }) =>

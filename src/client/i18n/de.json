@@ -484,7 +484,8 @@
         "privacy_company_deleted": "Unternehmen gelöscht",
         "job_trigger_refused": "Aufruf eines geplanten Jobs abgelehnt",
         "task_comment_removed": "Fremder Kommentar zu einer Aufgabe gelöscht",
-        "invoice_issued": "Rechnung ausgestellt"
+        "invoice_issued": "Rechnung ausgestellt",
+        "document_file_refused": "PDF eines Dokuments abgelehnt: Die Datei wurde geändert oder fehlt"
       },
       "alerts": {
         "owner-change": "Änderung bei den Inhabern",
@@ -694,6 +695,7 @@
       "replace": "Logo ersetzen",
       "remove": "Entfernen",
       "hint": "PNG oder JPEG, höchstens 1 MB und 16 bis 4.096 Pixel pro Seite. Angebote und Rechnungen zeigen es.",
+      "notPrinted": "Ein PDF kann dieses Logo nicht enthalten, daher gehen Angebote und Rechnungen ohne es hinaus. Speichern Sie es als PNG oder als JPEG in RGB-Farben und laden Sie es erneut hoch.",
       "errors": {
         "type": "Das ist kein PNG- oder JPEG-Bild.",
         "size": "Die Datei ist größer als 1 MB.",
@@ -1381,6 +1383,18 @@
       "rateBelowZero": "Rabatte, die je Steuersatz nicht höher sind als das, wovon sie abgehen",
       "total": "Ein Gesamtbetrag über null und innerhalb der Grenze"
     },
+    "unprintable": {
+      "here": "Das PDF kann das nicht darstellen: {{characters}} Schreiben Sie es anders, bevor es hinausgeht.",
+      "item": "{{field}}: {{characters}}",
+      "inLine": "{{line}}, {{field}}",
+      "inDocument": "Das PDF kann diese Zeichen nicht darstellen. Schreiben Sie sie anders:",
+      "editDocument": "Entwurf bearbeiten",
+      "inCustomer": "Das PDF kann diese Zeichen von der Kundenseite nicht darstellen:",
+      "editCustomer": "Kunden bearbeiten",
+      "inCompany": "Das PDF kann diese Zeichen von der Unternehmensseite nicht darstellen:",
+      "inCompanyOwner": "Das PDF kann diese Zeichen von der Unternehmensseite nicht darstellen. Ein Inhaber von {{company}} kann sie ändern:",
+      "editCompany": "Unternehmensseite öffnen"
+    },
     "list": {
       "search": "Suche",
       "searchHint": "Nummer, Kunde oder Referenz",
@@ -1401,6 +1415,7 @@
     "detail": {
       "edit": "Bearbeiten",
       "copy": "In neuen Entwurf kopieren",
+      "download": "PDF herunterladen",
       "delete": "Löschen",
       "noCustomer": "Noch kein Kunde",
       "missingIntro": "Das fehlt noch:",
@@ -1416,7 +1431,8 @@
       "deleting": "Wird gelöscht…",
       "keep": "Behalten",
       "wasSaved": "Gespeichert.",
-      "actionFailed": "Etwas ist schiefgelaufen, und nichts wurde geändert. Versuchen Sie es erneut."
+      "actionFailed": "Etwas ist schiefgelaufen, und nichts wurde geändert. Versuchen Sie es erneut.",
+      "pdfDamaged": "Das PDF kann nicht heruntergeladen werden: Die Datei wurde geändert oder fehlt. Was diese Seite zeigt, ist unverändert."
     },
     "form": {
       "customer": "Kunde",
@@ -1427,6 +1443,7 @@
       "language": "Sprache des Dokuments",
       "languageHint": "Die Sprache, in der der Kunde es liest.",
       "missingCompany": "Angaben zur Firma: {{fields}}",
+      "unprintable": "Zeichen, die das PDF nicht darstellen kann. Sie sind oben markiert.",
       "save": "Entwurf speichern",
       "saving": "Wird gespeichert…",
       "cancel": "Abbrechen",

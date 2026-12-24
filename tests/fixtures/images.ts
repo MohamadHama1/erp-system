@@ -69,6 +69,13 @@ export function jpegWith(...segments: Buffer[]): Buffer {
   return Buffer.concat([jpegFixture.subarray(0, 2), ...segments, jpegFixture.subarray(2)]);
 }
 
+/** The JPEG fixture as if it were in print colours (CMYK): it says it has four channels. */
+export function cmykJpeg(): Buffer {
+  const copy = Buffer.from(jpegFixture);
+  copy[copy.indexOf(Buffer.from([0xff, 0xc0])) + 9] = 4;
+  return copy;
+}
+
 /** A made-up place, as a phone would write it into a photo's EXIF. */
 export const gpsMarker = 'GPSLatitude 59.3293 N GPSLongitude 18.0686 E';
 

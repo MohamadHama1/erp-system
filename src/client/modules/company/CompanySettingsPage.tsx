@@ -349,8 +349,8 @@ export default function CompanySettingsPage() {
     if (file.size > maxLogoBytes) return setLogoProblem('size');
     setBusy('logo');
     try {
-      const { logo } = await api.putFile<LogoSaved>(`${apiBase}/company/logo`, file);
-      setView((current) => (current === undefined ? current : { ...current, logo }));
+      const saved = await api.putFile<LogoSaved>(`${apiBase}/company/logo`, file);
+      setView((current) => (current === undefined ? current : { ...current, ...saved }));
     } catch (error) {
       if (handled(error)) return;
       if (error instanceof ApiError && error.status === 422) {
@@ -669,6 +669,11 @@ export default function CompanySettingsPage() {
           <p id={`${id}-logo-hint`} className="field-hint">
             {t('company.logo.hint')}
           </p>
+          {view.logo !== null && !view.logoPrints && (
+            <p className="field-error" role="status">
+              {t('company.logo.notPrinted')}
+            </p>
+          )}
           {(logoProblem !== undefined || logoWait !== undefined) && (
             <p id={`${id}-logo-error`} className="field-error" role="alert">
               {logoWait === undefined

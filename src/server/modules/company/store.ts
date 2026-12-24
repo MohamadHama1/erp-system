@@ -42,6 +42,14 @@ export interface StoredProfile {
 
 type Row = typeof companyProfiles.$inferSelect;
 
+const logoIn = ({ logoFile, logoType, logoHash }: Pick<Row, LogoColumn>): StoredLogo | null =>
+  logoFile !== null && logoType !== null && logoHash !== null
+    ? { file: logoFile, type: logoType, hash: logoHash }
+    : null;
+type LogoColumn = 'logoFile' | 'logoType' | 'logoHash';
+
+export type ProfileStore = ReturnType<typeof createProfileStore>;
+
 export function createProfileStore(cipher: FieldCipher) {
   const seal = (companyId: string, field: SealedField, value: string | null) =>
     value === null ? null : cipher.encrypt(value, { companyId, column: sealedColumns[field] });
@@ -93,11 +101,11 @@ export function createProfileStore(cipher: FieldCipher) {
     if (row === undefined) {
       return { profile: emptyProfile(record.country, record.name), saved: false, logo: null };
     }
-    const logo =
-      row.logoFile !== null && row.logoType !== null && row.logoHash !== null
-        ? { file: row.logoFile, type: row.logoType, hash: row.logoHash }
-        : null;
-    return { profile: fromRow(row, record.name), saved: true, logo } satisfies StoredProfile;
+    return {
+      profile: fromRow(row, record.name),
+      saved: true,
+      logo: logoIn(row),
+    } satisfies StoredProfile;
   }
 
   /** Writes the whole profile: the row's first save creates it. Call inside the locked transaction. */
@@ -123,6 +131,13 @@ export function createProfileStore(cipher: FieldCipher) {
   return {
     read,
     write,
+
+    /** The logo alone, without opening the sealed fields. */
+    async logo(scope: CompanyScope): Promise<StoredLogo | null> {
+      const { logoFile, logoType, logoHash } = companyProfiles;
+      const [row] = await scope.select({ logoFile, logoType, logoHash }).from(companyProfiles);
+      return row === undefined ? null : logoIn(row);
+    },
 
     /** Sets or removes the logo, and returns the one it replaced, for its file to be deleted. */
     async setLogo(

@@ -1,12 +1,12 @@
 // The sales module's part in exports and deletions (SPEC-sales §11, §12, SPEC-privacy §4 to §7, T42):
 // quotes, their lines and the document counters, and invoices through invoice-data.ts (T43).
-// - A customer's export has the quotes for them, with their lines and what each printed, and nothing
-//   about the staff. A person's says which quotes they created and sent, by number and date.
-// - Deleting a customer deletes their drafts and the quotes that weren't accepted. Accepted ones stay
-//   unchanged until the date the law asks for (GDPR Art. 17(3)(b)), without the link to the customer.
-//   The deletion page says how many, and until when.
+// - A customer's export has the quotes for them, with their lines, what each printed and its PDF (T44),
+//   and nothing about the staff. A person's says which quotes they created and sent, by number and date.
+// - Deleting a customer deletes their drafts and the quotes that weren't accepted, with their PDFs.
+//   Accepted ones stay unchanged until the date the law asks for (GDPR Art. 17(3)(b)), without the link
+//   to the customer. The deletion page says how many, and until when.
 // - Deleting a person empties who created and sent a quote. No quote prints a member of staff.
-import { and, asc, eq, inArray, max, ne, or } from 'drizzle-orm';
+import { and, asc, eq, inArray, isNotNull, max, ne, or } from 'drizzle-orm';
 import {
   documentCounters,
   invoiceLines,
@@ -21,6 +21,7 @@ import {
   buyerCells,
   buyerHeader,
   contentOf,
+  exportPdfs,
   lineCells,
   lineHeader,
   linesOfEach,
@@ -34,6 +35,7 @@ import {
   exportInvoicesOf,
   invoiceOutcomes,
 } from './invoice-data.ts';
+import type { DocumentPdfs } from './pdfs.ts';
 
 type Row = typeof quotes.$inferSelect;
 
@@ -61,6 +63,12 @@ const about = {
     sv: 'Offerterna till kunden: nummer, status, datum, referens, text och rader, och för en skickad offert namnet och adressen som trycktes, noteringar och summor. Belopp anges i ören eller cent, antal i tusendelar och momssatser i hundradels procent.',
     de: 'Die Angebote an den Kunden: Nummer, Status, Daten, Referenz, Text und Positionen, und bei einem versendeten der gedruckte Name samt Anschrift, Hinweise und Summen. Beträge stehen in Öre oder Cent, Mengen in Tausendsteln und Steuersätze in Hundertstel Prozent.',
     ar: 'عروض الأسعار المقدمة للعميل: الرقم والحالة والتواريخ والمرجع والنص والبنود، وللعرض المرسل الاسم والعنوان المطبوعان فيه وملاحظاته ومجاميعه. المبالغ بالأوره أو السنت، والكميات بأجزاء الألف، ونسب الضريبة بأجزاء المئة من النسبة المئوية.',
+  },
+  pdfs: {
+    en: 'The PDF of every quote above that was sent, as it was made. A sent quote without one here has none: its file was changed or lost.',
+    sv: 'PDF-filen för varje offert ovan som har skickats, som den gjordes. En skickad offert utan fil här har ingen: filen har ändrats eller försvunnit.',
+    de: 'Die PDF-Datei jedes oben genannten versendeten Angebots, wie sie erstellt wurde. Fehlt hier eine, wurde ihre Datei geändert oder ging verloren.',
+    ar: 'ملف PDF لكل عرض سعر مُرسل مذكور أعلاه كما أُنشئ. والعرض المُرسل الذي لا ملف له هنا تغيّر ملفه أو فُقد.',
   },
   person: {
     en: 'The quotes they created (created) or sent (sent): number, status, date, and when each was created. What’s in them isn’t here: it’s about the customer.',
@@ -120,13 +128,22 @@ const quoteIn = (row: Row) => ({
   ...contentOf(row),
 });
 
-export function salesPersonalData(cipher: FieldCipher): PersonalDataHandler {
+const pdfFolder = 'files/sales/quotes';
+
+export function salesPersonalData({
+  cipher,
+  pdfs,
+}: {
+  cipher: FieldCipher;
+  pdfs: DocumentPdfs;
+}): PersonalDataHandler {
   return {
     module: 'sales',
     tables: [quotes, quoteLines, invoices, invoiceLines, documentCounters],
     noticeSections: ['sales.documents'],
 
-    async exportCompany({ scope }, out) {
+    async exportCompany(ctx, out) {
+      const { scope } = ctx;
       const rows = await scope
         .select()
         .from(quotes)
@@ -145,6 +162,8 @@ export function salesPersonalData(cipher: FieldCipher): PersonalDataHandler {
         .orderBy(asc(documentCounters.kind), asc(documentCounters.year));
       const linesIn = linesOfEach(lines, (line) => line.quoteId);
       const sellerOf = (row: Row) => sellerIn(cipher, row);
+      const save = out.folder(pdfFolder, about.pdfs);
+      const pdfOf = await exportPdfs(ctx, 'quote', rows, { pdfs, save });
       await out.json(
         'sales/quotes.json',
         {
@@ -155,6 +174,7 @@ export function salesPersonalData(cipher: FieldCipher): PersonalDataHandler {
             keepUntil: row.keepUntil,
             createdByMemberId: row.createdBy,
             sentByMemberId: row.sentBy,
+            pdf: pdfOf(row.id),
             lines: linesIn(row.id),
           })),
           counters,
@@ -176,6 +196,7 @@ export function salesPersonalData(cipher: FieldCipher): PersonalDataHandler {
           'keep_until',
           'created_by_member_id',
           'sent_by_member_id',
+          'pdf',
           'created_at',
           'updated_at',
         ],
@@ -192,6 +213,7 @@ export function salesPersonalData(cipher: FieldCipher): PersonalDataHandler {
           row.keepUntil,
           row.createdBy,
           row.sentBy,
+          pdfOf(row.id),
           row.createdAt,
           row.updatedAt,
         ]),
@@ -203,11 +225,12 @@ export function salesPersonalData(cipher: FieldCipher): PersonalDataHandler {
         lines.map((line) => [line.quoteId, ...lineCells(line)]),
         about.lines,
       );
-      await exportInvoices(scope, cipher, out);
+      await exportInvoices(ctx, { cipher, pdfs }, out);
     },
 
-    async exportPerson({ scope }, subject, out) {
-      await exportInvoicesOf(scope, subject, out);
+    async exportPerson(ctx, subject, out) {
+      const { scope } = ctx;
+      await exportInvoicesOf(ctx, subject, pdfs, out);
       if (subject.kind === 'member') {
         const rows = await scope
           .select({
@@ -251,16 +274,25 @@ export function salesPersonalData(cipher: FieldCipher): PersonalDataHandler {
               .where(inArray(quoteLines.quoteId, ids))
               .orderBy(asc(quoteLines.position));
       const linesIn = linesOfEach(lines, (line) => line.quoteId);
+      const save = out.folder(pdfFolder, about.pdfs);
+      const pdfOf = await exportPdfs(ctx, 'quote', rows, { pdfs, save });
       await out.json(
         'sales/quotes.json',
-        { quotes: rows.map((row) => ({ ...quoteIn(row), lines: linesIn(row.id) })) },
+        {
+          quotes: rows.map((row) => ({
+            ...quoteIn(row),
+            pdf: pdfOf(row.id),
+            lines: linesIn(row.id),
+          })),
+        },
         about.customer,
       );
     },
 
     describeErasure: ({ scope }, subject) => outcomesFor(scope, subject),
 
-    async erasePerson({ scope }, subject) {
+    async erasePerson(ctx, subject) {
+      const { scope, companyId } = ctx;
       // Counted before anything goes, on the same transaction, so the answer is what happened.
       const done = await outcomesFor(scope, subject);
       await eraseFromInvoices(scope, subject);
@@ -273,19 +305,28 @@ export function salesPersonalData(cipher: FieldCipher): PersonalDataHandler {
         }
       } else {
         const theirs = forCustomer(subject.customerId);
-        // The lines go with their quotes.
+        const files = await scope
+          .select({ pdf: quotes.pdfFile })
+          .from(quotes)
+          .where(and(theirs, notAccepted, isNotNull(quotes.pdfFile)));
+        // The lines go with their quotes, and the PDFs once that's certain.
         await scope.delete(quotes).where(and(theirs, notAccepted));
+        for (const { pdf } of files) {
+          if (pdf !== null) ctx.afterCommit(() => pdfs.remove(companyId, pdf));
+        }
         await scope.update(quotes).set({ customerId: null }).where(theirs);
       }
       return done;
     },
 
-    async eraseCompany({ scope }) {
+    async eraseCompany(ctx) {
+      const { scope, companyId } = ctx;
       // Their lines go with them: the database lets nobody delete those on their own (§8).
       await scope.delete(invoices);
       await scope.delete(quoteLines);
       await scope.delete(quotes);
       await scope.delete(documentCounters);
+      ctx.afterCommit(() => pdfs.removeAll(companyId));
     },
   };
 }

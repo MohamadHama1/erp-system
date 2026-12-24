@@ -17,6 +17,7 @@ import {
   type DocumentPage,
 } from './document.ts';
 import { lineGaps, type LineGap, type VatContext } from './lines.ts';
+import type { Unprintable } from './printable.ts';
 import type { PrintedBuyer, PrintedSeller } from './printed.ts';
 
 /** What the database holds. "Expired" is worked out when it's shown, never stored. */
@@ -117,6 +118,8 @@ export interface Quote {
   totals: Omit<Totals, 'lineNets'> | null;
   /** What's missing before a draft can be sent. Empty for anything else. */
   missing: { quote: QuoteGap[]; company: MissingField[] };
+  /** What a draft has that its PDF can't show, which stops it too. Empty for anything else. */
+  unprintable: Unprintable[];
   createdBy: string | null;
   sentBy: string | null;
   createdAt: string;

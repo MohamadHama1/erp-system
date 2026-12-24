@@ -36,6 +36,7 @@ import type { CompanyDocuments } from './documents.ts';
 import { bankChangeEmail } from './emails.ts';
 import { checkLogo, maxLogoBytes, type LogoProblem } from './logo-image.ts';
 import { logoFiles } from './logo-files.ts';
+import { createPrintLogos } from './logo-print.ts';
 import { createProfileStore, type StoredProfile } from './store.ts';
 
 /** Logo uploads per company and hour (§11). */
@@ -81,6 +82,7 @@ export function registerCompanyRoutes(app: FastifyInstance, options: CompanyRout
   const routes = app.withTypeProvider<ZodTypeProvider>();
   const store = createProfileStore(createFieldCipher(config.dataKey));
   const files = logoFiles(config.storageDir);
+  const printLogoOf = createPrintLogos(store, files);
   const access = 'company:manage';
   const params = companyParams;
 
@@ -107,6 +109,7 @@ export function registerCompanyRoutes(app: FastifyInstance, options: CompanyRout
       numberingLocked: { quote: quoteLocked, invoice: invoiceLocked },
       nextNumbers: { quote, invoice },
       logo: logo === null ? null : logo.hash.slice(0, 16),
+      logoPrints: logo !== null && (await printLogoOf(scope)) !== undefined,
     } satisfies CompanyView;
   }
 
@@ -343,6 +346,7 @@ export function registerCompanyRoutes(app: FastifyInstance, options: CompanyRout
       companyId: me.companyId,
       result: 'replaced',
     });
-    return { logo: hash.slice(0, 16) } satisfies LogoSaved;
+    const logoPrints = (await printLogoOf(me.company)) !== undefined;
+    return { logo: hash.slice(0, 16), logoPrints } satisfies LogoSaved;
   }
 }

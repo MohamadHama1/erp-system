@@ -3,7 +3,7 @@
 - **Module:** `sales` (app.md §4). Tasks T42 to T45 in `tasks/todo.md`.
 - **Status:** approved by the owner on 2026-12-23 ("Approve both"), with the recommendations for the five open questions. This is the approval for the items in §15: the new sensitive data (GEN-2), the packages, the fonts and the PDF checker.
 - **Builds on:** SPEC-jurisdiction (VAT, money, required fields, retention), SPEC-company (the company's details and number formats), SPEC-customers (the buyer), SPEC-notifications, SPEC-privacy and SPEC-identity (roles, the fresh 2FA code).
-- **Built:** quotes (T42) and invoices (T43) on 2026-12-24, without their PDFs, which come with T44. Payments and cancellations are T45.
+- **Built:** quotes (T42), invoices (T43) and their PDFs (T44) on 2026-12-24. Payments and cancellations are T45.
 - **Laws and libraries** were read on 2026-12-23. This spec is for a portfolio project, not legal advice.
 
 ## 1. Objective
@@ -214,6 +214,17 @@ An invoice draft has the fields of a quote, except "valid until". It has these b
 - **Drafts have no PDF.** A draft that looks like an invoice could be paid by mistake, and in Germany its VAT could be owed (§ 14c UStG). The page shows a preview instead.
 - **Under 3 seconds,** measured with 100 lines in T44, and on Hostinger after the first deploy.
 
+**As built in T44 (2026-12-24):**
+- **veraPDF passes** as PDF/A-3b, for both countries, with and without the exemption, in the three languages, and with a PNG and a JPEG logo. So PDFKit stays.
+- **The page and the PDF print the same.** `src/shared/sales/printout.ts` works out every word, date and amount once, and both draw from it.
+- **Sending a quote is stopped by the same characters as issuing.** The form marks them while someone types, and says which ones. The document's page lists the field and its page: the document, the customer or the company.
+- **A file that was changed, swapped or lost is refused** (500 `PDF_DAMAGED`) and logged as `document_file_refused`. No new one is made without anyone noticing: the right file has to come back from a backup. The page says what's wrong, and still shows the document.
+- **The database locks the file too:** an issued invoice's row lets its file name and checksum be written once, and never changed (migration 0023).
+- **The logo is the company's at the moment the PDF is made.** It's printed at most 667 × 234 pixels: a larger PNG is made smaller first, so the files stay small. A JPEG goes in as it is. One in CMYK colours can't be in the PDF, and the company page says so.
+- **The company's own details are at the foot of the first page,** as on a business letter. When they're too long for that, they come last. Every page has the document's number and "Page 2 of 3", and a table that goes on repeats its headings.
+- **A file is called** `Faktura-F-2026-0001.pdf`: the document's word in its language, and its number. A slash in a number becomes a hyphen.
+- **A download manager,** such as IDM, can take the file over from the browser. The page then gets nothing, and shows no error.
+
 ## 10. German e-invoices
 
 - **The rule:** German businesses must send each other structured e-invoices. PDFs are still allowed until **2026-12-31**, and until **2027-12-31** for companies with at most €800,000 turnover the year before ([§ 27 Abs. 38 UStG](https://www.gesetze-im-internet.de/ustg_1980/__27.html)). Exempt: Kleinunternehmer, invoices up to €250, and private customers.
@@ -273,7 +284,7 @@ An invoice draft has the fields of a quote, except "valid until". It has these b
 | `confirmed` | What had to be confirmed (§5, §10): VAT for a buyer abroad, or a PDF where the law asks for an e-invoice. It's never both. Who and when are `issued_by` and `dated_on` |
 | `keep_until` | The last day it stays (§11) |
 | `paid_on`, `repaid_on`, `overdue_notified_at` | §6 (T45) |
-| `pdf_file`, `pdf_sha256` | §9 (T44) |
+| `pdf_file`, `pdf_sha256` | The PDF's random file name and its checksum (§9, T44). `quotes` has them too |
 | `created_by`, `issued_by`, `paid_by` | Emptied when that person is deleted |
 | `created_at`, `updated_at` | |
 
@@ -303,7 +314,7 @@ Reading needs `sales:read` and changing needs `sales:write`, unless the table sa
 | `POST …/invoices/:id/cancel` | `invoices:cancel` and a fresh code (§6) |
 | `GET …/quotes/:id/pdf`, `GET …/invoices/:id/pdf` | The PDF |
 
-- **Refusals:** 409 `CHANGED_MEANWHILE`, `ALREADY_ISSUED`, `CUSTOMER_DELETED`, `ALREADY_CANCELLED`, `ALREADY_INVOICED`. 422 `NOT_READY` with the missing fields' names, or `CONFIRMATION_NEEDED`.
+- **Refusals:** 409 `CHANGED_MEANWHILE`, `ALREADY_ISSUED`, `CUSTOMER_DELETED`, `ALREADY_CANCELLED`, `ALREADY_INVOICED`. 422 `NOT_READY` with the names of the fields that are missing or that a PDF can't show, or `CONFIRMATION_NEEDED`. 500 `PDF_DAMAGED` (§9).
 - **No new rate limits.** Each PDF is made once, so the general limits are enough (RATE-1).
 
 ## 15. What the approval covers (approved 2026-12-23)
@@ -348,6 +359,7 @@ Reading needs `sales:read` and changing needs `sales:write`, unless the table sa
 | Information disclosure | Script or formulas in a description | React escapes text, the PDF draws plain text, and the export defuses formulas (INP-2) | The INP-2 strings show as typed on the page, in the PDF and in the CSV |
 | Information disclosure | A description makes the server fetch a file or an address into the PDF | PDFKit draws text and one image, which is the logo already checked on upload (INP-5). Nothing is fetched | A description with a path and a URL prints as text |
 | Denial of service | Huge documents, or endless PDFs | 100 lines, capped texts, one PDF per document, the general limit | 100 full lines stay under 3 seconds |
+| Denial of service | A logo made to use up memory or time in every PDF | At most 1 MB and 4,096 pixels a side (SPEC-company §6). It's never read further than the size its header gives, and it's made smaller once and kept ready (T44) | One that holds more or less than it says isn't printed, and the document still goes out |
 | Denial of service | Slow lists | Indexes and pages of 50 | Under 300 ms (p95) with 10,000 invoices |
 | Elevation of privilege | A Manager cancels an invoice | `invoices:cancel` on the server | 403, logged |
 | The law | A deleted customer takes invoices with them, or invoices stay for ever | The rules in §11 and §12 | Deletion and expiry tests with the real rows and files |
@@ -375,7 +387,9 @@ src/shared/jurisdiction/         the seat rule, keep-until dates, the e-invoice 
 src/server/db/schema/sales.ts
 src/server/modules/sales/        documents.ts (what both kinds share), quotes.ts, invoices.ts, numbers.ts,
                                  routes.ts, invoice-routes.ts, retention.ts, personal-data.ts, seed.ts;
-                                 cancel.ts (T45) and pdf/ (T44)
+                                 pdfs.ts (making and keeping the PDFs), pdf-routes.ts and pdf/ (drawing);
+                                 cancel.ts (T45)
+data/fonts/                      Noto Sans, for the PDFs
 src/client/modules/sales/        the lists, the form, the review, one document
 ```
 
@@ -416,9 +430,9 @@ All five were decided on 2026-12-23, with the recommendations.
 - [x] An accepted quote converts to an invoice with the same lines. (T43)
 - [x] **Invoice numbers** follow the company format and have no gaps. A number is assigned only when the invoice is issued. (T43)
 - [x] **Required fields:** an invoice can't be issued while any field the country requires is missing, and the app lists what's missing. (T43)
-- [ ] **Small-business exemption:** no VAT lines, and the invoice carries the country's legal note. (T43, T44)
+- [x] **Small-business exemption:** no VAT lines, and the invoice carries the country's legal note. (T43, T44)
 - [x] **Totals:** the server calculates all totals in whole öre or cents using `jurisdiction`. (T42, T43)
-- [ ] **PDF:** in English, Swedish or German, with the company logo, in under 3 seconds. Every required field is found in the file for both countries, with and without the exemption. (T44)
+- [x] **PDF:** in English, Swedish or German, with the company logo, in under 3 seconds. Every required field is found in the file for both countries, with and without the exemption. (T44)
 - [ ] **Payment status:** open, then paid with the payment date, and overdue once the due date passes. Owners and Managers are told once. (T45)
 - [ ] **Locking:** issued invoices can't be edited, not even in the database. The Owner cancels one with a cancellation invoice that has its own number and names the original. (T43, T45)
 - [x] The lists answer within 300 ms (p95) with 10,000 customers and 10,000 invoices. (T43)

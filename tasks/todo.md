@@ -540,7 +540,7 @@ Phase 2 can run alongside Phase 1, and it only touches `src/shared/jurisdiction/
 - [x] Phase 4's acceptance criteria (app.md §5) are met, except the ones that wait for something else:
   - exporting and deleting a customer: T32 (built 2026-12-22), and records the law says to keep: T43
   - the other notification events: each comes with its module
-  - company details on every quote and invoice: T43 and T44
+  - company details on every quote and invoice: T43 and T44 (built 2026-12-24)
   - the backup criterion: a real nightly backup restored, after the first deploy
 - [x] The security rules phase 4 touches meet their Done when lines, except DB-4's restore test (after the first deploy). One missing proof is now written: script text in the company details (INP-2).
 - [x] The owner reviews (approved 2026-12-21)
@@ -616,12 +616,15 @@ Phase 2 can run alongside Phase 1, and it only touches `src/shared/jurisdiction/
   - "Aktiebolag" and "Seat" on the Swedish company page.
   - The confirmation for customers in another country, and the notice about German e-invoices.
   - Kept as long as the law says, then deleted by the nightly job.
-- [ ] **T44 · Invoice and quote PDFs** (SPEC-sales §9).
+- [x] **T44 · Invoice and quote PDFs** (SPEC-sales §9). Built 2026-12-24. Measuring one on Hostinger waits for the first deploy.
   - First: one PDF/A-3b file made with PDFKit passes veraPDF. If it doesn't, the choice goes back to the owner.
   - PDFKit's DEP-3 review, and the two Noto Sans font files.
   - In EN, SV or DE, with logo, exemption notes and F-skatt. Every required field is found in the file (app.md §12, criterion 3).
   - Made once, stored encrypted, and served only through its route.
-  - Generated in under 3 s, and measured again on Hostinger after the first deploy.
+  - Characters the PDF's fonts lack are marked while typing, and stop sending and issuing.
+  - In the exports, and deleted with their documents.
+  - Generated in under 3 s with 100 lines.
+- [ ] **After the first deploy: measure a PDF on Hostinger.** One invoice with 100 lines has to be ready within 3 s (SPEC-sales §9).
 - [ ] **T45 · Payments and cancellation invoices** (SPEC-sales §6).
   - Mark as paid.
   - Overdue invoices, with one notification each from the nightly job.

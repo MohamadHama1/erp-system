@@ -12,6 +12,7 @@ import { eq } from 'drizzle-orm';
 import type { LightMyRequestResponse } from 'fastify';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import {
+  cmykJpeg,
   exifWithGps,
   gpsMarker,
   jpegWith,
@@ -201,6 +202,7 @@ describe('a company that hasn’t saved its page yet', () => {
       numberingLocked: { quote: false, invoice: false },
       nextNumbers: { quote: `O-${year}-0001`, invoice: `F-${year}-0001` },
       logo: null,
+      logoPrints: false,
     });
     expect(view(res).missing).toEqual(
       expect.arrayContaining(['street', 'postalCode', 'city', 'taxNumber', 'bankAccount']),
@@ -571,6 +573,18 @@ describe('the logo (§6, INP-5)', () => {
     expect(image.headers['content-type']).toBe('image/jpeg');
     expect(image.rawPayload.toString('latin1')).not.toContain(gpsMarker.slice(0, 11));
     expect(readdirSync(logoDir())[0]).toMatch(/\.jpg$/);
+  });
+
+  it('says whether quotes and invoices can show it (SPEC-sales §9)', async () => {
+    const session = await signedIn('astrid');
+    const seen = async () => view(await t.request('GET', base, { cookies: [session] })).logoPrints;
+    expect((await uploadLogo(session, makePng())).json()).toMatchObject({ logoPrints: true });
+    expect(await seen()).toBe(true);
+    // The page shows it, but this kind of PDF can't hold print colours.
+    const inPrintColours = await uploadLogo(session, cmykJpeg(), 'image/jpeg');
+    expect(inPrintColours.statusCode).toBe(200);
+    expect(inPrintColours.json()).toMatchObject({ logoPrints: false });
+    expect(await seen()).toBe(false);
   });
 
   it('replacing it deletes the old file, and removing it deletes the file too', async () => {

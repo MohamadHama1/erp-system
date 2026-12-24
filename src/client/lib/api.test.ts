@@ -135,6 +135,39 @@ describe('createApiClient', () => {
     expect(calls[1]?.init.body).toBe('{"scope":"company"}');
   });
 
+  it('gets a file with a plain GET, such as an invoice’s PDF (T44)', async () => {
+    const pdf = () =>
+      new Response(new Uint8Array([0x25, 0x50, 0x44, 0x46]), {
+        status: 200,
+        headers: {
+          'content-type': 'application/pdf',
+          'content-disposition': 'attachment; filename="Faktura-F-2026-0001.pdf"',
+        },
+      });
+    const damaged = json(500, { error: { code: 'PDF_DAMAGED', message: 'x', requestId: 'r' } });
+    const { calls, fetchImpl } = fakeFetch([pdf, damaged]);
+    const api = createApiClient(fetchImpl);
+    const got = await api.getFile('/api/c/acme/invoices/1/pdf', 'invoices.pdf');
+    expect(got?.name).toBe('Faktura-F-2026-0001.pdf');
+    expect(await got?.file.text()).toBe('%PDF');
+    // It changes nothing, so it needs no CSRF token.
+    expect(calls).toHaveLength(1);
+    expect(calls[0]?.init.method).toBe('GET');
+    await expect(api.getFile('/api/c/acme/invoices/1/pdf', 'invoices.pdf')).rejects.toMatchObject({
+      status: 500,
+      code: 'PDF_DAMAGED',
+    });
+  });
+
+  it('hands over no empty file when a download manager took the answer over', async () => {
+    const taken = () => new Response(null, { status: 204 });
+    const { fetchImpl } = fakeFetch([taken, csrf('t1'), taken]);
+    const api = createApiClient(fetchImpl);
+    expect(await api.getFile('/api/c/acme/invoices/1/pdf', 'invoices.pdf')).toBeUndefined();
+    // An export that came to nothing isn't one: the data may be deleted next.
+    await expect(api.postForFile('/api/export', {}, 'export.zip')).rejects.toThrow('no file');
+  });
+
   it('keeps its own name for a file the server named oddly, and turns an error into an ApiError', async () => {
     const odd = () =>
       new Response('x', {

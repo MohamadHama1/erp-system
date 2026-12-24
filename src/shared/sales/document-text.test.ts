@@ -20,8 +20,9 @@ describe('the words a document prints (§3, §4)', () => {
     for (const language of documentLanguages) {
       const words = documentWords[language];
       expect(Object.keys(words).sort()).toEqual(Object.keys(documentWords.en).sort());
-      const written = { ...words, vatOn: words.vatOn('25%', '100.00') };
+      const written = { ...words, vatOn: words.vatOn('25%', '100.00'), pageOf: words.pageOf(1, 2) };
       for (const word of Object.values(written)) expect(word).not.toBe('');
+      expect(written.pageOf).toMatch(/^\S+ 1 \S+ 2$/);
       for (const unit of units) expect(quantityText(2000, unit, language)).toMatch(/^2\u00a0\S/);
     }
   });

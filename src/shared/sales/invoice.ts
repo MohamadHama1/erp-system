@@ -26,6 +26,7 @@ import {
   type DocumentPage,
 } from './document.ts';
 import { lineGaps, type LineGap } from './lines.ts';
+import type { Unprintable } from './printable.ts';
 import type { PrintedBuyer, PrintedPayee } from './printed.ts';
 
 /** Worked out from its dates when it's shown, never stored. T45 adds paid and cancelled. */
@@ -146,6 +147,8 @@ export interface Invoice {
   totals: Omit<Totals, 'lineNets'> | null;
   /** What's missing before a draft can be issued. Empty for an issued one. */
   missing: { invoice: InvoiceGap[]; company: MissingField[] };
+  /** What a draft has that its PDF can't show, which stops it too. Empty for an issued one. */
+  unprintable: Unprintable[];
   /** The first day of another VAT rate within a draft's period, which it can't go across. */
   rateChangesOn: IsoDate | null;
   /** What whoever issued it had to say yes to, if anything. */

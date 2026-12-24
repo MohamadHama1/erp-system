@@ -1,6 +1,7 @@
-// The routes of quotes (SPEC-sales §14, T42), and invoices' in invoice-routes.ts. Reading needs `sales:read` and changing `sales:write`,
-// which Owners and Managers hold (ADM-1). Everything goes through the company scope (TEN-1), so
-// another company's quote answers 404, like one that doesn't exist.
+// The routes of quotes (SPEC-sales §14, T42). Invoices' are in invoice-routes.ts, and the PDFs' in
+// pdf-routes.ts. Reading needs `sales:read` and changing `sales:write`, which Owners and Managers hold
+// (ADM-1). Everything goes through the company scope (TEN-1), so another company's quote answers 404,
+// like one that doesn't exist.
 // - A search is a POST with its text in the body: it's often a customer's name (LOG-2).
 // - Nobody sends a number, a percentage or a date of sending, and the total that comes with "send" is
 //   only compared with the server's own (INP-4).
@@ -23,20 +24,25 @@ import { createFieldCipher } from '../../security/field-crypto.ts';
 import { signedIn } from '../identity/tenant.ts';
 import { sellerOf, type SalesSources } from './documents.ts';
 import { registerInvoiceRoutes } from './invoice-routes.ts';
+import { makePdf, registerPdfRoutes } from './pdf-routes.ts';
+import { createDocumentPdfs } from './pdfs.ts';
 import { createQuotes, type Written } from './quotes.ts';
 import { isProblem, refuse } from './refusals.ts';
 
 export type SalesRouteOptions = Omit<SalesSources, 'cipher'> & {
-  config: Pick<AppConfig, 'dataKey'>;
+  config: Pick<AppConfig, 'dataKey' | 'storageDir'>;
   now: () => Date;
 };
 
 export function registerSalesRoutes(app: FastifyInstance, options: SalesRouteOptions): void {
   const { config, now, ...rest } = options;
-  const sources = { ...rest, cipher: createFieldCipher(config.dataKey) };
+  const cipher = createFieldCipher(config.dataKey);
+  const sources = { ...rest, cipher };
+  const pdfs = createDocumentPdfs({ cipher, storageDir: config.storageDir });
   const routes = app.withTypeProvider<ZodTypeProvider>();
   const quotes = createQuotes(sources);
-  registerInvoiceRoutes(app, { ...sources, now });
+  registerInvoiceRoutes(app, { ...sources, pdfs, now });
+  registerPdfRoutes(app, { pdfs, now });
   const read = 'sales:read';
   const write = 'sales:write';
 
@@ -121,11 +127,13 @@ export function registerSalesRoutes(app: FastifyInstance, options: SalesRouteOpt
     async (request, reply) => {
       const me = signedIn(request);
       const { updatedAt, total } = request.body;
+      const at = now();
       const sent = await quotes.send(me.companyId, me.userId, request.params.id, {
         basedOn: new Date(updatedAt),
         total,
-        now: now(),
+        now: at,
       });
+      if (!isProblem(sent)) await makePdf(request, pdfs, { kind: 'quote', id: sent.id, now: at });
       return answer(request, reply, sent);
     },
   );

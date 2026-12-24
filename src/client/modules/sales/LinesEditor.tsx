@@ -25,6 +25,7 @@ import { IconButton } from '../../components/ui/icon-button.tsx';
 import { usePreferences } from '../../lib/PreferencesProvider.tsx';
 import { useSession } from '../identity/session.tsx';
 import { Money } from './Money.tsx';
+import { unprintableHere } from './gaps.ts';
 import { lineField, moved, newLine, type DraftErrors, type LineDraft } from './document-draft.ts';
 
 /** A longer text can be pasted and is then said to be too long, rather than cut without a word. */
@@ -122,7 +123,11 @@ export function LinesEditor({
 
   function errorOf(line: LineDraft, field: LineField): string | undefined {
     const code = errors[lineField(line.key, field)];
-    if (code === undefined) return undefined;
+    if (code === undefined) {
+      return field === 'description' || field === 'exemptReason'
+        ? unprintableHere(t, line[field])
+        : undefined;
+    }
     if (code === 'too_big') {
       const max = field === 'description' ? maxLineDescription : maxExemptReason;
       return t('sales.lines.errors.tooLong', { max: number.format(max) });

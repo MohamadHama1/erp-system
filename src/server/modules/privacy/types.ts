@@ -48,6 +48,11 @@ export interface ExportOut {
     about: Described,
   ): Promise<void>;
   file(path: string, data: Buffer, about: Described): Promise<void>;
+  /**
+   * A folder with any number of files that are all alike: the README has one line for it. The
+   * function it gives adds one, and says where it is.
+   */
+  folder(path: string, about: Described): (name: string, data: Buffer) => Promise<string>;
 }
 
 export interface ErasureContext {

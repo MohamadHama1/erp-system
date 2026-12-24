@@ -97,6 +97,7 @@ identity/security-log.csv
 company/profile.json
 notifications/notifications.csv
 files/company/logo.png
+files/sales/invoices/Faktura-F-2026-0001.pdf
 …                   one folder per module, as each registers
 ```
 
@@ -104,7 +105,7 @@ files/company/logo.png
 - **Spreadsheet formulas are defused.** A cell that starts with `=`, `+`, `-`, `@`, a tab or a carriage return gets a leading `'`, so a customer named `=HYPERLINK(…)` can't run when the Owner opens the file (CSV injection).
 - **Never in an export:** credentials (§2) and other companies' data.
 - **In it:** for a member, their account, memberships, sessions (devices, IPs, times), sign-in places, invitations to their email, the security log entries about them (the last 90 days), and the notifications they received; for the company, all of that for everyone, plus the profile with its ID numbers and bank details decrypted, the logo, and every later module's data and files.
-- **File names inside the ZIP are ours.** Uploaded files keep their random stored names. Nothing a person typed becomes a path, so the ZIP can't point outside its folder when unpacked.
+- **File names inside the ZIP are ours.** Uploaded files keep their random stored names. PDFs of quotes and invoices are named after their number, with every character but letters, digits, dots and hyphens replaced (T44). Nothing else a person typed becomes a path, so the ZIP can't point outside its folder when unpacked.
 
 ### 5.3 How it's made
 
@@ -229,7 +230,7 @@ One daily job, after the backup. Each step deletes in batches, logs how many row
 | Reserved workspace addresses | 90 days after the company was deleted (§7) |
 | Records kept for the law | When `jurisdiction`'s date has passed: invoices at the end of the 8th year after their year of issue, accepted quotes after 8 years (SE) or 6 (DE) (SPEC-sales §11, T43) |
 | Quotes that came to nothing | Two years after their valid-until date (SPEC-sales §11, T43) |
-| Uploaded files nothing points to | 24 hours after they were written (the orphan sweep) |
+| Uploaded files, and PDFs of quotes and invoices, that nothing points to | 24 hours after they were written (the orphan sweep) |
 | Backups | 30 days old (§9) |
 
 **As built in T30 (2026-12-21):**
@@ -238,6 +239,8 @@ One daily job, after the backup. Each step deletes in batches, logs how many row
 - **It doesn't get in anyone's way.** A plain `DELETE … WHERE expires_at < now` also locks live rows, so it would wait for people using the app, or deadlock with them. Each batch reads the old rows' keys without locking, deletes exactly those, and runs again if the database reports a clash. A test holds a live row in every table while its step runs.
 - Each module keeps its own deletions, and `src/server/jobs/retention.ts` lists them in order. The security log's cutoff uses the database's clock, as its triggers do.
 - **Records kept for the law (T43):** the `quotes-and-invoices` step deletes each document once its `keep_until` has passed, with its lines. The date is worked out from `jurisdiction` when the document goes out. This spec planned an `expire` function in each handler, but the job already had a list of steps, one per module, so `sales` adds its own there.
+- **PDFs of quotes and invoices (T44)** are in `STORAGE_DIR/uploads/sales/<company>/`, encrypted with `DATA_KEY`. Backups and the deletion of a company cover them like the logos. When a document's date has passed, its row goes first, and the orphan sweep takes the PDF later the same night. **Exports hold them decrypted,** as they were sent. One whose file was changed or lost is left out, and its `pdf` is empty in the data.
+- **An export can be at most 4 GB, with 65,535 files.** A bigger one is refused, not cut short. PDFs are about 20 KB each, so that's decades of a small business's documents.
 
 ## 11. Running jobs on Hostinger (T30)
 

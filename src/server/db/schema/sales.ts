@@ -6,7 +6,8 @@
 //   and the amounts, because the reports will add them up (§13).
 // - A draft holds only what someone typed. What it would print is worked out each time it's shown.
 //   Sending or issuing fills in the copy (from `number` to `total`), and nothing changes it afterwards
-//   (§8). For an issued invoice and its lines, triggers in migration 0022 refuse the change too.
+//   (§8). For an issued invoice and its lines, triggers in migrations 0022 and 0023 refuse the change
+//   too. Its PDF is written once, right after (§9).
 // - `keep_until` is the last day the app keeps a sent quote or an issued invoice (§11). Drafts are
 //   kept until someone deletes them.
 import {
@@ -84,6 +85,12 @@ const copyColumns = () => ({
   net: money('net'),
   vat: money('vat'),
   total: money('total'),
+  /**
+   * Its PDF, made once from this copy: the file's random name under uploads/sales/<company>/, and the
+   * SHA-256 of what's in it, in hex. Empty until it's made.
+   */
+  pdfFile: varchar('pdf_file', { length: 40 }),
+  pdfSha256: varchar('pdf_sha256', { length: 64 }),
 });
 
 export const quotes = mysqlTable(
@@ -150,7 +157,7 @@ export const quoteLines = mysqlTable(
   ],
 );
 
-/** Invoices (§5). T44 adds the PDF, and T45 payments and cancellations. */
+/** Invoices (§5). T45 adds payments and cancellations. */
 export const invoices = mysqlTable(
   'invoices',
   {

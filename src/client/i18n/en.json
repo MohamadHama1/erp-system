@@ -484,7 +484,8 @@
         "privacy_company_deleted": "Company deleted",
         "job_trigger_refused": "Scheduled job call refused",
         "task_comment_removed": "Someone else’s comment on a task deleted",
-        "invoice_issued": "Invoice issued"
+        "invoice_issued": "Invoice issued",
+        "document_file_refused": "A document’s PDF refused: its file was changed or is missing"
       },
       "alerts": {
         "owner-change": "Owner change",
@@ -694,6 +695,7 @@
       "replace": "Replace logo",
       "remove": "Remove",
       "hint": "PNG or JPEG, up to 1 MB and 16 to 4,096 pixels a side. Quotes and invoices show it.",
+      "notPrinted": "A PDF can’t hold this logo, so quotes and invoices go out without it. Save it as PNG, or as JPEG in RGB colours, and upload it again.",
       "errors": {
         "type": "That's not a PNG or JPEG image.",
         "size": "That file is over 1 MB.",
@@ -1381,6 +1383,18 @@
       "rateBelowZero": "Discounts no larger than what they’re taken from, for each VAT rate",
       "total": "A total above zero, and within the limit"
     },
+    "unprintable": {
+      "here": "The PDF can’t show this: {{characters}} Write it another way before it goes out.",
+      "item": "{{field}}: {{characters}}",
+      "inLine": "{{line}}, {{field}}",
+      "inDocument": "The PDF can’t show these characters. Write them another way:",
+      "editDocument": "Edit the draft",
+      "inCustomer": "The PDF can’t show these characters from the customer’s own page:",
+      "editCustomer": "Edit the customer",
+      "inCompany": "The PDF can’t show these characters from the company page:",
+      "inCompanyOwner": "The PDF can’t show these characters from the company page. An Owner of {{company}} can change them:",
+      "editCompany": "Open the company page"
+    },
     "list": {
       "search": "Search",
       "searchHint": "Number, customer or reference",
@@ -1401,6 +1415,7 @@
     "detail": {
       "edit": "Edit",
       "copy": "Copy to a new draft",
+      "download": "Download PDF",
       "delete": "Delete",
       "noCustomer": "No customer yet",
       "missingIntro": "These are still missing:",
@@ -1416,7 +1431,8 @@
       "deleting": "Deleting…",
       "keep": "Keep it",
       "wasSaved": "Saved.",
-      "actionFailed": "Something went wrong, and nothing changed. Try again."
+      "actionFailed": "Something went wrong, and nothing changed. Try again.",
+      "pdfDamaged": "The PDF can’t be downloaded: its file was changed or is missing. What this page shows is unchanged."
     },
     "form": {
       "customer": "Customer",
@@ -1427,6 +1443,7 @@
       "language": "Document language",
       "languageHint": "The language the customer reads it in.",
       "missingCompany": "The company’s details: {{fields}}",
+      "unprintable": "Characters the PDF can’t show. They’re marked above.",
       "save": "Save draft",
       "saving": "Saving…",
       "cancel": "Cancel",

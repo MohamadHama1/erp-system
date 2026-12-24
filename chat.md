@@ -1608,3 +1608,35 @@ The 7 open questions in app.md §16:
 - **For the first deploy:** the lock needs a database user that may create triggers, as the security log's does. That check is on the list already.
 - **Next:** commit and open a PR, on your word. Then T44, the PDFs.
 - **Security pass 2** still runs before the first deploy. The owner decides when that is.
+
+### T44: PDFs of quotes and invoices (built 2026-12-24)
+- **Asked:** "Start T44. When checks are green, merge ur self without asking for approval, and turn auto fix automatically after creating a pull", after T43 was merged (PR #63).
+- **Decided by the owner:** from now on, a finished and checked task gets its pull request without asking, with Auto-fix on, and is merged once its checks are green. Deploys, specs, GEN-2 items, new packages and starting the next task still wait for the owner.
+- **PDFKit stays.** The first step was one file and veraPDF, the free checker the spec names. It passes as PDF/A-3b, and so do the final files: 12 invoices (both countries, with and without the small-business exemption, in Swedish, German and English) and 2 quotes with logos, one of them over 6 pages with Greek and Cyrillic text.
+- **Built, as SPEC-sales §9 says:**
+  - A sent quote and an issued invoice have a **Download PDF** button. The PDF is in the document's language, with the logo, everything the page shows and "Page 1 of 2".
+  - It's made once, right after sending or issuing, and kept. If that fails, the document is still out, and its PDF is made when someone first opens it.
+  - On the disk it's encrypted and bound to its document. A file that was changed, swapped or lost is refused and logged, and the page says what's wrong.
+  - Characters the PDF's fonts don't have, such as Arabic letters or emoji, are marked while someone types. A quote or invoice with them can't go out, and the page lists where they are.
+  - The PDFs are in the exports of the company and of a customer. They're deleted with their documents, and the nightly job removes any that nothing points to.
+- **Decided while building, within the spec:**
+  - The page and the PDF take their words, dates and amounts from the same code, so they can't differ.
+  - The database lets an issued invoice's file name and checksum be written once, and never changed.
+  - A logo is made smaller before it goes into a PDF. A JPEG in print colours (CMYK) can't be in this kind of file, so the company page says that quotes and invoices go out without it.
+- **Privacy:** the PDFs hold what the page shows, and no names of staff, internal IDs or paths, in the text or the file's properties. Only Owners and Managers can download them. COMPLIANCE.md has the new columns and files.
+- **Found and fixed while building:**
+  - If the database's answer got lost at the wrong moment, the app deleted a PDF its row already pointed to, and an issued invoice's row can't be corrected. The file now stays, and the nightly job removes it if nothing needs it.
+  - **A download manager can take a PDF from the page.** IDM runs on the computer this was built on: it takes the file over, and the page gets an empty answer. The page no longer saves an empty file then. The same thing was seen with exports in T28, and was put down to the browser.
+- **New packages: `pdfkit` 0.21.0 and `@types/pdfkit` 0.17.7** (development only), approved with the spec. Their review (DEP-3):
+  - `pdfkit`: MIT, 22 million downloads a week, four maintainers, no install scripts, not deprecated, last release 2026-11-20. It isn't signed with npm's provenance.
+  - It brings 8 packages, all MIT and without install scripts: `fontkit`, `linebreak`, `png-js`, `brotli`, `dfa`, `restructure`, `unicode-properties` and `unicode-trie`. The other 3 it uses were already here: `fflate`, `@noble/hashes` and `@noble/ciphers`, all MIT.
+  - Only the server uses it, in one file of ours. The browser never loads it.
+  - `@types/pdfkit`: MIT, from DefinitelyTyped, types only.
+- **New files: Noto Sans Regular and Bold** (OFL 1.1), kept as downloaded. A test checks their hashes (`data/README.md`).
+- **Known limits:** a damaged PDF has to come back from a backup. An export can be at most 4 GB. The PDFs aren't tagged for screen readers (SPEC-sales §20), but the page is accessible.
+- **Not there yet:** payments, cancellations and the overdue notification (T45).
+- **Speed:** issuing an invoice with 100 lines of long text and a logo takes 0.4 seconds, PDF included, on the computer this was built on. The limit is 3 seconds. It's measured again on Hostinger after the first deploy.
+- **Tests:** 4,624 unit and database tests, 262 browser tests and the 4 website speed tests pass, with lint, formatting, the type check, knip, full coverage of `jurisdiction`, the bundle secrets check and the website budget clean. `pnpm audit --prod` finds no known vulnerabilities, and GitHub has no open dependency or secret alerts. For both countries, with and without the exemption and in the three languages, every field the law asks for is read back from the finished PDF (app.md §12, criterion 3). The new buttons and notes were looked at in English at desktop width, and in Arabic and German at phone width. 6 of the server's rules were broken on purpose. A test failed for 5. The sixth, two people opening an invoice's PDF for the first time at the same moment, needed a wider test and has it now.
+- **For a local copy:** `pnpm install`, then `pnpm db:migrate`, which adds the PDFs' columns.
+- **Next:** T45, payments and cancellation invoices, on your word.
+- **Security pass 2** still runs before the first deploy. The owner decides when that is.

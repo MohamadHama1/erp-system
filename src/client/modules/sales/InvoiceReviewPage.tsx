@@ -10,6 +10,7 @@ import { FileCheck2, Globe, Info, TriangleAlert, type LucideIcon } from 'lucide-
 import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useLocation, useNavigate, useParams } from 'react-router';
+import { countryName } from '../../../shared/customers/address.ts';
 import type { EInvoiceNotice } from '../../../shared/jurisdiction/types.ts';
 import { formatMoney } from '../../../shared/sales/amounts.ts';
 import { bankText } from '../../../shared/sales/document-text.ts';
@@ -19,7 +20,6 @@ import { Blocked, NotLoaded, useLoaded } from '../../components/useLoaded.tsx';
 import { ApiError, api } from '../../lib/api.ts';
 import { formatDay } from '../../lib/dates.ts';
 import { usePreferences } from '../../lib/PreferencesProvider.tsx';
-import { countryName } from '../customers/format.ts';
 import { useSession } from '../identity/session.tsx';
 import { BackLink, Missing, PageMessage } from './DocumentParts.tsx';
 import { Money } from './Money.tsx';
@@ -93,9 +93,10 @@ export default function InvoiceReviewPage() {
     );
   }
   const { invoice, printed, confirm } = review;
-  const { missing, totals } = invoice;
+  const { missing, unprintable, totals } = invoice;
   // An invoice without a total is one with something missing, so this is never sent without one.
-  const isReady = missing.invoice.length + missing.company.length === 0 && totals !== null;
+  const isReady =
+    missing.invoice.length + missing.company.length + unprintable.length === 0 && totals !== null;
 
   async function refused(error: unknown): Promise<void> {
     if (error instanceof ApiError && error.status === 401) return sessionEnded();
@@ -165,6 +166,7 @@ export default function InvoiceReviewPage() {
         gaps={missing.invoice}
         rateChangesOn={invoice.rateChangesOn}
         company={missing.company}
+        unprintable={unprintable}
         customerId={invoice.customer?.id ?? null}
         opened={opened}
       />

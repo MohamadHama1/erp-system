@@ -234,8 +234,8 @@ export function registerPrivacyRoutes(app: FastifyInstance, options: PrivacyRout
       });
       const name = exportFileName(me.workspace, scope, localDay(me.country, at));
       // `inline`, not `attachment`: the page fetches the ZIP and saves it itself, under this name.
-      // A browser can take an `attachment` answer over as a download of its own, and the page then
-      // gets an empty 204 instead (seen in the browser tests).
+      // A download manager on the computer can take an `attachment` answer over, and the page then
+      // gets an empty 204 instead (seen with IDM).
       return reply
         .header('content-type', 'application/zip')
         .header('content-disposition', `inline; filename="${name}"`)

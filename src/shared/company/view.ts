@@ -17,8 +17,11 @@ export interface CompanyView {
   nextNumbers: { quote: string; invoice: string };
   /** The logo's version, for its address, or null without a logo. */
   logo: string | null;
+  /** False for a logo a PDF can't hold (T44): quotes and invoices go out without it. */
+  logoPrints: boolean;
 }
 
 export interface LogoSaved {
   logo: string;
+  logoPrints: boolean;
 }
