@@ -75,12 +75,19 @@ export function decodeValue(value: DumpValue): string | number | null | Buffer {
 
 type Rows = mysql.RowDataPacket[];
 
-/** The database's tables in name order, the left-out ones aside. */
+/**
+ * The database's tables, the left-out ones aside. In plain character order, so `invoice_lines` comes
+ * before `invoices`: a restore adds rows in this order, and an issued invoice that's already back
+ * takes no more lines (migration 0022).
+ */
 export async function tableNames(connection: mysql.Connection): Promise<string[]> {
   const [rows] = await connection.query<Rows>(
-    "SELECT table_name AS name FROM information_schema.tables WHERE table_schema = DATABASE() AND table_type = 'BASE TABLE' ORDER BY table_name",
+    "SELECT table_name AS name FROM information_schema.tables WHERE table_schema = DATABASE() AND table_type = 'BASE TABLE'",
   );
-  return rows.map((row) => String(row.name)).filter((name) => !tablesLeftOut.has(name));
+  return rows
+    .map((row) => String(row.name))
+    .filter((name) => !tablesLeftOut.has(name))
+    .sort();
 }
 
 export async function columnNames(connection: mysql.Connection, table: string): Promise<string[]> {

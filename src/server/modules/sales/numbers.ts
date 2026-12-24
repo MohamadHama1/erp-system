@@ -1,10 +1,10 @@
-// The numbers of quotes, and of invoices from T43 (SPEC-sales §7): one counter per company, kind and
+// The numbers of quotes and invoices (SPEC-sales §7): one counter per company, kind and
 // year. It moves only in the transaction that sends or issues, which holds the company's row, so two
 // people at once get two numbers in a row, and one that fails leaves no gap.
 import { randomUUID } from 'node:crypto';
 import { and, eq } from 'drizzle-orm';
 import { formatNumber, restartsEachYear } from '../../../shared/company/numbering.ts';
-import { documentCounters, quotes } from '../../db/schema/index.ts';
+import { documentCounters, invoices, quotes } from '../../db/schema/index.ts';
 import type { CompanyDocuments, DocumentKind } from '../company/documents.ts';
 import type { CompanyScope } from '../identity/scope.ts';
 
@@ -43,11 +43,10 @@ export async function takeNumber(
 export const salesDocuments: CompanyDocuments = {
   async any(scope) {
     // A counter outlives its documents: a deleted customer can take a company's only sent quote.
-    const [documents, series] = await Promise.all([
-      scope.count(quotes),
-      scope.count(documentCounters),
-    ]);
-    return documents + series > 0;
+    const counts = await Promise.all(
+      [quotes, invoices, documentCounters].map((table) => scope.count(table)),
+    );
+    return counts.some((rows) => rows > 0);
   },
   async issued(scope, kind) {
     return (await scope.count(documentCounters, eq(documentCounters.kind, kind))) > 0;

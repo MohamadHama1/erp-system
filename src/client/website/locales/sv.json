@@ -170,6 +170,7 @@
       "vat-rate": "Momssats",
       "vat-amount": "Momsbelopp",
       "f-skatt": "Godkänd för F-skatt",
+      "company-seat": "Bolagets säte",
       "company-register-details": "Registerdomstol och nummer"
     },
     "expenses": {

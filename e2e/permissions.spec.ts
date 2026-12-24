@@ -68,6 +68,8 @@ test.describe('the menu follows the role', () => {
     await page.keyboard.press('Escape');
 
     await page.goto(`${home}/invoices`);
+    await expect(page.getByRole('link', { name: 'New invoice' })).toBeVisible();
+    await page.goto(`${home}/reports`);
     await expect(
       page.getByRole('heading', { level: 2, name: 'Coming in a later step' }),
     ).toBeVisible();

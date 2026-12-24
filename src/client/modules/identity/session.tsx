@@ -17,7 +17,7 @@ import { useLocation, useNavigate, useParams } from 'react-router';
 import type { SessionInfo } from '../../../shared/identity/session.ts';
 import { ApiError, api } from '../../lib/api.ts';
 import { browserStorage } from '../../lib/PreferencesProvider.tsx';
-import { loginHref, twoFactorSetupHref } from './paths.ts';
+import { isLoginPage, loginHref, twoFactorSetupHref } from './paths.ts';
 import { forgetSignedIn, takeSessionEnded } from './session-marker.ts';
 
 /** What the login page (and 2FA setup) is told when the app sends someone there. */
@@ -52,6 +52,24 @@ export function useSession(): SessionValue {
   const value = use(SessionContext);
   if (value === null) throw new Error('useSession() is only available inside WorkspaceGate');
   return value;
+}
+
+/**
+ * For a page whose request found the session ended (a 401): goes to the login page with a message,
+ * and comes back to this page after it. The gate below finds out on its own as well, so the login
+ * page may be open already. It then stays as it is, or it would be the page to come back to.
+ */
+export function useSessionEnded(): () => void {
+  const { workspace = '' } = useParams();
+  const navigate = useNavigate();
+  return useCallback(() => {
+    const from = window.location.pathname;
+    if (isLoginPage(workspace, from)) return;
+    void navigate(loginHref(workspace), {
+      replace: true,
+      state: { notice: 'ended', from } satisfies LoginState,
+    });
+  }, [navigate, workspace]);
 }
 
 /** Switching back to the tab checks again, but not more than once in this long. */
@@ -101,10 +119,10 @@ export function WorkspaceGate({ children, twoFactorSetup = false }: WorkspaceGat
         if (run !== latest.current) return;
         if (error instanceof ApiError && error.status === 401) {
           const ended = takeSessionEnded(browserStorage(), workspace);
-          toLogin({
-            ...(ended ? { notice: 'ended' as const } : {}),
-            from: window.location.pathname,
-          });
+          const from = window.location.pathname;
+          // A page's own request was faster (useSessionEnded).
+          if (isLoginPage(workspace, from)) return;
+          toLogin({ ...(ended ? { notice: 'ended' as const } : {}), from });
         } else {
           setFailed(true); // shown only while there's no session yet
         }

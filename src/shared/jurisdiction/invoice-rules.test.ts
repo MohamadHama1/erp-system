@@ -1,7 +1,7 @@
 // Invoice rules (SPEC-jurisdiction §7): the fields each law lists, word for word, and the notes.
 import { describe, expect, it } from 'vitest';
 import { germanInvoiceRules, swedishInvoiceRules } from './invoice-rules.ts';
-import type { InvoiceRules, InvoiceSituation } from './types.ts';
+import type { EInvoiceSituation, InvoiceRules, InvoiceSituation, IsoDate } from './types.ts';
 
 const ids = (rules: InvoiceRules, situation: InvoiceSituation) =>
   rules.fieldsFor(situation).map((field) => field.id);
@@ -15,10 +15,11 @@ const taxed: InvoiceSituation = {
 describe('Swedish invoice fields (ML 17 kap. 24 §)', () => {
   const rules = swedishInvoiceRules;
 
-  it('lists all 17 points of the law, in order, then the F-skatt statement', () => {
+  it('lists all 17 points of the law, in order, then F-skatt and what an aktiebolag prints', () => {
     expect(rules.requiredFields.map((field) => field.reference)).toEqual([
       ...Array.from({ length: 17 }, (_, index) => `ML 17 kap. 24 § ${index + 1}`),
       'SFL 10 kap. 12 §',
+      'ABL 28 kap. 5 §',
     ]);
   });
 
@@ -53,6 +54,12 @@ describe('Swedish invoice fields (ML 17 kap. 24 §)', () => {
     const fields = ids(rules, { ...taxed, supplyDateDiffers: true, fSkatt: true });
     expect(fields).toContain('supply-date');
     expect(fields.at(-1)).toBe('f-skatt');
+  });
+
+  it('adds the seat for an aktiebolag', () => {
+    expect(ids(rules, { ...taxed, aktiebolag: true }).at(-1)).toBe('company-seat');
+    expect(ids(rules, { ...taxed, aktiebolag: false })).not.toContain('company-seat');
+    expect(rules.requiredFields.at(-1)?.text).toContain('den ort där styrelsen har sitt säte');
   });
 
   it('under momsbefrielse drops VAT and the VAT number, and asks for the exemption note', () => {
@@ -163,6 +170,60 @@ describe('German invoice fields (§ 14 Abs. 4 UStG)', () => {
 
   it('has no F-skatt note', () => {
     expect(rules.fSkattNote).toBeUndefined();
+  });
+});
+
+describe('structured e-invoices (§ 14 Abs. 2, § 27 Abs. 38 UStG)', () => {
+  /** €250.01 from one German business to another, done and invoiced on the same day. */
+  const invoice = (day: string, over: Partial<EInvoiceSituation> = {}): EInvoiceSituation => ({
+    issuedOn: day as IsoDate,
+    suppliedOn: day as IsoDate,
+    total: 25_001,
+    smallBusinessExempt: false,
+    whollyExempt: false,
+    buyer: { business: true, country: 'DE' },
+    ...over,
+  });
+  const pdf = (day: string, over?: Partial<EInvoiceSituation>) =>
+    germanInvoiceRules.eInvoices?.noticeFor(invoice(day, over))?.pdf;
+
+  it('still take a PDF until the end of 2026, and until the end of 2027 from small sellers', () => {
+    expect(pdf('2026-12-31')).toBe('allowed');
+    expect(pdf('2027-01-01')).toBe('small-sellers');
+    expect(pdf('2027-12-31')).toBe('small-sellers');
+    expect(pdf('2028-01-01')).toBe('no-longer');
+  });
+
+  it('take no PDF in 2027 for what was done in 2026: neither exception covers it', () => {
+    expect(pdf('2027-01-02', { suppliedOn: '2026-12-30' })).toBe('no-longer');
+    expect(pdf('2028-01-02', { suppliedOn: '2027-12-30' })).toBe('no-longer');
+  });
+
+  it('say the dates and the turnover limit', () => {
+    expect(germanInvoiceRules.eInvoices?.noticeFor(invoice('2026-12-24'))).toMatchObject({
+      allowedUntil: '2026-12-31',
+      smallSellersUntil: '2027-12-31',
+      turnoverLimit: 80_000_000,
+    });
+  });
+
+  it('aren’t asked of invoices up to €250 with VAT (§ 33 UStDV)', () => {
+    expect(pdf('2027-06-01', { total: 25_000 })).toBeUndefined();
+    expect(pdf('2027-06-01', { total: 25_001 })).toBeDefined();
+  });
+
+  it('aren’t asked of a Kleinunternehmer (§ 34a UStDV) or a sale that’s exempt', () => {
+    expect(pdf('2027-06-01', { smallBusinessExempt: true })).toBeUndefined();
+    expect(pdf('2027-06-01', { whollyExempt: true })).toBeUndefined();
+  });
+
+  it('are only for businesses, and only within Germany', () => {
+    expect(pdf('2027-06-01', { buyer: { business: false, country: 'DE' } })).toBeUndefined();
+    expect(pdf('2027-06-01', { buyer: { business: true, country: 'SE' } })).toBeUndefined();
+  });
+
+  it('aren’t asked between businesses in Sweden', () => {
+    expect(swedishInvoiceRules.eInvoices).toBeUndefined();
   });
 });
 

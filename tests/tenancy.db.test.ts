@@ -32,6 +32,7 @@ import { companyTransaction } from '../src/server/modules/identity/company-recor
 import { contactsInCompany } from '../src/server/modules/identity/members.ts';
 import { hashPassword } from '../src/server/modules/identity/passwords.ts';
 import { demoCompanies, seedDemoCompanies } from '../src/server/modules/identity/seed.ts';
+import { seedDemoInvoices } from '../src/server/modules/sales/seed-invoices.ts';
 import { seedDemoQuotes } from '../src/server/modules/sales/seed.ts';
 import {
   seedDemoAdjustments,
@@ -69,6 +70,8 @@ const attemptedChanges: Record<string, Record<string, unknown>> = {
   customers: { name: 'changed by the sweep' },
   document_counters: { last: 99 },
   invitations: { role: 'owner' },
+  invoice_lines: { description: 'changed by the sweep' },
+  invoices: { reference: 'changed by the sweep' },
   leave_adjustments: { halfDays: 99 },
   leave_requests: { status: 'cancelled' },
   memberships: { status: 'disabled' },
@@ -153,7 +156,7 @@ const memberOfA = seedA.people.find((p) => p.role === 'employee');
 /** The app's settings. The seed seals VAT IDs and leave with the same key, so the app can open them. */
 const config = loadConfig({ NODE_ENV: 'test', APP_ORIGIN: 'https://erp.example.com' });
 
-/** The seed's customers, notes, work details, leave, projects, tasks, comments and quotes, in both. */
+/** The seed's customers, notes, work details, leave, projects, tasks, comments, quotes and invoices. */
 async function seedCompanyData(handle: DatabaseHandle, at: Date): Promise<void> {
   for (const { id, slug, name, country } of await handle.db.select().from(schema.companies)) {
     const scope = forCompany(handle.db, id);
@@ -183,6 +186,8 @@ async function seedCompanyData(handle: DatabaseHandle, at: Date): Promise<void> 
     }
     const quotes = await seedDemoQuotes(scope, sources, { name, country }, slug, at);
     if (quotes === 0) throw new Error(`no demo quotes for ${slug}`);
+    const invoices = await seedDemoInvoices(scope, sources, { name, country }, slug, at);
+    if (invoices === 0) throw new Error(`no demo invoices for ${slug}`);
   }
 }
 
@@ -435,6 +440,12 @@ describe('routes', () => {
     quotesOf(companyId: string): Promise<{
       quotes: (typeof schema.quotes.$inferSelect)[];
       lines: (typeof schema.quoteLines.$inferSelect)[];
+      counters: (typeof schema.documentCounters.$inferSelect)[];
+    }>;
+    /** Its invoices (T43), as `quotesOf`. */
+    invoicesOf(companyId: string): Promise<{
+      invoices: (typeof schema.invoices.$inferSelect)[];
+      lines: (typeof schema.invoiceLines.$inferSelect)[];
       counters: (typeof schema.documentCounters.$inferSelect)[];
     }>;
   }
@@ -1676,6 +1687,148 @@ describe('routes', () => {
     }),
   } satisfies Record<string, (t: Sweep) => Promise<void>>);
 
+  // Invoices (T43), as the quotes. B's accepted quotes can't become an invoice in A either.
+  const invoiceRoute =
+    (
+      method: 'GET' | 'HEAD' | 'POST' | 'PUT' | 'DELETE',
+      path: (id: string) => string,
+      { own, payload }: { own: number; payload?: object },
+    ) =>
+    async (t: Sweep) => {
+      const cookie = await t.ownerOfA();
+      const before = await t.invoicesOf(t.b.id);
+      expect(before.invoices.length).toBeGreaterThan(0);
+      for (const { id } of before.invoices) {
+        for (const [workspace, status] of [
+          [t.a.slug, own],
+          [t.b.slug, 401],
+        ] as const) {
+          const res = await t.request(method, `/api/c/${workspace}${path(id)}`, {
+            cookie,
+            ...(payload === undefined ? {} : { payload }),
+          });
+          expect([workspace, res.statusCode]).toEqual([workspace, status]);
+          if (method === 'HEAD') expect(res.body).toBe('');
+          await t.expectNoDataOfB(res);
+        }
+        // One is enough where the path names none of them.
+        if (path(id) === path('')) break;
+      }
+      expect(await t.invoicesOf(t.b.id)).toEqual(before);
+    };
+  const newInvoice = {
+    customerId: null,
+    lines: [],
+    supplyFrom: null,
+    supplyTo: null,
+    paymentTermsDays: 30,
+    reference: 'Changed by the sweep',
+    text: null,
+    language: 'en',
+  };
+  /** B's customer, chosen for an invoice in A's own workspace: refused like an unknown ID. */
+  const invoiceForCustomerOfB =
+    (method: 'POST' | 'PUT') =>
+    async (t: Sweep): Promise<void> => {
+      const cookie = await t.ownerOfA();
+      const before = await t.invoicesOf(t.a.id);
+      const own = before.invoices.find((invoice) => invoice.number === null);
+      const [theirs] = (await t.customersOf(t.b.id)).customers;
+      const path = method === 'POST' ? '/invoices' : `/invoices/${own?.id ?? ''}`;
+      const res = await t.request(method, `/api/c/${t.a.slug}${path}`, {
+        cookie,
+        payload: {
+          ...newInvoice,
+          customerId: theirs?.id,
+          ...(method === 'POST' ? {} : { updatedAt: own?.updatedAt.toISOString() }),
+        },
+      });
+      expect([res.statusCode, res.json<{ error: { fields: unknown } }>().error.fields]).toEqual([
+        422,
+        { 'body.customerId': 'cannot_be_chosen' },
+      ]);
+      await t.expectNoDataOfB(res);
+      expect(await t.invoicesOf(t.a.id)).toEqual(before);
+    };
+  Object.assign(companyRouteSweeps, {
+    'POST /api/c/:workspace/invoices/search': async (t) => {
+      const search = (payload: object) =>
+        invoiceRoute('POST', () => '/invoices/search', { own: 200, payload })(t);
+      await search(wholeList);
+      const cookie = await t.ownerOfA();
+      const { invoices: ofA } = await t.invoicesOf(t.a.id);
+      const all = await t.request('POST', `/api/c/${t.a.slug}/invoices/search`, {
+        cookie,
+        payload: wholeList,
+      });
+      // The total counts A's own only.
+      expect(all.json()).toMatchObject({ total: ofA.length });
+      // B's customer, a name and a number of B's find nothing.
+      const [customer] = (await t.customersOf(t.b.id)).customers;
+      const theirs = (await t.invoicesOf(t.b.id)).invoices.find((one) => one.number !== null);
+      for (const narrowed of [
+        { customerId: customer?.id },
+        { search: theirs?.number },
+        { search: theirs?.buyerName },
+      ]) {
+        const res = await t.request('POST', `/api/c/${t.a.slug}/invoices/search`, {
+          cookie,
+          payload: { ...wholeList, ...narrowed },
+        });
+        expect([narrowed, res.statusCode, res.json()]).toMatchObject([
+          narrowed,
+          200,
+          { items: [], total: 0, customer: null },
+        ]);
+      }
+    },
+    'GET /api/c/:workspace/invoices/:id': invoiceRoute('GET', (id) => `/invoices/${id}`, {
+      own: 404,
+    }),
+    'HEAD /api/c/:workspace/invoices/:id': invoiceRoute('HEAD', (id) => `/invoices/${id}`, {
+      own: 404,
+    }),
+    'GET /api/c/:workspace/invoices/:id/review': invoiceRoute(
+      'GET',
+      (id) => `/invoices/${id}/review`,
+      { own: 404 },
+    ),
+    'HEAD /api/c/:workspace/invoices/:id/review': invoiceRoute(
+      'HEAD',
+      (id) => `/invoices/${id}/review`,
+      { own: 404 },
+    ),
+    'POST /api/c/:workspace/invoices': async (t) => {
+      await invoiceForCustomerOfB('POST')(t);
+      await invoiceRoute('POST', () => '/invoices', { own: 201, payload: newInvoice })(t);
+    },
+    'PUT /api/c/:workspace/invoices/:id': async (t) => {
+      await invoiceForCustomerOfB('PUT')(t);
+      await invoiceRoute('PUT', (id) => `/invoices/${id}`, {
+        own: 404,
+        payload: { ...newInvoice, updatedAt },
+      })(t);
+    },
+    'DELETE /api/c/:workspace/invoices/:id': invoiceRoute('DELETE', (id) => `/invoices/${id}`, {
+      own: 404,
+    }),
+    'POST /api/c/:workspace/invoices/:id/issue': invoiceRoute(
+      'POST',
+      (id) => `/invoices/${id}/issue`,
+      { own: 404, payload: { updatedAt, printed: '0'.repeat(64), confirmed: null } },
+    ),
+    'POST /api/c/:workspace/invoices/:id/copy': invoiceRoute(
+      'POST',
+      (id) => `/invoices/${id}/copy`,
+      { own: 404 },
+    ),
+    'POST /api/c/:workspace/quotes/:id/invoice': async (t) => {
+      const before = await t.invoicesOf(t.b.id);
+      await quoteRoute('POST', (id) => `/quotes/${id}/invoice`, { own: 404 })(t);
+      expect(await t.invoicesOf(t.b.id)).toEqual(before);
+    },
+  } satisfies Record<string, (t: Sweep) => Promise<void>>);
+
   // Exporting one customer shares the export's route (T28).
   const exportSweep = companyRouteSweeps['POST /api/c/:workspace/privacy/export'];
   companyRouteSweeps['POST /api/c/:workspace/privacy/export'] = async (t) => {
@@ -1783,6 +1936,14 @@ describe('routes', () => {
       })
       .from(schema.quotes)
       .where(eq(schema.quotes.companyId, b.id));
+    const invoicesOfB = await handle.db
+      .select({
+        id: schema.invoices.id,
+        number: schema.invoices.number,
+        reference: schema.invoices.reference,
+      })
+      .from(schema.invoices)
+      .where(eq(schema.invoices.companyId, b.id));
 
     const request: Sweep['request'] = async (method, url, options = {}) => {
       nextIp += 1;
@@ -1853,7 +2014,11 @@ describe('routes', () => {
           ...projectsOfB.flatMap((project) => [project.id, project.name]),
           ...tasksOfB.flatMap((task) => [task.id, task.title]),
           ...commentsOfB.flatMap((c) => [c.id, JSON.stringify(c.body).slice(1, -1)]),
-          ...quotesOfB.flatMap(({ id, number, reference }) => [id, number ?? id, reference ?? id]),
+          ...[...quotesOfB, ...invoicesOfB].flatMap(({ id, number, reference }) => [
+            id,
+            number ?? id,
+            reference ?? id,
+          ]),
         ]) {
           expect(res.body).not.toContain(value);
         }
@@ -1945,6 +2110,23 @@ describe('routes', () => {
           .from(schema.quoteLines)
           .where(eq(schema.quoteLines.companyId, companyId))
           .orderBy(schema.quoteLines.id),
+        counters: await handle.db
+          .select()
+          .from(schema.documentCounters)
+          .where(eq(schema.documentCounters.companyId, companyId))
+          .orderBy(schema.documentCounters.id),
+      }),
+      invoicesOf: async (companyId) => ({
+        invoices: await handle.db
+          .select()
+          .from(schema.invoices)
+          .where(eq(schema.invoices.companyId, companyId))
+          .orderBy(schema.invoices.id),
+        lines: await handle.db
+          .select()
+          .from(schema.invoiceLines)
+          .where(eq(schema.invoiceLines.companyId, companyId))
+          .orderBy(schema.invoiceLines.id),
         counters: await handle.db
           .select()
           .from(schema.documentCounters)

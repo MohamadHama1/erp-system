@@ -24,7 +24,7 @@ export interface DemoCompany {
   /** A train ticket on the expenses screen, VAT included, in minor units. */
   readonly ticket: number;
   /** What decides the invoice's required fields, beyond the usual sale. */
-  readonly situation: Pick<InvoiceSituation, 'fSkatt' | 'gmbh'>;
+  readonly situation: Pick<InvoiceSituation, 'fSkatt' | 'aktiebolag' | 'gmbh'>;
   /** Germany: the company's federal state, for its holidays. */
   readonly state?: GermanState;
 }
@@ -47,7 +47,7 @@ export const demoCompanies: Readonly<Record<CountryCode, DemoCompany>> = {
     hourly: 115_000,
     workshop: 1_800_000,
     ticket: 41_250,
-    situation: { fSkatt: true },
+    situation: { fSkatt: true, aktiebolag: true },
   },
   DE: {
     company: 'Bergmann Haustechnik GmbH',

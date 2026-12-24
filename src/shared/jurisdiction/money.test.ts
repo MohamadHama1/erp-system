@@ -7,7 +7,7 @@ import type { CountryCode, IsoDate, VatRateId } from './types.ts';
 const taxed = { smallBusinessExempt: false } as const;
 const exempt = { smallBusinessExempt: true } as const;
 
-/** A line whose rate comes from the country's pack on the invoice date, as the server will do it. */
+/** A line whose rate comes from the country's pack on the day of supply, as the server does it. */
 function line(
   country: CountryCode,
   rateId: VatRateId,

@@ -24,8 +24,7 @@ import { UnsavedChanges } from '../../components/ui/UnsavedChanges.tsx';
 import { ApiError, api } from '../../lib/api.ts';
 import { fieldCodesFromServer, type FieldCodes } from '../../lib/field-codes.ts';
 import { usePreferences } from '../../lib/PreferencesProvider.tsx';
-import { loginHref } from '../identity/paths.ts';
-import { useSession, type LoginState } from '../identity/session.tsx';
+import { useSession, useSessionEnded } from '../identity/session.tsx';
 import {
   addTags,
   bodyOf,
@@ -94,12 +93,7 @@ export default function CustomerFormPage() {
     if (titled) document.title = `${heading} · ${t('platform.app.name')}`;
   }, [titled, heading, t]);
 
-  const sessionEnded = useCallback(() => {
-    void navigate(loginHref(workspace), {
-      replace: true,
-      state: { notice: 'ended', from: window.location.pathname } satisfies LoginState,
-    });
-  }, [navigate, workspace]);
+  const sessionEnded = useSessionEnded();
 
   const start = useCallback((customer: Customer) => {
     const current = { draft: draftOf(customer), updatedAt: customer.updatedAt };

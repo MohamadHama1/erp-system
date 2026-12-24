@@ -1,12 +1,14 @@
-// The demo quotes and the details they print are made up, fit the forms' own checks, and name only
-// people and customers of their own demo company (T42). What the seed writes with them is tested in
-// personal-data.db.test.ts.
+// The demo quotes and invoices, and the details they print, are made up, fit the forms' own checks, and
+// name only people, customers and quotes of their own demo company (T42, T43). What the seed writes with
+// them is tested in personal-data.db.test.ts.
 import { describe, expect, it } from 'vitest';
 import { detailsBody } from '../../../shared/company/profile.ts';
+import { invoiceBody } from '../../../shared/sales/invoice.ts';
 import { quoteBody } from '../../../shared/sales/quote.ts';
 import { demoDetails } from '../company/seed.ts';
 import { demoCustomers } from '../customers/seed.ts';
 import { demoCompanies } from '../identity/seed.ts';
+import { demoInvoices } from './seed-invoices.ts';
 import { demoQuotes } from './seed.ts';
 
 it('both demo companies have details that a save would take as they are', () => {
@@ -38,6 +40,43 @@ describe('the demo quotes', () => {
         if (outcome !== 'sent') {
           expect(outcome.after).toBeLessThan(Math.min(daysAgo, validDays ?? 0));
         }
+      }
+      const ages = demo.map(({ daysAgo }) => daysAgo);
+      expect(ages).toEqual([...ages].sort((a, b) => b - a));
+    },
+  );
+});
+
+describe('the demo invoices', () => {
+  it.each(demoCompanies.map((company) => [company.slug, company] as const))(
+    '%s: each is valid, for its own customers and quotes, and from its Owners and Managers',
+    (slug, { people }) => {
+      const customers = (demoCustomers[slug] ?? []).filter(({ archived }) => archived !== true);
+      const accepted = (demoQuotes[slug] ?? []).filter(
+        ({ outcome }) => typeof outcome === 'object' && outcome.answer === 'accepted',
+      );
+      const demo = demoInvoices[slug] ?? [];
+      expect(demo.length).toBeGreaterThan(0);
+      for (const { by, daysAgo, supplied, outcome, ...rest } of demo) {
+        expect(['owner', 'manager']).toContain(people.find(({ email }) => email === by)?.role);
+        if (outcome === 'issued') expect(supplied).not.toBeNull();
+        // From the first day of supply to the last, and not after it was issued.
+        if (supplied !== null) expect(supplied[0]).toBeGreaterThanOrEqual(supplied[1]);
+        if (supplied !== null) expect(supplied[1]).toBeGreaterThanOrEqual(0);
+        if ('quote' in rest) {
+          const quote = accepted.find(({ reference }) => reference === rest.quote);
+          expect(quote).toBeDefined();
+          const { outcome: answer, daysAgo: sent } = quote ?? {};
+          // It was accepted before the invoice was written.
+          if (typeof answer === 'object')
+            expect((sent ?? 0) - answer.after).toBeGreaterThan(daysAgo);
+          continue;
+        }
+        const { customer, ...details } = rest;
+        expect(customers.map(({ name }) => name)).toContain(customer);
+        const dates = { supplyFrom: null, supplyTo: null, paymentTermsDays: 30 };
+        const input = { ...details, ...dates, customerId: null };
+        expect(invoiceBody.parse(input)).toEqual(input);
       }
       const ages = demo.map(({ daysAgo }) => daysAgo);
       expect(ages).toEqual([...ages].sort((a, b) => b - a));

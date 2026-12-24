@@ -22,8 +22,7 @@ import { SelectField } from '../../components/ui/fields.tsx';
 import { Pager } from '../../components/ui/Pager.tsx';
 import { ApiError, api } from '../../lib/api.ts';
 import { usePreferences } from '../../lib/PreferencesProvider.tsx';
-import { loginHref } from '../identity/paths.ts';
-import { useSession, type LoginState } from '../identity/session.tsx';
+import { useSession, useSessionEnded } from '../identity/session.tsx';
 import {
   firstView,
   isNarrowed,
@@ -74,12 +73,7 @@ export default function CustomersPage() {
     document.title = `${title} · ${t('platform.app.name')}`;
   }, [title, t]);
 
-  const sessionEnded = useCallback(() => {
-    void navigate(loginHref(workspace), {
-      replace: true,
-      state: { notice: 'ended', from: window.location.pathname } satisfies LoginState,
-    });
-  }, [navigate, workspace]);
+  const sessionEnded = useSessionEnded();
 
   const show = useCallback(
     (next: ListView, nextSearch: string, { push = false } = {}) => {

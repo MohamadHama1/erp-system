@@ -43,6 +43,22 @@ describe('the details form', () => {
     });
     expect(german).toMatchObject({ state: 'NW', directors: ['Greta Bergmann', 'Ole Brandt'] });
     expect(german).not.toHaveProperty('fSkatt');
+    expect(german).not.toHaveProperty('aktiebolag');
+  });
+
+  it('asks a Swedish company whether it’s an aktiebolag, and sends no answer it wasn’t given', () => {
+    const profile = emptyProfile('SE', 'Nordvik & Lund AB');
+    expect(detailsDraftOf(profile).aktiebolag).toBe('');
+    expect(detailsBodyOf('SE', swedish())).toMatchObject({ aktiebolag: null });
+    expect(detailsDraftOf({ ...profile, aktiebolag: true }).aktiebolag).toBe('yes');
+    expect(detailsDraftOf({ ...profile, aktiebolag: false }).aktiebolag).toBe('no');
+    expect(detailsBodyOf('SE', { ...swedish(), aktiebolag: 'yes', seat: 'Malmö' })).toMatchObject({
+      aktiebolag: true,
+      seat: 'Malmö',
+    });
+    expect(detailsBodyOf('SE', { ...swedish(), aktiebolag: 'no' })).toMatchObject({
+      aktiebolag: false,
+    });
   });
 
   it('sends the town-only holidays as chosen: the schema keeps the state’s own', () => {

@@ -3,14 +3,14 @@
 // (ADM-2): when the server asks for one, the page asks first, then gets the codes.
 import { useEffect, useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link, useNavigate, useParams } from 'react-router';
+import { Link, useParams } from 'react-router';
 import type { BackupCodesInfo, TwoFactorCodeBody } from '../../../shared/identity/session.ts';
 import { ApiError, api } from '../../lib/api.ts';
 import { BackupCodeList } from './BackupCodeList.tsx';
 import { CodeForm, type CodeProblem } from './CodeForm.tsx';
 import { minutesAndSeconds, useCountdown } from './countdown.ts';
-import { loginHref, workspaceHome } from './paths.ts';
-import { useSession, type LoginState } from './session.tsx';
+import { workspaceHome } from './paths.ts';
+import { useSession, useSessionEnded } from './session.tsx';
 
 type Phase = 'idle' | 'working' | 'reauth' | 'codes';
 type Alert = 'failed' | 'throttled';
@@ -19,7 +19,6 @@ export default function TwoFactorSettingsPage() {
   const { t } = useTranslation();
   const { session, signOutFailed } = useSession();
   const { workspace = '' } = useParams();
-  const navigate = useNavigate();
   const id = useId();
   const apiBase = `/api/c/${encodeURIComponent(workspace)}`;
   const company = session.workspace.name;
@@ -44,12 +43,7 @@ export default function TwoFactorSettingsPage() {
     shown.current = phase;
   }, [phase]);
 
-  function sessionEnded(): void {
-    void navigate(loginHref(workspace), {
-      replace: true,
-      state: { notice: 'ended', from: window.location.pathname } satisfies LoginState,
-    });
-  }
+  const sessionEnded = useSessionEnded();
 
   async function getNewCodes(): Promise<void> {
     setAlert(undefined);

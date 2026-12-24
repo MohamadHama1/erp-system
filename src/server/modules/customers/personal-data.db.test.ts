@@ -131,6 +131,7 @@ describe('exporting a customer', () => {
     expect([...unzip(res.rawPayload).keys()]).toEqual([
       'customers/customer.json',
       'tasks/projects.json',
+      'sales/invoices.json',
       'sales/quotes.json',
       'README.txt',
       'manifest.json',

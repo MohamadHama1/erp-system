@@ -191,11 +191,12 @@ interface CheckFieldProps {
   id: string;
   label: ReactNode;
   hint: ReactNode;
+  error?: string | undefined;
   checked: boolean;
   onChange: (checked: boolean) => void;
 }
 
-export function CheckField({ id, label, hint, checked, onChange }: CheckFieldProps) {
+export function CheckField({ id, label, hint, error, checked, onChange }: CheckFieldProps) {
   return (
     <div className="field field-wide company-check">
       <label className="check" htmlFor={id}>
@@ -203,7 +204,8 @@ export function CheckField({ id, label, hint, checked, onChange }: CheckFieldPro
           id={id}
           type="checkbox"
           checked={checked}
-          aria-describedby={`${id}-hint`}
+          aria-invalid={error !== undefined}
+          aria-describedby={describedBy(id, true, error !== undefined)}
           onChange={(event) => onChange(event.target.checked)}
         />
         <span>{label}</span>
@@ -211,6 +213,11 @@ export function CheckField({ id, label, hint, checked, onChange }: CheckFieldPro
       <p id={`${id}-hint`} className="field-hint company-check-hint">
         {hint}
       </p>
+      {error !== undefined && (
+        <p id={`${id}-error`} className="field-error company-check-hint">
+          {error}
+        </p>
+      )}
     </div>
   );
 }

@@ -44,7 +44,7 @@ describe('the invoice', () => {
     async (country) => {
       const ctx = await context(country);
       const fields = invoiceFields(ctx);
-      expect(fields.length).toBe(country === 'SE' ? 10 : 11);
+      expect(fields.length).toBe(11);
       for (const field of fields) {
         expect(ctx.t(`screen.field.${field.id}` as never)).not.toMatch(/^screen\./);
       }

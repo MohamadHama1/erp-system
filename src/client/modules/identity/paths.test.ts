@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  isLoginPage,
   loginHref,
   membersHref,
   pathInWorkspace,
@@ -29,6 +30,14 @@ describe('workspace addresses', () => {
     expect(returnPath('nordvik-lund', '/c/nordvik-lund/account/two-factor')).toBe(
       '/c/nordvik-lund/account/two-factor',
     );
+  });
+
+  it('knows the login page, with both of its steps, from any other', () => {
+    expect(isLoginPage('nordvik-lund', '/c/nordvik-lund/login')).toBe(true);
+    expect(isLoginPage('nordvik-lund', '/c/nordvik-lund/login/code')).toBe(true);
+    expect(isLoginPage('nordvik-lund', '/c/nordvik-lund')).toBe(false);
+    expect(isLoginPage('nordvik-lund', '/c/nordvik-lund/loginx')).toBe(false);
+    expect(isLoginPage('nordvik-lund', '/c/bergmann-haustechnik/login')).toBe(false);
   });
 
   it('finds the page inside the workspace', () => {

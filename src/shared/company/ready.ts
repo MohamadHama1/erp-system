@@ -21,6 +21,7 @@ export type MissingField =
   | 'vatNumber'
   | 'taxIds'
   | 'state'
+  | 'aktiebolag'
   | 'legalForm'
   | 'seat'
   | 'registerCourt'
@@ -32,15 +33,20 @@ export type MissingField =
 /** The parts of an invoice's situation that the company decides. */
 export function companySituation(
   profile: CompanyProfile,
-): Pick<InvoiceSituation, 'smallBusinessExempt' | 'fSkatt' | 'gmbh'> {
+): Pick<InvoiceSituation, 'smallBusinessExempt' | 'fSkatt' | 'aktiebolag' | 'gmbh'> {
   return {
     smallBusinessExempt: profile.smallBusinessExempt,
     fSkatt: profile.fSkatt,
+    aktiebolag: profile.aktiebolag === true,
     gmbh: isGmbh(profile.legalForm),
   };
 }
 
 const empty = (value: string | null) => value === null || value.trim() === '';
+
+const needIn = (missing: MissingField[]) => (field: MissingField, isEmpty: boolean) => {
+  if (isEmpty) missing.push(field);
+};
 
 const missingAddress = (profile: CompanyProfile): MissingField[] =>
   (['name', 'street', 'postalCode', 'city'] as const).filter((field) => empty(profile[field]));
@@ -56,9 +62,17 @@ const missingRegister = (profile: CompanyProfile): MissingField[] => [
 /** What has to be filled in before a quote can be sent, in the page's order. */
 export function missingForQuotes(country: CountryCode, profile: CompanyProfile): MissingField[] {
   const missing = missingAddress(profile);
-  // Until a German company says what it is, nobody knows whether its register details are needed.
-  if (country === 'DE' && profile.legalForm === null) missing.push('legalForm');
-  if (isGmbh(profile.legalForm)) missing.push(...missingRegister(profile));
+  const need = needIn(missing);
+  // Until a company says what it is, nobody knows what its letters have to say about it.
+  if (country === 'SE') {
+    // An aktiebolag's org. number and seat are on every letter (ABL 28 kap. 5 §).
+    need('taxNumber', profile.aktiebolag === true && empty(profile.taxNumber));
+    need('aktiebolag', profile.aktiebolag === null);
+    need('seat', profile.aktiebolag === true && empty(profile.seat));
+  } else {
+    need('legalForm', profile.legalForm === null);
+    if (isGmbh(profile.legalForm)) missing.push(...missingRegister(profile));
+  }
   return missing;
 }
 
@@ -75,14 +89,14 @@ export function missingForInvoicing(country: CountryCode, profile: CompanyProfil
       .map((field) => field.id),
   );
   const missing: MissingField[] = [];
-  const need = (field: MissingField, isEmpty: boolean) => {
-    if (isEmpty) missing.push(field);
-  };
+  const need = needIn(missing);
 
   if (needed.has('seller-name-address')) missing.push(...missingAddress(profile));
   if (country === 'SE') {
     need('taxNumber', empty(profile.taxNumber));
     if (needed.has('seller-vat-number')) need('vatNumber', empty(profile.vatNumber));
+    need('aktiebolag', profile.aktiebolag === null);
+    if (needed.has('company-seat')) need('seat', empty(profile.seat));
   } else {
     need('state', profile.state === null);
     // § 14 Abs. 4 Nr. 2 UStG: either number will do.

@@ -1,7 +1,7 @@
 // Quotes in exports and deletions, against the test database (SPEC-sales §11, §12, SPEC-privacy §5 to
 // §7, T42): what the company's, a customer's and a person's file hold, that an accepted quote
-// outlives its customer unchanged, and what the Owner is told before that. The demo quotes are
-// tested here too: they're written by the app's own rules. Everyone here is made up.
+// outlives its customer unchanged, and what the Owner is told before that. The demo quotes and
+// invoices (T43) are tested here too: they're written by the app's own rules. Everyone here is made up.
 import { asc, eq } from 'drizzle-orm';
 import type { LightMyRequestResponse } from 'fastify';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
@@ -12,14 +12,23 @@ import {
 } from '../../../../tests/setup/identity-app.ts';
 import { unzip } from '../../../../tests/fixtures/unzip.ts';
 import { emptyCustomer, type CustomerInput } from '../../../shared/customers/customer.ts';
+import { shownInvoiceStatus, shownInvoiceStatuses } from '../../../shared/sales/invoice.ts';
 import type { LineInput } from '../../../shared/sales/lines.ts';
+import type { IsoDate } from '../../../shared/jurisdiction/types.ts';
 import {
   shownQuoteStatuses,
   shownStatus,
   type Quote,
   type QuoteInput,
 } from '../../../shared/sales/quote.ts';
-import { customers, documentCounters, quoteLines, quotes } from '../../db/schema/index.ts';
+import {
+  customers,
+  documentCounters,
+  invoiceLines,
+  invoices,
+  quoteLines,
+  quotes,
+} from '../../db/schema/index.ts';
 import { createFieldCipher } from '../../security/field-crypto.ts';
 import { demoDetails, seedDemoDetails } from '../company/seed.ts';
 import { seedDemoCustomers } from '../customers/seed.ts';
@@ -27,6 +36,7 @@ import { companyTransaction } from '../identity/company-record.ts';
 import { contactsInCompany } from '../identity/members.ts';
 import { forCompany } from '../identity/scope.ts';
 import { demoCompanies } from '../identity/seed.ts';
+import { demoInvoices, seedDemoInvoices } from './seed-invoices.ts';
 import { demoQuotes, seedDemoQuotes } from './seed.ts';
 
 const workspace = 'nordvik-lund';
@@ -345,10 +355,10 @@ describe('deleting a member', () => {
   });
 });
 
-describe('the demo quotes, and deleting a company', () => {
+describe('the demo quotes and invoices, and deleting a company', () => {
   const at = new Date('2027-01-13T09:00:00.000Z');
 
-  /** Both demo companies with their people, customers, details and quotes. */
+  /** Both demo companies with their people, customers, details, quotes and invoices. */
   async function seedBoth(): Promise<{ id: string; slug: string; boss: Person }[]> {
     await t.reset();
     const made = [];
@@ -370,9 +380,12 @@ describe('the demo quotes, and deleting a company', () => {
       expect(await seedDemoDetails(id, transaction, cipher(), slug, at)).toBe(true);
       expect(await seedDemoDetails(id, transaction, cipher(), slug, at)).toBe(false);
       const quotesOf = () => seedDemoQuotes(scope, sources, { name, country }, slug, at);
+      const invoicesOf = () => seedDemoInvoices(scope, sources, { name, country }, slug, at);
       expect(await quotesOf()).toBe(demoQuotes[slug]?.length);
+      expect(await invoicesOf()).toBe(demoInvoices[slug]?.length);
       // A second run leaves them as they are.
       expect(await quotesOf()).toBe(0);
+      expect(await invoicesOf()).toBe(0);
       made.push({ id, slug, boss });
     }
     return made;
@@ -400,6 +413,28 @@ describe('the demo quotes, and deleting a company', () => {
     }
   });
 
+  it('has invoices in every status, one from a quote, numbered without gaps', async () => {
+    for (const { id, slug } of await seedBoth()) {
+      const rows = await t.db
+        .select()
+        .from(invoices)
+        .where(eq(invoices.companyId, id))
+        .orderBy(asc(invoices.datedOn), asc(invoices.createdAt));
+      const statuses = rows.map(({ number, datedOn, dueOn }) =>
+        shownInvoiceStatus({ issuedOn: number === null ? null : datedOn, dueOn }, '2027-01-13'),
+      );
+      expect(new Set(statuses), slug).toEqual(new Set(shownInvoiceStatuses));
+      expect(rows.filter((row) => row.quoteId !== null)).toHaveLength(1);
+      const prefix = demoDetails[slug as keyof typeof demoDetails].invoiceNumbering.split('-')[0];
+      const nth = new Map<string, number>();
+      for (const row of rows.filter(({ number }) => number !== null)) {
+        const year = (row.datedOn as IsoDate).slice(0, 4);
+        nth.set(year, (nth.get(year) ?? 0) + 1);
+        expect(row.number).toBe(`${prefix}-${year}-${String(nth.get(year)).padStart(4, '0')}`);
+      }
+    }
+  });
+
   it('go with their company, counters too, and leave the other company’s alone', async () => {
     const [ours, theirs] = await seedBoth();
     if (ours === undefined || theirs === undefined) throw new Error('two companies are needed');
@@ -410,7 +445,7 @@ describe('the demo quotes, and deleting a company', () => {
       payload: { workspace, exported: true },
     });
     expect(res.statusCode, res.body).toBe(204);
-    for (const table of [quotes, quoteLines, documentCounters, customers]) {
+    for (const table of [quotes, quoteLines, invoices, invoiceLines, documentCounters, customers]) {
       const left = await t.db.select({ companyId: table.companyId }).from(table);
       expect(left.length).toBeGreaterThan(0);
       expect(left.every((row) => row.companyId === theirs.id)).toBe(true);

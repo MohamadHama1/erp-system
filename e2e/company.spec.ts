@@ -52,6 +52,7 @@ test.describe('company details', () => {
       'City',
       'Organisationsnummer',
       'Momsregistreringsnummer',
+      'Aktiebolag',
       'Bankgiro, Plusgiro or IBAN',
     ]);
     expect(await axeViolations(page)).toEqual([]);
@@ -66,6 +67,7 @@ test.describe('company details', () => {
     await expect(ready.getByRole('listitem')).toHaveText([
       'Organisationsnummer',
       'Momsregistreringsnummer',
+      'Aktiebolag',
       'Bankgiro, Plusgiro or IBAN',
     ]);
 
@@ -88,7 +90,22 @@ test.describe('company details', () => {
     await taxes.getByRole('button', { name: 'Save' }).click();
     await expect(taxes.getByText('Saved.')).toBeVisible();
     await expect(orgNumber).toHaveValue('559123-4561');
+    await expect(ready.getByRole('listitem')).toHaveText([
+      'Aktiebolag',
+      'Bankgiro, Plusgiro or IBAN',
+    ]);
+
+    // Only an aktiebolag has a seat, and once it says it's one, invoices need that too (T43).
+    await expect(taxes.getByLabel('Säte')).toHaveCount(0);
+    await ready.getByRole('button', { name: 'Aktiebolag' }).click();
+    await expect(taxes.getByLabel('Aktiebolag')).toBeFocused();
+    await taxes.getByLabel('Aktiebolag').selectOption('Yes');
+    await taxes.getByRole('button', { name: 'Save' }).click();
+    await expect(ready.getByRole('listitem')).toHaveText(['Säte', 'Bankgiro, Plusgiro or IBAN']);
+    await taxes.getByLabel('Säte').fill('Stockholm');
+    await taxes.getByRole('button', { name: 'Save' }).click();
     await expect(ready.getByRole('listitem')).toHaveText(['Bankgiro, Plusgiro or IBAN']);
+    await expect(page.getByText('told Skatteverket where they are')).toBeVisible();
 
     // Bank details ask for a code, then save, and every Owner hears about it, without the number.
     const bank = page.getByRole('region', { name: 'Bank details' });

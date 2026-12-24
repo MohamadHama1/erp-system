@@ -10,6 +10,8 @@ const swedishTerms = [
   'vatNumber',
   'smallBusinessExempt',
   'fSkatt',
+  'aktiebolag',
+  'seat',
   'bankgiro',
   'plusgiro',
 ] as const;

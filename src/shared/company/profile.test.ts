@@ -15,14 +15,14 @@ function detailsOf(profile: CompanyProfile, country: 'SE' | 'DE') {
   const { bankgiro, plusgiro, iban, bic, ...rest } = profile;
   void [bankgiro, plusgiro, iban, bic];
   if (country === 'SE') {
-    const { state, legalForm, seat, registerCourt, registerNumber, ...swedish } = rest;
+    const { state, legalForm, registerCourt, registerNumber, ...swedish } = rest;
     const { municipalDays, directors, supervisoryChair, ...only } = swedish;
-    void [state, municipalDays, legalForm, seat, registerCourt, registerNumber];
+    void [state, municipalDays, legalForm, registerCourt, registerNumber];
     void [directors, supervisoryChair];
     return only;
   }
-  const { fSkatt, ...german } = rest;
-  void fSkatt;
+  const { fSkatt, aktiebolag, ...german } = rest;
+  void [fSkatt, aktiebolag];
   return german;
 }
 
@@ -65,6 +65,16 @@ describe('Swedish details', () => {
       quoteNumbering: 'O-{YYYY}-{0001}',
       invoiceNumbering: 'F-{YYYY}-{0001}',
     });
+  });
+
+  it('keep the seat of an aktiebolag, and of no other company', () => {
+    const seat = (aktiebolag: boolean | null) =>
+      swedishDetails.parse({ ...swedish, aktiebolag, seat: ' Stockholm ' }).seat;
+    expect(seat(true)).toBe('Stockholm');
+    expect(seat(false)).toBeNull();
+    // Nobody has answered yet, so there's no default either way.
+    expect(emptyProfile('SE', 'Nordvik & Lund AB').aktiebolag).toBeNull();
+    expect(seat(null)).toBeNull();
   });
 
   it('save empty texts as nothing', () => {

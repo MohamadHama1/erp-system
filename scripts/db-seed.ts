@@ -15,6 +15,7 @@ import { companyTransaction } from '../src/server/modules/identity/company-recor
 import { contactsInCompany } from '../src/server/modules/identity/members.ts';
 import { forCompany } from '../src/server/modules/identity/scope.ts';
 import { seedDemoCompanies } from '../src/server/modules/identity/seed.ts';
+import { seedDemoInvoices } from '../src/server/modules/sales/seed-invoices.ts';
 import { seedDemoQuotes } from '../src/server/modules/sales/seed.ts';
 import {
   demoProfiles,
@@ -118,7 +119,7 @@ const seeders: Seeder[] = [
     },
   },
   {
-    name: 'demo company details and quotes (company and sales, T42)',
+    name: 'demo company details, quotes and invoices (company and sales, T42, T43)',
     async run(db, config) {
       const cipher = createFieldCipher(config.dataKey);
       const transaction = companyTransaction(db);
@@ -134,8 +135,11 @@ const seeders: Seeder[] = [
         parts.push(filled ? `${slug}’s page filled in` : `${slug}’s page left as it is`);
         const scope = forCompany(db, id);
         const contacts = (ids: readonly string[]) => contactsInCompany(scope, db, ids);
-        const quotes = await seedDemoQuotes(scope, { cipher, transaction, contacts }, seller, slug);
+        const sources = { cipher, transaction, contacts };
+        const quotes = await seedDemoQuotes(scope, sources, seller, slug);
         parts.push(quotes > 0 ? `${quotes} quotes there` : 'and no new quotes');
+        const invoices = await seedDemoInvoices(scope, sources, seller, slug);
+        parts.push(invoices > 0 ? `${invoices} invoices there` : 'and no new invoices');
       }
       return parts.join('; ') || 'no demo company to give them to';
     },

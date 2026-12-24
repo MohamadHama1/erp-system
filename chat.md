@@ -1569,3 +1569,42 @@ The 7 open questions in app.md §16:
 - **For a local copy:** `pnpm db:migrate` adds the three new tables. `pnpm db:seed` fills in both demo companies' details and gives them quotes in every status.
 - **Next:** commit and open a PR, on your word. Then T43, invoices.
 - **Security pass 2** still runs before the first deploy. The owner decides when that is.
+
+### T43: invoices (built 2026-12-24)
+- **Asked:** "Start T43", after T42 was merged (PR #62).
+- **Built, as SPEC-sales §5, §7, §8 and §10 to §12 say:**
+  - Owners and Managers write invoices, or make one from an accepted quote with **Create invoice**. It takes over the customer, lines, reference, text and language. A quote has one invoice at a time.
+  - **Check and issue** opens a page that shows who pays how much, by when and to which account, with the invoice as it will be printed. It lists everything that's missing, with a link to where it's filled in.
+  - Issuing gives the invoice the next number, today's date and its due date, copies everything it prints, and locks it. Twenty issued at the same moment get twenty numbers in a row, and a failure leaves no gap.
+  - **An issued invoice can't be changed, not even in the database:** four triggers refuse it. Only the links to a deleted customer, quote or person are emptied.
+  - The VAT rates are those of the last day of supply. If a rate changed within the period, the page says from which day, and asks for one invoice for each.
+  - A customer in another country needs a confirmation that VAT of the company's own country is right. A German company reads when a PDF stops being enough between businesses, and has to confirm once it isn't.
+  - An exempt company is warned when this year's invoices pass its country's limit.
+  - The list shows drafts, open and overdue invoices, with the same search and filters as the quotes.
+  - A Swedish company now says whether it's an aktiebolag, and if so, its seat. Both are printed, because the law asks for it.
+  - The nightly job deletes invoices and quotes once the time the law asks for is over.
+- **Decided while building, within the spec:**
+  - **Issuing compares everything the invoice prints, not only the total.** Only the day may move on: an invoice gets the date it's issued on. If the bank account, an address or a line changed while the review page was open, nothing is issued and the page shows it as it is now. I found this when checking the threat model: a new bank account doesn't change the total, so comparing only that would have missed it.
+  - Copies and invoices from quotes start without the days of supply, so an old date is never taken over by mistake.
+  - The review page is the confirmation. No second question comes after it.
+  - What had to be confirmed is one column, and who and when are the ones who issued it and the issue date.
+  - What was done in 2026 but is invoiced in 2027 is covered by neither of Germany's exceptions for PDFs, so the app asks for the confirmation then. Checked in § 27 Abs. 38 UStG on 2026-12-24.
+  - The hint about where invoices are stored says "an EU country that may not be Sweden", because we only know that the server is in Europe (EU country).
+- **Privacy:**
+  - The company's details and bank accounts in an issued invoice are encrypted, bound to that invoice.
+  - Deleting a customer deletes their drafts. Issued invoices stay until the end of the 8th year after their year of issue, and the page says so first.
+  - Invoices are in the exports of the company, of a customer and of a person (only numbers and dates there).
+  - Each issued invoice is in the security log, with who and when, and without amounts or names.
+  - The staff notice covers invoices, in Swedish, German and English. COMPLIANCE.md classifies the new columns.
+- **Found and fixed while building:**
+  - The restore from a backup put invoices back before their lines, which the new lock would have refused. It now restores the lines first.
+  - On a phone, a long total ran out of its box, and an empty column stood beside the buyer's address.
+  - **When a session ended, signing in again sometimes opened the start page** instead of the page you were on. The app and the page both notice the ended session, and the slower of the two overwrote the way back. It affected most pages, not only the new ones. The eleven copies of that code are now one function, and two browser tests hold back each answer in turn.
+- **Not there yet:** the PDF and the logo on it (T44), and payments, cancellations and the overdue notification (T45).
+- **No new packages, and no GEN-2 item beyond the ones approved with the spec.**
+- **Speed:** the lists, the review and one full document answer within 300 ms (p95) with 10,000 quotes and 10,000 invoices, with as many in another company.
+- **Tests:** 4,502 unit and database tests, 256 browser tests and the 4 website speed tests pass, with lint, formatting, the type check, knip, full coverage of `jurisdiction`, the bundle secrets check and the website budget clean. `pnpm audit --prod` finds no known vulnerabilities, GitHub has no open dependency or secret alerts, and gitleaks finds no secrets in the history or the new files. The new pages were looked at in English at desktop width, and in Swedish and Arabic at phone width, for the Swedish and the German demo company. 10 of the server's rules were broken on purpose. A test failed for 9. The tenth needed a new check: that the notice about German e-invoices goes by the day of supply.
+- **For a local copy:** `pnpm db:migrate` adds the two new tables, the lock and the aktiebolag field. `pnpm db:seed` gives both demo companies bank accounts and invoices.
+- **For the first deploy:** the lock needs a database user that may create triggers, as the security log's does. That check is on the list already.
+- **Next:** commit and open a PR, on your word. Then T44, the PDFs.
+- **Security pass 2** still runs before the first deploy. The owner decides when that is.

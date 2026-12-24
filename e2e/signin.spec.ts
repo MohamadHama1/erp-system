@@ -94,46 +94,61 @@ test.describe('sign-in', () => {
     await expect(page).toHaveURL(login);
   });
 
-  test('a session that ends says so, and signing in again returns to the page', async ({
-    page,
-    baseURL,
-  }) => {
-    await page.goto(login);
-    await signInWithForm(page, e2eOwner.email);
-    await enterCode(page);
-    await expect(page).toHaveURL(home);
-    // A page that asks the server for nothing, so the next click is what finds out.
-    await page
-      .getByRole('navigation', { name: 'Main navigation' })
-      .getByRole('link', {
-        name: 'Reports',
-      })
-      .click();
-    await expect(page.getByRole('heading', { level: 1, name: 'Reports' })).toBeVisible();
+  // Two answers say that it ended: the app's own check, and what the page asked for. Whichever comes
+  // last finds the login page open, and mustn't take that for the page to come back to.
+  for (const { last, path } of [
+    { last: 'the page’s own', path: 'invoices/search' },
+    { last: 'the app’s', path: 'session' },
+  ]) {
+    test(`a session that ends says so, and signing in again returns to the page, when ${last} answer comes last`, async ({
+      page,
+      baseURL,
+    }) => {
+      await page.goto(login);
+      await signInWithForm(page, e2eOwner.email);
+      await enterCode(page);
+      await expect(page).toHaveURL(home);
+      // A page that asks the server for nothing, so the next click is what finds out.
+      await page
+        .getByRole('navigation', { name: 'Main navigation' })
+        .getByRole('link', {
+          name: 'Reports',
+        })
+        .click();
+      await expect(page.getByRole('heading', { level: 1, name: 'Reports' })).toBeVisible();
 
-    // The server ends the session behind the page's back, as an idle timeout would.
-    const { token } = (await (await page.request.get('/api/csrf-token')).json()) as {
-      token: string;
-    };
-    const ended = await page.request.delete(`/api/c/${e2eWorkspace.slug}/session`, {
-      headers: { origin: baseURL ?? '', 'x-csrf-token': token },
+      // The server ends the session behind the page's back, as an idle timeout would.
+      const { token } = (await (await page.request.get('/api/csrf-token')).json()) as {
+        token: string;
+      };
+      const ended = await page.request.delete(`/api/c/${e2eWorkspace.slug}/session`, {
+        headers: { origin: baseURL ?? '', 'x-csrf-token': token },
+      });
+      expect(ended.status()).toBe(204);
+
+      const late = `/api/c/${e2eWorkspace.slug}/${path}`;
+      let letGo = () => {};
+      const held = new Promise<void>((resolve) => (letGo = resolve));
+      await page.route(`**${late}`, (route) => held.then(() => route.continue()), { times: 1 });
+
+      await page
+        .getByRole('navigation', { name: 'Main navigation' })
+        .getByRole('link', {
+          name: 'Invoices',
+        })
+        .click();
+      await expect(page).toHaveURL(login);
+      await expect(page.getByText('Your session ended. Sign in again to continue.')).toBeVisible();
+      const answer = page.waitForResponse((response) => response.url().endsWith(late));
+      letGo();
+      expect((await answer).status()).toBe(401);
+
+      await signInWithForm(page, e2eOwner.email);
+      await enterCode(page);
+      await expect(page).toHaveURL(`${home}/invoices`);
+      await expect(page.getByRole('heading', { level: 1, name: 'Invoices' })).toBeVisible();
     });
-    expect(ended.status()).toBe(204);
-
-    await page
-      .getByRole('navigation', { name: 'Main navigation' })
-      .getByRole('link', {
-        name: 'Invoices',
-      })
-      .click();
-    await expect(page).toHaveURL(login);
-    await expect(page.getByText('Your session ended. Sign in again to continue.')).toBeVisible();
-
-    await signInWithForm(page, e2eOwner.email);
-    await enterCode(page);
-    await expect(page).toHaveURL(`${home}/invoices`);
-    await expect(page.getByRole('heading', { level: 1, name: 'Invoices' })).toBeVisible();
-  });
+  }
 
   test("a session for one workspace doesn't open another (TEN-1)", async ({ page, signedIn }) => {
     await signedIn();

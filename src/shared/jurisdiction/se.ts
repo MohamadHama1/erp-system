@@ -109,6 +109,7 @@ export const se: Jurisdiction = {
   companyTerms: {
     taxNumber: { sv: 'Org.nr', de: 'Org.-Nr.', en: 'Company reg. no.' },
     vatNumber: { sv: 'Momsreg.nr', de: 'USt-IdNr.', en: 'VAT no.' },
+    register: { seat: { sv: 'Säte', de: 'Sitz', en: 'Registered office' } },
   },
   leave: swedishLeave,
   // One year more than the law's seven: a record from December can belong to a financial year that

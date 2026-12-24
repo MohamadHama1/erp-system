@@ -11,7 +11,7 @@ export interface LineInput {
   readonly quantity: number;
   /** Price per unit in minor units: SEK 1,100.00 is 110000. */
   readonly unitPrice: number;
-  /** The line's VAT rate in basis points, from the country's rates on the invoice date. */
+  /** The line's VAT rate in basis points, from the country's rates on the last day of supply. */
   readonly basisPoints: number;
 }
 

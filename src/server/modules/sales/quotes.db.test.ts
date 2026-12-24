@@ -7,116 +7,43 @@
 // speed.db.test.ts. Everyone here is made up.
 import { randomUUID } from 'node:crypto';
 import { asc, eq } from 'drizzle-orm';
-import type { LightMyRequestResponse } from 'fastify';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import type { IdentityApp } from '../../../../tests/setup/identity-app.ts';
 import {
-  createIdentityApp,
-  type IdentityApp,
-  type Person,
-} from '../../../../tests/setup/identity-app.ts';
+  createSalesApp,
+  day,
+  errorOf,
+  german,
+  line,
+  missingIn,
+  now,
+  refusal,
+  swedish,
+  swedishDetails,
+  today,
+  type SalesApp,
+  type Who,
+} from '../../../../tests/setup/sales-app.ts';
 import type { CompanyView } from '../../../shared/company/view.ts';
-import type { SessionRole } from '../../../shared/identity/session.ts';
-import type { LineInput } from '../../../shared/sales/lines.ts';
-import type {
-  Quote,
-  QuoteInput,
-  QuotePage,
-  QuoteSearch,
-  SalesBasis,
-} from '../../../shared/sales/quote.ts';
-import {
-  companies,
-  companyProfiles,
-  customers,
-  documentCounters,
-  quoteLines,
-  quotes,
-  sessions,
-} from '../../db/schema/index.ts';
+import type { SalesBasis } from '../../../shared/sales/document.ts';
+import type { Quote, QuoteInput, QuotePage, QuoteSearch } from '../../../shared/sales/quote.ts';
+import { customers, documentCounters, quoteLines, quotes } from '../../db/schema/index.ts';
 import { createFieldCipher } from '../../security/field-crypto.ts';
 import { companyTransaction } from '../identity/company-record.ts';
 import type { CompanyScope } from '../identity/scope.ts';
 import { createQuotes } from './quotes.ts';
 
-const swedish = 'nordvik-lund';
-const german = 'bergmann-haustechnik';
-const now = Date.parse('2027-01-13T09:00:00.000Z');
-const today = '2027-01-13';
-const day = 24 * 60 * 60_000;
-
-const cast = {
-  astrid: ['Astrid Lindqvist', 'owner', swedish],
-  johan: ['Johan Ek', 'manager', swedish],
-  layla: ['Layla Haddad', 'employee', swedish],
-  katrin: ['Katrin Bergmann', 'owner', german],
-} as const satisfies Record<string, readonly [string, SessionRole, string]>;
-type Who = keyof typeof cast;
-
-const swedishDetails = {
-  name: 'Nordvik & Lund AB',
-  street: 'Hamngatan 12',
-  street2: null,
-  postalCode: '111 47',
-  city: 'Stockholm',
-  paymentTermsDays: 30,
-  privacyContact: null,
-  quoteNumbering: 'O-{YYYY}-{0001}',
-  invoiceNumbering: 'F-{YYYY}-{0001}',
-  taxNumber: '559123-4561',
-  vatNumber: 'SE559123456101',
-  smallBusinessExempt: false,
-  fSkatt: true,
-};
-const germanDetails = {
-  name: 'Bergmann Haustechnik GmbH',
-  street: 'Ehrenstraße 4',
-  street2: null,
-  postalCode: '50672',
-  city: 'Köln',
-  paymentTermsDays: 14,
-  privacyContact: null,
-  quoteNumbering: 'AN-{YYYY}-{0001}',
-  invoiceNumbering: 'RE-{YYYY}-{0001}',
-  taxNumber: '21/815/08150',
-  vatNumber: null,
-  smallBusinessExempt: false,
-  state: 'NW',
-  municipalDays: [],
-  legalForm: 'gmbh',
-  seat: 'Köln',
-  registerCourt: 'Amtsgericht Köln',
-  registerNumber: 'HRB 12345',
-  directors: ['Greta Bergmann'],
-  supervisoryChair: null,
-};
-
+let app: SalesApp;
 let t: IdentityApp;
-const companyIds = {} as Record<typeof swedish | typeof german, string>;
-const people = {} as Record<Who, Person>;
-const session = {} as Record<Who, string>;
+let companyIds: SalesApp['companyIds'];
 let lindholm: string;
 let hansen: string;
 
-/** Moves the clock, and every session with it, so nobody is signed out for being idle. */
-async function setClock(at: number): Promise<void> {
-  t.clock.now = at;
-  await t.db.update(sessions).set({
-    createdAt: new Date(at - 60_000),
-    lastSeenAt: new Date(at - 60_000),
-    expiresAt: new Date(at + 8 * 60 * 60_000),
-  });
-}
-
-const request = (
-  method: 'GET' | 'POST' | 'PUT' | 'DELETE',
-  path: string,
-  who: Who,
-  payload?: object,
-) =>
-  t.request(method, `/api/c/${cast[who][2]}${path}`, {
-    cookies: [session[who]],
-    ...(payload === undefined ? {} : { payload }),
-  });
+const request: SalesApp['request'] = (...args) => app.request(...args);
+const setClock: SalesApp['setClock'] = (at) => app.setClock(at);
+const addCustomer: SalesApp['addCustomer'] = (...args) => app.addCustomer(...args);
+const setCustomer: SalesApp['setCustomer'] = (...args) => app.setCustomer(...args);
+const setProfile: SalesApp['setProfile'] = (...args) => app.setProfile(...args);
 const get = (id: string, who: Who = 'johan') => request('GET', `/quotes/${id}`, who);
 const post = (path: string, payload?: object, who: Who = 'johan') =>
   request('POST', path, who, payload);
@@ -124,23 +51,6 @@ const put = (id: string, payload: object, who: Who = 'johan') =>
   request('PUT', `/quotes/${id}`, who, payload);
 const remove = (id: string, who: Who = 'johan') => request('DELETE', `/quotes/${id}`, who);
 
-const errorOf = (res: LightMyRequestResponse) =>
-  res.json<{ error: { code: string; fields?: Record<string, string> } }>().error;
-const refusal = (res: LightMyRequestResponse) => [res.statusCode, errorOf(res).code];
-const missingIn = (res: LightMyRequestResponse) => {
-  expect(refusal(res)).toEqual([422, 'NOT_READY']);
-  return Object.keys(errorOf(res).fields ?? {});
-};
-
-const line = (over: Partial<LineInput> = {}): LineInput => ({
-  description: 'Konsulttimmar',
-  quantity: 7500,
-  unit: 'hour',
-  unitPrice: 85_000,
-  vatRate: 'standard',
-  exemptReason: null,
-  ...over,
-});
 const input = (over: Partial<QuoteInput> = {}): QuoteInput => ({
   customerId: lindholm,
   lines: [line()],
@@ -180,47 +90,9 @@ const search = async (over: Partial<QuoteSearch> = {}, who: Who = 'johan') => {
 };
 const numbersIn = (page: QuotePage) => page.items.map((item) => item.number);
 
-async function addCustomer(
-  workspace: keyof typeof companyIds,
-  name: string,
-  more: Partial<typeof customers.$inferInsert> = {},
-): Promise<string> {
-  const id = randomUUID();
-  const at = new Date(now);
-  await t.db.insert(customers).values({
-    id,
-    companyId: companyIds[workspace],
-    kind: 'company',
-    name,
-    country: 'SE',
-    createdAt: at,
-    updatedAt: at,
-    ...more,
-  });
-  return id;
-}
-const setCustomer = (id: string, change: Partial<typeof customers.$inferInsert>) =>
-  t.db.update(customers).set(change).where(eq(customers.id, id));
-const setProfile = (
-  workspace: keyof typeof companyIds,
-  change: Partial<typeof companyProfiles.$inferInsert>,
-) =>
-  t.db
-    .update(companyProfiles)
-    .set(change)
-    .where(eq(companyProfiles.companyId, companyIds[workspace]));
-
 beforeAll(async () => {
-  t = await createIdentityApp();
-  await t.reset();
-  companyIds[swedish] = await t.addCompany(swedish, swedishDetails.name);
-  companyIds[german] = await t.addCompany(german, germanDetails.name, 'DE');
-  for (const who of Object.keys(cast) as Who[]) {
-    const [name, role, workspace] = cast[who];
-    people[who] = await t.addPerson(name, `${who}@${workspace}.example`);
-    await t.addMember(companyIds[workspace], people[who].id, role);
-    session[who] = await t.signIn(workspace, people[who]);
-  }
+  app = await createSalesApp();
+  ({ t, companyIds } = app);
 });
 
 afterAll(async () => {
@@ -228,32 +100,7 @@ afterAll(async () => {
 });
 
 beforeEach(async () => {
-  await setClock(now);
-  await t.db.delete(quotes);
-  await t.db.delete(documentCounters);
-  await t.db.delete(customers);
-  await t.db.delete(companyProfiles);
-  await t.db.update(companies).set({ country: 'SE' }).where(eq(companies.slug, swedish));
-  for (const [who, details] of [
-    ['astrid', swedishDetails],
-    ['katrin', germanDetails],
-  ] as const) {
-    const res = await request('PUT', '/company', who, details);
-    expect(res.statusCode, res.body).toBe(200);
-  }
-  lindholm = await addCustomer(swedish, 'Lindholm Bygg AB', {
-    contactPerson: 'Eva Berg',
-    email: 'eva@lindholm-bygg.example',
-    street: 'Kajgatan 4',
-    postalCode: '211 19',
-    city: 'Malmö',
-  });
-  hansen = await addCustomer(german, 'Hansen Bau GmbH', {
-    street: 'Hafenstraße 5',
-    postalCode: '20095',
-    city: 'Hamburg',
-    country: 'DE',
-  });
+  ({ lindholm, hansen } = await app.startOver());
 });
 
 describe('who may use quotes (ADM-1)', () => {
@@ -300,7 +147,7 @@ describe('who may use quotes (ADM-1)', () => {
         method,
         url,
         remoteAddress: '10.41.0.9',
-        headers: { cookie: session.johan, origin: 'https://evil.example' },
+        headers: { cookie: app.session.johan, origin: 'https://evil.example' },
         ...(payload === undefined ? {} : { payload }),
       });
       expect(res.statusCode, `${method} ${url}`).toBe(403);
@@ -486,7 +333,11 @@ describe('sending (§3)', () => {
       sentOn: today,
       sentBy: 'Johan Ek',
       notes: [expect.stringContaining('F-skatt')],
-      seller: { name: 'Nordvik & Lund AB', taxNumber: '559123-4561', register: null },
+      seller: {
+        name: 'Nordvik & Lund AB',
+        taxNumber: '559123-4561',
+        register: { seat: 'Stockholm', court: null },
+      },
       totals: { net: 806_050, vat: 195_838, total: 1_001_888 },
       missing: { quote: [], company: [] },
     });
@@ -576,7 +427,12 @@ describe('sending (§3)', () => {
     expect(quote.missing).toEqual({ quote: [], company: [field] });
     expect(missingIn(await send(quote, who))).toEqual([`company.${field}`]);
     const basis = (await request('GET', '/quotes/basis', who)).json<SalesBasis>();
-    expect(basis).toEqual({ smallBusinessExempt: false, today, missing: [field] });
+    expect(basis).toEqual({
+      smallBusinessExempt: false,
+      today,
+      paymentTermsDays: workspace === german ? 14 : 30,
+      missing: { quotes: [field], invoices: [field] },
+    });
   });
 
   it('happens only for the version and the total the person saw', async () => {
@@ -685,9 +541,9 @@ describe('numbers (§7)', () => {
         }),
     });
     const at = { basedOn: new Date(one.updatedAt), total: 796_875, now: new Date(now) };
-    await expect(failing.send(companyIds[swedish], people.johan.id, one.id, at)).rejects.toThrow(
-      'the disk is full',
-    );
+    await expect(
+      failing.send(companyIds[swedish], app.people.johan.id, one.id, at),
+    ).rejects.toThrow('the disk is full');
     expect(await counters()).toEqual([]);
     expect((await get(one.id)).json()).toEqual(one);
     expect((await send(two)).json<Quote>().number).toBe('O-2027-0001');

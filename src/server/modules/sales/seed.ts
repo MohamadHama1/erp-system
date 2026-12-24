@@ -10,7 +10,9 @@ import { todayAt } from '../company/today.ts';
 import type { CompanyTransaction } from '../identity/company-record.ts';
 import type { Contact } from '../identity/members.ts';
 import type { CompanyScope } from '../identity/scope.ts';
-import { createQuotes, type Seller, type Written } from './quotes.ts';
+import type { Seller } from './documents.ts';
+import { createQuotes, type Written } from './quotes.ts';
+import { isProblem } from './refusals.ts';
 
 interface DemoQuote extends Pick<QuoteInput, 'reference' | 'text' | 'language'> {
   /** The customer's name in `demoCustomers`. A draft may have none yet. */
@@ -26,7 +28,7 @@ interface DemoQuote extends Pick<QuoteInput, 'reference' | 'text' | 'language'> 
   lines: LineInput[];
 }
 
-const line = (
+export const line = (
   description: string,
   quantity: number,
   unit: LineInput['unit'],
@@ -40,11 +42,10 @@ const line = (
   exemptReason: null,
 });
 
-const [astrid, johan] = ['astrid.lindqvist@nordvik-lund.example', 'johan.ek@nordvik-lund.example'];
-const [katrin, lukas] = [
-  'katrin.bergmann@bergmann-haustechnik.example',
-  'lukas.weber@bergmann-haustechnik.example',
-];
+export const astrid = 'astrid.lindqvist@nordvik-lund.example';
+export const johan = 'johan.ek@nordvik-lund.example';
+export const katrin = 'katrin.bergmann@bergmann-haustechnik.example';
+export const lukas = 'lukas.weber@bergmann-haustechnik.example';
 
 /** By workspace address, the oldest first: that's the order they get their numbers in. */
 export const demoQuotes: Readonly<Record<string, readonly DemoQuote[]>> = {
@@ -207,6 +208,19 @@ export interface SeedSources {
   contacts: (userIds: readonly string[]) => Promise<Map<string, Contact>>;
 }
 
+/** The demo's people by email and its customers by name, while they're there. */
+export async function castOf(scope: CompanyScope, contacts: SeedSources['contacts']) {
+  const members = await scope.select({ userId: memberships.userId }).from(memberships);
+  const people = await contacts(members.map((member) => member.userId));
+  const users = new Map([...people].map(([id, { email }]) => [email, id]));
+  const rows = await scope.select({ id: customers.id, name: customers.name }).from(customers);
+  const named = new Map(rows.map((customer) => [customer.name, customer.id]));
+  return {
+    userOf: (email: string) => users.get(email),
+    customerOf: (name: string) => named.get(name),
+  };
+}
+
 /**
  * Gives a demo company its quotes. Its page has to be filled in first (`seedDemoDetails`). Safe to
  * run again: a company that has or had quotes is left as it is. Returns how many were created.
@@ -220,18 +234,11 @@ export async function seedDemoQuotes(
 ): Promise<number> {
   if ((await scope.count(quotes)) + (await scope.count(documentCounters)) > 0) return 0;
   const { companyId } = scope;
-  const members = await scope.select({ userId: memberships.userId }).from(memberships);
-  const people = await contacts(members.map((member) => member.userId));
-  const idOf = new Map([...people].map(([id, { email }]) => [email, id]));
-  const customerIds = new Map(
-    (await scope.select({ id: customers.id, name: customers.name }).from(customers)).map(
-      (customer) => [customer.name, customer.id],
-    ),
-  );
+  const { userOf, customerOf } = await castOf(scope, contacts);
   const store = createQuotes({ cipher, transaction, names: () => Promise.resolve(new Map()) });
   /** The demo's quotes are complete, so a step that's refused is a mistake in them. */
   const done = (result: Written): { id: string } => {
-    if (typeof result === 'string' || 'missing' in result) {
+    if (isProblem(result)) {
       throw new Error(`a demo quote of ${workspace} was refused: ${JSON.stringify(result)}`);
     }
     return result;
@@ -240,15 +247,16 @@ export async function seedDemoQuotes(
   let created = 0;
   for (const { customer, by, daysAgo, validDays, outcome, ...details } of demoQuotes[workspace] ??
     []) {
-    const userId = idOf.get(by);
+    const userId = userOf(by);
+    const customerId = customer === null ? null : customerOf(customer);
     // Someone or a customer that isn't there any more is left out.
-    if (userId === undefined || (customer !== null && !customerIds.has(customer))) continue;
+    if (userId === undefined || customerId === undefined) continue;
     const at = new Date(now.getTime() - daysAgo * 24 * 60 * 60_000);
     const today = todayAt(seller.country, at);
     // Checked as a save would be.
     const body = quoteBody.parse({
       ...details,
-      customerId: customer === null ? null : customerIds.get(customer),
+      customerId,
       validUntil: validDays === null ? null : addDays(today, validDays),
     });
     const { id } = done(await store.create(companyId, userId, body, at));

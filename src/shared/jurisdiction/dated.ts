@@ -1,5 +1,5 @@
 // Helpers for dated values (SPEC-jurisdiction §2). The module has no clock: a caller passes the
-// date a question is about, such as an invoice date.
+// date a question is about, such as the last day of supply for a VAT rate.
 import type { Dated, IsoDate } from './types.ts';
 
 const isoDatePattern = /^(\d{4})-(\d{2})-(\d{2})$/;

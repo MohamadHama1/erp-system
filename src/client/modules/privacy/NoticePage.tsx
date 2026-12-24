@@ -3,12 +3,12 @@
 // Owners also see that ERP System wrote it, and what's missing from the company details for it.
 import { useEffect, useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link, useNavigate, useParams } from 'react-router';
+import { Link, useParams } from 'react-router';
 import { can } from '../../../shared/identity/permissions.ts';
 import type { StaffNotice } from '../../../shared/privacy/notice.ts';
 import { ApiError, api } from '../../lib/api.ts';
-import { companySettingsHref, loginHref, workspaceHome } from '../identity/paths.ts';
-import { useSession, type LoginState } from '../identity/session.tsx';
+import { companySettingsHref, workspaceHome } from '../identity/paths.ts';
+import { useSession, useSessionEnded } from '../identity/session.tsx';
 import { missingFrom } from './notice-gaps.ts';
 import StaffNoticeDocument from './StaffNoticeDocument.tsx';
 
@@ -18,7 +18,7 @@ export default function NoticePage() {
   const { t } = useTranslation();
   const { session } = useSession();
   const { workspace = '' } = useParams();
-  const navigate = useNavigate();
+  const sessionEnded = useSessionEnded();
   const id = useId();
   const [load, setLoad] = useState<Load>({ kind: 'loading' });
   const [attempt, setAttempt] = useState(0);
@@ -39,17 +39,13 @@ export default function NoticePage() {
       })
       .catch((error: unknown) => {
         if (!current) return;
-        if (error instanceof ApiError && error.status === 401) {
-          void navigate(loginHref(workspace), {
-            replace: true,
-            state: { notice: 'ended', from: window.location.pathname } satisfies LoginState,
-          });
-        } else setLoad({ kind: 'failed' });
+        if (error instanceof ApiError && error.status === 401) sessionEnded();
+        else setLoad({ kind: 'failed' });
       });
     return () => {
       current = false;
     };
-  }, [workspace, navigate, attempt]);
+  }, [workspace, sessionEnded, attempt]);
 
   const missing = load.kind === 'ready' && owner ? missingFrom(load.notice) : [];
 

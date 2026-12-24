@@ -76,7 +76,7 @@ describe.each(cases)('the facts for %s in %s', (country, language) => {
       smallBusinessExempt: false,
       hasExemptLines: false,
       supplyDateDiffers: false,
-      ...(country === 'SE' ? { fSkatt: true } : { gmbh: true }),
+      ...(country === 'SE' ? { fSkatt: true, aktiebolag: true } : { gmbh: true }),
     });
     expect(rows[3]?.value).toBe(String(fields.length));
   });
@@ -117,7 +117,7 @@ describe('the facts, as the owner approved them on 2026-12-14', () => {
       '25% · 12% · 6%',
       'SEK',
       'Up to SEK 120,000 a year',
-      '10',
+      '11',
       '13 nationwide',
       '25 days on a five-day week',
       '7 years',

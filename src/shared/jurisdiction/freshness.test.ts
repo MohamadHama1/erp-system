@@ -52,6 +52,7 @@ function otherSources(code: CountryCode): { key: string; source: Source }[] {
     ),
     ...invoiceRules.requiredFields.map((field) => ({ key: field.reference, source: field.source })),
     ...notes.flatMap((note) => (note ? [{ key: 'invoice note', source: note.source }] : [])),
+    ...(invoiceRules.eInvoices?.sources ?? []).map((source) => ({ key: 'e-invoices', source })),
     { key: 'minimum leave', source: pack.leave.source },
     { key: 'leave year', source: pack.leave.yearSource },
     { key: 'illness during leave', source: pack.leave.illness.source },

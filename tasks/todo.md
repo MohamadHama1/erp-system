@@ -607,14 +607,15 @@ Phase 2 can run alongside Phase 1, and it only touches `src/shared/jurisdiction/
   - Draft, sent, accepted, rejected and expired. Sending assigns the number and locks the quote.
   - The company's country locks with its first quote, and the number format with its first sent one.
   - In the exports, the staff notice and the deletion of a customer: accepted quotes stay as long as the law says.
-- [ ] **T43 · Invoices** (SPEC-sales §5, §7, §8, §10 to §12).
+- [x] **T43 · Invoices** (SPEC-sales §5, §7, §8, §10 to §12). Built 2026-12-24.
   - Convert a quote into an invoice.
   - Gapless numbering, assigned at issue inside a transaction.
   - The required-field check blocks issuing. VAT rates by the day of supply.
+  - A review page first. Issuing is refused if anything the invoice prints has changed since then.
   - Issued invoices are locked, in the database too, with encrypted copies of the company's details.
   - "Aktiebolag" and "Seat" on the Swedish company page.
   - The confirmation for customers in another country, and the notice about German e-invoices.
-  - Kept as long as the law says, then deleted by the nightly job (`expire`).
+  - Kept as long as the law says, then deleted by the nightly job.
 - [ ] **T44 · Invoice and quote PDFs** (SPEC-sales §9).
   - First: one PDF/A-3b file made with PDFKit passes veraPDF. If it doesn't, the choice goes back to the owner.
   - PDFKit's DEP-3 review, and the two Noto Sans font files.

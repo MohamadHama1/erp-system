@@ -78,11 +78,13 @@ A UG is a GmbH in law (§ 5a GmbHG), so both set `jurisdiction`'s `gmbh` situati
 
 ### 3.4 Ready to invoice
 
-The settings page lists every required field that's still empty, by name, with a link to it. `sales` (T43) asks the same function before it issues an invoice, so the page and the refusal always agree: `missingForInvoicing(profile)`, built from `jurisdiction`'s `fieldsFor(situation)` plus this module's own required fields. A quote needs less, only the name, the address and, in Germany, the legal form with a GmbH's register details, so it has its own function beside it: `missingForQuotes` (T42).
+The settings page lists every required field that's still empty, by name, with a link to it. `sales` (T43) asks the same function before it issues an invoice, so the page and the refusal always agree: `missingForInvoicing(profile)`, built from `jurisdiction`'s `fieldsFor(situation)` plus this module's own required fields. A quote needs less, so it has its own function beside it: `missingForQuotes` (T42). It asks for the name, the address and what the company's legal form has to print on every letter: in Germany the legal form with a GmbH's register details, and in Sweden the answer to "Aktiebolag" and, for one, its org. number and seat (T43).
+
+**Where the invoices are kept** (T43): a hint next to the number formats says that the server is in an EU country that may not be the company's own. Swedish law allows that once the company has told Skatteverket, and German law allows it within the EU (SPEC-sales §11).
 
 ## 4. How quotes and invoices use the profile
 
-- **`sales` reads the profile** through this module's own store, which decrypts it, inside the same transaction that sends a quote (T42). `printedSeller` in `src/shared/sales/printed.ts` picks the few details a document prints, so nothing else gets into its copy.
+- **`sales` reads the profile** through this module's own store, which decrypts it, inside the same transaction that sends a quote (T42). `printedSeller` in `src/shared/sales/printed.ts` picks the few details a document prints, so nothing else gets into its copy. An invoice's has the bank accounts besides (`printedPayee`, T43).
 - **Issued documents keep a copy.** When `sales` issues a quote or an invoice, it copies the details it prints into the document. A later change to the profile never changes an issued document (GoBD, Bokföringslagen). `sales`' spec (T37) classifies its copies.
 - **Drafts follow the profile.** A draft shows the profile as it is now.
 

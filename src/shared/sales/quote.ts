@@ -6,17 +6,17 @@
 import { z } from 'zod';
 import type { MissingField } from '../company/ready.ts';
 import { addDays } from '../days.ts';
-import { optionalLines, optionalText } from '../fields.ts';
 import type { InvoiceLanguage, IsoDate } from '../jurisdiction/types.ts';
 import type { Totals } from '../jurisdiction/money.ts';
 import {
-  lineBody,
-  lineGaps,
-  maxLines,
-  type LineDetails,
-  type LineGap,
-  type VatContext,
-} from './lines.ts';
+  day,
+  documentFields,
+  searchFields,
+  version,
+  type DocumentLine,
+  type DocumentPage,
+} from './document.ts';
+import { lineGaps, type LineGap, type VatContext } from './lines.ts';
 import type { PrintedBuyer, PrintedSeller } from './printed.ts';
 
 /** What the database holds. "Expired" is worked out when it's shown, never stored. */
@@ -25,43 +25,18 @@ export type QuoteStatus = (typeof quoteStatuses)[number];
 export const shownQuoteStatuses = ['draft', 'sent', 'expired', 'accepted', 'rejected'] as const;
 export type ShownQuoteStatus = (typeof shownQuoteStatuses)[number];
 
-export const documentLanguages = ['en', 'sv', 'de'] as const satisfies readonly InvoiceLanguage[];
-
-export const maxReference = 100;
-export const maxDocumentText = 2000;
 /** How long a quote is valid unless someone says otherwise. */
 export const defaultValidDays = 30;
-/** Years a date can be in. A slip such as 0207 for 2027 is caught here. */
-export const lastValidUntil = '2099-12-31';
-export const quotePageSize = 50;
 
-const day = z.iso
-  .date()
-  .refine((text) => text >= '2000-01-01' && text <= lastValidUntil, 'range')
-  .transform((text) => text as IsoDate);
-
-const fields = z
-  .object({
-    customerId: z.uuid().nullable(),
-    lines: z.array(lineBody).max(maxLines),
-    validUntil: day.nullable(),
-    reference: optionalText(maxReference),
-    /** Printed under the lines. */
-    text: optionalLines(maxDocumentText),
-    language: z.enum(documentLanguages),
-  })
-  .strict();
+const fields = z.object({ ...documentFields, validUntil: day.nullable() }).strict();
 
 /** A new draft (`POST …/quotes`). Who made it is the session's. */
 export const quoteBody = fields;
 export type QuoteInput = z.input<typeof fields>;
 export type QuoteDetails = z.output<typeof fields>;
 
-const version = z.iso.datetime();
-
 /** A changed draft (`PUT …/quotes/:id`), with the `updatedAt` the change started from. */
 export const quoteSaveBody = fields.extend({ updatedAt: version }).strict();
-export type QuoteSave = z.input<typeof quoteSaveBody>;
 
 /**
  * Sending (`POST …/quotes/:id/send`): the version and the total the person saw. The total is only
@@ -86,23 +61,12 @@ export const quoteAnswerBody = z
   });
 export type QuoteAnswer = z.input<typeof quoteAnswerBody>;
 
-export const quoteParams = z
-  .object({ workspace: z.string().min(3).max(40), id: z.uuid() })
-  .strict();
-
 /**
  * A page of the list (`POST …/quotes/search`, §14). It's a POST because the text is often a
  * customer's name, which mustn't end up in an address or an access log (LOG-2).
  */
 export const quoteSearchBody = z
-  .object({
-    search: z.string().normalize('NFC').trim().max(100),
-    status: z.enum(shownQuoteStatuses).nullable(),
-    customerId: z.uuid().nullable(),
-    /** The year it was sent, or a draft was started. */
-    year: z.int().min(2000).max(2100).nullable(),
-    page: z.int().min(1).max(10_000),
-  })
+  .object({ ...searchFields, status: z.enum(shownQuoteStatuses).nullable() })
   .strict();
 export type QuoteSearch = z.output<typeof quoteSearchBody>;
 
@@ -122,31 +86,7 @@ export interface QuoteListItem {
   total: number | null;
 }
 
-export interface QuotePage {
-  items: QuoteListItem[];
-  total: number;
-  page: number;
-  /** The first and last year there are quotes from, or null without any. */
-  years: { from: number; to: number } | null;
-  /** The customer the list is narrowed to, by their name now, or null. */
-  customer: { id: string; name: string } | null;
-}
-
-/** What the form needs to know about the company (`GET …/quotes/basis`): nothing secret. */
-export interface SalesBasis {
-  smallBusinessExempt: boolean;
-  /** The day it is at the company. */
-  today: IsoDate;
-  /** What the company's page still has to say before a quote can be sent. */
-  missing: MissingField[];
-}
-
-export interface QuoteLine extends LineDetails {
-  /** The rate in basis points, or null while the line has none that applies. */
-  basisPoints: number | null;
-  /** In öre or cents. Null when the quote comes to more than it can hold. */
-  net: number | null;
-}
+export type QuotePage = DocumentPage<QuoteListItem>;
 
 export type QuoteGap = 'customer' | 'customerArchived' | LineGap | 'validUntil' | 'validUntilPast';
 
@@ -157,7 +97,9 @@ export interface Quote {
   number: string | null;
   /** The customer it's for, by their name now. Null without one, or once they were deleted. */
   customer: { id: string; name: string; archived: boolean } | null;
-  lines: QuoteLine[];
+  /** The invoice made from it, a draft too, while there is one. */
+  invoice: { id: string; number: string | null } | null;
+  lines: DocumentLine[];
   validUntil: IsoDate | null;
   reference: string | null;
   text: string | null;

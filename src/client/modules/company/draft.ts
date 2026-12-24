@@ -25,6 +25,8 @@ export interface DetailsDraft {
   vatNumber: string;
   smallBusinessExempt: boolean;
   fSkatt: boolean;
+  /** Sweden. Empty until someone has answered. */
+  aktiebolag: 'yes' | 'no' | '';
   state: GermanState | '';
   /** The holidays only the company's town has (SPEC-staff §7). The server keeps the state's own. */
   municipalDays: readonly HolidayId[];
@@ -61,6 +63,7 @@ export function detailsDraftOf(profile: CompanyProfile): DetailsDraft {
     vatNumber: text(profile.vatNumber),
     smallBusinessExempt: profile.smallBusinessExempt,
     fSkatt: profile.fSkatt,
+    aktiebolag: profile.aktiebolag === null ? '' : profile.aktiebolag ? 'yes' : 'no',
     state: profile.state ?? '',
     municipalDays: profile.municipalDays,
     legalForm: profile.legalForm ?? '',
@@ -102,7 +105,14 @@ export function detailsBodyOf(country: CountryCode, draft: DetailsDraft): object
     vatNumber: draft.vatNumber,
     smallBusinessExempt: draft.smallBusinessExempt,
   };
-  if (country === 'SE') return { ...common, fSkatt: draft.fSkatt };
+  if (country === 'SE') {
+    return {
+      ...common,
+      fSkatt: draft.fSkatt,
+      aktiebolag: draft.aktiebolag === '' ? null : draft.aktiebolag === 'yes',
+      seat: draft.seat,
+    };
+  }
   return {
     ...common,
     state: draft.state === '' ? null : draft.state,

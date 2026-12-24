@@ -1,4 +1,4 @@
-// The routes of quotes (SPEC-sales §14, T42). Reading needs `sales:read` and changing `sales:write`,
+// The routes of quotes (SPEC-sales §14, T42), and invoices' in invoice-routes.ts. Reading needs `sales:read` and changing `sales:write`,
 // which Owners and Managers hold (ADM-1). Everything goes through the company scope (TEN-1), so
 // another company's quote answers 404, like one that doesn't exist.
 // - A search is a POST with its text in the body: it's often a customer's name (LOG-2).
@@ -7,76 +7,46 @@
 // The global CSRF and Origin checks cover every write (SES-3).
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { workspaceParams } from '../../../shared/identity/session.ts';
+import { documentParams, type SalesBasis } from '../../../shared/sales/document.ts';
 import {
   quoteAnswerBody,
   quoteBody,
-  quoteParams,
   quoteSaveBody,
   quoteSearchBody,
   quoteSendBody,
   type Quote,
   type QuotePage,
-  type SalesBasis,
 } from '../../../shared/sales/quote.ts';
-import { cannotBeChosen } from '../../../shared/tasks/project.ts';
 import type { AppConfig } from '../../config/env.ts';
-import { sendError } from '../../http/errors.ts';
 import { noBody, type ZodTypeProvider } from '../../http/validation.ts';
 import { createFieldCipher } from '../../security/field-crypto.ts';
-import { signedIn, type RequestIdentity } from '../identity/tenant.ts';
-import { createQuotes, type QuoteProblem, type QuoteSources, type Seller } from './quotes.ts';
+import { signedIn } from '../identity/tenant.ts';
+import { sellerOf, type SalesSources } from './documents.ts';
+import { registerInvoiceRoutes } from './invoice-routes.ts';
+import { createQuotes, type Written } from './quotes.ts';
+import { isProblem, refuse } from './refusals.ts';
 
-export type SalesRouteOptions = Omit<QuoteSources, 'cipher'> & {
+export type SalesRouteOptions = Omit<SalesSources, 'cipher'> & {
   config: Pick<AppConfig, 'dataKey'>;
   now: () => Date;
 };
 
-const problems: Record<
-  Extract<QuoteProblem, string>,
-  { status: number; code?: string; fields?: Record<string, string> }
-> = {
-  'not-found': { status: 404 },
-  'already-sent': { status: 409, code: 'ALREADY_ISSUED' },
-  'changed-meanwhile': { status: 409, code: 'CHANGED_MEANWHILE' },
-  'customer-deleted': { status: 409, code: 'CUSTOMER_DELETED' },
-  'no-such-customer': { status: 422, fields: { 'body.customerId': cannotBeChosen } },
-  'no-such-rate': { status: 422, fields: { 'body.lines': cannotBeChosen } },
-};
-
-/** The missing fields by name, such as `quote.validUntil` and `company.street`. */
-function missingFields({ quote, company }: Quote['missing']): Record<string, string> {
-  const names = [
-    ...quote.map((gap) => `quote.${gap}`),
-    ...company.map((field) => `company.${field}`),
-  ];
-  return Object.fromEntries(names.map((name) => [name, 'missing']));
-}
-
-const sellerOf = (me: RequestIdentity): Seller => ({ name: me.companyName, country: me.country });
-
 export function registerSalesRoutes(app: FastifyInstance, options: SalesRouteOptions): void {
-  const { config, now, ...sources } = options;
+  const { config, now, ...rest } = options;
+  const sources = { ...rest, cipher: createFieldCipher(config.dataKey) };
   const routes = app.withTypeProvider<ZodTypeProvider>();
-  const quotes = createQuotes({ ...sources, cipher: createFieldCipher(config.dataKey) });
+  const quotes = createQuotes(sources);
+  registerInvoiceRoutes(app, { ...sources, now });
   const read = 'sales:read';
   const write = 'sales:write';
-
-  function refuse(request: FastifyRequest, reply: FastifyReply, problem: QuoteProblem) {
-    if (typeof problem === 'object') {
-      const fields = missingFields(problem.missing);
-      return sendError(request, reply, 422, { code: 'NOT_READY', fields });
-    }
-    const { status, ...extra } = problems[problem];
-    return sendError(request, reply, status, extra);
-  }
 
   /** The quote as it is now, or what stood in the way of the change. */
   async function answer(
     request: FastifyRequest,
     reply: FastifyReply,
-    result: { id: string } | QuoteProblem,
+    result: Written,
   ): Promise<Quote | FastifyReply> {
-    if (typeof result === 'string' || 'missing' in result) return refuse(request, reply, result);
+    if (isProblem(result)) return refuse(request, reply, result);
     const me = signedIn(request);
     const quote = await quotes.one(me.company, sellerOf(me), result.id, now());
     if (quote === undefined) return refuse(request, reply, 'not-found');
@@ -107,7 +77,7 @@ export function registerSalesRoutes(app: FastifyInstance, options: SalesRouteOpt
 
   routes.get(
     '/api/c/:workspace/quotes/:id',
-    { config: { access: read }, schema: { params: quoteParams } },
+    { config: { access: read }, schema: { params: documentParams } },
     (request, reply) => answer(request, reply, { id: request.params.id }),
   );
 
@@ -123,7 +93,7 @@ export function registerSalesRoutes(app: FastifyInstance, options: SalesRouteOpt
 
   routes.put(
     '/api/c/:workspace/quotes/:id',
-    { config: { access: write }, schema: { params: quoteParams, body: quoteSaveBody } },
+    { config: { access: write }, schema: { params: documentParams, body: quoteSaveBody } },
     async (request, reply) => {
       const me = signedIn(request);
       const { updatedAt, ...details } = request.body;
@@ -137,20 +107,17 @@ export function registerSalesRoutes(app: FastifyInstance, options: SalesRouteOpt
 
   routes.delete(
     '/api/c/:workspace/quotes/:id',
-    { config: { access: write }, schema: { params: quoteParams, body: noBody } },
+    { config: { access: write }, schema: { params: documentParams, body: noBody } },
     async (request, reply) => {
       const me = signedIn(request);
       const removed = await quotes.remove(me.companyId, request.params.id);
-      if (typeof removed === 'string' || 'missing' in removed) {
-        return refuse(request, reply, removed);
-      }
-      return reply.code(204).send();
+      return isProblem(removed) ? refuse(request, reply, removed) : reply.code(204).send();
     },
   );
 
   routes.post(
     '/api/c/:workspace/quotes/:id/send',
-    { config: { access: write }, schema: { params: quoteParams, body: quoteSendBody } },
+    { config: { access: write }, schema: { params: documentParams, body: quoteSendBody } },
     async (request, reply) => {
       const me = signedIn(request);
       const { updatedAt, total } = request.body;
@@ -165,7 +132,7 @@ export function registerSalesRoutes(app: FastifyInstance, options: SalesRouteOpt
 
   routes.post(
     '/api/c/:workspace/quotes/:id/answer',
-    { config: { access: write }, schema: { params: quoteParams, body: quoteAnswerBody } },
+    { config: { access: write }, schema: { params: documentParams, body: quoteAnswerBody } },
     async (request, reply) => {
       const me = signedIn(request);
       const { id } = request.params;
@@ -175,7 +142,7 @@ export function registerSalesRoutes(app: FastifyInstance, options: SalesRouteOpt
 
   routes.post(
     '/api/c/:workspace/quotes/:id/copy',
-    { config: { access: write }, schema: { params: quoteParams, body: noBody } },
+    { config: { access: write }, schema: { params: documentParams, body: noBody } },
     async (request, reply) => {
       const me = signedIn(request);
       const copied = await quotes.copy(me.companyId, me.userId, request.params.id, now());

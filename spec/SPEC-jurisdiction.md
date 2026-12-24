@@ -41,6 +41,7 @@ interface Jurisdiction {
     rateTable: Dated<VatRate>[]; // every rate, past and present
     rates(on: IsoDate): VatRate[]; // rates in force on that date
     rate(id: VatRateId, on: IsoDate): VatRate | undefined; // e.g. 'food' on the day of supply
+    rateChange(id: VatRateId, from: IsoDate, to: IsoDate): IsoDate | undefined; // the first day it changes within a period (T43)
     smallBusinessExemption: Dated<SmallBusinessExemption>[];
   };
   validators: Validators; // §5
@@ -115,7 +116,7 @@ This matches what both laws require the invoice to show: the taxable amount and 
 | Rounding | 1 × 0.50 at 25% | 0.50 | 0.13 (from 0.125, half away from zero) | 0.63 |
 | Cancellation | the SE example, negated | −8,250.00; −398.00 | −2,062.50; −23.88 | **SEK −10,734.38** |
 
-**Which rate (corrected 2026-12-23, T37):** the one in force on the last day of supply. This spec used to say the invoice date, but both laws go by the supply (SPEC-sales §2, with the sources). `vat.rate(id, on)` takes any date, so T43 only corrects the code's comments.
+**Which rate (corrected 2026-12-23, T37):** the one in force on the last day of supply. This spec used to say the invoice date, but both laws go by the supply (SPEC-sales §2, with the sources). `vat.rate(id, on)` takes any date, so T43 only corrected the code's comments. `vat.rateChange(id, from, to)` (T43) finds the first day a rate changes within a period, because such a period needs one invoice for each rate.
 
 **Small-business exemption:** a company setting that the Owner declares; the app can't know the company's whole turnover.
 - While it's on, every rate is replaced by "exempt", and the invoice carries the country's note (§7).
@@ -189,7 +190,7 @@ Each day comes back with a stable `id` (which the app's languages translate), it
 
 **Required fields on a full invoice.** The `sales` module must fill every one, and a test checks each country's list.
 - In the code, each field quotes its law word for word, with its paragraph, and says when it applies. `invoiceRules.fieldsFor(situation)` gives the fields one invoice needs.
-- The situation covers the small-business exemption, lines at the exempt rate, a supply date that differs, F-skatt and a GmbH.
+- The situation covers the small-business exemption, lines at the exempt rate, a supply date that differs, F-skatt, an aktiebolag (T43) and a GmbH.
 - Items for situations V1 never issues, such as reverse charge, self-billing and margin schemes, are listed but never required (§13).
 
 | Field | SE (ML 17 kap. 24 §) | DE (§ 14 Abs. 4 UStG) |
@@ -205,7 +206,7 @@ Each day comes back with a stable `id` (which the app's languages translate), it
 | VAT rate, and VAT amount per rate | yes | yes |
 | Why no VAT is charged, when it isn't | a reference to the rule | the exemption note |
 | F-skatt | "Godkänd för F-skatt", when the company has it. The payer may rely on it when it's stated in a document such as the invoice ([SFL 10 kap. 12 §](https://www.riksdagen.se/sv/dokument-och-lagar/dokument/svensk-forfattningssamling/skatteforfarandelag-20111244_sfs-2011-1244/), [Skatteverket](https://www.skatteverket.se/foretag/drivaforetag/startaochregistrera/fochfaskatt.4.58d555751259e4d661680006355.html)) | — |
-| Company details for an aktiebolag or a GmbH | company name, seat and org. number ([ABL 28 kap. 5 §](https://data.riksdagen.se/dokument/sfs-2005-551.html)). T43 adds this one | legal form, registered office, register court and number, managing directors ([§ 35a GmbHG](https://www.gesetze-im-internet.de/gmbhg/__35a.html)) |
+| Company details for an aktiebolag or a GmbH | company name, seat and org. number ([ABL 28 kap. 5 §](https://data.riksdagen.se/dokument/sfs-2005-551.html), T43) | legal form, registered office, register court and number, managing directors ([§ 35a GmbHG](https://www.gesetze-im-internet.de/gmbhg/__35a.html)) |
 
 Sources for the lists: [riksdagen.se, ML (2023:200)](https://www.riksdagen.se/sv/dokument-och-lagar/dokument/svensk-forfattningssamling/mervardesskattelag-2023200_sfs-2023-200/), [Skatteverket: momslagens regler om fakturering](https://www.skatteverket.se/foretag/moms/saljavarorochtjanster/momslagensregleromfakturering.4.58d555751259e4d66168000403.html) and [§ 14 UStG](https://www.gesetze-im-internet.de/ustg_1980/__14.html). T16 copies each item verbatim from the law into the code, with its paragraph.
 
@@ -231,7 +232,9 @@ Where the wordings come from (checked 2026-11-29):
 - Since 2025, German businesses must be able to receive structured e-invoices (XRechnung or ZUGFeRD).
 - Issuing PDF invoices to other German businesses is allowed only until **2026-12-31**, or **2027-12-31** for companies whose previous-year turnover was at most €800,000. Kleinunternehmer are exempt.
 - [BMF: FAQ E-Rechnung](https://www.bundesfinanzministerium.de/Content/DE/FAQ/e-rechnung.html), [BMF-Schreiben 15.10.2025](https://www.bundesfinanzministerium.de/Content/DE/Downloads/BMF_Schreiben/Steuerarten/Umsatzsteuer/Umsatzsteuer-Anwendungserlass/2025-10-15-einfuehrung-obligatorische-e-rechnung.pdf?__blob=publicationFile).
-- V1 makes PDF invoices, as PDF/A-3, which ZUGFeRD needs. The owner decided on 2026-12-23 that ZUGFeRD is the first extension after V1. Until then, T43 adds these dates here, and the app says when a PDF isn't enough (SPEC-sales §10).
+- V1 makes PDF invoices, as PDF/A-3, which ZUGFeRD needs. The owner decided on 2026-12-23 that ZUGFeRD is the first extension after V1. Until then, the app says when a PDF isn't enough (SPEC-sales §10).
+- **In the code (T43):** `invoiceRules.eInvoices.noticeFor(sale)`, which only Germany has. It answers whether a PDF is still allowed, allowed for small sellers only, or no longer enough, with the dates and the turnover limit. It answers nothing for private or foreign buyers, a Kleinunternehmer, a wholly exempt sale, or up to €250 with VAT.
+- **The dates go by the day of supply too** ([§ 27 Abs. 38 UStG](https://www.gesetze-im-internet.de/ustg_1980/__27.html), read 2026-12-24): the first exception covers supplies made by the end of 2026 and invoiced by then, and the second covers supplies made in 2027. What was done in 2026 and is invoiced in 2027 falls under neither.
 
 ## 8. Leave, retention and legal pages (T16)
 

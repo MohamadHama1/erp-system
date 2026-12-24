@@ -47,6 +47,10 @@ const TaskFormPage = lazy(() => import('./modules/tasks/TaskFormPage.tsx'));
 const QuotesPage = lazy(() => import('./modules/sales/QuotesPage.tsx'));
 const QuotePage = lazy(() => import('./modules/sales/QuotePage.tsx'));
 const QuoteFormPage = lazy(() => import('./modules/sales/QuoteFormPage.tsx'));
+const InvoicesPage = lazy(() => import('./modules/sales/InvoicesPage.tsx'));
+const InvoicePage = lazy(() => import('./modules/sales/InvoicePage.tsx'));
+const InvoiceFormPage = lazy(() => import('./modules/sales/InvoiceFormPage.tsx'));
+const InvoiceReviewPage = lazy(() => import('./modules/sales/InvoiceReviewPage.tsx'));
 const ErasurePage = lazy(() => import('./modules/privacy/ErasurePage.tsx'));
 const NoticePage = lazy(() => import('./modules/privacy/NoticePage.tsx'));
 const PasswordResetRequestPage = lazy(
@@ -55,7 +59,7 @@ const PasswordResetRequestPage = lazy(
 const PasswordResetPage = lazy(() => import('./modules/identity/PasswordResetPage.tsx'));
 
 /** The pages whose module isn't built yet. */
-const built: readonly string[] = ['customers', 'projects', 'quotes', 'staff', 'tasks'];
+const built: readonly string[] = ['customers', 'invoices', 'projects', 'quotes', 'staff', 'tasks'];
 const placeholders = navItems.filter((item) => !built.includes(item.key));
 
 /** A fresh gate for each workspace, so nothing of one workspace's session carries into another. */
@@ -143,6 +147,13 @@ export function App() {
           <Route path="new" element={<QuoteFormPage key="new" />} />
           <Route path=":id" element={<QuotePage />} />
           <Route path=":id/edit" element={<QuoteFormPage />} />
+        </Route>
+        <Route path="invoices" element={<ModuleGate page="invoices" />}>
+          <Route index element={<InvoicesPage />} />
+          <Route path="new" element={<InvoiceFormPage key="new" />} />
+          <Route path=":id" element={<InvoicePage />} />
+          <Route path=":id/edit" element={<InvoiceFormPage />} />
+          <Route path=":id/issue" element={<InvoiceReviewPage />} />
         </Route>
         <Route path="staff" element={<StaffPage />} />
         <Route path="staff/leave" element={<LeavePage />} />

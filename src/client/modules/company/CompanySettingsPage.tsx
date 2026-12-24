@@ -11,7 +11,7 @@
 import { ImageUp, Trash2 } from 'lucide-react';
 import { useCallback, useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useNavigate, useParams } from 'react-router';
+import { useParams } from 'react-router';
 import {
   bankFields,
   isGmbh,
@@ -29,8 +29,7 @@ import { ApiError, api } from '../../lib/api.ts';
 import { fieldCodesFromServer, type FieldCodes } from '../../lib/field-codes.ts';
 import { CodeForm, type CodeProblem } from '../identity/CodeForm.tsx';
 import { minutesAndSeconds, useCountdown } from '../identity/countdown.ts';
-import { loginHref } from '../identity/paths.ts';
-import { useSession, type LoginState } from '../identity/session.tsx';
+import { useSession, useSessionEnded } from '../identity/session.tsx';
 import { CompanyDataSections } from '../privacy/CompanyDataSections.tsx';
 import {
   bankBodyOf,
@@ -70,6 +69,7 @@ const detailsOrder = [
   'legalForm',
   'taxNumber',
   'vatNumber',
+  'aktiebolag',
   'seat',
   'registerCourt',
   'registerNumber',
@@ -89,6 +89,7 @@ const fieldOfMissing: Record<MissingField, string> = {
   vatNumber: 'vatNumber',
   taxIds: 'taxNumber',
   state: 'state',
+  aktiebolag: 'aktiebolag',
   legalForm: 'legalForm',
   seat: 'seat',
   registerCourt: 'registerCourt',
@@ -106,7 +107,6 @@ export default function CompanySettingsPage() {
   const { t } = useTranslation();
   const { session, recheck } = useSession();
   const { workspace = '' } = useParams();
-  const navigate = useNavigate();
   const id = useId();
   const apiBase = `/api/c/${encodeURIComponent(workspace)}`;
   const company = session.workspace.name;
@@ -138,12 +138,7 @@ export default function CompanySettingsPage() {
     document.title = `${title} · ${t('platform.app.name')}`;
   }, [title, t]);
 
-  const sessionEnded = useCallback(() => {
-    void navigate(loginHref(workspace), {
-      replace: true,
-      state: { notice: 'ended', from: window.location.pathname } satisfies LoginState,
-    });
-  }, [navigate, workspace]);
+  const sessionEnded = useSessionEnded();
 
   /** Shows a view from the server; the forms named start again from what it holds. */
   const apply = useCallback(
@@ -479,7 +474,7 @@ export default function CompanySettingsPage() {
   const text = (
     field: Exclude<
       keyof DetailsDraft,
-      'smallBusinessExempt' | 'fSkatt' | 'state' | 'municipalDays' | 'legalForm'
+      'smallBusinessExempt' | 'fSkatt' | 'aktiebolag' | 'state' | 'municipalDays' | 'legalForm'
     >,
     options: {
       maxLength: number;
@@ -766,6 +761,22 @@ export default function CompanySettingsPage() {
                 onChange={change('fSkatt')}
               />
             )}
+            {country === 'SE' && (
+              <SelectField<'yes' | 'no'>
+                id={fieldId('aktiebolag')}
+                label={label('aktiebolag')}
+                hint={explain('aktiebolag')}
+                error={errorText('aktiebolag', errors.aktiebolag)}
+                value={details.aktiebolag}
+                options={[
+                  { value: 'yes', label: t('company.yes') },
+                  { value: 'no', label: t('company.no') },
+                ]}
+                placeholder={t('company.choose')}
+                onChange={change('aktiebolag')}
+              />
+            )}
+            {country === 'SE' && details.aktiebolag === 'yes' && text('seat', { maxLength: 60 })}
             {gmbh && (
               <>
                 {text('seat', { maxLength: 60 })}
@@ -857,6 +868,7 @@ export default function CompanySettingsPage() {
               );
             })}
           </div>
+          <p className="field-hint company-storage">{t(`company.numbering.stored.${country}`)}</p>
           {saveRow('numbers')}
         </form>
       </section>

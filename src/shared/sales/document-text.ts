@@ -4,6 +4,7 @@
 import type { InvoiceLanguage } from '../jurisdiction/types.ts';
 import { formatQuantity } from './amounts.ts';
 import type { Unit } from './lines.ts';
+import type { PrintedPayee } from './printed.ts';
 
 /** How numbers and dates are written in each. English is the UK's: 24 December 2026. */
 export const documentLocales: Readonly<Record<InvoiceLanguage, string>> = {
@@ -14,9 +15,19 @@ export const documentLocales: Readonly<Record<InvoiceLanguage, string>> = {
 
 export interface DocumentWords {
   quote: string;
-  number: string;
+  quoteNumber: string;
   date: string;
   validUntil: string;
+  invoice: string;
+  invoiceNumber: string;
+  invoiceDate: string;
+  /** When it was delivered or done: on one day, or from one day to another. */
+  supplyDay: string;
+  supplyPeriod: string;
+  paymentTerms: string;
+  dueDate: string;
+  /** What to write when paying: the invoice's number. */
+  paymentReference: string;
   /** The customer's own, such as a project's name. */
   reference: string;
   description: string;
@@ -37,9 +48,17 @@ export interface DocumentWords {
 export const documentWords: Readonly<Record<InvoiceLanguage, DocumentWords>> = {
   en: {
     quote: 'Quote',
-    number: 'Quote number',
+    quoteNumber: 'Quote number',
     date: 'Date',
     validUntil: 'Valid until',
+    invoice: 'Invoice',
+    invoiceNumber: 'Invoice number',
+    invoiceDate: 'Invoice date',
+    supplyDay: 'Date of supply',
+    supplyPeriod: 'Period of supply',
+    paymentTerms: 'Payment terms',
+    dueDate: 'Due date',
+    paymentReference: 'Payment reference',
     reference: 'Your reference',
     description: 'Description',
     quantity: 'Quantity',
@@ -54,9 +73,17 @@ export const documentWords: Readonly<Record<InvoiceLanguage, DocumentWords>> = {
   },
   sv: {
     quote: 'Offert',
-    number: 'Offertnummer',
+    quoteNumber: 'Offertnummer',
     date: 'Datum',
     validUntil: 'Giltig till och med',
+    invoice: 'Faktura',
+    invoiceNumber: 'Fakturanummer',
+    invoiceDate: 'Fakturadatum',
+    supplyDay: 'Leveransdatum',
+    supplyPeriod: 'Leveransperiod',
+    paymentTerms: 'Betalningsvillkor',
+    dueDate: 'Förfallodatum',
+    paymentReference: 'Betalningsreferens',
     reference: 'Er referens',
     description: 'Beskrivning',
     quantity: 'Antal',
@@ -71,9 +98,17 @@ export const documentWords: Readonly<Record<InvoiceLanguage, DocumentWords>> = {
   },
   de: {
     quote: 'Angebot',
-    number: 'Angebotsnummer',
+    quoteNumber: 'Angebotsnummer',
     date: 'Datum',
     validUntil: 'Gültig bis',
+    invoice: 'Rechnung',
+    invoiceNumber: 'Rechnungsnummer',
+    invoiceDate: 'Rechnungsdatum',
+    supplyDay: 'Leistungsdatum',
+    supplyPeriod: 'Leistungszeitraum',
+    paymentTerms: 'Zahlungsziel',
+    dueDate: 'Fällig am',
+    paymentReference: 'Verwendungszweck',
     reference: 'Ihre Referenz',
     description: 'Beschreibung',
     quantity: 'Menge',
@@ -139,4 +174,41 @@ export function quantityText(quantity: number, unit: Unit, language: InvoiceLang
   const isOne = new Intl.PluralRules(locale).select(quantity / 1000) === 'one';
   // A no-break space, so the number never stands alone at the end of a line.
   return `${formatQuantity(quantity, locale)}\u00a0${isOne ? one : other}`;
+}
+
+/** The days it was delivered or done, as the document writes them: "1–18 December 2026". */
+export function periodText(from: string, to: string, language: InvoiceLanguage): string {
+  const format = new Intl.DateTimeFormat(documentLocales[language], {
+    dateStyle: 'long',
+    timeZone: 'UTC',
+  });
+  return format.formatRange(new Date(`${from}T00:00:00Z`), new Date(`${to}T00:00:00Z`));
+}
+
+const dayWords: Readonly<Record<InvoiceLanguage, { none: string; one: string; other: string }>> = {
+  en: { none: 'Due at once', one: 'day', other: 'days' },
+  sv: { none: 'Betalas direkt', one: 'dag', other: 'dagar' },
+  de: { none: 'Sofort fällig', one: 'Tag', other: 'Tage' },
+};
+
+/** How long the customer has to pay: "30 days". */
+export function termsText(days: number, language: InvoiceLanguage): string {
+  const { none, one, other } = dayWords[language];
+  return days === 0 ? none : `${days}\u00a0${days === 1 ? one : other}`;
+}
+
+/** The accounts to pay to, by the names banks use in every language. An IBAN is in groups of four. */
+export function bankText({
+  bankgiro,
+  plusgiro,
+  iban,
+  bic,
+}: PrintedPayee['bank']): (readonly [name: string, account: string])[] {
+  const accounts = [
+    ['Bankgiro', bankgiro],
+    ['Plusgiro', plusgiro],
+    ['IBAN', iban?.replace(/(.{4})(?=.)/g, '$1 ') ?? null],
+    ['BIC', bic],
+  ] as const;
+  return accounts.flatMap(([name, account]) => (account === null ? [] : [[name, account]]));
 }

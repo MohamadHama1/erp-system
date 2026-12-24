@@ -236,17 +236,17 @@ These are the headline criteria. Each module's own spec adds detail before it's 
 - [x] Assigning a task or commenting on one sends a notification. (T39, T41)
 
 ### sales
-- [x] **Quotes:** a customer, line items (description, quantity, unit, net unit price, VAT rate from the company's country) and a valid-until date. Status is draft, sent, accepted, rejected or expired.
-- [ ] An accepted quote converts to an invoice with the same lines.
-- [ ] **Invoice numbers** follow the company format and have no gaps. A number is assigned only when the invoice is issued.
-- [ ] **Required fields:** an invoice can't be issued while any field the country requires is missing, and the app lists what's missing.
-- [ ] **VAT rates** follow the day of supply, which every invoice states. For a customer in another country, the app explains the risk and asks for a confirmation.
+- [x] **Quotes:** a customer, line items (description, quantity, unit, net unit price, VAT rate from the company's country) and a valid-until date. Status is draft, sent, accepted, rejected or expired. (T42)
+- [x] An accepted quote converts to an invoice with the same lines. (T43)
+- [x] **Invoice numbers** follow the company format and have no gaps. A number is assigned only when the invoice is issued. (T43)
+- [x] **Required fields:** an invoice can't be issued while any field the country requires is missing, and the app lists what's missing. (T43)
+- [x] **VAT rates** follow the day of supply, which every invoice states. For a customer in another country, the app explains the risk and asks for a confirmation. (T43)
 - [ ] **Small-business exemption:** no VAT lines, and the invoice carries the country's legal note.
-- [ ] **Totals:** the server calculates all totals in integer minor units (öre / cent) using `jurisdiction` (INP-4).
+- [x] **Totals:** the server calculates all totals in integer minor units (öre / cent) using `jurisdiction` (INP-4). (T42, T43)
 - [ ] **PDF:** in EN, SV or DE, with the company logo, generated in under 3 seconds.
 - [ ] **Payment status:** open, then paid (with the payment date). An invoice is overdue when its due date passes unpaid, and Owners and Managers are told once.
 - [ ] **Locking:** issued invoices can't be edited. The Owner cancels one by creating a cancellation invoice (kreditfaktura / Stornorechnung) with its own number, which references the original. It needs a fresh 2FA code. If the invoice was already paid, it shows "To repay" until the money is returned.
-- [ ] **Kept as long as the law says:** invoices for 8 years after the year of issue, and accepted quotes for 8 (SE) or 6 (DE), even when the customer is deleted. Quotes that came to nothing go 2 years after their valid-until date.
+- [x] **Kept as long as the law says:** invoices for 8 years after the year of issue, and accepted quotes for 8 (SE) or 6 (DE), even when the customer is deleted. Quotes that came to nothing go 2 years after their valid-until date. (T43)
 
 ### calendar
 - [ ] Appointments have a title, start and end time, one or more staff, an optional customer, location and notes.

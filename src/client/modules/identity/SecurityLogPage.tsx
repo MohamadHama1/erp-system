@@ -3,9 +3,9 @@
 // filtered by person, event and dates. Read only: the database refuses changes to the log (LOG-4).
 // The server decides who may read it (the Owner) and which details each event shows; the page only
 // puts them in plain words.
-import { useCallback, useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useNavigate, useParams } from 'react-router';
+import { useParams } from 'react-router';
 import type { MembersInfo } from '../../../shared/identity/members.ts';
 import type {
   LogPerson,
@@ -17,7 +17,6 @@ import type { SecurityEvent } from '../../../shared/security-events.ts';
 import { browserOf } from '../../../shared/user-agent.ts';
 import { ApiError, api } from '../../lib/api.ts';
 import { usePreferences } from '../../lib/PreferencesProvider.tsx';
-import { loginHref } from './paths.ts';
 import {
   alertKinds,
   exportScopes,
@@ -29,7 +28,7 @@ import {
   type ExportScopeName,
   type SignInMethod,
 } from './security-log-format.ts';
-import { useSession, type LoginState } from './session.tsx';
+import { useSession, useSessionEnded } from './session.tsx';
 
 type Load = 'loading' | 'ready' | 'forbidden' | 'failed';
 
@@ -61,7 +60,6 @@ export default function SecurityLogPage() {
   const { language } = usePreferences();
   const { session } = useSession();
   const { workspace = '' } = useParams();
-  const navigate = useNavigate();
   const id = useId();
   const apiBase = `/api/c/${encodeURIComponent(workspace)}`;
   const company = session.workspace.name;
@@ -91,12 +89,7 @@ export default function SecurityLogPage() {
     document.title = `${title} · ${t('platform.app.name')}`;
   }, [title, t]);
 
-  const sessionEnded = useCallback(() => {
-    void navigate(loginHref(workspace), {
-      replace: true,
-      state: { notice: 'ended', from: window.location.pathname } satisfies LoginState,
-    });
-  }, [navigate, workspace]);
+  const sessionEnded = useSessionEnded();
 
   // The person filter lists the company's members. Without them, it offers only "Everyone". Asked
   // for once the log has loaded, so someone who may not read it isn't refused twice.

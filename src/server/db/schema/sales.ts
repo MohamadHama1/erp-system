@@ -1,14 +1,14 @@
-// Quotes, their lines and the document counters (SPEC-sales §3, §7, §13, T42). Invoices follow in
-// T43.
-// - Encrypted (DB-3): `seller`, a sent quote's copy of the company's details. A Swedish sole trader's
-//   org. number is their personnummer. It's bound to the company, the column and the row
-//   (security/field-crypto.ts).
+// Quotes, invoices, their lines and the document counters (SPEC-sales §3, §5, §7, §13, T42, T43).
+// - Encrypted (DB-3): `seller`, a sent quote's or issued invoice's copy of the company's details. A
+//   Swedish sole trader's org. number is their personnummer, and an invoice has the bank accounts. It's
+//   bound to the company, the column and the row (security/field-crypto.ts).
 // - Not encrypted: the buyer's name and address, as in `customers`, because the list searches them,
 //   and the amounts, because the reports will add them up (§13).
 // - A draft holds only what someone typed. What it would print is worked out each time it's shown.
-//   Sending fills in the copy (from `number` to `total`), and nothing changes it afterwards (§8).
-// - `keep_until` is the last day the app keeps a sent quote (§11). Drafts are kept until someone
-//   deletes them.
+//   Sending or issuing fills in the copy (from `number` to `total`), and nothing changes it afterwards
+//   (§8). For an issued invoice and its lines, triggers in migration 0022 refuse the change too.
+// - `keep_until` is the last day the app keeps a sent quote or an issued invoice (§11). Drafts are
+//   kept until someone deletes them.
 import {
   bigint,
   boolean,
@@ -35,8 +35,9 @@ import {
   documentLanguages,
   maxDocumentText,
   maxReference,
-  quoteStatuses,
-} from '../../../shared/sales/quote.ts';
+} from '../../../shared/sales/document.ts';
+import { invoiceConfirmations } from '../../../shared/sales/invoice.ts';
+import { quoteStatuses } from '../../../shared/sales/quote.ts';
 import { customers } from './customers.ts';
 import { companies, users } from './identity.ts';
 
@@ -50,6 +51,40 @@ const jsonText = <T>(name: string) =>
     toDriver: (value) => JSON.stringify(value),
     fromDriver: (value) => JSON.parse(value) as T,
   })(name);
+
+/** What a line is on a quote and on an invoice alike. */
+const lineColumns = () => ({
+  /** Its place on the document, from 0. */
+  position: int('position').notNull(),
+  description: varchar('description', { length: maxLineDescription }).notNull(),
+  /** In thousandths: 7.5 hours is 7500. */
+  quantity: int('quantity').notNull(),
+  unit: mysqlEnum('unit', units).notNull(),
+  /** In öre or cents. Below zero for a discount. */
+  unitPrice: int('unit_price').notNull(),
+  /** Empty with the small-business exemption, or until someone picks one. */
+  vatRate: mysqlEnum('vat_rate', vatRateIds),
+  /** Why there's no VAT, for a line at the exempt rate. */
+  exemptReason: varchar('exempt_reason', { length: maxExemptReason }),
+  /** The rate the document went out with, and what the line came to. Empty until then. */
+  basisPoints: int('basis_points'),
+  net: money('net'),
+});
+
+/** The copy a document keeps of all it prints (§8): empty until it goes out, never changed after. */
+const copyColumns = () => ({
+  number: varchar('number', { length: 40 }),
+  /** Encrypted: `PrintedSeller` (a quote) or `PrintedPayee` (an invoice) as JSON. */
+  seller: text('seller'),
+  buyerName: varchar('buyer_name', { length: 100 }),
+  buyerAddress: jsonText<Omit<PrintedBuyer, 'name'>>('buyer_address'),
+  notes: jsonText<string[]>('notes'),
+  smallBusinessExempt: boolean('small_business_exempt'),
+  vatPerRate: jsonText<RateTotal[]>('vat_per_rate'),
+  net: money('net'),
+  vat: money('vat'),
+  total: money('total'),
+});
 
 export const quotes = mysqlTable(
   'quotes',
@@ -72,18 +107,7 @@ export const quotes = mysqlTable(
     /** Printed under the lines. Plain text, with `\n` between lines. */
     text: varchar('text', { length: maxDocumentText }),
     language: mysqlEnum('language', documentLanguages).notNull(),
-    /** From here to `total`: empty until it's sent, and never changed after. */
-    number: varchar('number', { length: 40 }),
-    /** Encrypted: `PrintedSeller` as JSON. */
-    seller: text('seller'),
-    buyerName: varchar('buyer_name', { length: 100 }),
-    buyerAddress: jsonText<Omit<PrintedBuyer, 'name'>>('buyer_address'),
-    notes: jsonText<string[]>('notes'),
-    smallBusinessExempt: boolean('small_business_exempt'),
-    vatPerRate: jsonText<RateTotal[]>('vat_per_rate'),
-    net: money('net'),
-    vat: money('vat'),
-    total: money('total'),
+    ...copyColumns(),
     /** The day the customer's answer was entered. */
     answeredOn: date('answered_on', { mode: 'string' }),
     keepUntil: date('keep_until', { mode: 'string' }),
@@ -118,25 +142,84 @@ export const quoteLines = mysqlTable(
     quoteId: varchar('quote_id', { length: 36 })
       .notNull()
       .references(() => quotes.id, { onDelete: 'cascade' }),
-    /** Its place on the quote, from 0. */
-    position: int('position').notNull(),
-    description: varchar('description', { length: maxLineDescription }).notNull(),
-    /** In thousandths: 7.5 hours is 7500. */
-    quantity: int('quantity').notNull(),
-    unit: mysqlEnum('unit', units).notNull(),
-    /** In öre or cents. Below zero for a discount. */
-    unitPrice: int('unit_price').notNull(),
-    /** Empty with the small-business exemption, or until someone picks one. */
-    vatRate: mysqlEnum('vat_rate', vatRateIds),
-    /** Why there's no VAT, for a line at the exempt rate. */
-    exemptReason: varchar('exempt_reason', { length: maxExemptReason }),
-    /** What the rate was on the day it was sent, and what the line came to. Empty until then. */
-    basisPoints: int('basis_points'),
-    net: money('net'),
+    ...lineColumns(),
   },
   (table) => [
     uniqueIndex('quote_lines_position_unique').on(table.quoteId, table.position),
     index('quote_lines_company_idx').on(table.companyId),
+  ],
+);
+
+/** Invoices (§5). T44 adds the PDF, and T45 payments and cancellations. */
+export const invoices = mysqlTable(
+  'invoices',
+  {
+    /** A random UUID (TEN-1). */
+    id: varchar('id', { length: 36 }).primaryKey(),
+    companyId: varchar('company_id', { length: 36 })
+      .notNull()
+      .references(() => companies.id),
+    /** Whom it's for. Emptied when they're deleted: an issued invoice stays (§12). */
+    customerId: varchar('customer_id', { length: 36 }).references(() => customers.id, {
+      onDelete: 'set null',
+    }),
+    /** The quote it was made from. Unique, so a quote is never invoiced twice. */
+    quoteId: varchar('quote_id', { length: 36 }).references(() => quotes.id, {
+      onDelete: 'set null',
+    }),
+    /** The day it was issued, and until then the day it was started, by the company's own clock. */
+    datedOn: date('dated_on', { mode: 'string' }).notNull(),
+    /** The first and the last day it was delivered or done. The last one decides the VAT rates. */
+    supplyFrom: date('supply_from', { mode: 'string' }),
+    supplyTo: date('supply_to', { mode: 'string' }),
+    paymentTermsDays: int('payment_terms_days').notNull(),
+    /** Empty for a draft, and for nothing else. */
+    dueOn: date('due_on', { mode: 'string' }),
+    reference: varchar('reference', { length: maxReference }),
+    /** Printed under the lines. Plain text, with `\n` between lines. */
+    text: varchar('text', { length: maxDocumentText }),
+    language: mysqlEnum('language', documentLanguages).notNull(),
+    ...copyColumns(),
+    /** What whoever issued it had to say yes to (§5, §10), if anything. */
+    confirmed: mysqlEnum('confirmed', invoiceConfirmations),
+    keepUntil: date('keep_until', { mode: 'string' }),
+    /** Who created and issued it, from their sessions. Emptied when they're deleted. */
+    createdBy: varchar('created_by', { length: 36 }).references(() => users.id, {
+      onDelete: 'set null',
+    }),
+    issuedBy: varchar('issued_by', { length: 36 }).references(() => users.id, {
+      onDelete: 'set null',
+    }),
+    createdAt: timestamp('created_at').notNull(),
+    /** Every save moves it, so a save that started from an older version is noticed. */
+    updatedAt: timestamp('updated_at').notNull(),
+  },
+  (table) => [
+    // The last guard against two invoices with one number. The counter below is the first.
+    uniqueIndex('invoices_number_unique').on(table.companyId, table.number),
+    uniqueIndex('invoices_quote_unique').on(table.quoteId),
+    // The list, newest first, and its status filter, which goes by the due date.
+    index('invoices_company_idx').on(table.companyId, table.datedOn, table.createdAt),
+    index('invoices_due_idx').on(table.companyId, table.dueOn, table.datedOn),
+  ],
+);
+
+export const invoiceLines = mysqlTable(
+  'invoice_lines',
+  {
+    id: varchar('id', { length: 36 }).primaryKey(),
+    companyId: varchar('company_id', { length: 36 })
+      .notNull()
+      .references(() => companies.id),
+    /** They go with their invoice. */
+    invoiceId: varchar('invoice_id', { length: 36 })
+      .notNull()
+      .references(() => invoices.id, { onDelete: 'cascade' }),
+    ...lineColumns(),
+  },
+  (table) => [
+    uniqueIndex('invoice_lines_position_unique').on(table.invoiceId, table.position),
+    index('invoice_lines_company_idx').on(table.companyId),
   ],
 );
 

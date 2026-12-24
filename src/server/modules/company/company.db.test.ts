@@ -57,6 +57,8 @@ const swedish = {
   vatNumber: 'SE559123456101',
   smallBusinessExempt: false,
   fSkatt: true,
+  aktiebolag: true,
+  seat: 'Stockholm',
 };
 
 const germanDetails = {
@@ -475,6 +477,8 @@ describe('the country (§7)', () => {
         taxNumber: null,
         vatNumber: null,
         fSkatt: false,
+        aktiebolag: null,
+        seat: null,
         bankgiro: null,
         quoteNumbering: 'AN-{YYYY}-{0001}',
         invoiceNumbering: 'RE-{YYYY}-{0001}',

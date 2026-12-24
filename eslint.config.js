@@ -54,6 +54,7 @@ export default defineConfig(
       'src/server/security/rate-limit.ts',
       'src/server/security/security-log.ts',
       'src/server/modules/notifications/retention.ts',
+      'src/server/modules/sales/retention.ts',
       'src/server/modules/staff/retention.ts',
       'src/server/jobs/**',
       'src/server/app.ts',

@@ -27,8 +27,7 @@ import type {
 import { ApiError, api } from '../../lib/api.ts';
 import { usePreferences } from '../../lib/PreferencesProvider.tsx';
 import { minutesAndSeconds } from '../identity/countdown.ts';
-import { loginHref } from '../identity/paths.ts';
-import type { LoginState } from '../identity/session.tsx';
+import { useSessionEnded } from '../identity/session.tsx';
 import { downloadExport } from './download.ts';
 import { formatDay } from '../../lib/dates.ts';
 import { groupOutcomes, type OutcomeLine } from './outcomes.ts';
@@ -114,12 +113,7 @@ export function ErasureFlow<Preview extends PersonErasurePreview>({
     if (focusAlert > 0) alertBox.current?.focus();
   }, [focusAlert]);
 
-  const sessionEnded = useCallback(() => {
-    void navigate(loginHref(workspace), {
-      replace: true,
-      state: { notice: 'ended', from: window.location.pathname } satisfies LoginState,
-    });
-  }, [navigate, workspace]);
+  const sessionEnded = useSessionEnded();
 
   /** Where a refusal leaves the page. True when it was handled here. */
   const refused = useCallback(

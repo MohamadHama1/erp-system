@@ -3,7 +3,7 @@
 - **Module:** `sales` (app.md §4). Tasks T42 to T45 in `tasks/todo.md`.
 - **Status:** approved by the owner on 2026-12-23 ("Approve both"), with the recommendations for the five open questions. This is the approval for the items in §15: the new sensitive data (GEN-2), the packages, the fonts and the PDF checker.
 - **Builds on:** SPEC-jurisdiction (VAT, money, required fields, retention), SPEC-company (the company's details and number formats), SPEC-customers (the buyer), SPEC-notifications, SPEC-privacy and SPEC-identity (roles, the fresh 2FA code).
-- **Built:** quotes on 2026-12-24 (T42), without their PDF, which comes with T44.
+- **Built:** quotes (T42) and invoices (T43) on 2026-12-24, without their PDFs, which come with T44. Payments and cancellations are T45.
 - **Laws and libraries** were read on 2026-12-23. This spec is for a portfolio project, not legal advice.
 
 ## 1. Objective
@@ -138,6 +138,15 @@ An invoice draft has the fields of a quote, except "valid until". It has these b
 - No VAT rate, amount or number is shown, and the country's note is printed.
 - The app warns, but doesn't block, when this year's invoices pass the limit (SPEC-jurisdiction §4). The warning says that the company's other income counts too.
 
+**As built in T43 (2026-12-24):**
+- **Nothing goes out that the person didn't see.** The review hands out a fingerprint (SHA-256) of all the invoice would print: the company's details and bank accounts, the buyer's name and address, the lines, the notes and the totals. Issuing compares it, together with the draft's version and the confirmation. If anything changed meanwhile, nothing is issued, and the review shows it as it is now (409 `CHANGED_MEANWHILE`). It replaces the comparison of the total alone, which wouldn't have noticed a new bank account. Only the day isn't compared: an invoice always gets the date it's issued on, so a page left open past midnight issues with the new one.
+- **The review page is the confirmation.** It shows who pays how much, by when and to which account, and there's no second question after it.
+- **What's missing leads to one of three pages:** the invoice, the customer or the company.
+- **A copy and an invoice from a quote start without the days of supply,** because those are what changes from one delivery to the next. Choosing the first day also sets the last one, until that's changed by hand.
+- **A draft may hold any rate the country ever had.** Whether it was in force on the last day of supply is one of the things checked before it's issued.
+- **VAT that's shown by mistake is owed in the whole EU** (Art. 203 of the VAT Directive), not only in Germany, so the text about buyers in another country says it for both. An exempt company reads another text, because its exemption doesn't cover sales in the buyer's country.
+- **"Create invoice" needs an accepted quote.** Another one answers 409 `CHANGED_MEANWHILE`. A quote that has an invoice keeps its answer (`ALREADY_INVOICED`).
+
 ## 6. Payment and cancellation (T45)
 
 **What an invoice shows,** worked out from its dates and never stored:
@@ -209,6 +218,7 @@ An invoice draft has the fields of a quote, except "valid until". It has these b
 
 - **The rule:** German businesses must send each other structured e-invoices. PDFs are still allowed until **2026-12-31**, and until **2027-12-31** for companies with at most €800,000 turnover the year before ([§ 27 Abs. 38 UStG](https://www.gesetze-im-internet.de/ustg_1980/__27.html)). Exempt: Kleinunternehmer, invoices up to €250, and private customers.
 - **V1 makes PDFs only** (Open question 1). It's honest about it: when a German company that isn't a Kleinunternehmer invoices a German business more than €250, the review says from when a PDF isn't enough. After that date it asks for a confirmation, as for customers abroad. The dates and the condition live in `jurisdiction`.
+- **As built in T43:** the dates go by the day of supply too. What was done in 2026 but is invoiced in 2027 is covered by neither exception, so the review asks for the confirmation then. A sale that's wholly exempt from VAT under § 4 Nr. 8–29 UStG needs no e-invoice.
 - **The way there is open:** PDF/A-3 files (§9), units from a fixed list (§4), and a complete copy of each invoice (§8) are what ZUGFeRD needs.
 - **Public authorities** need e-invoices as well, in Sweden for their procurements ([lag 2018:1277](https://data.riksdagen.se/dokument/sfs-2018-1277.html)). The app can't know that a customer is one, so the review says it for every company.
 
@@ -223,7 +233,7 @@ An invoice draft has the fields of a quote, except "valid until". It has these b
 
 - **Why 8 years in Sweden:** the app doesn't know the company's financial year. An invoice from December can belong to a year that ends in April, which adds a year. A first financial year can be up to 18 months long and end later still. Then the company keeps its export.
 - **The nightly job** deletes what's past its date, with its PDF: the privacy registry's `expire`, which was waiting for this module. The dates come from `jurisdiction`.
-- **Where they're kept:** Hostinger's server is in another EU country. Sweden allows that when the company tells Skatteverket (BFL 7 kap. 3 a §), and Germany allows it within the EU (§ 146 Abs. 2a AO). A hint on the company page, next to the invoice numbers, says so, and COMPLIANCE.md records it.
+- **Where they're kept:** Hostinger's server is in an EU country, which may be another than the company's own. Sweden allows that when the company tells Skatteverket (BFL 7 kap. 3 a §), and Germany allows it within the EU (§ 146 Abs. 2a AO). A hint on the company page, next to the invoice numbers, says so, and COMPLIANCE.md records it.
 
 ## 12. Deletion, exports and notifications
 
@@ -251,18 +261,19 @@ An invoice draft has the fields of a quote, except "valid until". It has these b
 | Column | Notes |
 |---|---|
 | `id`, `company_id` | A random UUID, and the company (TEN-1) |
-| `kind` | Invoice or cancellation |
+| `kind` | Invoice or cancellation (T45) |
 | `number` | Empty for a draft. Unique per company |
 | `customer_id` | Emptied when the customer is deleted |
 | `quote_id`, `cancels_invoice_id` | Each unique among the live ones, so nothing is converted or cancelled twice |
 | `language`, `reference`, `text`, `payment_terms_days` | §3, §5 |
-| `supply_from`, `supply_to`, `issued_on`, `due_on` | Dates |
+| `supply_from`, `supply_to`, `dated_on`, `due_on` | Dates. `dated_on` is the issue date, and the day a draft was started |
 | `seller` | The copy of the company's details, **encrypted** and bound to this row |
 | `buyer_name`, `buyer_address` | The copy of the buyer's |
 | `net`, `vat`, `total`, `vat_per_rate` | Whole öre or cents |
-| `foreign_vat_confirmed_by`, `foreign_vat_confirmed_at` | §5 |
-| `paid_on`, `repaid_on`, `overdue_notified_at` | §6 |
-| `pdf_file`, `pdf_sha256` | §9 |
+| `confirmed` | What had to be confirmed (§5, §10): VAT for a buyer abroad, or a PDF where the law asks for an e-invoice. It's never both. Who and when are `issued_by` and `dated_on` |
+| `keep_until` | The last day it stays (§11) |
+| `paid_on`, `repaid_on`, `overdue_notified_at` | §6 (T45) |
+| `pdf_file`, `pdf_sha256` | §9 (T44) |
 | `created_by`, `issued_by`, `paid_by` | Emptied when that person is deleted |
 | `created_at`, `updated_at` | |
 
@@ -287,7 +298,7 @@ Reading needs `sales:read` and changing needs `sales:write`, unless the table sa
 | `POST …/quotes/:id/copy`, `POST …/invoices/:id/copy` | A new draft with the same lines |
 | `POST …/quotes/:id/invoice` | An invoice draft from an accepted quote |
 | `GET …/invoices/:id/review` | What's missing, the totals, and the confirmations needed |
-| `POST …/invoices/:id/issue` | `{ version, total, confirmed }` (§5) |
+| `POST …/invoices/:id/issue` | `{ updatedAt, printed, confirmed }`: the version, the fingerprint and the confirmation from the review (§5) |
 | `POST …/invoices/:id/payment` | The payment date, or none. For a cancellation, the repayment date |
 | `POST …/invoices/:id/cancel` | `invoices:cancel` and a fresh code (§6) |
 | `GET …/quotes/:id/pdf`, `GET …/invoices/:id/pdf` | The PDF |
@@ -328,7 +339,7 @@ Reading needs `sales:read` and changing needs `sales:write`, unless the table sa
 | Tampering | A bug or a careless migration changes an issued invoice | The database's triggers (§8) | A direct `UPDATE` fails |
 | Tampering | The PDF is swapped on disk | Encryption bound to the invoice, and the checksum | A changed or swapped file is refused and logged |
 | Tampering | Two people issue, convert, pay or cancel at once | The company's lock, unique columns, and the version seen | 20 invoices at once get 20 numbers in a row. A second cancellation is 409 |
-| Tampering | An attacker changes the bank account so payments go to them | Bank details need a fresh code, and every Owner gets an email (SPEC-company §8). The review shows the account | The review shows the current account |
+| Tampering | An attacker changes the bank account so payments go to them | Bank details need a fresh code, and every Owner gets an email (SPEC-company §8). The review shows the account, and issuing compares it (§5) | The review shows the current account, and one that changed since then stops the invoice (409) |
 | Repudiation | "I never marked it paid" | The security log records issued, paid, unpaid and cancelled, with who and when, without amounts or names | One event for each |
 | Information disclosure | An Employee or another company opens an invoice or a PDF by its ID | The permission and the scoped data layer on every route, the PDF's included | 403 for an Employee, 404 for another company, in the tenancy sweep |
 | Information disclosure | PDFs read from the disk or a backup | Encrypted files, random names, outside the web folder | The file on disk isn't a PDF, and its name says nothing |
@@ -359,11 +370,12 @@ Reading needs `sales:read` and changing needs `sales:write`, unless the table sa
 **Project structure**
 
 ```
-src/shared/sales/                the schemas, lines and limits, statuses, units
+src/shared/sales/                the schemas, lines and limits, statuses, what's missing, what's printed
 src/shared/jurisdiction/         the seat rule, keep-until dates, the e-invoice notice
 src/server/db/schema/sales.ts
-src/server/modules/sales/        quotes.ts, invoices.ts, issue.ts, numbers.ts, cancel.ts, routes.ts,
-                                 pdf/, personal-data.ts, seed.ts
+src/server/modules/sales/        documents.ts (what both kinds share), quotes.ts, invoices.ts, numbers.ts,
+                                 routes.ts, invoice-routes.ts, retention.ts, personal-data.ts, seed.ts;
+                                 cancel.ts (T45) and pdf/ (T44)
 src/client/modules/sales/        the lists, the form, the review, one document
 ```
 
@@ -401,12 +413,12 @@ All five were decided on 2026-12-23, with the recommendations.
 ## 23. Acceptance criteria (app.md §5, sales)
 
 - [x] **Quotes:** a customer, line items (description, quantity, unit, net unit price, VAT rate from the company's country) and a valid-until date. Status is draft, sent, accepted, rejected or expired. (T42)
-- [ ] An accepted quote converts to an invoice with the same lines. (T43)
-- [ ] **Invoice numbers** follow the company format and have no gaps. A number is assigned only when the invoice is issued. (T43)
-- [ ] **Required fields:** an invoice can't be issued while any field the country requires is missing, and the app lists what's missing. (T43)
+- [x] An accepted quote converts to an invoice with the same lines. (T43)
+- [x] **Invoice numbers** follow the company format and have no gaps. A number is assigned only when the invoice is issued. (T43)
+- [x] **Required fields:** an invoice can't be issued while any field the country requires is missing, and the app lists what's missing. (T43)
 - [ ] **Small-business exemption:** no VAT lines, and the invoice carries the country's legal note. (T43, T44)
-- [ ] **Totals:** the server calculates all totals in whole öre or cents using `jurisdiction`. (T42, T43)
+- [x] **Totals:** the server calculates all totals in whole öre or cents using `jurisdiction`. (T42, T43)
 - [ ] **PDF:** in English, Swedish or German, with the company logo, in under 3 seconds. Every required field is found in the file for both countries, with and without the exemption. (T44)
 - [ ] **Payment status:** open, then paid with the payment date, and overdue once the due date passes. Owners and Managers are told once. (T45)
 - [ ] **Locking:** issued invoices can't be edited, not even in the database. The Owner cancels one with a cancellation invoice that has its own number and names the original. (T43, T45)
-- [ ] The lists answer within 300 ms (p95) with 10,000 customers and 10,000 invoices. (T43)
+- [x] The lists answer within 300 ms (p95) with 10,000 customers and 10,000 invoices. (T43)
