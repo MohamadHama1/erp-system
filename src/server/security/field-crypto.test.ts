@@ -70,3 +70,52 @@ describe('encrypted fields (DB-3)', () => {
     expect(() => createFieldCipher(randomBytes(16).toString('base64'))).toThrow('32 bytes');
   });
 });
+
+describe('encrypted files (SPEC-sales §9, T44)', () => {
+  const whose = {
+    companyId: companyA.companyId,
+    kind: 'invoice' as const,
+    documentId: 'b1b1b1b1-0000-4000-8000-000000000001',
+  };
+  const file = Buffer.from('%PDF-1.7 Lindholm Bygg AB');
+
+  it('round-trip, with nothing of what’s in them in sight', () => {
+    const sealed = cipher.encryptFile(file, whose);
+    expect(sealed.includes('PDF')).toBe(false);
+    expect(sealed.includes('Lindholm')).toBe(false);
+    expect(cipher.decryptFile(sealed, whose).equals(file)).toBe(true);
+    expect(cipher.encryptFile(file, whose).equals(sealed)).toBe(false);
+  });
+
+  it('open for their own document only: not another one, nor a quote with its ID, nor elsewhere', () => {
+    const sealed = cipher.encryptFile(file, whose);
+    for (const other of [
+      { ...whose, documentId: 'b1b1b1b1-0000-4000-8000-000000000002' },
+      { ...whose, kind: 'quote' as const },
+      { ...whose, companyId: 'a7c1e2d3-0000-4000-8000-000000000001' },
+    ]) {
+      expect(() => cipher.decryptFile(sealed, other)).toThrow();
+    }
+    expect(() => createFieldCipher(key()).decryptFile(sealed, whose)).toThrow();
+  });
+
+  it('refuse a changed, cut or unknown file', () => {
+    const sealed = cipher.encryptFile(file, whose);
+    const changed = Buffer.from(sealed);
+    changed[20] = (changed[20] ?? 0) ^ 1;
+    const later = Buffer.from(sealed);
+    later[0] = 2;
+    for (const bad of [changed, later, sealed.subarray(0, 40), file, Buffer.alloc(0)]) {
+      expect(() => cipher.decryptFile(bad, whose)).toThrow();
+    }
+  });
+
+  it('never open as a field, nor a field as a file', () => {
+    const where = { companyId: whose.companyId, column: 'invoice', rowId: whose.documentId };
+    const field = Buffer.from(cipher.encrypt('x', where).slice(3), 'base64url');
+    const asFile = Buffer.concat([Buffer.from([1]), field]);
+    expect(() => cipher.decryptFile(asFile, whose)).toThrow();
+    const sealed = cipher.encryptFile(file, whose).subarray(1).toString('base64url');
+    expect(() => cipher.decrypt(`v1:${sealed}`, where)).toThrow();
+  });
+});

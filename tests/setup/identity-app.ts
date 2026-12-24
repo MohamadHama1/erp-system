@@ -5,6 +5,9 @@
 // Each person signs in from their own browser, which keeps the device cookie an Owner gets (T24),
 // so only a test that asks for a new device or country gets the new-sign-in alert.
 import { randomBytes, randomUUID } from 'node:crypto';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { Writable } from 'node:stream';
 import { asc, eq } from 'drizzle-orm';
 import type { FastifyInstance, LightMyRequestResponse } from 'fastify';
@@ -107,7 +110,7 @@ function cookieFrom(res: LightMyRequestResponse, name: string): string | undefin
 export interface IdentityAppOptions {
   /** The country of an IP address. DB-IP's committed data if not given. */
   countryOf?: CountryLookup;
-  /** Where uploads are kept: a fresh temporary folder in tests that upload. */
+  /** Where files are kept. A temporary folder if not given, which goes when the app closes. */
   storageDir?: string;
   /**
    * Count limits in the database, as production does, rather than in memory per route: for a
@@ -122,10 +125,11 @@ export interface IdentityAppOptions {
 }
 
 export async function createIdentityApp(options: IdentityAppOptions = {}): Promise<IdentityApp> {
+  const storageDir = options.storageDir ?? (await mkdtemp(join(tmpdir(), 'erp-test-')));
   const config = loadConfig({
     NODE_ENV: 'test',
     APP_ORIGIN: 'https://erp.example.com',
-    ...(options.storageDir === undefined ? {} : { STORAGE_DIR: options.storageDir }),
+    STORAGE_DIR: storageDir,
     BACKUP_KEY: options.jobs?.backupKey,
     JOBS_TOKEN: options.jobs?.jobsToken,
     OPS_ALERT_EMAIL: options.jobs?.opsAlertEmail,
@@ -210,6 +214,7 @@ export async function createIdentityApp(options: IdentityAppOptions = {}): Promi
       await app.close();
       await truncateAllTables(testMigrateLogin());
       await handle.close();
+      if (options.storageDir === undefined) await rm(storageDir, { recursive: true, force: true });
     },
     async addCompany(slug, name, country = 'SE') {
       const id = randomUUID();

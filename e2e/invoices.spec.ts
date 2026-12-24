@@ -1,6 +1,7 @@
 // Invoices in a real browser (SPEC-sales §5, §7, §10, §16, §18, T43):
 // - an accepted quote becomes an invoice, which is filled in, checked, issued and locked, and the
-//   quote then leads to it;
+//   quote then leads to it. Its PDF is downloaded and read (T44);
+// - a PDF that was changed or is missing isn't handed over, and the page says so;
 // - what's missing leads to the page that fills it in: the invoice, the customer or the company;
 // - a buyer in another country has to be confirmed before anything is issued;
 // - a German business is told about e-invoices, and a small business about its limit;
@@ -15,6 +16,7 @@ import AxeBuilder from '@axe-core/playwright';
 import type { Page } from '@playwright/test';
 import { todayAt } from '../src/server/modules/company/today.ts';
 import { addDays } from '../src/shared/days.ts';
+import { plainSpaces } from '../tests/setup/read-pdf.ts';
 import {
   e2eOtherWorkspace,
   freshCompany,
@@ -25,6 +27,7 @@ import {
   giveQuotes,
   signIn,
 } from './accounts.ts';
+import { downloadPdf } from './downloads.ts';
 import { expect, test, withPreferences } from './fixtures.ts';
 
 async function axeViolations(page: Page): Promise<string[]> {
@@ -154,6 +157,14 @@ test.describe('invoices', () => {
     await expect(paper(page).getByText('Registered office: Stockholm')).toBeVisible();
     await expect(page.getByText(`Issued by ${company.owner.name} on`)).toBeVisible();
     expect(await axeViolations(page)).toEqual([]);
+
+    // Its PDF is the same invoice (T44), in its own language.
+    const { name, pdf } = await downloadPdf(page);
+    expect(name).toBe(`Invoice-${number}.pdf`);
+    expect(pdf.title).toBe(`Invoice ${number}`);
+    for (const word of [number, kafe, 'Seating', 'SEK 31,875.00', '991-2346']) {
+      expect(plainSpaces(pdf.text)).toContain(word);
+    }
 
     // Locked: nothing edits it, deletes it or issues it again.
     const its = page.url();
@@ -353,6 +364,51 @@ test.describe('invoices', () => {
     await expect(page.getByRole('heading', { name: 'It has been issued' })).toBeVisible();
     await page.getByRole('link', { name: 'Open the invoice' }).click();
     await expect(page.getByRole('heading', { level: 2, name: /^F-\d{4}-0001$/ })).toBeVisible();
+  });
+
+  test('a PDF that isn’t the one that was made is refused, and the page says so', async ({
+    page,
+    baseURL,
+    browserErrors,
+  }) => {
+    const company = await freshCompany();
+    await giveCustomers(company.slug);
+    await giveDetails(company.slug);
+    await giveInvoices(company.slug, [
+      { reference: 'Workbench', customer: kafe, price: 7450, status: 'draft' },
+    ]);
+    await signIn(page, baseURL ?? '', company.owner.email, company.slug);
+    await openReview(page, `/c/${company.slug}/invoices`, 'Workbench');
+    await issueButton(page).click();
+    await expect(page.getByText(/^It’s invoice F-\d{4}-0001 now\./)).toBeFocused();
+
+    // The server's own checks are tested in pdfs.db.test.ts, with files that were changed.
+    await page.route('**/invoices/*/pdf', (route) =>
+      route.fulfill({
+        status: 500,
+        json: { error: { code: 'PDF_DAMAGED', message: 'x', requestId: 'r' } },
+      }),
+    );
+    const button = page.getByRole('button', { name: 'Download PDF' });
+    await button.click();
+    await expect(
+      page.getByText('The PDF can’t be downloaded: its file was changed or is missing.'),
+    ).toBeFocused();
+    await expect(button).toBeEnabled();
+    expect(await axeViolations(page)).toEqual([]);
+    // The browser itself logs the 500. That's the only error.
+    expect(browserErrors.splice(0)).toEqual([expect.stringContaining('status of 500')]);
+
+    // A download manager took the file over: the page saves no empty file of its own.
+    const saved: string[] = [];
+    page.on('download', (download) => saved.push(download.suggestedFilename()));
+    await page.route('**/invoices/*/pdf', (route) => route.fulfill({ status: 204 }));
+    const answered = page.waitForResponse('**/invoices/*/pdf');
+    await button.click();
+    await answered;
+    await expect(button).toBeEnabled();
+    await expect(page.getByText('The PDF can’t be downloaded')).toHaveCount(0);
+    expect(saved).toEqual([]);
   });
 
   test('the list shows what’s open and what’s overdue', async ({ page, baseURL }) => {

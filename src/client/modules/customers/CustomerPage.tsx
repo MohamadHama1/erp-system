@@ -17,6 +17,7 @@ import {
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useLocation, useNavigate, useParams } from 'react-router';
+import { addressLines, countryName } from '../../../shared/customers/address.ts';
 import type { Customer, CustomerStatus } from '../../../shared/customers/customer.ts';
 import { can } from '../../../shared/identity/permissions.ts';
 import {
@@ -36,7 +37,6 @@ import { downloadExport } from '../privacy/download.ts';
 import { mailtoOf } from '../privacy/paths.ts';
 import { ReauthPrompt } from '../privacy/ReauthPrompt.tsx';
 import { CustomerNotes } from './CustomerNotes.tsx';
-import { addressLines, countryName } from './format.ts';
 import { firstView, queryOf } from './list-view.ts';
 import {
   customersHref,

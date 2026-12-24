@@ -60,6 +60,25 @@ describe('an export', () => {
     expect(text(files, 'identity/members.csv')).toBe("\uFEFFname\r\n'=cmd\r\nÅsa\r\n");
   });
 
+  it('describes a folder of files alike once, and lists each one in the manifest', async () => {
+    const paths: string[] = [];
+    const files = await exported({ kind: 'company' }, 'en', [
+      handler('sales', async (_ctx, out) => {
+        const save = out.folder('files/sales/invoices', about);
+        out.folder('files/sales/quotes', about);
+        for (const name of ['F-1.pdf', 'F-2.pdf']) paths.push(await save(name, Buffer.from(name)));
+      }),
+    ]);
+    expect(paths).toEqual(['files/sales/invoices/F-1.pdf', 'files/sales/invoices/F-2.pdf']);
+    expect([...files.keys()]).toEqual([...paths, 'README.txt', 'manifest.json']);
+    const readme = text(files, 'README.txt');
+    expect(readme.match(/files\/sales.*/g)).toEqual(['files/sales/invoices/']);
+    const { files: listed } = JSON.parse(text(files, 'manifest.json')) as {
+      files: { path: string }[];
+    };
+    expect(listed.map(({ path }) => path)).toEqual([...paths, 'README.txt']);
+  });
+
   it('lists every other file in the manifest, with its size and the right SHA-256', async () => {
     const files = await exported({ kind: 'company' });
     const manifest = JSON.parse(text(files, 'manifest.json')) as {

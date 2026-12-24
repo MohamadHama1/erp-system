@@ -1,6 +1,6 @@
-// The database's own lock on issued invoices (SPEC-sales §8, T43): the triggers of migration 0022
-// refuse every change to what an issued invoice prints and to its lines, whatever code asks for it.
-// These tests write to the tables directly, past the app's own checks. Everyone here is made up.
+// The database's own lock on issued invoices (SPEC-sales §8, T43): the triggers of migrations 0022
+// and 0023 refuse every change to what an issued invoice prints and to its lines, whatever code asks
+// for it. These tests write to the tables directly, past the app's own checks. Everyone here is made up.
 import { randomUUID } from 'node:crypto';
 import { eq, getTableColumns } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
@@ -30,10 +30,18 @@ const issuedCopy = {
   total: 125,
   dueOn: '2027-02-12',
   keepUntil: '2035-12-31',
+  pdfFile: '22222222-2222-4222-8222-222222222222.enc',
+  pdfSha256: 'ab'.repeat(32),
 } satisfies Partial<typeof invoices.$inferInsert>;
 
 /** An invoice with one line. An issued one gets its number last, as the app does it. */
-async function invoice({ issued }: { issued: boolean }): Promise<string> {
+async function invoice({
+  issued,
+  pdf = true,
+}: {
+  issued: boolean;
+  pdf?: boolean;
+}): Promise<string> {
   const id = randomUUID();
   await t.db.insert(invoices).values({
     id,
@@ -53,7 +61,10 @@ async function invoice({ issued }: { issued: boolean }): Promise<string> {
     updatedAt: at,
   });
   await t.db.insert(invoiceLines).values(line(id, 0));
-  if (issued) await t.db.update(invoices).set(issuedCopy).where(eq(invoices.id, id));
+  if (issued) {
+    const copy = { ...issuedCopy, ...(pdf ? {} : { pdfFile: null, pdfSha256: null }) };
+    await t.db.update(invoices).set(copy).where(eq(invoices.id, id));
+  }
   return id;
 }
 const line = (invoiceId: string, position: number) => ({
@@ -140,6 +151,8 @@ const changes = {
   total: 0,
   confirmed: 'foreign-vat',
   keepUntil: '2027-01-14',
+  pdfFile: '33333333-3333-4333-8333-333333333333.enc',
+  pdfSha256: 'AB'.repeat(32),
   createdBy: () => other,
   issuedBy: () => other,
   createdAt: new Date(at.getTime() + 1),
@@ -157,6 +170,17 @@ describe('an issued invoice', () => {
     const value: unknown = typeof to === 'function' ? to() : to;
     await expect(change(id, { [column]: value })).rejects.toMatchObject(locked);
     expect(await stored(id)).toEqual(before);
+  });
+
+  it('gets its PDF once, which then can’t be taken away or changed (§9)', async () => {
+    const id = await invoice({ issued: true, pdf: false });
+    const { pdfFile, pdfSha256 } = issuedCopy;
+    // Nothing else comes along with it.
+    await expect(change(id, { pdfFile, pdfSha256, total: 1 })).rejects.toMatchObject(locked);
+    await change(id, { pdfFile, pdfSha256 });
+    expect(await stored(id)).toMatchObject({ pdfFile, pdfSha256 });
+    await expect(change(id, { pdfFile: null })).rejects.toMatchObject(locked);
+    await expect(change(id, { pdfSha256: null })).rejects.toMatchObject(locked);
   });
 
   it('can’t become a draft again', async () => {

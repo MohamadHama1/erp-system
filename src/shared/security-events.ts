@@ -67,6 +67,8 @@ export const securityEventNames = [
   'task_comment_removed',
   // An invoice (SPEC-sales §17, T43): who issued one and when, no amount and no name
   'invoice_issued',
+  // A quote's or an invoice's PDF whose file isn't the one that was made (SPEC-sales §17, T44)
+  'document_file_refused',
   // The daily job's route called without its token (SPEC-privacy §11, T30). No company's event.
   'job_trigger_refused',
 ] as const;

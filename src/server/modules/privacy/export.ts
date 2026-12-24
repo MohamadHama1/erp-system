@@ -75,9 +75,12 @@ export async function writeExport(stream: Writable, plan: ExportPlan): Promise<M
   const files: ManifestFile[] = [];
   const described: { path: string; about: Described }[] = [];
 
-  async function add(path: string, data: Buffer, fileAbout: Described): Promise<void> {
+  async function write(path: string, data: Buffer): Promise<void> {
     await zip.add(path, data, ctx.now);
     files.push({ path, bytes: data.length, sha256: sha256(data) });
+  }
+  async function add(path: string, data: Buffer, fileAbout: Described): Promise<void> {
+    await write(path, data);
     described.push({ path, about: fileAbout });
   }
   const inFolder = (path: string) => {
@@ -89,6 +92,17 @@ export async function writeExport(stream: Writable, plan: ExportPlan): Promise<M
       add(inFolder(path), Buffer.from(`${JSON.stringify(value, null, 2)}\n`, 'utf8'), fileAbout),
     csv: (path, header, rows, fileAbout) => add(inFolder(path), toCsv(header, rows), fileAbout),
     file: (path, data, fileAbout) => add(inFolder(path), data, fileAbout),
+    folder(folder, folderAbout) {
+      let isDescribed = false;
+      return async (name, data) => {
+        const path = `${folder}/${name}`;
+        await write(path, data);
+        // One with nothing in it isn't in the ZIP either.
+        if (!isDescribed) described.push({ path: `${folder}/`, about: folderAbout });
+        isDescribed = true;
+        return path;
+      };
+    },
   };
 
   for (const handler of plan.handlers) {

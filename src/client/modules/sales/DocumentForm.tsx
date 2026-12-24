@@ -1,6 +1,7 @@
 // Writing and changing a quote or an invoice (SPEC-sales §3 to §5, §16, T42, T43): one form for both.
 // QuoteFormPage and InvoiceFormPage add the fields their kind has of its own.
-// - A draft can be saved half finished. The form says what's still missing before it can go out.
+// - A draft can be saved half finished. The form says what's still missing before it can go out, and
+//   which characters its PDF can't show, while someone types (T44).
 // - The totals follow what's typed, worked out by the server's own code (INP-4). The server works
 //   them out again and never reads them from here.
 // - It's checked with the server's own schema first, and the server's answer has the final say.
@@ -28,6 +29,7 @@ import {
   type SalesBasis,
 } from '../../../shared/sales/document.ts';
 import { maxLines } from '../../../shared/sales/lines.ts';
+import { unprintableIn } from '../../../shared/sales/printable.ts';
 import { SelectField, TextField } from '../../components/ui/fields.tsx';
 import { UnsavedChanges } from '../../components/ui/UnsavedChanges.tsx';
 import { Blocked, NotLoaded, useLoaded, type Loaded } from '../../components/useLoaded.tsx';
@@ -48,7 +50,7 @@ import {
   type DraftErrors,
   type LinesPreview,
 } from './document-draft.ts';
-import { gapText, type DocumentGap } from './gaps.ts';
+import { gapText, unprintableHere, type DocumentGap } from './gaps.ts';
 import { lineFieldId, lineFieldOrder, LinesEditor } from './LinesEditor.tsx';
 import { backToList, documentHref, type DocumentKind, type DocumentState } from './paths.ts';
 import { Totals } from './Totals.tsx';
@@ -317,7 +319,11 @@ function DocumentForm<Draft extends DocumentDraft, Saved extends SavedDocument>(
   const number = new Intl.NumberFormat(language);
   function errorOf(field: 'customerId' | 'reference' | 'language' | 'text'): string | undefined {
     const code = errors[field];
-    if (code === undefined) return undefined;
+    if (code === undefined) {
+      return field === 'reference' || field === 'text'
+        ? unprintableHere(t, draft[field])
+        : undefined;
+    }
     if (field === 'customerId') {
       return code === 'typed'
         ? t('sales.form.errors.customerTyped')
@@ -330,7 +336,15 @@ function DocumentForm<Draft extends DocumentDraft, Saved extends SavedDocument>(
     return t('sales.form.errors.invalid');
   }
 
+  const typed = [
+    draft.reference,
+    draft.text,
+    ...draft.lines.map((line) => line.description),
+    // The others don't show their reason, and it isn't saved.
+    ...draft.lines.filter((line) => line.vatRate === 'exempt').map((line) => line.exemptReason),
+  ];
   const missing = [
+    ...(typed.some((text) => unprintableIn(text) !== '') ? [t('sales.form.unprintable')] : []),
     ...preview.gaps.map((gap) => gapText(t, gap, language, preview.rateChangesOn)),
     ...(missingCompany.length === 0
       ? []

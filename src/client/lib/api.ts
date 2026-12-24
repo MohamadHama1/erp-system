@@ -108,9 +108,19 @@ export function createApiClient(fetchImpl: FetchLike = (url, init) => fetch(url,
     return (response.status === 204 ? undefined : await response.json()) as T;
   }
 
-  /** A POST whose answer is a file: its bytes, and the name the server gave it. */
-  async function postForFile(path: string, body: unknown, fallbackName: string) {
-    const response = await send('POST', path, body, 'application/octet-stream, application/json');
+  /**
+   * A request whose answer is a file: its bytes, and the name the server gave it. Our server never
+   * answers these with nothing, but a download manager on the computer can: it takes the file over,
+   * and hands the page an empty 204.
+   */
+  async function requestFile(
+    method: 'GET' | 'POST',
+    path: string,
+    body: unknown,
+    fallbackName: string,
+  ) {
+    const response = await send(method, path, body, 'application/octet-stream, application/json');
+    if (response.status === 204) return undefined;
     const disposition = response.headers.get('content-disposition') ?? '';
     const named = /filename="([A-Za-z0-9._-]+)"/.exec(disposition)?.[1];
     return { file: await response.blob(), name: named ?? fallbackName };
@@ -118,6 +128,9 @@ export function createApiClient(fetchImpl: FetchLike = (url, init) => fetch(url,
 
   return {
     get: <T>(path: string) => request<T>('GET', path),
+    /** A file, such as an invoice's PDF (T44). Undefined when a download manager is saving it. */
+    getFile: (path: string, fallbackName: string) =>
+      requestFile('GET', path, undefined, fallbackName),
     /** A POST with no body sends no Content-Type, as for actions like starting 2FA setup. */
     post: <T>(path: string, body?: unknown) => request<T>('POST', path, body),
     put: <T>(path: string, body: unknown) => request<T>('PUT', path, body),
@@ -125,7 +138,12 @@ export function createApiClient(fetchImpl: FetchLike = (url, init) => fetch(url,
     putFile: <T>(path: string, file: Blob) => request<T>('PUT', path, file),
     delete: <T = void>(path: string) => request<T>('DELETE', path),
     /** Sends JSON and takes a file back, such as a data export (T28). */
-    postForFile,
+    postForFile: async (path: string, body: unknown, fallbackName: string) => {
+      const got = await requestFile('POST', path, body, fallbackName);
+      // Someone may delete the data once it's exported, so an empty file isn't an export.
+      if (got === undefined) throw new Error('the answer has no file');
+      return got;
+    },
   };
 }
 

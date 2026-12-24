@@ -484,7 +484,8 @@
         "privacy_company_deleted": "Företaget raderat",
         "job_trigger_refused": "Anrop till schemalagt jobb nekat",
         "task_comment_removed": "Någon annans kommentar till en uppgift raderad",
-        "invoice_issued": "Faktura utfärdad"
+        "invoice_issued": "Faktura utfärdad",
+        "document_file_refused": "Ett dokuments PDF nekades: filen har ändrats eller saknas"
       },
       "alerts": {
         "owner-change": "Ändring bland ägarna",
@@ -694,6 +695,7 @@
       "replace": "Byt logotyp",
       "remove": "Ta bort",
       "hint": "PNG eller JPEG, högst 1 MB och 16 till 4 096 pixlar per sida. Offerter och fakturor visar den.",
+      "notPrinted": "En PDF kan inte innehålla den här logotypen, så offerter och fakturor går ut utan den. Spara den som PNG, eller som JPEG i RGB-färger, och ladda upp den igen.",
       "errors": {
         "type": "Det är ingen PNG- eller JPEG-bild.",
         "size": "Filen är större än 1 MB.",
@@ -1381,6 +1383,18 @@
       "rateBelowZero": "Rabatter som inte är större än det de dras från, för varje momssats",
       "total": "En summa över noll och inom gränsen"
     },
+    "unprintable": {
+      "here": "PDF:en kan inte visa det här: {{characters}} Skriv det på ett annat sätt innan den går ut.",
+      "item": "{{field}}: {{characters}}",
+      "inLine": "{{line}}, {{field}}",
+      "inDocument": "PDF:en kan inte visa de här tecknen. Skriv dem på ett annat sätt:",
+      "editDocument": "Redigera utkastet",
+      "inCustomer": "PDF:en kan inte visa de här tecknen från kundens egen sida:",
+      "editCustomer": "Redigera kunden",
+      "inCompany": "PDF:en kan inte visa de här tecknen från företagssidan:",
+      "inCompanyOwner": "PDF:en kan inte visa de här tecknen från företagssidan. En ägare till {{company}} kan ändra dem:",
+      "editCompany": "Öppna företagssidan"
+    },
     "list": {
       "search": "Sök",
       "searchHint": "Nummer, kund eller referens",
@@ -1401,6 +1415,7 @@
     "detail": {
       "edit": "Redigera",
       "copy": "Kopiera till ett nytt utkast",
+      "download": "Ladda ner PDF",
       "delete": "Radera",
       "noCustomer": "Ingen kund än",
       "missingIntro": "Det här saknas fortfarande:",
@@ -1416,7 +1431,8 @@
       "deleting": "Raderar…",
       "keep": "Behåll det",
       "wasSaved": "Sparat.",
-      "actionFailed": "Något gick fel och inget ändrades. Försök igen."
+      "actionFailed": "Något gick fel och inget ändrades. Försök igen.",
+      "pdfDamaged": "PDF:en kan inte laddas ner: filen har ändrats eller saknas. Det som visas på sidan är oförändrat."
     },
     "form": {
       "customer": "Kund",
@@ -1427,6 +1443,7 @@
       "language": "Dokumentets språk",
       "languageHint": "Språket kunden läser den på.",
       "missingCompany": "Företagets uppgifter: {{fields}}",
+      "unprintable": "Tecken som PDF:en inte kan visa. De är markerade ovan.",
       "save": "Spara utkast",
       "saving": "Sparar…",
       "cancel": "Avbryt",

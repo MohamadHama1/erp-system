@@ -3,10 +3,18 @@
 // rows or files went, and the job goes on to the next step if one fails.
 import { readdir, rm, rmdir, stat } from 'node:fs/promises';
 import { join } from 'node:path';
-import { isNotNull, lte } from 'drizzle-orm';
+import { isNotNull, lte, sql } from 'drizzle-orm';
+import type { AnyMySqlColumn } from 'drizzle-orm/mysql-core';
 import { deleteOldRows } from '../db/batches.ts';
 import type { Database } from '../db/client.ts';
-import { companies, companyProfiles, retiredWorkspaces } from '../db/schema/index.ts';
+import {
+  companies,
+  companyProfiles,
+  invoices,
+  quotes,
+  retiredWorkspaces,
+} from '../db/schema/index.ts';
+import type { UploadFolder } from '../files/company-files.ts';
 import { identityRetention } from '../modules/identity/retention.ts';
 import { deleteExpiredNotifications } from '../modules/notifications/retention.ts';
 import { deleteExpiredDocuments } from '../modules/sales/retention.ts';
@@ -25,17 +33,46 @@ export const orphanGraceMs = 24 * 60 * 60_000;
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
+/** The files each folder's rows point to: `<company id>/<file>`. */
+const pointedTo: Record<UploadFolder, (db: Database) => Promise<string[]>> = {
+  company: (db) => filesIn(db, companyProfiles, companyProfiles.logoFile),
+  // One deleted by its date, a step earlier the same night, leaves its PDF to this one.
+  sales: async (db) => [
+    ...(await filesIn(db, quotes, quotes.pdfFile)),
+    ...(await filesIn(db, invoices, invoices.pdfFile)),
+  ],
+};
+async function filesIn(
+  db: Database,
+  table: typeof companyProfiles | typeof quotes | typeof invoices,
+  file: AnyMySqlColumn,
+): Promise<string[]> {
+  const path = sql<string>`concat(${table.companyId}, '/', ${file})`;
+  return (await db.select({ path }).from(table).where(isNotNull(file))).map((row) => row.path);
+}
+
 /**
- * Deletes files under uploads/company/<company id>/ that no company profile points to, once they
- * are over 24 hours old, and the folders of companies that no longer exist once they're empty.
- * Only that layout is touched: anything else under uploads is left alone.
+ * Deletes files under uploads/<company or sales>/<company id>/ that no row points to, once they are
+ * over 24 hours old, and the folders of companies that no longer exist once they're empty. Only that
+ * layout is touched: anything else under uploads is left alone.
  */
 export async function deleteOrphanUploads(
   db: Database,
   storageDir: string,
   now: Date,
 ): Promise<number> {
-  const root = join(storageDir, 'uploads', 'company');
+  let deleted = 0;
+  for (const folder of ['company', 'sales'] as const) {
+    deleted += await deleteOrphansIn(folder, { db, storageDir, now });
+  }
+  return deleted;
+}
+
+async function deleteOrphansIn(
+  uploads: UploadFolder,
+  { db, storageDir, now }: { db: Database; storageDir: string; now: Date },
+): Promise<number> {
+  const root = join(storageDir, 'uploads', uploads);
   const entries = await readdir(root, { withFileTypes: true }).catch((error: unknown) => {
     if ((error as NodeJS.ErrnoException).code === 'ENOENT') return [];
     throw error;
@@ -44,14 +81,7 @@ export async function deleteOrphanUploads(
     .filter((entry) => entry.isDirectory() && uuid.test(entry.name))
     .map((entry) => entry.name);
   if (folders.length === 0) return 0;
-  const needed = new Set(
-    (
-      await db
-        .select({ companyId: companyProfiles.companyId, file: companyProfiles.logoFile })
-        .from(companyProfiles)
-        .where(isNotNull(companyProfiles.logoFile))
-    ).map((row) => `${row.companyId}/${row.file ?? ''}`),
-  );
+  const needed = new Set(await pointedTo[uploads](db));
   const existing = new Set(
     (await db.select({ id: companies.id }).from(companies)).map((row) => row.id),
   );

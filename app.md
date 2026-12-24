@@ -241,9 +241,9 @@ These are the headline criteria. Each module's own spec adds detail before it's 
 - [x] **Invoice numbers** follow the company format and have no gaps. A number is assigned only when the invoice is issued. (T43)
 - [x] **Required fields:** an invoice can't be issued while any field the country requires is missing, and the app lists what's missing. (T43)
 - [x] **VAT rates** follow the day of supply, which every invoice states. For a customer in another country, the app explains the risk and asks for a confirmation. (T43)
-- [ ] **Small-business exemption:** no VAT lines, and the invoice carries the country's legal note.
+- [x] **Small-business exemption:** no VAT lines, and the invoice carries the country's legal note. (T43, T44)
 - [x] **Totals:** the server calculates all totals in integer minor units (öre / cent) using `jurisdiction` (INP-4). (T42, T43)
-- [ ] **PDF:** in EN, SV or DE, with the company logo, generated in under 3 seconds.
+- [x] **PDF:** in EN, SV or DE, with the company logo, generated in under 3 seconds. (T44; measured again on Hostinger after the first deploy)
 - [ ] **Payment status:** open, then paid (with the payment date). An invoice is overdue when its due date passes unpaid, and Owners and Managers are told once.
 - [ ] **Locking:** issued invoices can't be edited. The Owner cancels one by creating a cancellation invoice (kreditfaktura / Stornorechnung) with its own number, which references the original. It needs a fresh 2FA code. If the invoice was already paid, it shows "To repay" until the money is returned.
 - [x] **Kept as long as the law says:** invoices for 8 years after the year of issue, and accepted quotes for 8 (SE) or 6 (DE), even when the customer is deleted. Quotes that came to nothing go 2 years after their valid-until date. (T43)
@@ -292,7 +292,7 @@ All of these are free and open source, with no paid tier needed. Each new depend
 | i18n | i18next | EN/SV/DE/AR, with RTL handled by `dir` and logical CSS properties |
 | Charts / kanban | Recharts / dnd-kit (`@dnd-kit/core`) | Free and accessible |
 | Calendar | Own day, week and staff views | FullCalendar's staff view is paid. The final choice is made in `spec/SPEC-calendar.md`, free only. |
-| PDF | PDFKit (chosen in `spec/SPEC-sales.md` §9) | Pure JavaScript, because shared hosting can't run a headless browser. Its documentation says it makes PDF/A-3, which German e-invoices need later; T44 checks that first. |
+| PDF | PDFKit (chosen in `spec/SPEC-sales.md` §9) | Pure JavaScript, because shared hosting can't run a headless browser. It makes PDF/A-3, which German e-invoices need later (checked with veraPDF in T44). |
 | Email | Nodemailer over SMTP with a Hostinger mailbox | Included in the existing plan |
 | Background jobs | Hostinger cron running job scripts | Respects the 120 s request limit |
 | Tests | Vitest, Fastify `inject`, Playwright | Unit, API and browser tests |

@@ -1,11 +1,13 @@
 // What the page of a quote and the one of an invoice do alike (SPEC-sales §3, §5, §16, T42, T43):
-// load it, say once what was just done, ask before what can't be undone, copy and delete.
+// load it, say once what was just done, ask before what can't be undone, copy, delete, and download
+// the PDF of one that's out (T44).
 // - A page that's behind changes nothing, and shows how the document looks now instead.
 // - The focus goes to what was said or asked, because the button that was pressed may be gone.
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router';
 import { useLoaded } from '../../components/useLoaded.tsx';
 import { ApiError, api } from '../../lib/api.ts';
+import { saveFile } from '../../lib/save-file.ts';
 import {
   backToList,
   documentHref,
@@ -29,6 +31,7 @@ export function useDocumentPage<
   Busy extends string,
   Asked extends string,
 >(of: DocumentKind, problems: Partial<Record<string, What>>) {
+  type Doing = Busy | 'copy' | 'delete' | 'download';
   const { workspace = '', id = '' } = useParams();
   const navigate = useNavigate();
   const location = useLocation();
@@ -38,7 +41,7 @@ export function useDocumentPage<
   const { data, load, set } = loaded;
 
   const [message, setMessage] = useState<Message<What> | undefined>();
-  const [busy, setBusy] = useState<Busy | 'copy' | 'delete' | undefined>();
+  const [busy, setBusy] = useState<Doing | undefined>();
   const [asking, setAsking] = useState<Asked | undefined>();
   const messageBox = useRef<HTMLParagraphElement>(null);
   const question = useRef<HTMLHeadingElement>(null);
@@ -84,7 +87,7 @@ export function useDocumentPage<
     setMessage({ tone: 'alert', what: 'failed' });
   }
 
-  async function act(what: Busy | 'copy' | 'delete', work: () => Promise<void>): Promise<void> {
+  async function act(what: Doing, work: () => Promise<void>): Promise<void> {
     if (busy !== undefined) return;
     setMessage(undefined);
     setBusy(what);
@@ -127,6 +130,12 @@ export function useDocumentPage<
         void navigate(documentHref(of, workspace, copied.id), {
           state: { ...opened, done: 'copied' } satisfies DocumentState,
         });
+      }),
+    /** Its PDF. The browser says itself that it's downloading, and where it went. */
+    download: () =>
+      act('download', async () => {
+        const got = await api.getFile(`${path}/pdf`, `${of}.pdf`);
+        if (got !== undefined) saveFile(got.file, got.name);
       }),
     remove: () =>
       act('delete', async () => {

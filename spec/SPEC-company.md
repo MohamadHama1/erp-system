@@ -2,7 +2,7 @@
 
 - **Module:** `company` (app.md §4). Task T27 in `tasks/todo.md`.
 - **Status:** approved by the owner on 2026-12-20 ("Approve them"), with the recommendations for Open questions 1 and 2. This is the GEN-2 approval for §9.4: storing ID numbers and bank details, which are a new kind of sensitive data, the app's first file upload (the logo), and `DATA_KEY`.
-- **Built:** 2026-12-21 (T27). The details reach quotes and invoices with T43 and T44.
+- **Built:** 2026-12-21 (T27). The details are on quotes and invoices since T43, and in their PDFs since T44.
 - **Builds on:** SPEC-identity (the `companies` table, workspaces, the Owner role, re-authentication), SPEC-jurisdiction (validators, invoice rules, holidays) and SPEC-platform (storage, CSP, errors).
 
 ## 1. Objective
@@ -113,6 +113,7 @@ The settings page lists every required field that's still empty, by name, with a
   - **JPEG:** the frame, Huffman and quantisation tables, `APP0` (JFIF), `APP2` (colour profile) and `APP14` (Adobe colour). EXIF, XMP, IPTC and comments are dropped.
 - **Stored:** `STORAGE_DIR/uploads/company/<company id>/<random>.png|jpg`. The person's file name is never used. Replacing or removing the logo deletes the old file (backups keep it until they age out, DB-5).
 - **Served:** `GET /api/c/:ws/company/logo`, to any signed-in member of the company, with the stored type, `X-Content-Type-Options: nosniff`, `Content-Disposition: inline` (an approved image type, INP-5), `Cache-Control: private, no-cache` and an ETag.
+- **On quotes and invoices (T44):** the PDF has the logo the company had when it was made (SPEC-sales §9). A PNG prints in every form the check above lets through. A JPEG has to be in greys or RGB, with 8 bits: one in CMYK colours is kept and shown as before, but isn't printed. `logoPrints` in the profile's answer says which it is, and the page then asks for a PNG or an RGB JPEG.
 
 ## 7. Changing the country
 
@@ -262,5 +263,5 @@ Both were decided on 2026-12-20, with the recommendations.
 - [x] **Germany:** Steuernummer and/or USt-IdNr., IBAN and BIC, Kleinunternehmer on or off, and federal state. A GmbH or UG adds its register details.
 - [x] **Number formats:** invoice and quote numbers default by country (SE `F-{YYYY}-{0001}` / `O-…`, DE `RE-{YYYY}-{0001}` / `AN-…`).
 - [x] **Validation:** every ID and bank field is checked by `jurisdiction`.
-- [ ] These details appear on every quote and invoice (checked in T43 and T44, when quotes and invoices exist).
+- [x] These details appear on every quote and invoice, on the page and in the PDF. (T43, T44)
 - [x] ID numbers and bank details are encrypted at rest, and bank details change only with a fresh 2FA code and an email to every Owner.

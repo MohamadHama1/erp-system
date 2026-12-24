@@ -1,18 +1,19 @@
 // The parts the pages of a quote and an invoice share (SPEC-sales §16, T42, T43): their buttons, what
-// they ask first, whom the document is for, and what's still missing with the way to the page that
-// fixes it.
+// they ask first, whom the document is for, and what's still missing or can't be printed, with the way
+// to the page that fixes it.
 import { ArrowLeft, type LucideIcon } from 'lucide-react';
 import { useId, type ReactNode, type Ref } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import type { MissingField } from '../../../shared/company/ready.ts';
 import { can } from '../../../shared/identity/permissions.ts';
+import type { Unprintable } from '../../../shared/sales/printable.ts';
 import { usePreferences } from '../../lib/PreferencesProvider.tsx';
 import { fieldLabel } from '../company/labels.ts';
 import { customerHref, editCustomerHref } from '../customers/paths.ts';
 import { companySettingsHref } from '../identity/paths.ts';
 import { useSession } from '../identity/session.tsx';
-import { gapsByPage, gapText, type DocumentGap } from './gaps.ts';
+import { gapsByPage, gapText, unprintableText, type DocumentGap } from './gaps.ts';
 import { editDocumentHref, type DocumentKind, type DocumentState } from './paths.ts';
 
 export function BackLink({
@@ -167,12 +168,14 @@ interface MissingProps {
   /** For an invoice whose period goes across the first day of another VAT rate. */
   rateChangesOn?: string | null;
   company: readonly MissingField[];
+  /** The fields with characters its PDF can't show. */
+  unprintable: readonly Unprintable[];
   customerId: string | null;
   opened: DocumentState;
   titleRef?: Ref<HTMLHeadingElement>;
 }
 
-/** What a draft needs before it can go out, by the page that fixes it. Nothing when it's ready. */
+/** What stops a draft from going out, by the page that fixes it. Nothing when it's ready. */
 export function Missing({
   of,
   workspace,
@@ -180,6 +183,7 @@ export function Missing({
   gaps,
   rateChangesOn,
   company,
+  unprintable,
   customerId,
   opened,
   titleRef,
@@ -188,11 +192,18 @@ export function Missing({
   const { language } = usePreferences();
   const { session } = useSession();
   const titleId = useId();
-  if (gaps.length + company.length === 0) return null;
+  if (gaps.length + company.length + unprintable.length === 0) return null;
   const { country, name } = session.workspace;
   const { document: ofDocument, customer: ofCustomer } = gapsByPage(gaps);
   const listed = (some: readonly DocumentGap[]) =>
     some.map((gap) => gapText(t, gap, language, rateChangesOn));
+  const cannotPrint = (on: Unprintable['on']) =>
+    unprintable
+      .filter((found) => found.on === on)
+      .map((found) => unprintableText(t, found, { country, language }));
+  const inDocument = cannotPrint('document');
+  const inCustomer = cannotPrint('customer');
+  const inCompany = cannotPrint('company');
   const mayManage = can(session.role, 'company:manage');
   return (
     <section className="card members-card" aria-labelledby={titleId}>
@@ -230,6 +241,36 @@ export function Missing({
           {mayManage && (
             <Link to={companySettingsHref(workspace)} className="text-link">
               {t('sales.detail.missingCompany')}
+            </Link>
+          )}
+        </MissingPart>
+      )}
+      {inDocument.length > 0 && (
+        <MissingPart intro={t('sales.unprintable.inDocument')} items={inDocument}>
+          <Link to={editDocumentHref(of, workspace, id)} state={opened} className="text-link">
+            {t('sales.unprintable.editDocument')}
+          </Link>
+        </MissingPart>
+      )}
+      {inCustomer.length > 0 && customerId !== null && (
+        <MissingPart intro={t('sales.unprintable.inCustomer')} items={inCustomer}>
+          <Link to={editCustomerHref(workspace, customerId)} className="text-link">
+            {t('sales.unprintable.editCustomer')}
+          </Link>
+        </MissingPart>
+      )}
+      {inCompany.length > 0 && (
+        <MissingPart
+          intro={
+            mayManage
+              ? t('sales.unprintable.inCompany')
+              : t('sales.unprintable.inCompanyOwner', { company: name })
+          }
+          items={inCompany}
+        >
+          {mayManage && (
+            <Link to={companySettingsHref(workspace)} className="text-link">
+              {t('sales.unprintable.editCompany')}
             </Link>
           )}
         </MissingPart>

@@ -1,5 +1,5 @@
-// The words a document prints, in the three languages it can be in (SPEC-sales §3, §4, T42). The
-// page's preview uses them now, and the PDF from T44, so both say the same. What a country calls a
+// The words a document prints, in the three languages it can be in (SPEC-sales §3, §4, T42). What a
+// document says with them is in printout.ts, for its page and its PDF alike. What a country calls a
 // company's numbers is in `jurisdiction` (`companyTerms`).
 import type { InvoiceLanguage } from '../jurisdiction/types.ts';
 import { formatQuantity } from './amounts.ts';
@@ -43,6 +43,8 @@ export interface DocumentWords {
   vatOn: (rate: string, net: string) => string;
   totalWithVat: string;
   total: string;
+  /** At the foot of a PDF's pages: "Page 1 of 2". */
+  pageOf: (page: number, pages: number) => string;
 }
 
 export const documentWords: Readonly<Record<InvoiceLanguage, DocumentWords>> = {
@@ -70,6 +72,7 @@ export const documentWords: Readonly<Record<InvoiceLanguage, DocumentWords>> = {
     vatOn: (rate, net) => `VAT ${rate} on ${net}`,
     totalWithVat: 'Total incl. VAT',
     total: 'Total',
+    pageOf: (page, pages) => `Page ${page} of ${pages}`,
   },
   sv: {
     quote: 'Offert',
@@ -95,6 +98,7 @@ export const documentWords: Readonly<Record<InvoiceLanguage, DocumentWords>> = {
     vatOn: (rate, net) => `Moms ${rate} på ${net}`,
     totalWithVat: 'Totalt inkl. moms',
     total: 'Totalt',
+    pageOf: (page, pages) => `Sida ${page} av ${pages}`,
   },
   de: {
     quote: 'Angebot',
@@ -120,6 +124,7 @@ export const documentWords: Readonly<Record<InvoiceLanguage, DocumentWords>> = {
     vatOn: (rate, net) => `USt. ${rate} auf ${net}`,
     totalWithVat: 'Gesamtbetrag inkl. USt.',
     total: 'Gesamtbetrag',
+    pageOf: (page, pages) => `Seite ${page} von ${pages}`,
   },
 };
 
@@ -176,14 +181,17 @@ export function quantityText(quantity: number, unit: Unit, language: InvoiceLang
   return `${formatQuantity(quantity, locale)}\u00a0${isOne ? one : other}`;
 }
 
+const longDate = (language: InvoiceLanguage) =>
+  new Intl.DateTimeFormat(documentLocales[language], { dateStyle: 'long', timeZone: 'UTC' });
+const midnight = (day: string) => new Date(`${day}T00:00:00Z`);
+
+/** A day as the document writes it: "24 December 2026". */
+export const dayText = (day: string, language: InvoiceLanguage): string =>
+  longDate(language).format(midnight(day));
+
 /** The days it was delivered or done, as the document writes them: "1–18 December 2026". */
-export function periodText(from: string, to: string, language: InvoiceLanguage): string {
-  const format = new Intl.DateTimeFormat(documentLocales[language], {
-    dateStyle: 'long',
-    timeZone: 'UTC',
-  });
-  return format.formatRange(new Date(`${from}T00:00:00Z`), new Date(`${to}T00:00:00Z`));
-}
+export const periodText = (from: string, to: string, language: InvoiceLanguage): string =>
+  longDate(language).formatRange(midnight(from), midnight(to));
 
 const dayWords: Readonly<Record<InvoiceLanguage, { none: string; one: string; other: string }>> = {
   en: { none: 'Due at once', one: 'day', other: 'days' },

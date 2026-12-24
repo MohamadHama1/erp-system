@@ -2,13 +2,17 @@
 // SPEC-privacy §5 to §7 and §10, T43): what the company's, a customer's and a person's file hold, that
 // an issued invoice outlives its customer and its maker unchanged, what the Owner is told before that,
 // and that it goes the day after its last one. Everyone here is made up.
+import { mkdir, readdir, rm, writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
 import { asc, eq, inArray } from 'drizzle-orm';
 import type { LightMyRequestResponse } from 'fastify';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { unzip } from '../../../../tests/fixtures/unzip.ts';
 import type { IdentityApp } from '../../../../tests/setup/identity-app.ts';
+import { readPdf } from '../../../../tests/setup/read-pdf.ts';
 import {
   createSalesApp,
+  german as germanCompany,
   line,
   now,
   swedish,
@@ -17,6 +21,7 @@ import {
   type Who,
 } from '../../../../tests/setup/sales-app.ts';
 import type { Invoice, InvoiceInput, InvoiceReview } from '../../../shared/sales/invoice.ts';
+import type { Quote } from '../../../shared/sales/quote.ts';
 import {
   documentCounters,
   invoiceLines,
@@ -40,6 +45,7 @@ afterAll(async () => {
   await t.close();
 });
 beforeEach(async () => {
+  await rm(join(t.config.storageDir, 'uploads'), { recursive: true, force: true });
   ({ lindholm, hansen } = await app.startOver());
   await t.reauthenticate(swedish, app.session.astrid, app.people.astrid);
 });
@@ -92,6 +98,25 @@ const everythingIn = (res: LightMyRequestResponse) =>
   [...unzip(res.rawPayload).values()].map(({ data }) => data.toString('utf8')).join('\n');
 const rowOf = async (id: string) =>
   (await t.db.select().from(invoices).where(eq(invoices.id, id)))[0];
+const quoteRow = async (id: string) =>
+  (await t.db.select().from(quotes).where(eq(quotes.id, id)))[0];
+/** Where the Swedish company's PDFs are. */
+const salesFolder = () => join(t.config.storageDir, 'uploads', 'sales', app.companyIds[swedish]);
+/** A quote for Lindholm that was sent: its ID. */
+async function sentQuote(): Promise<string> {
+  const details = {
+    customerId: lindholm,
+    lines: [line()],
+    validUntil: '2027-02-12',
+    reference: null,
+    text: null,
+    language: 'sv',
+  };
+  const { id, updatedAt, totals } = (await post('/quotes', details)).json<Quote>();
+  const res = await post(`/quotes/${id}/send`, { updatedAt, total: totals?.total });
+  expect(res.statusCode, res.body).toBe(200);
+  return id;
+}
 
 describe('exports (§12)', () => {
   it('the company’s has every invoice, its lines and what it printed, decrypted', async () => {
@@ -125,11 +150,16 @@ describe('exports (§12)', () => {
           total: 790_625,
           createdByMemberId: app.people.johan.id,
           issuedByMemberId: app.people.astrid.id,
+          pdf: 'files/sales/invoices/Faktura-F-2027-0001.pdf',
           lines: [{ description: 'Konsulttimmar', net: 637_500 }, { net: -5000 }],
         },
-        { id: open.id, number: null, seller: null, buyer: null, total: null, lines: [] },
+        { id: open.id, number: null, seller: null, buyer: null, total: null, pdf: null, lines: [] },
       ],
     });
+    // The PDF itself (T44), the same one the page downloads.
+    const inZip = unzip(res.rawPayload).get('files/sales/invoices/Faktura-F-2027-0001.pdf');
+    const opened = await get(`/invoices/${issued.id}/pdf`);
+    expect(inZip?.data.equals(opened.rawPayload)).toBe(true);
     const rows = fileOf(res, 'sales/invoices.csv').split('\r\n');
     expect(rows).toHaveLength(4);
     expect(rows[0]).toMatch(/^\uFEFFid,number,customer_id,quote_id,/);
@@ -175,6 +205,39 @@ describe('exports (§12)', () => {
     for (const text of ['Omar', app.people.johan.id, 'Johan Ek', '991-2346']) {
       expect(all, text).not.toContain(text);
     }
+    // Their own PDF, and no other's.
+    const pdf = 'files/sales/invoices/Faktura-F-2027-0001.pdf';
+    expect(found.map((one) => one.pdf)).toEqual([pdf, null]);
+    expect([...unzip(res.rawPayload).keys()].filter((name) => name.endsWith('.pdf'))).toEqual([
+      pdf,
+    ]);
+    expect(readPdf(unzip(res.rawPayload).get(pdf)?.data ?? Buffer.alloc(0)).text).toContain(
+      'Lindholm Bygg AB',
+    );
+  });
+
+  it('makes a PDF there was none of yet, and does without one whose file is damaged (§9)', async () => {
+    const [lost, changed] = [await issue(await draft()), await issue(await draft())];
+    await rm(join(salesFolder(), (await rowOf(lost.id))?.pdfFile ?? ''));
+    await writeFile(
+      join(salesFolder(), (await rowOf(changed.id))?.pdfFile ?? ''),
+      'something else',
+    );
+    // One that was never made, as after a full disk. The database keeps an issued one as it is.
+    const quote = await sentQuote();
+    await t.db.update(quotes).set({ pdfFile: null, pdfSha256: null }).where(eq(quotes.id, quote));
+
+    const res = await exportOf({ scope: 'company' });
+    const names = [...unzip(res.rawPayload).keys()].filter((name) => name.endsWith('.pdf'));
+    expect(names).toEqual(['files/sales/quotes/Offert-O-2027-0001.pdf']);
+    const { invoices: found } = JSON.parse(fileOf(res, 'sales/invoices.json')) as {
+      invoices: { id: string; pdf: string | null; total: number }[];
+    };
+    expect(found.map(({ id, pdf, total }) => [id, pdf, total])).toEqual(
+      [lost, changed].map(({ id }) => [id, null, 796_875]),
+    );
+    expect((await quoteRow(quote))?.pdfFile).toMatch(/\.enc$/);
+    expect(fileOf(res, 'README.txt')).toContain('files/sales/quotes/\r\n');
   });
 
   it('a person’s says which invoices they created and issued, not what’s in them', async () => {
@@ -189,6 +252,8 @@ describe('exports (§12)', () => {
         `,${today},true,false,${created.createdAt}\r\n` +
         `F-2027-0002,${today},false,true,${issued.createdAt}\r\n`,
     );
+    // The PDFs are about the customer, and stay out of it.
+    expect([...unzip(res.rawPayload).keys()].filter((name) => name.endsWith('.pdf'))).toEqual([]);
     const all = everythingIn(res);
     for (const text of ['Lindholm', 'Hemligt', 'Konsulttimmar']) {
       expect(all, text).not.toContain(text);
@@ -201,6 +266,13 @@ describe('deletions (§12)', () => {
     const issued = await issue(await draft());
     const open = await draft();
     const before = await rowOf(issued.id);
+    const pdf = (await get(`/invoices/${issued.id}/pdf`)).rawPayload;
+    const [sent, kept] = [await sentQuote(), await sentQuote()];
+    expect(
+      (await post(`/quotes/${kept}/answer`, { from: 'sent', to: 'accepted' })).statusCode,
+    ).toBe(200);
+    const keptFile = (await quoteRow(kept))?.pdfFile;
+    expect(await readdir(salesFolder())).toHaveLength(3);
     const shown = await get(`/privacy/customers/${lindholm}/erasure`);
     expect(shown.json<{ outcomes: unknown[] }>().outcomes).toEqual(
       expect.arrayContaining([
@@ -221,6 +293,10 @@ describe('deletions (§12)', () => {
     expect((await get(`/invoices/${issued.id}`)).json()).toEqual({ ...issued, customer: null });
     expect((await get(`/invoices/${open.id}`)).statusCode).toBe(404);
     expect(await t.db.$count(invoiceLines)).toBe(1);
+    // The PDFs go with their documents, and the ones the law keeps stay (§12).
+    expect((await get(`/invoices/${issued.id}/pdf`)).rawPayload.equals(pdf)).toBe(true);
+    expect((await get(`/quotes/${sent}/pdf`)).statusCode).toBe(404);
+    expect((await readdir(salesFolder())).sort()).toEqual([before?.pdfFile, keptFile].sort());
   });
 
   it('a person’s invoices stay, without their name', async () => {
@@ -297,8 +373,9 @@ describe('the nightly job (§11)', () => {
 
 // Last: nothing of the Swedish company is left after it.
 describe('deleting the company (§12)', () => {
-  it('takes all of its invoices with it, issued ones too, and no other’s', async () => {
+  it('takes all of its invoices and PDFs with it, issued ones too, and no other’s', async () => {
     await issue(await draft());
+    expect(await readdir(salesFolder())).toHaveLength(1);
     await draft();
     const german = {
       customerId: hansen,
@@ -311,12 +388,16 @@ describe('deleting the company (§12)', () => {
       language: 'de',
     };
     expect((await post('/invoices', german, 'katrin')).statusCode).toBe(201);
+    const other = join(t.config.storageDir, 'uploads', 'sales', app.companyIds[germanCompany]);
+    await mkdir(other, { recursive: true });
     const res = await post('/privacy/company/delete', { workspace: swedish, exported: true });
     expect(res.statusCode, res.body).toBe(204);
     for (const table of [invoices, invoiceLines]) {
       const left = await t.db.select({ companyId: table.companyId }).from(table);
-      expect(left).toEqual([{ companyId: app.companyIds['bergmann-haustechnik'] }]);
+      expect(left).toEqual([{ companyId: app.companyIds[germanCompany] }]);
     }
     expect(await t.db.$count(documentCounters)).toBe(0);
+    await expect(readdir(salesFolder())).rejects.toThrow('ENOENT');
+    expect(await readdir(other)).toEqual([]);
   });
 });

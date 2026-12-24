@@ -8,6 +8,7 @@ import { companyPersonalData } from '../company/personal-data.ts';
 import { customersPersonalData } from '../customers/personal-data.ts';
 import { createCustomerStore } from '../customers/store.ts';
 import { notificationsPersonalData } from '../notifications/personal-data.ts';
+import { createDocumentPdfs } from '../sales/pdfs.ts';
 import { salesPersonalData } from '../sales/personal-data.ts';
 import { staffPersonalData } from '../staff/personal-data.ts';
 import { tasksPersonalData } from '../tasks/personal-data.ts';
@@ -37,6 +38,7 @@ export function createPrivacyRegistry(
   registry.register(customersPersonalData(createCustomerStore(cipher)));
   registry.register(staffPersonalData(cipher));
   registry.register(tasksPersonalData);
-  registry.register(salesPersonalData(cipher));
+  const pdfs = createDocumentPdfs({ cipher, storageDir: config.storageDir });
+  registry.register(salesPersonalData({ cipher, pdfs }));
   return registry;
 }

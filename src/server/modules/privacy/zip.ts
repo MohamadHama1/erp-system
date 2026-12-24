@@ -4,7 +4,8 @@
 //   the server. Only the central directory, a few dozen bytes a file, waits for the end.
 // - File names are ours, checked against a strict pattern: nothing a person typed becomes a path,
 //   so the archive can't point outside its folder when it's unpacked.
-// - No ZIP64: an export is far below 4 GB and 65,535 files, and the writer refuses anything bigger.
+// - No ZIP64: an export stays below 4 GB and 65,535 files, and the writer refuses anything bigger. The
+//   most of them are the PDFs of quotes and invoices (T44): decades of a small business's.
 import { once } from 'node:events';
 import type { Writable } from 'node:stream';
 import { promisify } from 'node:util';

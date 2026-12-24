@@ -7,6 +7,7 @@
 // src/server/modules/company/company.db.test.ts.
 import AxeBuilder from '@axe-core/playwright';
 import type { Page } from '@playwright/test';
+import { cmykJpeg } from '../tests/fixtures/images.ts';
 import { e2eCode, freshCompany, signIn } from './accounts.ts';
 import { expect, test, withPreferences } from './fixtures.ts';
 import { latestEmailTo } from './mailpit.ts';
@@ -131,7 +132,16 @@ test.describe('company details', () => {
     await expect
       .poll(() => logo.evaluate((image: HTMLImageElement) => image.naturalWidth))
       .toBe(32);
+    // One in print colours shows here, but a PDF can't hold it (T44).
+    const notPrinted = page.getByText('A PDF can’t hold this logo');
+    await expect(notPrinted).toHaveCount(0);
+    await page
+      .locator('input[type="file"]')
+      .setInputFiles({ name: 'print.jpg', mimeType: 'image/jpeg', buffer: cmykJpeg() });
+    await expect(notPrinted).toBeVisible();
+    expect(await axeViolations(page)).toEqual([]);
     await page.getByRole('button', { name: 'Remove' }).click();
+    await expect(notPrinted).toHaveCount(0);
     await expect(logo).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Upload a logo' })).toBeFocused();
 

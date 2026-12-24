@@ -1,20 +1,22 @@
 // Invoices in exports and deletions (SPEC-sales §11, §12, T43), for the module's handler in
 // personal-data.ts.
-// - The company's export has every invoice, its lines and what it printed. A customer's has the ones
-//   for them, without the staff. A person's says which they created and issued, by number and date.
-// - Deleting a customer deletes the drafts for them. Issued invoices stay unchanged until the date the
-//   law asks for (GDPR Art. 17(3)(b)), without the link to the customer.
+// - The company's export has every invoice, its lines, what it printed and its PDF (T44). A customer's
+//   has the ones for them, without the staff. A person's says which they created and issued, by number
+//   and date.
+// - Deleting a customer deletes the drafts for them, which have no PDF. Issued invoices stay unchanged
+//   until the date the law asks for (GDPR Art. 17(3)(b)), without the link to the customer.
 // - Deleting a person empties who created and issued an invoice. No invoice prints a member of staff.
 import { and, asc, eq, inArray, isNotNull, isNull, max, or } from 'drizzle-orm';
 import type { PrintedPayee } from '../../../shared/sales/printed.ts';
 import { invoiceLines, invoices } from '../../db/schema/index.ts';
 import type { FieldCipher } from '../../security/field-crypto.ts';
 import type { CompanyScope } from '../identity/scope.ts';
-import type { Described, ExportOut, Outcome, Subject } from '../privacy/types.ts';
+import type { Described, ExportContext, ExportOut, Outcome, Subject } from '../privacy/types.ts';
 import {
   buyerCells,
   buyerHeader,
   contentOf,
+  exportPdfs,
   lineCells,
   lineHeader,
   linesOfEach,
@@ -22,6 +24,7 @@ import {
   textCells,
   textHeader,
 } from './export-parts.ts';
+import type { DocumentPdfs } from './pdfs.ts';
 
 type Row = typeof invoices.$inferSelect;
 
@@ -49,6 +52,12 @@ const about = {
     sv: 'Fakturorna till kunden: nummer, fakturadatum och förfallodag, leveransdagar, referens, text och rader, och för en utfärdad faktura namnet och adressen som trycktes, noteringar och summor. Belopp anges i ören eller cent, antal i tusendelar och momssatser i hundradels procent.',
     de: 'Die Rechnungen an den Kunden: Nummer, Rechnungsdatum und Fälligkeit, Leistungszeitraum, Referenz, Text und Positionen, und bei einer ausgestellten der gedruckte Name samt Anschrift, Hinweise und Summen. Beträge stehen in Öre oder Cent, Mengen in Tausendsteln und Steuersätze in Hundertstel Prozent.',
     ar: 'فواتير العميل: الرقم وتاريخ الإصدار والاستحقاق وأيام التوريد والمرجع والنص والبنود، وللفاتورة الصادرة الاسم والعنوان المطبوعان فيها وملاحظاتها ومجاميعها. المبالغ بالأوره أو السنت، والكميات بأجزاء الألف، ونسب الضريبة بأجزاء المئة من النسبة المئوية.',
+  },
+  pdfs: {
+    en: 'The PDF of every issued invoice above, as it was made. An invoice without one here has none: its file was changed or lost.',
+    sv: 'PDF-filen för varje utfärdad faktura ovan, som den gjordes. En faktura utan fil här har ingen: filen har ändrats eller försvunnit.',
+    de: 'Die PDF-Datei jeder oben genannten ausgestellten Rechnung, wie sie erstellt wurde. Fehlt hier eine, wurde ihre Datei geändert oder ging verloren.',
+    ar: 'ملف PDF لكل فاتورة صادرة مذكورة أعلاه كما أُنشئ. والفاتورة التي لا ملف لها هنا تغيّر ملفها أو فُقد.',
   },
   person: {
     en: 'The invoices they created (created) or issued (issued): number, date, and when each was created. What’s in them isn’t here: it’s about the customer.',
@@ -78,11 +87,14 @@ const invoiceIn = (row: Row) => ({
   ...contentOf(row),
 });
 
+const pdfFolder = 'files/sales/invoices';
+
 export async function exportInvoices(
-  scope: CompanyScope,
-  cipher: FieldCipher,
+  ctx: ExportContext,
+  { cipher, pdfs }: { cipher: FieldCipher; pdfs: DocumentPdfs },
   out: ExportOut,
 ): Promise<void> {
+  const { scope } = ctx;
   const rows = await scope
     .select()
     .from(invoices)
@@ -92,6 +104,8 @@ export async function exportInvoices(
     .from(invoiceLines)
     .orderBy(asc(invoiceLines.invoiceId), asc(invoiceLines.position));
   const linesIn = linesOfEach(lines, (line) => line.invoiceId);
+  const save = out.folder(pdfFolder, about.pdfs);
+  const pdfOf = await exportPdfs(ctx, 'invoice', rows, { pdfs, save });
   const sellers = new Map(rows.map((row) => [row.id, sellerIn<PrintedPayee>(cipher, row)]));
   await out.json(
     'sales/invoices.json',
@@ -105,6 +119,7 @@ export async function exportInvoices(
         keepUntil: row.keepUntil,
         createdByMemberId: row.createdBy,
         issuedByMemberId: row.issuedBy,
+        pdf: pdfOf(row.id),
         lines: linesIn(row.id),
       })),
     },
@@ -132,6 +147,7 @@ export async function exportInvoices(
       'keep_until',
       'created_by_member_id',
       'issued_by_member_id',
+      'pdf',
       'created_at',
       'updated_at',
     ],
@@ -157,6 +173,7 @@ export async function exportInvoices(
         row.keepUntil,
         row.createdBy,
         row.issuedBy,
+        pdfOf(row.id),
         row.createdAt,
         row.updatedAt,
       ];
@@ -172,10 +189,12 @@ export async function exportInvoices(
 }
 
 export async function exportInvoicesOf(
-  scope: CompanyScope,
+  ctx: ExportContext,
   subject: Subject,
+  pdfs: DocumentPdfs,
   out: ExportOut,
 ): Promise<void> {
+  const { scope } = ctx;
   if (subject.kind === 'member') {
     const rows = await scope
       .select({
@@ -217,9 +236,17 @@ export async function exportInvoicesOf(
           .where(inArray(invoiceLines.invoiceId, ids))
           .orderBy(asc(invoiceLines.position));
   const linesIn = linesOfEach(lines, (line) => line.invoiceId);
+  const save = out.folder(pdfFolder, about.pdfs);
+  const pdfOf = await exportPdfs(ctx, 'invoice', rows, { pdfs, save });
   await out.json(
     'sales/invoices.json',
-    { invoices: rows.map((row) => ({ ...invoiceIn(row), lines: linesIn(row.id) })) },
+    {
+      invoices: rows.map((row) => ({
+        ...invoiceIn(row),
+        pdf: pdfOf(row.id),
+        lines: linesIn(row.id),
+      })),
+    },
     about.customer,
   );
 }

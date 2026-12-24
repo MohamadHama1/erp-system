@@ -1,6 +1,8 @@
 // Quotes in a real browser (SPEC-sales §16, §18, T42):
 // - an Owner writes a quote, sees what's wrong and what's missing, marks it as sent, answers it for
 //   the customer, takes the answer back, and copies and deletes one;
+// - characters a PDF can't show are named while they're typed, and stop the quote until they're gone.
+//   The PDF of one that was sent can be downloaded, whatever the answer was (T44);
 // - the lines are added, moved and removed with the keyboard, and the totals follow;
 // - a small business that's exempt from VAT never sees a rate;
 // - a Manager is told whom to ask for the company's details, and an Employee finds no such page;
@@ -14,6 +16,7 @@
 // and tests/tenancy.db.test.ts, and the amounts in src/shared/sales/.
 import AxeBuilder from '@axe-core/playwright';
 import type { Page } from '@playwright/test';
+import { plainSpaces } from '../tests/setup/read-pdf.ts';
 import {
   e2eCode,
   freshCompany,
@@ -23,6 +26,7 @@ import {
   giveQuotes,
   signIn,
 } from './accounts.ts';
+import { downloadPdf } from './downloads.ts';
 import { expect, test, withPreferences } from './fixtures.ts';
 
 async function axeViolations(page: Page): Promise<string[]> {
@@ -228,6 +232,74 @@ test.describe('quotes', () => {
     await page.goto(copy);
     await expect(page.getByRole('heading', { level: 2, name: 'Quote not found' })).toBeVisible();
     expect(await axeViolations(page)).toEqual([]);
+  });
+
+  test('what a PDF can’t show is said while it’s typed, and nothing is sent until it’s gone', async ({
+    page,
+    baseURL,
+  }) => {
+    const company = await freshCompany();
+    await giveCustomers(company.slug);
+    await giveDetails(company.slug);
+    await signIn(page, baseURL ?? '', company.owner.email, company.slug);
+    await page.goto(`/c/${company.slug}/quotes/new`);
+    const description = line(page, 1).getByLabel('Description');
+    await page.getByRole('combobox', { name: 'Customer' }).fill('masen');
+    await page.getByRole('option', { name: /Kafé Måsen i Malmö/ }).click();
+    await line(page, 1).getByLabel('Quantity').fill('1');
+    await line(page, 1).getByLabel('Unit price').fill('850');
+    await description.fill('Bord, målat');
+    await expect(page.getByText('Nothing is missing')).toBeVisible();
+    await description.pressSequentially(' 🎨');
+    await expect(description).toHaveAccessibleDescription(
+      'The PDF can’t show this: 🎨 Write it another way before it goes out.',
+    );
+    await expect(page.getByText('Characters the PDF can’t show.')).toBeVisible();
+    expect(await axeViolations(page)).toEqual([]);
+
+    // A draft can be saved with it. The page then says where it is, and doesn't send it.
+    await page.getByRole('button', { name: 'Save draft' }).click();
+    const its = new RegExp(`/c/${company.slug}/quotes/[0-9a-f-]{36}$`);
+    await expect(page).toHaveURL(its);
+    const quote = page.url();
+    const missing = page.getByRole('region', { name: 'Before it can be sent' });
+    await expect(missing.getByRole('listitem')).toHaveText(['Line 1, Description: 🎨']);
+    await page.getByRole('button', { name: 'Mark as sent' }).click();
+    await expect(page.getByRole('heading', { name: 'Before it can be sent' })).toBeFocused();
+    expect(await axeViolations(page)).toEqual([]);
+
+    // The customer's own details are changed on the customer's page.
+    await page.getByRole('link', { name: kafe }).click();
+    await expect(page.getByRole('heading', { level: 2, name: kafe, exact: true })).toBeVisible();
+    await page.getByRole('link', { name: 'Edit', exact: true }).click();
+    await page.getByLabel('City').fill('Malmö 市');
+    await page.getByRole('button', { name: 'Save' }).click();
+    await expect(page.getByRole('heading', { level: 2, name: kafe, exact: true })).toBeVisible();
+    await page.goto(quote);
+    await expect(missing.getByRole('listitem')).toHaveText(['Line 1, Description: 🎨', 'City: 市']);
+    await missing.getByRole('link', { name: 'Edit the customer' }).click();
+    await page.getByLabel('City').fill('Malmö');
+    await page.getByRole('button', { name: 'Save' }).click();
+    await expect(page.getByRole('heading', { level: 2, name: kafe, exact: true })).toBeVisible();
+    await page.goto(quote);
+    await missing.getByRole('link', { name: 'Edit the draft' }).click();
+    await description.fill('Bord, målat i kundens färg');
+    await expect(description).toHaveAccessibleDescription('');
+    await page.getByRole('button', { name: 'Save draft' }).click();
+    await expect(page.getByText('Saved.')).toBeVisible();
+    await expect(missing).toHaveCount(0);
+    await markAsSent(page);
+
+    // Once it's out, its PDF can be downloaded, and still can after the answer.
+    for (const answer of ['', 'Mark as rejected']) {
+      if (answer !== '') {
+        await page.getByRole('button', { name: answer }).click();
+        await expect(statusTag(page, 'Rejected')).toBeVisible();
+      }
+      const { name, pdf } = await downloadPdf(page);
+      expect(name).toMatch(/^Offert-O-\d{4}-0001\.pdf$/);
+      expect(plainSpaces(pdf.text)).toContain('Bord, målat i kundens färg');
+    }
   });
 
   test('lines are added, moved and removed with the keyboard, and the totals follow', async ({
@@ -587,7 +659,11 @@ test.describe('quotes', () => {
     await page.getByLabel('سعر الوحدة').fill('١٢٥٠');
     await page.getByRole('button', { name: 'إضافة بند' }).click();
     const second = page.getByRole('group', { name: 'البند 2' });
+    // The PDF's fonts have no Arabic letters, and the form says so where they're typed (T44).
     await second.getByLabel('الوصف').fill('خصم');
+    await expect(second.getByLabel('الوصف')).toHaveAccessibleDescription(
+      /^لا يستطيع ملف PDF عرض هذا: خ ص م /,
+    );
     await second.getByLabel('سعر الوحدة').fill('-250');
     await second.getByLabel('نسبة الضريبة').selectOption('reduced');
     await expect(sums(page).nth(0)).toHaveText('1,000.00');
@@ -596,6 +672,7 @@ test.describe('quotes', () => {
     await expect(discount).toHaveText(/\u2066\u200e?-250\.00\u2069$/);
     await fits();
     await second.getByLabel('نسبة الضريبة').selectOption('standard');
+    await second.getByLabel('الوصف').fill('Rabatt');
     await page.getByRole('button', { name: 'حفظ المسودة' }).click();
 
     const document = page.getByRole('region', { name: 'عرض السعر كما يراه العميل' });

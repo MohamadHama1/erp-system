@@ -2,8 +2,9 @@
 // printed, where it stands, and the next step as the main button.
 // - A draft lists what's missing, with the way to the page that fixes it. It's issued on a page of
 //   its own (InvoiceReviewPage), after a last look.
-// - An issued one never changes. A copy is how the next one starts.
-import { ClipboardCheck, Copy, Ellipsis, Pencil, Trash2 } from 'lucide-react';
+// - An issued one never changes. Its PDF is what the customer gets (T44), and a copy is how the next
+//   one starts.
+import { ClipboardCheck, Copy, Download, Ellipsis, Pencil, Trash2 } from 'lucide-react';
 import { useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
@@ -33,11 +34,12 @@ import { InvoiceDocument } from './SaleDocument.tsx';
 import { InvoiceStatusTag } from './StatusTag.tsx';
 import { useDocumentPage } from './useDocumentPage.ts';
 
-type Said = 'added' | 'saved' | 'copied' | 'converted' | 'issued' | 'meanwhile';
+type Said = 'added' | 'saved' | 'copied' | 'converted' | 'issued' | 'meanwhile' | 'pdfDamaged';
 
 const problems: Partial<Record<string, Said>> = {
   CHANGED_MEANWHILE: 'meanwhile',
   ALREADY_ISSUED: 'meanwhile',
+  PDF_DAMAGED: 'pdfDamaged',
 };
 
 export default function InvoicePage() {
@@ -66,6 +68,7 @@ export default function InvoicePage() {
     converted: t('invoices.detail.wasConverted'),
     issued: t('invoices.detail.wasIssued', { number: number ?? '' }),
     meanwhile: t('invoices.detail.meanwhile'),
+    pdfDamaged: t('sales.detail.pdfDamaged'),
     failed: t('sales.detail.actionFailed'),
   };
 
@@ -130,9 +133,19 @@ export default function InvoicePage() {
               </DropdownMenu>
             </>
           ) : (
-            <ActionButton icon={Copy} busy={busy === 'copy'} onClick={() => void page.copy()}>
-              {t('sales.detail.copy')}
-            </ActionButton>
+            <>
+              <ActionButton
+                icon={Download}
+                main
+                busy={busy === 'download'}
+                onClick={() => void page.download()}
+              >
+                {t('sales.detail.download')}
+              </ActionButton>
+              <ActionButton icon={Copy} busy={busy === 'copy'} onClick={() => void page.copy()}>
+                {t('sales.detail.copy')}
+              </ActionButton>
+            </>
           )}
         </div>
       </div>
@@ -167,6 +180,7 @@ export default function InvoicePage() {
         gaps={missing.invoice}
         rateChangesOn={invoice.rateChangesOn}
         company={missing.company}
+        unprintable={invoice.unprintable}
         customerId={customer?.id ?? null}
         opened={opened}
       />

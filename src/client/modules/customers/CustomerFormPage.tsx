@@ -9,6 +9,7 @@
 import { useCallback, useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useLocation, useNavigate, useParams } from 'react-router';
+import { countryName } from '../../../shared/customers/address.ts';
 import type { Country } from '../../../shared/customers/countries.ts';
 import {
   canHaveVatId,
@@ -34,7 +35,7 @@ import {
   sameDraft,
   type CustomerDraft,
 } from './draft.ts';
-import { countryName, countryOptions } from './format.ts';
+import { countryOptions } from './format.ts';
 import { customerHref, customersHref, type CustomersState, type CustomerState } from './paths.ts';
 import { TagsField } from './TagsField.tsx';
 

@@ -49,6 +49,7 @@ const messageByCode: Readonly<Record<string, string>> = {
   ALREADY_ISSUED: 'It was already sent and can no longer change',
   CUSTOMER_DELETED: 'This customer was deleted',
   NOT_READY: 'Some details are still missing',
+  PDF_DAMAGED: 'This PDF’s file was changed or is missing',
   PAYLOAD_TOO_LARGE: 'Request too large',
   VALIDATION_FAILED: 'Some fields are invalid',
   RATE_LIMITED: 'Too many requests',

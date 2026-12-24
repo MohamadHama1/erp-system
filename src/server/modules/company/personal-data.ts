@@ -3,6 +3,7 @@
 // numbers and bank details decrypted and the logo, and in no person's. Deleting a person leaves it;
 // deleting the company deletes the row, then the logo folder once the deletion has committed.
 import { companyProfiles } from '../../db/schema/index.ts';
+import { isMissing } from '../../files/company-files.ts';
 import type { FieldCipher } from '../../security/field-crypto.ts';
 import type { Described, PersonalDataHandler } from '../privacy/types.ts';
 import type { LogoFiles } from './logo-files.ts';
@@ -22,10 +23,6 @@ const about = {
     ar: 'شعار الشركة كما رُفع.',
   },
 } satisfies Record<string, Described>;
-
-/** True for a file that isn't there: a logo lost from the disk leaves the export without it. */
-const isMissing = (error: unknown) =>
-  error instanceof Error && 'code' in error && error.code === 'ENOENT';
 
 export function companyPersonalData(options: {
   cipher: FieldCipher;
@@ -49,6 +46,7 @@ export function companyPersonalData(options: {
           logo = `files/company/logo.${stored.logo.type === 'png' ? 'png' : 'jpg'}`;
           await out.file(logo, bytes, about.logo);
         } catch (error) {
+          // A logo lost from the disk leaves the export without it.
           if (!isMissing(error)) throw error;
         }
       }

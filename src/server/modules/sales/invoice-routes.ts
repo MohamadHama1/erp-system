@@ -20,11 +20,13 @@ import { logSecurityEvent } from '../../security/events.ts';
 import { signedIn } from '../identity/tenant.ts';
 import { sellerOf, type SalesSources } from './documents.ts';
 import { createInvoices, type InvoiceWritten } from './invoices.ts';
+import { makePdf } from './pdf-routes.ts';
+import type { DocumentPdfs } from './pdfs.ts';
 import { isProblem, refuse } from './refusals.ts';
 
 export function registerInvoiceRoutes(
   app: FastifyInstance,
-  { now, ...sources }: SalesSources & { now: () => Date },
+  { now, pdfs, ...sources }: SalesSources & { pdfs: DocumentPdfs; now: () => Date },
 ): void {
   const routes = app.withTypeProvider<ZodTypeProvider>();
   const invoices = createInvoices(sources);
@@ -114,13 +116,17 @@ export function registerInvoiceRoutes(
     async (request, reply) => {
       const me = signedIn(request);
       const { updatedAt, printed, confirmed } = request.body;
+      const at = now();
       const issued = await invoices.issue(me.companyId, me.userId, request.params.id, {
         basedOn: new Date(updatedAt),
         printed,
         confirmed,
-        now: now(),
+        now: at,
       });
-      if (!isProblem(issued)) logSecurityEvent(request, 'invoice_issued', 'succeeded');
+      if (!isProblem(issued)) {
+        logSecurityEvent(request, 'invoice_issued', 'succeeded');
+        await makePdf(request, pdfs, { kind: 'invoice', id: issued.id, now: at });
+      }
       return answer(request, reply, issued);
     },
   );

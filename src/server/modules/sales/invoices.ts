@@ -46,6 +46,7 @@ import {
   type InvoiceSearch,
 } from '../../../shared/sales/invoice.ts';
 import { totalsOf, type LineDetails } from '../../../shared/sales/lines.ts';
+import { unprintable } from '../../../shared/sales/printable.ts';
 import { printedPayee, type PrintedPayee } from '../../../shared/sales/printed.ts';
 import { customers, invoiceLines, invoices, quotes } from '../../db/schema/index.ts';
 import { contains } from '../../db/search.ts';
@@ -86,8 +87,8 @@ export type InvoiceProblem =
   | 'already-invoiced'
   /** The buyer or the law asks for a yes that didn't come with the request (§5, §10). */
   | 'confirmation-needed'
-  /** What's missing before it can be issued. */
-  | { readonly missing: Invoice['missing'] };
+  /** What's missing before it can be issued, or can't be printed. */
+  | Pick<Invoice, 'missing' | 'unprintable'>;
 
 export type InvoiceWritten = { readonly id: string } | InvoiceProblem;
 
@@ -129,13 +130,17 @@ function draftView({ row, lines, customer }: Draft, { profile, context }: Basis)
     lines,
     customer: customer === null ? null : { ...customer, archived: customer.archivedAt !== null },
   };
-  return {
+  const printed = {
     ...draftContent(lines, customer, row.language, { profile, context: vatOf(row, context) }),
     seller: printedPayee(context.country, profile),
+  };
+  return {
+    ...printed,
     missing: {
       invoice: invoiceGaps(draft, context),
       company: missingForInvoicing(context.country, profile),
     } satisfies Invoice['missing'],
+    unprintable: unprintable({ ...printed, reference: row.reference, text: row.text }),
     rateChangesOn: rateChangeIn(draft, context) ?? null,
   };
 }
@@ -171,6 +176,13 @@ function saleOf({ row, lines, customer }: Draft, context: InvoiceContext, total:
   };
 }
 
+export const linesOf = (scope: CompanyScope, invoiceId: string): Promise<LineRow[]> =>
+  scope
+    .select()
+    .from(invoiceLines)
+    .where(eq(invoiceLines.invoiceId, invoiceId))
+    .orderBy(asc(invoiceLines.position));
+
 export function createInvoices({ cipher, names, transaction }: SalesSources) {
   const profiles = createProfileStore(cipher);
   const write = companyWriter(transaction);
@@ -182,18 +194,12 @@ export function createInvoices({ cipher, names, transaction }: SalesSources) {
     return { profile, context: { country, smallBusinessExempt, today: todayAt(country, now) } };
   }
 
-  const linesOf = (scope: CompanyScope, invoiceId: string): Promise<LineRow[]> =>
-    scope
-      .select()
-      .from(invoiceLines)
-      .where(eq(invoiceLines.invoiceId, invoiceId))
-      .orderBy(asc(invoiceLines.position));
-
   /** An issued invoice, from the copy it keeps. */
   const issuedView = (row: Row, lines: readonly LineRow[]) => ({
     ...keptContent(row, lines),
     seller: openSeller<PrintedPayee>(cipher, row),
     missing: { invoice: [], company: [] },
+    unprintable: [],
     rateChangesOn: null,
   });
 
@@ -505,11 +511,14 @@ export function createInvoices({ cipher, names, transaction }: SalesSources) {
         const lines = (await linesOf(scope, id)).map(detailsOf);
         const draft: Draft = { row, lines, customer: customer ?? null };
         const view = draftView(draft, basis);
-        const { missing, buyer, totals } = view;
-        if (missing.invoice.length > 0 || missing.company.length > 0) return { missing };
+        const { missing, unprintable, buyer, totals } = view;
+        const notReady = { missing, unprintable };
+        if ([missing.invoice, missing.company, unprintable].some((of) => of.length > 0)) {
+          return notReady;
+        }
         const sale = saleOf(draft, context, totals?.total ?? 0);
         // The gaps above cover all three: this only tells the types so.
-        if (buyer === null || totals === null || sale === undefined) return { missing };
+        if (buyer === null || totals === null || sale === undefined) return notReady;
         // The company, the customer or a rate changed since the review was opened.
         if (fingerprintOf(view) !== seen.printed) return 'changed-meanwhile';
         const needed = confirmationFor(sale);

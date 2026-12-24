@@ -33,3 +33,18 @@ The country of an IP address, for the Owner's new-country alert (LOG-3, T24). Th
 IP Geolocation by DB-IP (https://db-ip.com).
 
 **Refreshing it, every three months:** download the latest month's CSV, run `pnpm geo:update <file>`, and update the rows above and the hash in `src/server/security/geo.test.ts` in one pull request. A test checks the hash, so a changed copy fails the build instead of being used without anyone noticing.
+
+## fonts/NotoSans-Regular.ttf and fonts/NotoSans-Bold.ttf
+
+The letters in the PDFs of quotes and invoices (SPEC-sales §9, T44). A PDF/A file has to hold its own fonts, and PDFKit puts in the letters a document uses (`src/server/modules/sales/pdf/document-pdf.ts`). The pages have their own web version of Noto Sans.
+
+| | |
+|---|---|
+| **What** | Noto Sans, Regular and Bold, unhinted: Latin, Greek and Cyrillic letters |
+| **From** | The Noto project's GitHub, [notofonts/notofonts.github.io](https://github.com/notofonts/notofonts.github.io/tree/5b8d3fe826672e27798b74bb5216d58eb9cb554a/fonts/NotoSans/unhinted/ttf), at commit `5b8d3fe826672e27798b74bb5216d58eb9cb554a` |
+| **Licence** | SIL Open Font License 1.1, copyright 2022 The Noto Project Authors. The full text is in [fonts/NotoSans-OFL.txt](fonts/NotoSans-OFL.txt). It allows the fonts inside documents, and asks nothing of the documents. |
+| **Downloaded** | 2026-12-24, with the owner's approval (SPEC-sales §15) |
+| **Size** | 431,364 bytes (Regular) and 432,376 bytes (Bold) |
+| **SHA-256** | Regular `f3961a9cde016d41a4879aecda1474d3a36d6bf54fa0e4643de029cc2248b0e8`<br>Bold `87cb2d84472a7d66da659ee47b6cdb9552326e8c128245231f191b6ac72529d9` |
+
+Both are kept exactly as downloaded, and a test checks their hashes. The letters they have are also listed in `src/shared/sales/printable.ts`, so the form can say what a PDF can't show without loading a font. Another test compares that list with the files, so replacing them means updating both.

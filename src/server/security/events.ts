@@ -20,6 +20,8 @@ export const detailKeys = [
   'alert',
   /** The random ID of a customer who was exported or deleted, never their name (T32). */
   'customerId',
+  /** The random ID of a quote or an invoice, never its number (SPEC-sales §17). */
+  'documentId',
   'email',
   'failures',
   /** The names of the fields that changed, never their values (SPEC-company §9.3). */
