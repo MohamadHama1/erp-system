@@ -222,8 +222,8 @@ importers:
         specifier: 5.3.0
         version: 5.3.0
       '@fontsource-variable/readex-pro':
-        specifier: 5.3.0
-        version: 5.3.0
+        specifier: 5.3.1
+        version: 5.3.1
       '@node-rs/argon2':
         specifier: 2.2.2
         version: 2.2.2
@@ -911,8 +911,8 @@ packages:
   '@fontsource-variable/noto-sans@5.3.0':
     resolution: {integrity: sha512-e3ZuxzY9AL2psXPZlhwhnYrHUHv6PMoyK9MQ7croF0CUgURLqu9EMjW7q2FgVLwij1tjLsIHQrnwQ8aUcg4BiA==}
 
-  '@fontsource-variable/readex-pro@5.3.0':
-    resolution: {integrity: sha512-ebrEcz8sjzQk92x6K3WtYzOgEKTIDe5D+iPqef0YYvPdqCfxzVkRgpsog5POX4sWa7e4wccCQ1IhmMuRka2hZg==}
+  '@fontsource-variable/readex-pro@5.3.1':
+    resolution: {integrity: sha512-tYuNncdsbfN/r/LyeiU7Qytq7TmNsEVBI1sjUPvEvYdUgUxrWYt9HDNWZMZuY9uBluQN2pV3g89U2xzhb1lBWw==}
 
   '@humanfs/core@0.19.2':
     resolution: {integrity: sha512-UhXNm+CFMWcbChXywFwkmhqjs3PRCmcSa/hfBgLIb7oQ5HNb1wS0icWsGtSAUNgefHeI+eBrA8I1fxmbHsGdvA==}
@@ -3572,7 +3572,7 @@ snapshots:
 
   '@fontsource-variable/noto-sans@5.3.0': {}
 
-  '@fontsource-variable/readex-pro@5.3.0': {}
+  '@fontsource-variable/readex-pro@5.3.1': {}
 
   '@humanfs/core@0.19.2':
     dependencies:
