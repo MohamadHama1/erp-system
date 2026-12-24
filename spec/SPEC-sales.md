@@ -3,6 +3,7 @@
 - **Module:** `sales` (app.md §4). Tasks T42 to T45 in `tasks/todo.md`.
 - **Status:** approved by the owner on 2026-12-23 ("Approve both"), with the recommendations for the five open questions. This is the approval for the items in §15: the new sensitive data (GEN-2), the packages, the fonts and the PDF checker.
 - **Builds on:** SPEC-jurisdiction (VAT, money, required fields, retention), SPEC-company (the company's details and number formats), SPEC-customers (the buyer), SPEC-notifications, SPEC-privacy and SPEC-identity (roles, the fresh 2FA code).
+- **Built:** quotes on 2026-12-24 (T42), without their PDF, which comes with T44.
 - **Laws and libraries** were read on 2026-12-23. This spec is for a portfolio project, not legal advice.
 
 ## 1. Objective
@@ -57,6 +58,14 @@ A small business sends a quote, turns it into an invoice its country's law accep
 - **Accepted and Rejected** can be undone, until there's an invoice from the quote.
 - **"Copy to a new draft"** is how a sent quote gets corrected.
 - **"Create invoice"** on an accepted quote makes an invoice draft with the same customer, lines, reference, text and language. A quote has one invoice at a time: deleting the draft or cancelling the invoice frees it again.
+
+**As built in T42 (2026-12-24):**
+- **A draft stores no totals.** They're worked out each time it's shown, with that day's rates and exemption. Sending stores them, and is refused when the total isn't the one the person saw.
+- **Two people at once:** a change says which version it started from, and an answer says which status it saw. If someone else was faster, nothing is overwritten and the page says so (`CHANGED_MEANWHILE`).
+- **The quote is shown as it's printed,** in its own language and always left to right. The PDF will use the same words.
+- **No bank account is printed on a quote,** because there's nothing to pay yet. The sealed copy doesn't hold one either.
+- **An accepted quote whose customer was deleted** can't be undone (`CUSTOMER_DELETED`): it's only still there because it was accepted (§12).
+- **The words for the company's numbers** ("Org.nr", "USt-IdNr.", "Registergericht") come from `jurisdiction`, in all three document languages.
 
 ## 4. Lines and totals
 
@@ -270,10 +279,11 @@ Reading needs `sales:read` and changing needs `sales:write`, unless the table sa
 | Route | Does |
 |---|---|
 | `POST /api/c/:ws/quotes/search`, `POST …/invoices/search` | One page of 50: text, status, customer, year. A POST, because the text is often a name |
+| `GET …/quotes/basis` | What the form needs before there's a quote: the company's day, whether it's exempt from VAT, and which of its details are missing (T42). The company page itself is for Owners only, and Managers write quotes too |
 | `GET …/quotes/:id`, `GET …/invoices/:id` | One document |
 | `POST …/quotes`, `PUT …/quotes/:id`, `DELETE …/quotes/:id` | Drafts only. The same three for invoices |
-| `POST …/quotes/:id/send` | Number, copy, PDF |
-| `POST …/quotes/:id/answer` | Accepted, rejected, or undone |
+| `POST …/quotes/:id/send` | `{ updatedAt, total }`: number, copy, PDF. Both only prove what the person saw |
+| `POST …/quotes/:id/answer` | `{ from, to }`: accepted, rejected, or undone |
 | `POST …/quotes/:id/copy`, `POST …/invoices/:id/copy` | A new draft with the same lines |
 | `POST …/quotes/:id/invoice` | An invoice draft from an accepted quote |
 | `GET …/invoices/:id/review` | What's missing, the totals, and the confirmations needed |
@@ -282,7 +292,7 @@ Reading needs `sales:read` and changing needs `sales:write`, unless the table sa
 | `POST …/invoices/:id/cancel` | `invoices:cancel` and a fresh code (§6) |
 | `GET …/quotes/:id/pdf`, `GET …/invoices/:id/pdf` | The PDF |
 
-- **Refusals:** 409 `CHANGED_MEANWHILE`, `ALREADY_ISSUED`, `ALREADY_CANCELLED`, `ALREADY_INVOICED`. 422 `NOT_READY` with the missing fields' names, or `CONFIRMATION_NEEDED`.
+- **Refusals:** 409 `CHANGED_MEANWHILE`, `ALREADY_ISSUED`, `CUSTOMER_DELETED`, `ALREADY_CANCELLED`, `ALREADY_INVOICED`. 422 `NOT_READY` with the missing fields' names, or `CONFIRMATION_NEEDED`.
 - **No new rate limits.** Each PDF is made once, so the general limits are enough (RATE-1).
 
 ## 15. What the approval covers (approved 2026-12-23)
@@ -299,6 +309,7 @@ Reading needs `sales:read` and changing needs `sales:write`, unless the table sa
 - **`/quotes/new`, `/invoices/new` and `…/:id/edit`:** one form for both, with the lines, the live totals and what's still missing.
 - **`/invoices/:id/issue`:** the review page.
 - **`/quotes/:id` and `/invoices/:id`:** the document as it's printed, its status, and the next step as the main button.
+- **An Employee** who opens one of these addresses reads that the page isn't part of their role. The server refuses the data on its own (ADM-1).
 - **Every page** has loading, empty and error states, all four languages, Arabic mirrored with amounts and numbers left to right, and follows DESIGN.md. Leaving a changed form asks first.
 
 ## 17. Threat model (GEN-1)
@@ -389,7 +400,7 @@ All five were decided on 2026-12-23, with the recommendations.
 
 ## 23. Acceptance criteria (app.md §5, sales)
 
-- [ ] **Quotes:** a customer, line items (description, quantity, unit, net unit price, VAT rate from the company's country) and a valid-until date. Status is draft, sent, accepted, rejected or expired. (T42)
+- [x] **Quotes:** a customer, line items (description, quantity, unit, net unit price, VAT rate from the company's country) and a valid-until date. Status is draft, sent, accepted, rejected or expired. (T42)
 - [ ] An accepted quote converts to an invoice with the same lines. (T43)
 - [ ] **Invoice numbers** follow the company format and have no gaps. A number is assigned only when the invoice is issued. (T43)
 - [ ] **Required fields:** an invoice can't be issued while any field the country requires is missing, and the app lists what's missing. (T43)

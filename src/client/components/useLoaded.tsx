@@ -1,4 +1,4 @@
-// Loading what a page shows (staff T34, leave T35, projects T38, tasks T39), and what it says while it can't:
+// Loading what a page shows (staff T34, leave T35, projects T38, tasks T39, quotes T42), and what it says while it can't:
 // loading, not there, or not reachable. A session that has ended goes to the login page, and comes
 // back here after it.
 import { useCallback, useEffect, useId, useState, type ReactNode } from 'react';
@@ -109,7 +109,7 @@ export function NotLoaded({
 }: Pick<Loaded<unknown>, 'load' | 'retry'> & {
   back?: ReactNode;
   /** What it's loading, for the words. */
-  of?: 'staff' | 'staff.leave' | 'projects' | 'tasks';
+  of?: 'staff' | 'staff.leave' | 'projects' | 'tasks' | 'quotes';
 }) {
   const { t } = useTranslation();
   if (load === 'failed') {

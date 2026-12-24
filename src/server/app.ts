@@ -10,7 +10,6 @@ import type { AppConfig } from './config/env.ts';
 import type { DatabaseHandle } from './db/client.ts';
 import { registerAccessGuard, requireAccessDeclarations } from './http/access.ts';
 import { registerErrorHandling } from './http/errors.ts';
-import { noDocumentsYet, type CompanyDocuments } from './modules/company/documents.ts';
 import { logoUploads, registerCompanyRoutes } from './modules/company/routes.ts';
 import { registerNoteRoutes } from './modules/customers/notes-routes.ts';
 import { registerCustomerRoutes } from './modules/customers/routes.ts';
@@ -24,6 +23,8 @@ import {
 } from './modules/privacy/routes.ts';
 import { leaveResolver } from './modules/staff/leave.ts';
 import { registerLeaveRoutes } from './modules/staff/leave-routes.ts';
+import { salesDocuments } from './modules/sales/numbers.ts';
+import { registerSalesRoutes } from './modules/sales/routes.ts';
 import { keepLeaveAsIn } from './modules/staff/retention.ts';
 import { registerStaffRoutes } from './modules/staff/routes.ts';
 import { registerCommentRoutes } from './modules/tasks/comments-routes.ts';
@@ -74,11 +75,6 @@ export interface AppOptions {
    * without a database leave them out, and then the identity routes don't exist.
    */
   identity?: IdentityOptions;
-  /**
-   * What the company profile needs to know about quotes and invoices (SPEC-company §5, §7). None
-   * exist until `sales` (T37, T43); tests pass their own.
-   */
-  company?: { documents?: CompanyDocuments };
   /**
    * What the daily job needs beyond identity's database (SPEC-privacy §9–§11, T30): a connection of
    * its own for the lock and the dump. index.ts always passes it; without it the route doesn't exist.
@@ -182,7 +178,7 @@ export async function buildApp(
       config,
       transaction: identity.companyTransaction,
       alerts: identity.alerts,
-      documents: options.company?.documents ?? noDocumentsYet,
+      documents: salesDocuments,
       onCountryChange: keepLeaveAsIn,
       logoLimit: (companyId, at) =>
         overLimitFor(
@@ -205,6 +201,7 @@ export async function buildApp(
     const work = { names, transaction: identity.companyTransaction, now };
     registerTaskRoutes(app, work);
     registerCommentRoutes(app, work);
+    registerSalesRoutes(app, { ...work, config });
     // Export and deletion (SPEC-privacy, T28): every module that stores personal data registers
     // its handler; identity's comes first and is erased last.
     const privacy = createPrivacyRegistry(config, identity.personalData.handler);

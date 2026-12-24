@@ -2,7 +2,7 @@
 // Kleinunternehmer, a GmbH and a UG.
 import { describe, expect, it } from 'vitest';
 import { emptyProfile, type CompanyProfile } from './profile.ts';
-import { missingForInvoicing } from './ready.ts';
+import { missingForInvoicing, missingForQuotes } from './ready.ts';
 
 const swedish: CompanyProfile = {
   ...emptyProfile('SE', 'Nordvik & Lund AB'),
@@ -99,5 +99,46 @@ describe('ready to invoice in Germany', () => {
     expect(missingForInvoicing('DE', none)).toEqual(['taxIds']);
     expect(missingForInvoicing('DE', { ...none, smallBusinessExempt: true })).toEqual(['taxIds']);
     expect(missingForInvoicing('DE', { ...none, vatNumber: 'DE123456789' })).toEqual([]);
+  });
+});
+
+describe('ready to send quotes (SPEC-sales §3)', () => {
+  it('needs a name and an address, and no tax number or bank account', () => {
+    expect(missingForQuotes('SE', emptyProfile('SE', 'Nordvik & Lund AB'))).toEqual([
+      'street',
+      'postalCode',
+      'city',
+    ]);
+    expect(
+      missingForQuotes('SE', { ...swedish, taxNumber: null, vatNumber: null, bankgiro: null }),
+    ).toEqual([]);
+  });
+
+  it('needs a German company to say what it is', () => {
+    expect(missingForQuotes('DE', { ...german, legalForm: null })).toEqual(['legalForm']);
+    expect(
+      missingForQuotes('DE', {
+        ...german,
+        legalForm: 'sole-trader',
+        seat: null,
+        registerCourt: null,
+        registerNumber: null,
+        directors: [],
+        iban: null,
+      }),
+    ).toEqual([]);
+  });
+
+  it('needs what a GmbH prints on every letter (§ 35a GmbHG)', () => {
+    expect(missingForQuotes('DE', german)).toEqual([]);
+    expect(
+      missingForQuotes('DE', {
+        ...german,
+        seat: null,
+        registerCourt: null,
+        registerNumber: null,
+        directors: [],
+      }),
+    ).toEqual(['seat', 'registerCourt', 'registerNumber', 'directors']);
   });
 });

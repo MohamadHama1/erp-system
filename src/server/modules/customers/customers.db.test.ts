@@ -24,7 +24,8 @@ import type {
 } from '../../../shared/customers/customer.ts';
 import { emptyCustomer } from '../../../shared/customers/customer.ts';
 import { customers, customerTags } from '../../db/schema/index.ts';
-import { escapeLike, phoneDigits } from './store.ts';
+import { escapeLike } from '../../db/search.ts';
+import { phoneDigits } from './store.ts';
 
 const workspace = 'nordvik-lund';
 const base = `/api/c/${workspace}/customers`;

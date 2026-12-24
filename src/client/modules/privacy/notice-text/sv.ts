@@ -144,6 +144,19 @@ const sv: NoticeText = {
           'chef raderar den. Om du raderas ur appen tas du bort från dina projekt, och dina ' +
           'uppgifter, dina kommentarer och det du har skapat finns kvar utan ditt namn.',
       },
+      'sales.documents': {
+        title: 'Offerter du har arbetat med',
+        what:
+          'Vilka offerter du har skapat och vilka du har skickat, och när. Företagets ägare och ' +
+          'chefer kan se det. Ditt namn trycks inte på någon offert.',
+        why: 'För att kollegor ska veta vem de kan fråga om en offert.',
+        basis:
+          'Företagets berättigade intresse av att veta vem som har hanterat dess offerter (GDPR ' +
+          'artikel 6.1 f).',
+        kept:
+          'Lika länge som offerten. Om du raderas ur appen försvinner ditt namn, men offerterna ' +
+          'finns kvar.',
+      },
       'company.details': {
         title: 'Företagsuppgifterna',
         what:

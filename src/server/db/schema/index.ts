@@ -10,3 +10,4 @@ export * from './privacy.ts';
 export * from './customers.ts';
 export * from './staff.ts';
 export * from './tasks.ts';
+export * from './sales.ts';

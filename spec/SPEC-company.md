@@ -78,11 +78,11 @@ A UG is a GmbH in law (§ 5a GmbHG), so both set `jurisdiction`'s `gmbh` situati
 
 ### 3.4 Ready to invoice
 
-The settings page lists every required field that's still empty, by name, with a link to it. `sales` (T43) asks the same function before it issues an invoice, so the page and the refusal always agree: `missingForInvoicing(profile)`, built from `jurisdiction`'s `fieldsFor(situation)` plus this module's own required fields.
+The settings page lists every required field that's still empty, by name, with a link to it. `sales` (T43) asks the same function before it issues an invoice, so the page and the refusal always agree: `missingForInvoicing(profile)`, built from `jurisdiction`'s `fieldsFor(situation)` plus this module's own required fields. A quote needs less, only the name, the address and, in Germany, the legal form with a GmbH's register details, so it has its own function beside it: `missingForQuotes` (T42).
 
 ## 4. How quotes and invoices use the profile
 
-- **One read function for `sales`:** `getDocumentProfile(companyId)` returns the decrypted details a document prints and the parts of `jurisdiction`'s situation the company decides: momsbefrielse or Kleinunternehmer, F-skatt, and GmbH.
+- **`sales` reads the profile** through this module's own store, which decrypts it, inside the same transaction that sends a quote (T42). `printedSeller` in `src/shared/sales/printed.ts` picks the few details a document prints, so nothing else gets into its copy.
 - **Issued documents keep a copy.** When `sales` issues a quote or an invoice, it copies the details it prints into the document. A later change to the profile never changes an issued document (GoBD, Bokföringslagen). `sales`' spec (T37) classifies its copies.
 - **Drafts follow the profile.** A draft shows the profile as it is now.
 
@@ -96,7 +96,7 @@ The settings page lists every required field that's still empty, by name, with a
   | DE | `AN-{YYYY}-{0001}` | `RE-{YYYY}-{0001}` |
 
 - **Tokens:** `{YYYY}` is the year the document is issued. `{0001}` is the counter, as wide as its digits (3 to 6). Everything else is literal: letters, digits, `-`, `/`, `_` and `.`, at most 30 characters. A pattern has exactly one counter.
-- **The counter** starts at 1 and has no gaps (`sales` assigns it, T43). With `{YYYY}` in the pattern it restarts each year; without it, it never restarts.
+- **The counter** starts at 1 and has no gaps (`sales` assigns it, T42). With `{YYYY}` in the pattern it restarts each year; without it, it never restarts.
 - **Changing a pattern:** allowed until the first document of its kind is issued, then locked. Both laws allow more than one series, but V1 keeps one per kind, so nothing can collide.
 - **The page** shows the next number the pattern makes, for example `F-2027-0001`.
 

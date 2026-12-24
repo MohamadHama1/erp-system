@@ -274,6 +274,7 @@ describe('exports (§5)', () => {
       'tasks/projects.json',
       'tasks/tasks.json',
       'tasks/comments-written.csv',
+      'sales/quotes-worked-on.csv',
       'README.txt',
       'manifest.json',
     ]);
@@ -352,6 +353,9 @@ describe('exports (§5)', () => {
       'tasks/tasks.csv',
       'tasks/comments.json',
       'tasks/comments.csv',
+      'sales/quotes.json',
+      'sales/quotes.csv',
+      'sales/quote-lines.csv',
       'README.txt',
       'manifest.json',
     ]);

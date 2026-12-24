@@ -10,7 +10,6 @@
 import { createHash } from 'node:crypto';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
-import { formatNumber } from '../../../shared/company/numbering.ts';
 import {
   bankBody,
   companyParams,
@@ -93,10 +92,12 @@ export function registerCompanyRoutes(app: FastifyInstance, options: CompanyRout
         year: 'numeric',
       }).format(now()),
     );
-    const [countryLocked, quoteLocked, invoiceLocked] = await Promise.all([
+    const [countryLocked, quoteLocked, invoiceLocked, quote, invoice] = await Promise.all([
       documents.any(scope),
       documents.issued(scope, 'quote'),
       documents.issued(scope, 'invoice'),
+      documents.nextNumber(scope, 'quote', profile.quoteNumbering, year),
+      documents.nextNumber(scope, 'invoice', profile.invoiceNumbering, year),
     ]);
     return {
       country,
@@ -104,10 +105,7 @@ export function registerCompanyRoutes(app: FastifyInstance, options: CompanyRout
       missing: missingForInvoicing(country, profile),
       countryLocked,
       numberingLocked: { quote: quoteLocked, invoice: invoiceLocked },
-      nextNumbers: {
-        quote: formatNumber(profile.quoteNumbering, { year, counter: 1 }),
-        invoice: formatNumber(profile.invoiceNumbering, { year, counter: 1 }),
-      },
+      nextNumbers: { quote, invoice },
       logo: logo === null ? null : logo.hash.slice(0, 16),
     } satisfies CompanyView;
   }

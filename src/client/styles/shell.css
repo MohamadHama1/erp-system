@@ -1461,6 +1461,11 @@
     gap: 8px;
   }
 
+  .customer-actions .button-primary {
+    inline-size: auto;
+    gap: 8px;
+  }
+
   .customer-details {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
@@ -2626,6 +2631,445 @@
     .customers-table {
       transition: none;
     }
+  }
+
+  /* ---------- Quotes (T42): the list, the form with its lines, and the document ---------- */
+  /* Amounts line up under each other, and never break in the middle. */
+  .amount {
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+
+  .member-tag[data-tone='open'] {
+    background: var(--status-open-soft);
+    color: var(--status-open);
+  }
+
+  .quotes-filters > .field-wide {
+    grid-column: 1 / -1;
+  }
+
+  @media (min-width: 900px) {
+    .quotes-filters {
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 2fr);
+    }
+
+    .quotes-filters > .field-wide {
+      grid-column: auto;
+    }
+  }
+
+  @media (max-width: 767px) {
+    /* The number and what it comes to on top, then whom it's for, and where it stands. */
+    .quotes-table > tbody > .customers-row {
+      grid-template-columns: minmax(0, 1fr) auto;
+      grid-template-areas: 'number total' 'customer customer' 'date status';
+      align-items: end;
+      column-gap: 16px;
+      row-gap: 6px;
+    }
+
+    .quotes-number {
+      grid-area: number;
+    }
+
+    .quotes-customer {
+      grid-area: customer;
+    }
+
+    .quotes-date {
+      grid-area: date;
+      font-size: 0.875rem;
+    }
+
+    .quotes-status {
+      grid-area: status;
+      justify-self: end;
+    }
+
+    .quotes-total {
+      grid-area: total;
+      justify-self: end;
+    }
+  }
+
+  @media (min-width: 768px) {
+    .quotes-table .customers-row {
+      grid-template-columns:
+        minmax(7rem, 0.9fr) minmax(0, 1.7fr) minmax(0, 1.2fr) minmax(7.5rem, 0.9fr)
+        minmax(7rem, 1fr);
+    }
+
+    .quotes-table .quotes-total {
+      text-align: end;
+    }
+  }
+
+  /* One line under another with a rule between them: what it's for on a row of its own, then the
+     numbers, and what they come to at the end. */
+  .sale-lines {
+    padding: 0;
+    margin-block-start: 8px;
+    list-style: none;
+  }
+
+  .sale-lines > li + li {
+    border-block-start: 1px solid var(--border);
+  }
+
+  .sale-line {
+    padding-block-start: 14px;
+  }
+
+  .sale-line-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-block-end: 4px;
+  }
+
+  .sale-line-title {
+    font-weight: 600;
+  }
+
+  .sale-line-buttons {
+    display: flex;
+    gap: 4px;
+  }
+
+  .sale-line-fields {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+    column-gap: 16px;
+  }
+
+  .sale-line-fields > .field-wide {
+    grid-column: 1 / -1;
+  }
+
+  .sale-line textarea.input {
+    min-block-size: 68px;
+    resize: vertical;
+  }
+
+  .sale-line-net {
+    display: flex;
+    flex-direction: row;
+    grid-column: 1 / -1;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 6px 16px;
+  }
+
+  .sale-line-amount {
+    font-weight: 600;
+  }
+
+  @media (min-width: 768px) {
+    .sale-line-fields {
+      grid-template-columns:
+        minmax(0, 0.8fr) minmax(0, 1.1fr) minmax(0, 1.1fr) minmax(0, 1.5fr)
+        minmax(6.5rem, 1.1fr);
+    }
+
+    .sale-line-fields[data-exempt='true'] {
+      grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.1fr) minmax(0, 1.1fr) minmax(0, 1.1fr);
+    }
+
+    /* The VAT rate has a row of its own on a phone only, where its name would be cut off. */
+    .sale-line-fields > .field-wide:has(> select) {
+      grid-column: auto;
+    }
+
+    /* Under its label like the fields beside it, on their text's line. */
+    .sale-line-net {
+      display: grid;
+      grid-column: auto;
+      justify-content: stretch;
+      text-align: end;
+    }
+
+    .sale-line-amount {
+      padding-block: 10px;
+    }
+  }
+
+  .sale-lines-add {
+    margin-block-start: 4px;
+  }
+
+  .sale-totals {
+    display: grid;
+    max-inline-size: 420px;
+    margin-block-start: 20px;
+    margin-inline-start: auto;
+    gap: 6px;
+  }
+
+  .sale-totals > div {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 4px 24px;
+  }
+
+  .sale-totals dt {
+    color: var(--muted-foreground);
+  }
+
+  .sale-totals > .sale-totals-sum {
+    padding-block-start: 10px;
+    border-block-start: 1px solid var(--border);
+    margin-block-start: 4px;
+    font-size: 1.125rem;
+    font-weight: 600;
+  }
+
+  .sale-totals-sum > dt {
+    color: inherit;
+  }
+
+  .sale-missing {
+    padding: 14px 16px;
+    border-radius: var(--corner-card);
+    background: var(--muted);
+    color: var(--foreground);
+  }
+
+  .sale-missing-title {
+    font-weight: 600;
+  }
+
+  .sale-missing ul,
+  .sale-missing-list {
+    display: grid;
+    padding-inline-start: 20px;
+    margin-block: 6px 0;
+    gap: 2px;
+    list-style: disc;
+  }
+
+  .sale-missing-part + .sale-missing-part {
+    margin-block-start: 18px;
+  }
+
+  #quote-missing:focus {
+    outline: none;
+  }
+
+  .members-page > .customer-dates {
+    margin-block-start: 0;
+  }
+
+  /* The document reads as a letter does: who and what on top, the lines, and who sent it below. It's
+     always left to right, in a language of its own. */
+  .sale-document {
+    padding: clamp(20px, 5vw, 48px);
+    overflow-wrap: anywhere;
+  }
+
+  .document-top {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 4px 24px;
+  }
+
+  .document-seller {
+    font-size: 1.0625rem;
+    font-weight: 600;
+  }
+
+  .document-title {
+    font-size: 1.5rem;
+    font-weight: 600;
+    letter-spacing: -0.015em;
+    line-height: 1.2;
+  }
+
+  .document-parties {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    justify-content: space-between;
+    margin-block: 32px;
+    gap: 24px 48px;
+  }
+
+  .document-buyer {
+    display: grid;
+    min-inline-size: 0;
+    font-style: normal;
+  }
+
+  .document-buyer > :first-child {
+    font-weight: 600;
+  }
+
+  .document-facts {
+    display: grid;
+    min-inline-size: 0;
+    gap: 4px;
+  }
+
+  .document-facts > div {
+    display: grid;
+    grid-template-columns: 9.5rem minmax(0, 14rem);
+    gap: 16px;
+  }
+
+  .document-facts dt {
+    color: var(--muted-foreground);
+  }
+
+  .document-lines {
+    inline-size: 100%;
+    border-collapse: collapse;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .document-lines th {
+    font-weight: inherit;
+    text-align: start;
+  }
+
+  .document-description {
+    display: block;
+    white-space: pre-line;
+  }
+
+  .document-reason {
+    display: block;
+    color: var(--muted-foreground);
+    font-size: 0.875rem;
+  }
+
+  @media (min-width: 640px) {
+    .document-lines th,
+    .document-lines td {
+      padding-block: 10px;
+      padding-inline: 16px 0;
+      vertical-align: top;
+    }
+
+    .document-lines :is(th, td):first-child {
+      padding-inline-start: 0;
+    }
+
+    .document-lines :is(th, td):not(:first-child) {
+      overflow-wrap: normal;
+      text-align: end;
+      white-space: nowrap;
+    }
+
+    .document-lines > thead th {
+      border-block-end: 1px solid var(--input);
+      color: var(--muted-foreground);
+      font-size: 0.8125rem;
+      font-weight: 600;
+    }
+
+    .document-lines > tbody > tr + tr > * {
+      border-block-start: 1px solid var(--border);
+    }
+  }
+
+  @media (max-width: 639px) {
+    .document-facts > div {
+      grid-template-columns: 8.5rem minmax(0, 1fr);
+    }
+
+    .document-lines,
+    .document-lines > tbody {
+      display: block;
+    }
+
+    .document-lines > thead {
+      position: absolute;
+      inline-size: 1px;
+      block-size: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+
+    /* How much at what price in one row, and what it comes to at its end. */
+    .document-lines > tbody > tr {
+      display: flex;
+      flex-wrap: wrap;
+      padding-block: 12px;
+      border-block-start: 1px solid var(--border);
+      gap: 4px 10px;
+    }
+
+    .document-lines > tbody > tr > th {
+      flex: 1 0 100%;
+    }
+
+    .document-lines > tbody > tr > td:not(.document-net) {
+      color: var(--muted-foreground);
+    }
+
+    .document-price::before {
+      content: '× ';
+    }
+
+    .document-net {
+      margin-inline-start: auto;
+    }
+  }
+
+  .document-totals {
+    padding-block-start: 16px;
+    border-block-start: 1px solid var(--input);
+    margin-block-start: 0;
+  }
+
+  @media (min-width: 640px) {
+    /* The amounts share a column as wide as the widest, so the words end at the same place. */
+    .document-totals {
+      max-inline-size: none;
+      grid-template-columns: minmax(0, 1fr) minmax(8rem, auto);
+      column-gap: 24px;
+    }
+
+    .document-totals > div {
+      display: grid;
+      grid-column: 1 / -1;
+      grid-template-columns: subgrid;
+      text-align: end;
+    }
+  }
+
+  .document-text,
+  .document-note {
+    max-inline-size: 70ch;
+    margin-block-start: 24px;
+    white-space: pre-line;
+  }
+
+  .document-note + .document-note {
+    margin-block-start: 4px;
+  }
+
+  .document-foot {
+    display: flex;
+    flex-wrap: wrap;
+    padding-block-start: 16px;
+    border-block-start: 1px solid var(--border);
+    margin-block-start: 32px;
+    color: var(--muted-foreground);
+    font-size: 0.8125rem;
+    gap: 16px 40px;
+  }
+
+  .document-foot > p {
+    display: grid;
+    min-inline-size: 0;
+    align-content: start;
   }
 
   /* ---------- Hover, only where a pointer can hover ---------- */

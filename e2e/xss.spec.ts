@@ -11,13 +11,15 @@
 // - T35 (2026-12-22): a leave request's comment and the note with a rejection, for both who read them.
 // - T38, T39 (2026-12-23): a project's and a task's name, description and people, in their lists,
 //   forms, filters and questions, and in the notification to whoever is given the task.
+// - T42 (2026-12-24): a quote's lines, reasons, reference and text, in the form, in the document
+//   and in the list, with the customer's name and address and the company's own.
 // Emails, ID numbers and bank details can't hold these: they must be valid ones. The fixtures fail
 // the test on any page error, console error or CSP violation; here a dialog, an injected element or
 // a script fails it too.
 import { randomBytes } from 'node:crypto';
 import type { Page } from '@playwright/test';
 import { totpCode } from '../tests/setup/totp.ts';
-import { e2ePassword, freshCompany, freshPerson, signIn } from './accounts.ts';
+import { e2ePassword, freshCompany, freshPerson, giveDetails, signIn } from './accounts.ts';
 import { expect, test } from './fixtures.ts';
 import { latestEmailTo } from './mailpit.ts';
 
@@ -77,6 +79,8 @@ test('script text in every text field shows as plain text, and never runs (INP-2
   // Sign-up: the company name and the Owner's name.
   const email = `owner-${id}@example.com`;
   await page.goto('/signup');
+  // The server's clock starts when the form gets its token, which also switches the button on.
+  await expect(page.getByRole('button', { name: 'Create company' })).toBeEnabled();
   const formOpened = Date.now();
   await page.getByLabel('Company name').fill(companyName);
   await page.getByLabel('Workspace address').fill(workspace);
@@ -337,6 +341,83 @@ test('script text in a customer’s details shows as plain text wherever they do
   expect(problems).toEqual([]);
 });
 
+test('script text in a quote shows as plain text wherever it does (INP-2)', async ({
+  page,
+  baseURL,
+}) => {
+  watch(page);
+  const typed = {
+    customer: `<script>alert(1)</script> Bygg`,
+    street: `"><img src=x onerror=alert(2)> Gatan 1`,
+    description: `<img src=x onerror=alert(3)>\n<script>alert(4)</script> javascript:alert(5)`,
+    reason: `<img src=x onerror=alert(6)> ML 10 kap.`,
+    reference: `"><img src=x onerror=alert(7)> Order`,
+    text: `<script>alert(8)</script>\n<img src=x onerror=alert(9)>`,
+  };
+  const company = await freshCompany();
+  await giveDetails(company.slug);
+  await signIn(page, baseURL ?? '', company.owner.email, company.slug);
+  await page.goto(`/c/${company.slug}/customers/new`);
+  await page.getByRole('radio', { name: 'Company' }).check();
+  await page.getByLabel('Company name').fill(typed.customer);
+  await page.getByLabel('Street address').fill(typed.street);
+  await page.getByRole('button', { name: 'Add customer' }).click();
+  await expect(page.getByRole('heading', { level: 2, name: typed.customer })).toBeVisible();
+
+  // The form, with the customer's name among the choices.
+  await page.goto(`/c/${company.slug}/quotes/new`);
+  await page.getByRole('combobox', { name: 'Customer' }).fill('Bygg');
+  await expect(page.getByRole('option', { name: typed.customer })).toBeVisible();
+  await expectNothingInjected(page);
+  await page.getByRole('option', { name: typed.customer }).click();
+  await page.getByLabel('Description').fill(typed.description);
+  await page.getByLabel('Unit price').fill('100');
+  await page.getByLabel('VAT rate').selectOption('exempt');
+  await page.getByLabel('Why there’s no VAT').fill(typed.reason);
+  await page.getByLabel('Customer’s reference').fill(typed.reference);
+  await page.getByLabel('Text under the lines').fill(typed.text);
+  await expectNothingInjected(page);
+  await page.getByRole('button', { name: 'Save draft' }).click();
+
+  // The document, as a draft and once it's sent, when it shows its own copy.
+  const document = page.getByRole('region', { name: 'The quote as the customer sees it' });
+  const everythingIsText = async () => {
+    for (const text of [typed.customer, typed.street, typed.reason, typed.reference]) {
+      await expect(document.getByText(text, { exact: true })).toBeVisible();
+    }
+    await expect(document.locator('.document-description')).toHaveText(typed.description, {
+      useInnerText: true,
+    });
+    await expect(document.locator('.document-text')).toHaveText(typed.text, {
+      useInnerText: true,
+    });
+    await expectNothingInjected(page);
+  };
+  await everythingIsText();
+  await page.getByRole('button', { name: 'Mark as sent' }).click();
+  await page
+    .getByRole('region', { name: /^Mark this quote/ })
+    .getByRole('button')
+    .first()
+    .click();
+  await expect(page.getByText(/^It’s quote O-\d{4}-0001 now/)).toBeVisible();
+  await everythingIsText();
+
+  // The list, and a search for the script itself.
+  await page.goto(`/c/${company.slug}/quotes`);
+  await expect(page.getByRole('cell').getByText(typed.customer)).toBeVisible();
+  await expect(page.getByRole('cell').getByText(typed.reference)).toBeVisible();
+  await page.getByRole('searchbox', { name: 'Search' }).fill('onerror');
+  await expect(page.getByRole('cell').getByText(typed.reference)).toBeVisible();
+  await expectNothingInjected(page);
+  // An address someone sends can't carry one either.
+  await page.goto(`/c/${company.slug}/quotes?customer=${encodeURIComponent(typed.customer)}`);
+  await expect(page.getByRole('cell').getByText(typed.reference)).toBeVisible();
+  await expectNothingInjected(page);
+
+  expect(problems).toEqual([]);
+});
+
 test('script text in a name or a position shows as plain text on the staff pages (INP-2)', async ({
   page,
   baseURL,
@@ -574,7 +655,10 @@ test('script text in a task shows as plain text wherever it does (INP-2)', async
   await window.getByRole('menuitem').filter({ hasText: 'commented on' }).click();
   await window.getByLabel('New comment').fill('Ja.');
   await window.getByRole('button', { name: 'Add comment' }).click();
-  await expect(window.getByText('Ja.')).toBeVisible();
+  // Among the comments: the text box holds the same words until the comment is there.
+  await expect(
+    window.getByRole('region', { name: 'Comments' }).getByRole('listitem').getByText('Ja.'),
+  ).toBeVisible();
   await expectNothingInjected(window);
   await context.close();
   await page.bringToFront();

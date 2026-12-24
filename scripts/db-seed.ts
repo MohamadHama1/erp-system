@@ -10,9 +10,12 @@ import {
   seedDemoCustomers,
   seedDemoNotes,
 } from '../src/server/modules/customers/seed.ts';
+import { demoDetails, seedDemoDetails } from '../src/server/modules/company/seed.ts';
+import { companyTransaction } from '../src/server/modules/identity/company-record.ts';
 import { contactsInCompany } from '../src/server/modules/identity/members.ts';
 import { forCompany } from '../src/server/modules/identity/scope.ts';
 import { seedDemoCompanies } from '../src/server/modules/identity/seed.ts';
+import { seedDemoQuotes } from '../src/server/modules/sales/seed.ts';
 import {
   demoProfiles,
   seedDemoAdjustments,
@@ -110,6 +113,29 @@ const seeders: Seeder[] = [
         parts.push(tasks > 0 ? `${tasks} tasks there` : 'and no new tasks');
         const comments = await seedDemoComments(scope, contacts, slug);
         parts.push(comments > 0 ? `${comments} comments on them` : 'and no new comments');
+      }
+      return parts.join('; ') || 'no demo company to give them to';
+    },
+  },
+  {
+    name: 'demo company details and quotes (company and sales, T42)',
+    async run(db, config) {
+      const cipher = createFieldCipher(config.dataKey);
+      const transaction = companyTransaction(db);
+      const parts: string[] = [];
+      for (const slug of Object.keys(demoDetails)) {
+        const [company] = await db
+          .select({ id: companies.id, name: companies.name, country: companies.country })
+          .from(companies)
+          .where(eq(companies.slug, slug));
+        if (company === undefined) continue;
+        const { id, ...seller } = company;
+        const filled = await seedDemoDetails(id, transaction, cipher, slug);
+        parts.push(filled ? `${slug}’s page filled in` : `${slug}’s page left as it is`);
+        const scope = forCompany(db, id);
+        const contacts = (ids: readonly string[]) => contactsInCompany(scope, db, ids);
+        const quotes = await seedDemoQuotes(scope, { cipher, transaction, contacts }, seller, slug);
+        parts.push(quotes > 0 ? `${quotes} quotes there` : 'and no new quotes');
       }
       return parts.join('; ') || 'no demo company to give them to';
     },
