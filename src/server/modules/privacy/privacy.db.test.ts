@@ -74,6 +74,8 @@ const swedish = {
   vatNumber: 'SE559123456101',
   smallBusinessExempt: false,
   fSkatt: true,
+  aktiebolag: true,
+  seat: 'Stockholm',
 };
 
 let t: IdentityApp;
@@ -274,6 +276,7 @@ describe('exports (§5)', () => {
       'tasks/projects.json',
       'tasks/tasks.json',
       'tasks/comments-written.csv',
+      'sales/invoices-worked-on.csv',
       'sales/quotes-worked-on.csv',
       'README.txt',
       'manifest.json',
@@ -356,6 +359,9 @@ describe('exports (§5)', () => {
       'sales/quotes.json',
       'sales/quotes.csv',
       'sales/quote-lines.csv',
+      'sales/invoices.json',
+      'sales/invoices.csv',
+      'sales/invoice-lines.csv',
       'README.txt',
       'manifest.json',
     ]);

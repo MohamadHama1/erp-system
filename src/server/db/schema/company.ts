@@ -67,6 +67,8 @@ export const companyProfiles = mysqlTable(
     vatNumber: sealed('vat_number'),
     smallBusinessExempt: boolean('small_business_exempt').notNull(),
     fSkatt: boolean('f_skatt').notNull(),
+    /** Sweden: null until someone has answered (SPEC-sales §5). */
+    aktiebolag: boolean('aktiebolag'),
     state: mysqlEnum('state', germanStates as [GermanState, ...GermanState[]]),
     municipalDays: holidayIds('municipal_days')
       .notNull()

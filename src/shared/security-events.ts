@@ -65,6 +65,8 @@ export const securityEventNames = [
   'staff_profile_updated',
   // Someone else's comment on a task (SPEC-tasks §14, T41): whose it was, never what it said
   'task_comment_removed',
+  // An invoice (SPEC-sales §17, T43): who issued one and when, no amount and no name
+  'invoice_issued',
   // The daily job's route called without its token (SPEC-privacy §11, T30). No company's event.
   'job_trigger_refused',
 ] as const;

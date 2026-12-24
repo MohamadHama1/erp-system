@@ -40,13 +40,16 @@ export interface CompanyProfile {
   smallBusinessExempt: boolean;
   /** Sweden. */
   fSkatt: boolean;
+  /** Sweden: whether it's a limited company. Null until someone answers: there's no default. */
+  aktiebolag: boolean | null;
   /** Germany. */
   state: GermanState | null;
   /** Germany: the holidays only some of the state's towns have, which this company's town has. */
   municipalDays: HolidayId[];
   legalForm: LegalForm | null;
-  /** Germany, a GmbH or UG only. */
+  /** A limited company's only: an aktiebolag, a GmbH or a UG. */
   seat: string | null;
+  /** Germany, a GmbH or UG only. */
   registerCourt: string | null;
   registerNumber: string | null;
   directors: string[];
@@ -75,6 +78,7 @@ export function emptyProfile(country: CountryCode, name: string): CompanyProfile
     vatNumber: null,
     smallBusinessExempt: false,
     fSkatt: false,
+    aktiebolag: null,
     state: null,
     municipalDays: [],
     legalForm: null,
@@ -115,10 +119,15 @@ function commonDetails(country: CountryCode) {
 /**
  * Sweden's details: everything but the bank details, the country and the logo. The VAT number must
  * be the org. number's (`SE` + its 10 digits + `01`), and with momsbefrielse on it isn't kept at
- * all, since an exempt company mustn't print one.
+ * all, since an exempt company mustn't print one. The seat is kept for an aktiebolag only.
  */
 export const swedishDetails = z
-  .object({ ...commonDetails('SE'), fSkatt: z.boolean() })
+  .object({
+    ...commonDetails('SE'),
+    fSkatt: z.boolean(),
+    aktiebolag: z.boolean().nullable(),
+    seat: optionalText(60),
+  })
   .strict()
   .superRefine((details, context) => {
     const { taxNumber, vatNumber } = details;
@@ -130,6 +139,7 @@ export const swedishDetails = z
   .transform((details) => ({
     ...details,
     vatNumber: details.smallBusinessExempt ? null : details.vatNumber,
+    seat: details.aktiebolag === true ? details.seat : null,
   }));
 
 /**

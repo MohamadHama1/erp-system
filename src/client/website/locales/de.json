@@ -170,6 +170,7 @@
       "vat-rate": "Steuersatz",
       "vat-amount": "Steuerbetrag",
       "f-skatt": "Zugelassen für F-skatt",
+      "company-seat": "Sitz der Gesellschaft",
       "company-register-details": "Registergericht und Nummer"
     },
     "expenses": {

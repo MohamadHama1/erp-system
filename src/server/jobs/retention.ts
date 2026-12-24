@@ -1,9 +1,6 @@
 // The daily job's retention steps (SPEC-privacy §10, DB-5, LOG-4), after the backup. Each module
 // keeps its own deletions; this lists them in order. Each step deletes in batches, says how many
 // rows or files went, and the job goes on to the next step if one fails.
-//
-// Records the law says to keep (an issued invoice's buyer) come with T43: their module then adds a
-// step for when `jurisdiction.retention` ends.
 import { readdir, rm, rmdir, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 import { isNotNull, lte } from 'drizzle-orm';
@@ -12,6 +9,7 @@ import type { Database } from '../db/client.ts';
 import { companies, companyProfiles, retiredWorkspaces } from '../db/schema/index.ts';
 import { identityRetention } from '../modules/identity/retention.ts';
 import { deleteExpiredNotifications } from '../modules/notifications/retention.ts';
+import { deleteExpiredDocuments } from '../modules/sales/retention.ts';
 import { deleteExpiredLeave } from '../modules/staff/retention.ts';
 import { deleteExpiredCounters } from '../security/rate-limit.ts';
 import { deleteExpiredSecurityEvents } from '../security/security-log.ts';
@@ -91,6 +89,7 @@ export function retentionSteps(options: { db: Database; storageDir: string }): J
     { name: 'rate-limit-counters', run: (now) => deleteExpiredCounters(db, now) },
     { name: 'notifications', run: (now) => deleteExpiredNotifications(db, now) },
     { name: 'leave', run: (now) => deleteExpiredLeave(db, now) },
+    { name: 'quotes-and-invoices', run: (now) => deleteExpiredDocuments(db, now) },
     {
       name: 'reserved-addresses',
       run: (now) =>

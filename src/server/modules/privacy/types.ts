@@ -2,8 +2,8 @@
 // registers one handler: which tables it owns, how it exports them, and what deleting a person or
 // the whole company does to them. A test checks that every table belongs to exactly one handler,
 // so a new module's table can't be forgotten.
-// - `noticeSections` names the module's parts of the staff notice (§8.2, T29). `expire`, the daily
-//   retention job, comes with T30.
+// - `noticeSections` names the module's parts of the staff notice (§8.2, T29).
+// What a module deletes when its time is over is a step of the daily job (src/server/jobs/retention.ts).
 import type { MySqlTable } from 'drizzle-orm/mysql-core';
 import type { Outcome } from '../../../shared/privacy/api.ts';
 import type { NoticeSectionId } from '../../../shared/privacy/notice.ts';

@@ -1,0 +1,271 @@
+// Invoices in exports and deletions (SPEC-sales §11, §12, T43), for the module's handler in
+// personal-data.ts.
+// - The company's export has every invoice, its lines and what it printed. A customer's has the ones
+//   for them, without the staff. A person's says which they created and issued, by number and date.
+// - Deleting a customer deletes the drafts for them. Issued invoices stay unchanged until the date the
+//   law asks for (GDPR Art. 17(3)(b)), without the link to the customer.
+// - Deleting a person empties who created and issued an invoice. No invoice prints a member of staff.
+import { and, asc, eq, inArray, isNotNull, isNull, max, or } from 'drizzle-orm';
+import type { PrintedPayee } from '../../../shared/sales/printed.ts';
+import { invoiceLines, invoices } from '../../db/schema/index.ts';
+import type { FieldCipher } from '../../security/field-crypto.ts';
+import type { CompanyScope } from '../identity/scope.ts';
+import type { Described, ExportOut, Outcome, Subject } from '../privacy/types.ts';
+import {
+  buyerCells,
+  buyerHeader,
+  contentOf,
+  lineCells,
+  lineHeader,
+  linesOfEach,
+  sellerIn,
+  textCells,
+  textHeader,
+} from './export-parts.ts';
+
+type Row = typeof invoices.$inferSelect;
+
+const about = {
+  all: {
+    en: 'Every invoice, drafts too (they have no number): number, customer, the quote it’s from, issue and due dates, days of supply, reference, text, and who created and issued it. An issued one has what it printed: your company’s details and bank accounts (decrypted), the customer’s name and address, notes and totals, what was confirmed when it went out, and the last day the app keeps it. Amounts are in öre or cents. People are named by the member_id in identity/members.csv.',
+    sv: 'Alla fakturor, även utkast (de saknar nummer): nummer, kund, offerten den kom från, fakturadatum och förfallodag, leveransdagar, referens, text, och vem som skapade och utfärdade dem. En utfärdad faktura har det som trycktes: företagets uppgifter och bankkonton (i klartext), kundens namn och adress, noteringar och summor, vad som bekräftades när den utfärdades, och den sista dagen appen sparar den. Belopp anges i ören eller cent. Personer anges med member_id från identity/members.csv.',
+    de: 'Alle Rechnungen, auch Entwürfe (ohne Nummer): Nummer, Kunde, zugehöriges Angebot, Rechnungsdatum und Fälligkeit, Leistungszeitraum, Referenz, Text, und wer sie angelegt und ausgestellt hat. Eine ausgestellte Rechnung enthält, was gedruckt wurde: Angaben und Bankverbindungen Ihres Unternehmens (entschlüsselt), Name und Anschrift des Kunden, Hinweise und Summen, was beim Ausstellen bestätigt wurde, und den letzten Tag, an dem die App sie aufbewahrt. Beträge stehen in Öre oder Cent. Personen sind mit der member_id aus identity/members.csv angegeben.',
+    ar: 'كل الفواتير بما فيها المسودات (بلا رقم): الرقم والعميل وعرض السعر الذي أُنشئت منه وتاريخ الإصدار والاستحقاق وأيام التوريد والمرجع والنص ومن أنشأها ومن أصدرها. وتضم الفاتورة الصادرة ما طُبع فيها: بيانات شركتك وحساباتها المصرفية (بعد فك تشفيرها) واسم العميل وعنوانه والملاحظات والمجاميع، وما جرى تأكيده عند إصدارها، وآخر يوم يحتفظ بها التطبيق. المبالغ بالأوره أو السنت. يُشار إلى الأشخاص بالمعرّف member_id الموجود في identity/members.csv.',
+  },
+  allWithLines: {
+    en: 'The same invoices as in invoices.csv, each with its lines.',
+    sv: 'Samma fakturor som i invoices.csv, var och en med sina rader.',
+    de: 'Dieselben Rechnungen wie in invoices.csv, jede mit ihren Positionen.',
+    ar: 'الفواتير نفسها الموجودة في invoices.csv، كل منها مع بنودها.',
+  },
+  lines: {
+    en: 'The lines of every invoice: description, quantity (in thousandths), unit, net unit price and net amount (in öre or cents), and VAT rate (in hundredths of a percent).',
+    sv: 'Raderna i alla fakturor: beskrivning, antal (i tusendelar), enhet, pris per enhet och belopp utan moms (i ören eller cent) och momssats (i hundradels procent).',
+    de: 'Die Positionen aller Rechnungen: Beschreibung, Menge (in Tausendsteln), Einheit, Einzelpreis und Betrag netto (in Öre oder Cent) und Steuersatz (in Hundertstel Prozent).',
+    ar: 'بنود كل الفواتير: الوصف والكمية (بأجزاء الألف) والوحدة وسعر الوحدة والمبلغ دون ضريبة (بالأوره أو السنت) ونسبة الضريبة (بأجزاء المئة من النسبة المئوية).',
+  },
+  customer: {
+    en: 'The invoices for the customer: number, issue and due dates, days of supply, reference, text and lines, and for an issued one the name and address it printed, its notes and its totals. Amounts are in öre or cents, quantities in thousandths and VAT rates in hundredths of a percent.',
+    sv: 'Fakturorna till kunden: nummer, fakturadatum och förfallodag, leveransdagar, referens, text och rader, och för en utfärdad faktura namnet och adressen som trycktes, noteringar och summor. Belopp anges i ören eller cent, antal i tusendelar och momssatser i hundradels procent.',
+    de: 'Die Rechnungen an den Kunden: Nummer, Rechnungsdatum und Fälligkeit, Leistungszeitraum, Referenz, Text und Positionen, und bei einer ausgestellten der gedruckte Name samt Anschrift, Hinweise und Summen. Beträge stehen in Öre oder Cent, Mengen in Tausendsteln und Steuersätze in Hundertstel Prozent.',
+    ar: 'فواتير العميل: الرقم وتاريخ الإصدار والاستحقاق وأيام التوريد والمرجع والنص والبنود، وللفاتورة الصادرة الاسم والعنوان المطبوعان فيها وملاحظاتها ومجاميعها. المبالغ بالأوره أو السنت، والكميات بأجزاء الألف، ونسب الضريبة بأجزاء المئة من النسبة المئوية.',
+  },
+  person: {
+    en: 'The invoices they created (created) or issued (issued): number, date, and when each was created. What’s in them isn’t here: it’s about the customer.',
+    sv: 'Fakturorna personen har skapat (created) eller utfärdat (issued): nummer, datum, och när var och en skapades. Innehållet finns inte här: det handlar om kunden.',
+    de: 'Die Rechnungen, die die Person angelegt (created) oder ausgestellt (issued) hat: Nummer, Datum, und wann jede angelegt wurde. Der Inhalt steht nicht hier: Er betrifft den Kunden.',
+    ar: 'الفواتير التي أنشأها الشخص (created) أو أصدرها (issued): الرقم والتاريخ ومتى أُنشئت كل منها. محتواها غير موجود هنا لأنه يخص العميل.',
+  },
+} satisfies Record<string, Described>;
+
+const isDraft = isNull(invoices.number);
+const isIssued = isNotNull(invoices.number);
+const forCustomer = (customerId: string) => eq(invoices.customerId, customerId);
+/** The invoices a person created or issued. */
+const workedOnBy = (userId: string) =>
+  or(eq(invoices.createdBy, userId), eq(invoices.issuedBy, userId));
+
+const oldestFirst = [asc(invoices.createdAt), asc(invoices.id)] as const;
+
+const invoiceIn = (row: Row) => ({
+  id: row.id,
+  number: row.number,
+  datedOn: row.datedOn,
+  dueOn: row.dueOn,
+  supplyFrom: row.supplyFrom,
+  supplyTo: row.supplyTo,
+  paymentTermsDays: row.paymentTermsDays,
+  ...contentOf(row),
+});
+
+export async function exportInvoices(
+  scope: CompanyScope,
+  cipher: FieldCipher,
+  out: ExportOut,
+): Promise<void> {
+  const rows = await scope
+    .select()
+    .from(invoices)
+    .orderBy(...oldestFirst);
+  const lines = await scope
+    .select()
+    .from(invoiceLines)
+    .orderBy(asc(invoiceLines.invoiceId), asc(invoiceLines.position));
+  const linesIn = linesOfEach(lines, (line) => line.invoiceId);
+  const sellers = new Map(rows.map((row) => [row.id, sellerIn<PrintedPayee>(cipher, row)]));
+  await out.json(
+    'sales/invoices.json',
+    {
+      invoices: rows.map((row) => ({
+        ...invoiceIn(row),
+        seller: sellers.get(row.id) ?? null,
+        customerId: row.customerId,
+        quoteId: row.quoteId,
+        confirmed: row.confirmed,
+        keepUntil: row.keepUntil,
+        createdByMemberId: row.createdBy,
+        issuedByMemberId: row.issuedBy,
+        lines: linesIn(row.id),
+      })),
+    },
+    about.allWithLines,
+  );
+  await out.csv(
+    'sales/invoices.csv',
+    [
+      'id',
+      'number',
+      'customer_id',
+      'quote_id',
+      'dated_on',
+      'due_on',
+      'supply_from',
+      'supply_to',
+      'payment_terms_days',
+      ...textHeader,
+      'seller_bankgiro',
+      'seller_plusgiro',
+      'seller_iban',
+      'seller_bic',
+      ...buyerHeader,
+      'confirmed',
+      'keep_until',
+      'created_by_member_id',
+      'issued_by_member_id',
+      'created_at',
+      'updated_at',
+    ],
+    rows.map((row) => {
+      const seller = sellers.get(row.id) ?? null;
+      return [
+        row.id,
+        row.number,
+        row.customerId,
+        row.quoteId,
+        row.datedOn,
+        row.dueOn,
+        row.supplyFrom,
+        row.supplyTo,
+        row.paymentTermsDays,
+        ...textCells(row, seller),
+        seller?.bank.bankgiro ?? null,
+        seller?.bank.plusgiro ?? null,
+        seller?.bank.iban ?? null,
+        seller?.bank.bic ?? null,
+        ...buyerCells(row),
+        row.confirmed,
+        row.keepUntil,
+        row.createdBy,
+        row.issuedBy,
+        row.createdAt,
+        row.updatedAt,
+      ];
+    }),
+    about.all,
+  );
+  await out.csv(
+    'sales/invoice-lines.csv',
+    ['invoice_id', ...lineHeader],
+    lines.map((line) => [line.invoiceId, ...lineCells(line)]),
+    about.lines,
+  );
+}
+
+export async function exportInvoicesOf(
+  scope: CompanyScope,
+  subject: Subject,
+  out: ExportOut,
+): Promise<void> {
+  if (subject.kind === 'member') {
+    const rows = await scope
+      .select({
+        number: invoices.number,
+        datedOn: invoices.datedOn,
+        createdAt: invoices.createdAt,
+        createdBy: invoices.createdBy,
+        issuedBy: invoices.issuedBy,
+      })
+      .from(invoices)
+      .where(workedOnBy(subject.userId))
+      .orderBy(...oldestFirst);
+    await out.csv(
+      'sales/invoices-worked-on.csv',
+      ['number', 'dated_on', 'created', 'issued', 'created_at'],
+      rows.map((row) => [
+        row.number,
+        row.datedOn,
+        row.createdBy === subject.userId,
+        row.issuedBy === subject.userId,
+        row.createdAt,
+      ]),
+      about.person,
+    );
+    return;
+  }
+  const rows = await scope
+    .select()
+    .from(invoices)
+    .where(forCustomer(subject.customerId))
+    .orderBy(...oldestFirst);
+  const ids = rows.map(({ id }) => id);
+  const lines =
+    ids.length === 0
+      ? []
+      : await scope
+          .select()
+          .from(invoiceLines)
+          .where(inArray(invoiceLines.invoiceId, ids))
+          .orderBy(asc(invoiceLines.position));
+  const linesIn = linesOfEach(lines, (line) => line.invoiceId);
+  await out.json(
+    'sales/invoices.json',
+    { invoices: rows.map((row) => ({ ...invoiceIn(row), lines: linesIn(row.id) })) },
+    about.customer,
+  );
+}
+
+/** What deleting someone does to the invoices. */
+export async function invoiceOutcomes(scope: CompanyScope, subject: Subject): Promise<Outcome[]> {
+  if (subject.kind === 'member') {
+    const rows = await scope.count(invoices, workedOnBy(subject.userId));
+    return [{ table: 'invoices', action: 'anonymised', rows }];
+  }
+  const theirs = forCustomer(subject.customerId);
+  const deleted = await scope.count(invoices, and(theirs, isDraft));
+  const kept = await scope.count(invoices, and(theirs, isIssued));
+  const [last] = await scope
+    .select({ until: max(invoices.keepUntil) })
+    .from(invoices)
+    .where(and(theirs, isIssued));
+  return [
+    { table: 'invoices', action: 'deleted', rows: deleted },
+    ...(last?.until == null
+      ? []
+      : [
+          {
+            table: 'invoices' as const,
+            action: 'kept' as const,
+            rows: kept,
+            until: last.until,
+            why: 'issued-invoices' as const,
+          },
+        ]),
+  ];
+}
+
+/** Takes someone out of the invoices. An issued one lets go of its links, and of nothing else (§8). */
+export async function eraseFromInvoices(scope: CompanyScope, subject: Subject): Promise<void> {
+  if (subject.kind === 'member') {
+    for (const by of ['createdBy', 'issuedBy'] as const) {
+      await scope
+        .update(invoices)
+        .set({ [by]: null })
+        .where(eq(invoices[by], subject.userId));
+    }
+    return;
+  }
+  const theirs = forCustomer(subject.customerId);
+  // The lines go with their invoices.
+  await scope.delete(invoices).where(and(theirs, isDraft));
+  await scope.update(invoices).set({ customerId: null }).where(theirs);
+}

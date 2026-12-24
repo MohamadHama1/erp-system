@@ -11,6 +11,8 @@ const swedish: CompanyProfile = {
   city: 'Stockholm',
   taxNumber: '202100-5448',
   vatNumber: 'SE202100544801',
+  aktiebolag: true,
+  seat: 'Stockholm',
   bankgiro: '991-2346',
 };
 
@@ -37,6 +39,7 @@ describe('ready to invoice in Sweden', () => {
       'city',
       'taxNumber',
       'vatNumber',
+      'aktiebolag',
       'bankAccount',
     ]);
   });
@@ -48,6 +51,12 @@ describe('ready to invoice in Sweden', () => {
   it("doesn't ask for a VAT number with momsbefrielse on", () => {
     const exempt = { ...swedish, smallBusinessExempt: true, vatNumber: null };
     expect(missingForInvoicing('SE', exempt)).toEqual([]);
+  });
+
+  it('asks an aktiebolag for its seat, and any other only whether it is one', () => {
+    expect(missingForInvoicing('SE', { ...swedish, seat: null })).toEqual(['seat']);
+    expect(missingForInvoicing('SE', { ...swedish, aktiebolag: false, seat: null })).toEqual([]);
+    expect(missingForInvoicing('SE', { ...swedish, aktiebolag: null })).toEqual(['aktiebolag']);
   });
 
   it('asks for nothing more with F-skatt on', () => {
@@ -108,10 +117,20 @@ describe('ready to send quotes (SPEC-sales §3)', () => {
       'street',
       'postalCode',
       'city',
+      'aktiebolag',
     ]);
+    const soleTrader = { ...swedish, aktiebolag: false, seat: null };
     expect(
-      missingForQuotes('SE', { ...swedish, taxNumber: null, vatNumber: null, bankgiro: null }),
+      missingForQuotes('SE', { ...soleTrader, taxNumber: null, vatNumber: null, bankgiro: null }),
     ).toEqual([]);
+  });
+
+  it('needs an aktiebolag’s seat and org. number, on every letter (ABL 28 kap. 5 §)', () => {
+    expect(missingForQuotes('SE', swedish)).toEqual([]);
+    expect(missingForQuotes('SE', { ...swedish, taxNumber: null, seat: ' ' })).toEqual([
+      'taxNumber',
+      'seat',
+    ]);
   });
 
   it('needs a German company to say what it is', () => {

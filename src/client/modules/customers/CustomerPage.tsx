@@ -31,8 +31,7 @@ import { ApiError, api } from '../../lib/api.ts';
 import { telOf } from '../../lib/phone.ts';
 import { usePreferences } from '../../lib/PreferencesProvider.tsx';
 import { minutesAndSeconds } from '../identity/countdown.ts';
-import { loginHref } from '../identity/paths.ts';
-import { useSession, type LoginState } from '../identity/session.tsx';
+import { useSession, useSessionEnded } from '../identity/session.tsx';
 import { downloadExport } from '../privacy/download.ts';
 import { mailtoOf } from '../privacy/paths.ts';
 import { ReauthPrompt } from '../privacy/ReauthPrompt.tsx';
@@ -88,12 +87,7 @@ export default function CustomerPage() {
     document.title = `${pageName} · ${t('platform.app.name')}`;
   }, [pageName, t]);
 
-  const sessionEnded = useCallback(() => {
-    void navigate(loginHref(workspace), {
-      replace: true,
-      state: { notice: 'ended', from: window.location.pathname } satisfies LoginState,
-    });
-  }, [navigate, workspace]);
+  const sessionEnded = useSessionEnded();
 
   const gone = useCallback(() => setLoad('gone'), []);
 

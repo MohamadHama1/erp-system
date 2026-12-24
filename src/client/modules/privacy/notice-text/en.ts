@@ -187,17 +187,17 @@ const en: NoticeText = {
           'comments and what you created stay without your name.',
       },
       'sales.documents': {
-        title: 'Quotes you worked on',
+        title: 'Quotes and invoices you worked on',
         what:
-          'Which quotes you created and which you sent, and when. The company’s Owners and ' +
-          'Managers can see it. No quote prints your name.',
-        why: 'So colleagues know whom to ask about a quote.',
+          'Which quotes and invoices you created, and which you sent or issued, and when. The ' +
+          'company’s Owners and Managers can see it. Neither prints your name.',
+        why: 'So colleagues know whom to ask about a quote or an invoice.',
         basis:
-          'The company’s legitimate interest in knowing who handled its quotes (GDPR Article ' +
-          '6(1)(f)).',
+          'The company’s legitimate interest in knowing who handled its quotes and invoices ' +
+          '(GDPR Article 6(1)(f)).',
         kept:
-          'As long as the quote. If you’re deleted from the app, your name goes and the quotes ' +
-          'stay.',
+          'As long as the quote or the invoice. If you’re deleted from the app, your name goes ' +
+          'and they stay.',
       },
       'company.details': companyDetails,
     },

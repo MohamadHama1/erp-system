@@ -12,7 +12,8 @@
 // - T38, T39 (2026-12-23): a project's and a task's name, description and people, in their lists,
 //   forms, filters and questions, and in the notification to whoever is given the task.
 // - T42 (2026-12-24): a quote's lines, reasons, reference and text, in the form, in the document
-//   and in the list, with the customer's name and address and the company's own.
+//   and in the list, with the customer's name and address and the company's own. T43: the same in
+//   the invoice made from it, on the page before it's issued, and in its locked copy.
 // Emails, ID numbers and bank details can't hold these: they must be valid ones. The fixtures fail
 // the test on any page error, console error or CSP violation; here a dialog, an injected element or
 // a script fails it too.
@@ -341,10 +342,11 @@ test('script text in a customer’s details shows as plain text wherever they do
   expect(problems).toEqual([]);
 });
 
-test('script text in a quote shows as plain text wherever it does (INP-2)', async ({
+test('script text in a quote and its invoice shows as plain text everywhere (INP-2)', async ({
   page,
   baseURL,
 }) => {
+  test.setTimeout(60_000);
   watch(page);
   const typed = {
     customer: `<script>alert(1)</script> Bygg`,
@@ -361,6 +363,8 @@ test('script text in a quote shows as plain text wherever it does (INP-2)', asyn
   await page.getByRole('radio', { name: 'Company' }).check();
   await page.getByLabel('Company name').fill(typed.customer);
   await page.getByLabel('Street address').fill(typed.street);
+  await page.getByLabel('Postal code').fill('211 20');
+  await page.getByLabel('City').fill('Malmö');
   await page.getByRole('button', { name: 'Add customer' }).click();
   await expect(page.getByRole('heading', { level: 2, name: typed.customer })).toBeVisible();
 
@@ -380,7 +384,7 @@ test('script text in a quote shows as plain text wherever it does (INP-2)', asyn
   await page.getByRole('button', { name: 'Save draft' }).click();
 
   // The document, as a draft and once it's sent, when it shows its own copy.
-  const document = page.getByRole('region', { name: 'The quote as the customer sees it' });
+  let document = page.getByRole('region', { name: 'The quote as the customer sees it' });
   const everythingIsText = async () => {
     for (const text of [typed.customer, typed.street, typed.reason, typed.reference]) {
       await expect(document.getByText(text, { exact: true })).toBeVisible();
@@ -402,6 +406,29 @@ test('script text in a quote shows as plain text wherever it does (INP-2)', asyn
     .click();
   await expect(page.getByText(/^It’s quote O-\d{4}-0001 now/)).toBeVisible();
   await everythingIsText();
+  const quote = page.url();
+
+  // The invoice made from it: the draft, its form, the last look before it's issued, and its copy.
+  await page.getByRole('button', { name: 'Mark as accepted' }).click();
+  await page.getByRole('button', { name: 'Create invoice' }).click();
+  document = page.getByRole('region', { name: 'The invoice as the customer sees it' });
+  await everythingIsText();
+  await page.getByRole('link', { name: 'Edit' }).click();
+  await page.getByLabel('Delivered or done from').fill(new Date().toISOString().slice(0, 10));
+  await expectNothingInjected(page);
+  await page.getByRole('button', { name: 'Save draft' }).click();
+  await page.getByRole('link', { name: 'Check and issue' }).click();
+  await expect(page.getByRole('region', { name: 'What goes out' })).toContainText(typed.customer);
+  await everythingIsText();
+  await page.getByRole('button', { name: 'Issue the invoice' }).click();
+  await expect(page.getByText(/^It’s invoice F-\d{4}-0001 now/)).toBeVisible();
+  await everythingIsText();
+  await page.goto(`/c/${company.slug}/invoices`);
+  await expect(page.getByRole('cell').getByText(typed.customer)).toBeVisible();
+  await expect(page.getByRole('cell').getByText(typed.reference)).toBeVisible();
+  await expectNothingInjected(page);
+  await page.goto(quote);
+  await expect(page.getByRole('link', { name: 'Open the invoice' })).toBeVisible();
 
   // The list, and a search for the script itself.
   await page.goto(`/c/${company.slug}/quotes`);

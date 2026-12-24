@@ -7,10 +7,20 @@ export function vatRules(
   rateTable: readonly Dated<VatRate>[],
   smallBusinessExemption: readonly Dated<SmallBusinessExemption>[],
 ): VatRules {
+  const rate: VatRules['rate'] = (id, on) =>
+    inForce(rateTable, on).find((entry) => entry.value.id === id)?.value;
   return {
     rateTable,
     smallBusinessExemption,
     rates: (on) => inForce(rateTable, on).map((entry) => entry.value),
-    rate: (id, on) => inForce(rateTable, on).find((entry) => entry.value.id === id)?.value,
+    rate,
+    rateChange: (id, from, to) => {
+      const before = rate(id, from);
+      return rateTable
+        .filter(({ value, validFrom }) => value.id === id && from < validFrom && validFrom <= to)
+        .filter(({ value }) => value.basisPoints !== before?.basisPoints)
+        .map(({ validFrom }) => validFrom)
+        .sort()[0];
+    },
   };
 }

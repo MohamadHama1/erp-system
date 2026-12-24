@@ -1,7 +1,7 @@
 // What a quote prints about its two sides (SPEC-sales §3, §5, §8, T42).
 import { describe, expect, it } from 'vitest';
 import { emptyProfile, type CompanyProfile } from '../company/profile.ts';
-import { printedBuyer, printedNotes, printedSeller } from './printed.ts';
+import { printedBuyer, printedNotes, printedPayee, printedSeller } from './printed.ts';
 
 const swedish: CompanyProfile = {
   ...emptyProfile('SE', 'Nordvik & Lund AB'),
@@ -62,6 +62,18 @@ describe('the seller', () => {
     });
   });
 
+  it('has an aktiebolag’s seat (ABL 28 kap. 5 §), and no other Swedish company’s', () => {
+    const aktiebolag = { ...swedish, aktiebolag: true, seat: 'Stockholm' };
+    expect(printedSeller('SE', aktiebolag).register).toEqual({
+      seat: 'Stockholm',
+      court: null,
+      number: null,
+      directors: [],
+      supervisoryChair: null,
+    });
+    expect(printedSeller('SE', { ...swedish, aktiebolag: false }).register).toBeNull();
+  });
+
   it('has a GmbH’s register details, and nobody else’s', () => {
     expect(printedSeller('DE', german).register).toEqual({
       seat: 'Hamburg',
@@ -71,6 +83,15 @@ describe('the seller', () => {
       supervisoryChair: null,
     });
     expect(printedSeller('DE', { ...german, legalForm: 'sole-trader' }).register).toBeNull();
+  });
+});
+
+describe('the seller on an invoice', () => {
+  it('says where to pay', () => {
+    expect(printedPayee('SE', swedish)).toEqual({
+      ...printedSeller('SE', swedish),
+      bank: { bankgiro: '991-2346', plusgiro: null, iban: null, bic: null },
+    });
   });
 });
 

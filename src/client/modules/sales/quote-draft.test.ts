@@ -1,23 +1,24 @@
+// The quote form, and with it everything it shares with the invoice's (document-draft.ts).
 import { describe, expect, it } from 'vitest';
 import type { IsoDate } from '../../../shared/jurisdiction/types.ts';
 import { maxLines } from '../../../shared/sales/lines.ts';
 import type { Quote } from '../../../shared/sales/quote.ts';
+import { contextOf, isBlank, moved, newLine, sameDraft, type LineDraft } from './document-draft.ts';
 import {
   checkQuote,
-  contextOf,
-  draftOf,
   emptyQuote,
-  isBlank,
-  moved,
-  newLine,
-  previewOf,
-  sameDraft,
-  type LineDraft,
+  previewQuote,
+  quoteDraftOf,
   type QuoteDraft,
 } from './quote-draft.ts';
 
 const today = '2027-01-13' as IsoDate;
-const basis = { smallBusinessExempt: false, today, missing: [] };
+const basis = {
+  smallBusinessExempt: false,
+  today,
+  paymentTermsDays: 30,
+  missing: { quotes: [], invoices: [] },
+};
 const swedish = contextOf(basis, 'SE', 'sv');
 const german = contextOf(basis, 'DE', 'de');
 const exempt = contextOf({ ...basis, smallBusinessExempt: true }, 'DE', 'de');
@@ -136,7 +137,7 @@ describe('the live totals', () => {
       line('b', { quantity: '1', unitPrice: '1249' }),
       line('c', { quantity: '3', unitPrice: '145,50', vatRate: 'reduced' }),
     ];
-    const { totals, nets, gaps } = previewOf(draft({ lines }), swedish);
+    const { totals, nets, gaps } = previewQuote(draft({ lines }), swedish);
     expect(totals).toMatchObject({ net: 806_050, vat: 195_838, total: 1_001_888 });
     expect([...nets]).toEqual([
       ['a', 637_500],
@@ -148,7 +149,7 @@ describe('the live totals', () => {
 
   it('leave out a line whose numbers can’t be read yet', () => {
     const lines = [line('a'), line('b', { unitPrice: '12,' }), line('c', { quantity: 'x' })];
-    const { totals, nets } = previewOf(draft({ lines }), swedish);
+    const { totals, nets } = previewQuote(draft({ lines }), swedish);
     expect(totals?.net).toBe(11_200);
     expect([...nets.keys()]).toEqual(['a', 'b']);
   });
@@ -157,17 +158,17 @@ describe('the live totals', () => {
     const lines = Array.from({ length: 2 }, (_, index) =>
       line(String(index), { quantity: '99999', unitPrice: '9999999' }),
     );
-    const { totals, nets, gaps } = previewOf(draft({ lines }), swedish);
+    const { totals, nets, gaps } = previewQuote(draft({ lines }), swedish);
     expect(totals).toBeUndefined();
     expect(nets.size).toBe(0);
     expect(gaps).toEqual(['total']);
   });
 
   it('list what’s still missing', () => {
-    expect(previewOf(emptyQuote(swedish), swedish).gaps).toEqual(['customer', 'lines']);
+    expect(previewQuote(emptyQuote(swedish), swedish).gaps).toEqual(['customer', 'lines']);
     const late = draft({ validUntil: '2027-01-12', customer: { ...customer, archived: true } });
-    expect(previewOf(late, swedish).gaps).toEqual(['customerArchived', 'validUntilPast']);
-    expect(previewOf(draft({ validUntil: '' }), swedish).gaps).toEqual(['validUntil']);
+    expect(previewQuote(late, swedish).gaps).toEqual(['customerArchived', 'validUntilPast']);
+    expect(previewQuote(draft({ validUntil: '' }), swedish).gaps).toEqual(['validUntil']);
   });
 });
 
@@ -221,7 +222,7 @@ describe('an existing draft', () => {
       text: 'Tack!',
       language: 'sv',
     } as unknown as Quote;
-    const typed = draftOf(details, 'sv');
+    const typed = quoteDraftOf(details, 'sv');
     expect(typed.lines).toEqual([
       {
         key: '0',

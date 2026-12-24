@@ -170,6 +170,7 @@
       "vat-rate": "نسبة الضريبة",
       "vat-amount": "مبلغ الضريبة",
       "f-skatt": "معتمد لضريبة F-skatt",
+      "company-seat": "مقر الشركة",
       "company-register-details": "محكمة السجل ورقمه"
     },
     "expenses": {

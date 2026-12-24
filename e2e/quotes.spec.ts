@@ -126,6 +126,7 @@ test.describe('quotes', () => {
       'Street address',
       'Postal code',
       'City',
+      'Aktiebolag',
     ]);
     // With something missing, the button leads to what that is, and nothing is sent.
     await page.getByRole('button', { name: 'Mark as sent' }).click();

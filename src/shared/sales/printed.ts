@@ -1,8 +1,9 @@
-// What a quote prints about its two sides (SPEC-sales §3, §5, §8, T42), worked out in one place: the
-// page's preview, the copy a sent quote keeps, and the PDF from T44 all show the same.
-// - Bank accounts aren't among it: nothing is paid on a quote.
+// What a quote or an invoice prints about its two sides (SPEC-sales §3, §5, §8, T42, T43), worked
+// out in one place: the page's preview, the copy a document keeps, and the PDF from T44 all show the
+// same.
+// - Bank accounts are on an invoice only: nothing is paid on a quote.
 // - The contact person isn't either: the law asks for the buyer's name and address, no more (DB-5).
-import { isGmbh, type CompanyProfile } from '../company/profile.ts';
+import { isGmbh, type BankField, type CompanyProfile } from '../company/profile.ts';
 import type { Customer } from '../customers/customer.ts';
 import { getJurisdiction } from '../jurisdiction/index.ts';
 import type { CountryCode, InvoiceLanguage } from '../jurisdiction/types.ts';
@@ -23,7 +24,10 @@ export interface PrintedSeller extends PrintedAddress {
   /** The organisationsnummer, or the Steuernummer of a company without a USt-IdNr. */
   taxNumber: string | null;
   vatNumber: string | null;
-  /** What a GmbH or UG has to say on every letter (§ 35a GmbHG). Null for any other. */
+  /**
+   * What a limited company has to say on every letter: an aktiebolag its seat (ABL 28 kap. 5 §), a
+   * GmbH or UG its register too (§ 35a GmbHG). Null for any other.
+   */
   register: {
     seat: string | null;
     court: string | null;
@@ -32,6 +36,13 @@ export interface PrintedSeller extends PrintedAddress {
     supervisoryChair: string | null;
   } | null;
 }
+
+/** An invoice's: the same, and where to pay. */
+export interface PrintedPayee extends PrintedSeller {
+  bank: Pick<CompanyProfile, BankField>;
+}
+
+const noRegister = { court: null, number: null, directors: [], supervisoryChair: null };
 
 export function printedSeller(country: CountryCode, profile: CompanyProfile): PrintedSeller {
   // An exempt company shows no VAT number (§5).
@@ -47,16 +58,24 @@ export function printedSeller(country: CountryCode, profile: CompanyProfile): Pr
     country,
     taxNumber,
     vatNumber,
-    register: isGmbh(profile.legalForm)
-      ? {
-          seat: profile.seat,
-          court: profile.registerCourt,
-          number: profile.registerNumber,
-          directors: profile.directors,
-          supervisoryChair: profile.supervisoryChair,
-        }
-      : null,
+    register:
+      profile.aktiebolag === true
+        ? { seat: profile.seat, ...noRegister }
+        : isGmbh(profile.legalForm)
+          ? {
+              seat: profile.seat,
+              court: profile.registerCourt,
+              number: profile.registerNumber,
+              directors: profile.directors,
+              supervisoryChair: profile.supervisoryChair,
+            }
+          : null,
   };
+}
+
+export function printedPayee(country: CountryCode, profile: CompanyProfile): PrintedPayee {
+  const { bankgiro, plusgiro, iban, bic } = profile;
+  return { ...printedSeller(country, profile), bank: { bankgiro, plusgiro, iban, bic } };
 }
 
 export function printedBuyer(

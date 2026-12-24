@@ -10,27 +10,20 @@ import { randomUUID } from 'node:crypto';
 import { and, asc, count, desc, eq, gte, inArray, lt, max, min, or, sql } from 'drizzle-orm';
 import type { SQL } from 'drizzle-orm';
 import type { CompanyProfile } from '../../../shared/company/profile.ts';
-import { missingForQuotes } from '../../../shared/company/ready.ts';
-import type { Country } from '../../../shared/customers/countries.ts';
+import { missingForInvoicing, missingForQuotes } from '../../../shared/company/ready.ts';
 import { addYears } from '../../../shared/days.ts';
 import { getJurisdiction } from '../../../shared/jurisdiction/index.ts';
-import type { CountryCode, IsoDate } from '../../../shared/jurisdiction/types.ts';
+import type { IsoDate } from '../../../shared/jurisdiction/types.ts';
 import {
-  basisPointsOf,
   ratesFor,
   totalsOf,
   type LineDetails,
   type VatContext,
 } from '../../../shared/sales/lines.ts';
-import {
-  printedBuyer,
-  printedNotes,
-  printedSeller,
-  type PrintedSeller,
-} from '../../../shared/sales/printed.ts';
+import { documentPageSize, type SalesBasis } from '../../../shared/sales/document.ts';
+import { printedSeller } from '../../../shared/sales/printed.ts';
 import {
   quoteGaps,
-  quotePageSize,
   shownStatus,
   validUntilFrom,
   type Quote,
@@ -38,27 +31,35 @@ import {
   type QuoteDetails,
   type QuotePage,
   type QuoteSearch,
-  type SalesBasis,
 } from '../../../shared/sales/quote.ts';
-import { retryOnClash } from '../../db/batches.ts';
-import { customers, quoteLines, quotes } from '../../db/schema/index.ts';
+import { customers, invoices, quoteLines, quotes } from '../../db/schema/index.ts';
 import { contains } from '../../db/search.ts';
-import type { FieldCipher } from '../../security/field-crypto.ts';
 import { createProfileStore } from '../company/store.ts';
 import { todayAt } from '../company/today.ts';
-import type { CompanyTransaction } from '../identity/company-record.ts';
 import type { CompanyScope } from '../identity/scope.ts';
+import {
+  after,
+  companyWriter,
+  copyOf,
+  customerLink,
+  detailsOf,
+  draftContent,
+  inYear,
+  keptContent,
+  lineCopies,
+  namesOf,
+  numberYear,
+  openSeller,
+  refusedDetails,
+  yearSpan,
+  type CustomerRow,
+  type SalesSources,
+  type Seller,
+} from './documents.ts';
 import { takeNumber } from './numbers.ts';
 
 type Row = typeof quotes.$inferSelect;
 type LineRow = typeof quoteLines.$inferSelect;
-type CustomerRow = typeof customers.$inferSelect;
-
-/** The company as its own row in `companies` names it. */
-export interface Seller {
-  readonly name: string;
-  readonly country: CountryCode;
-}
 
 export type QuoteProblem =
   | 'not-found'
@@ -67,6 +68,7 @@ export type QuoteProblem =
   | 'no-such-customer'
   | 'no-such-rate'
   | 'customer-deleted'
+  | 'already-invoiced'
   /** What's missing before it can be sent. */
   | { readonly missing: Quote['missing'] };
 
@@ -75,47 +77,20 @@ export type Written = { readonly id: string } | QuoteProblem;
 /** How long a sent quote is kept when nothing came of it, counted from "valid until" (§11). */
 const yearsWithoutAnswer = 2;
 
-export interface QuoteSources {
-  cipher: FieldCipher;
-  /** Names of the company's members, from identity. */
-  names: (scope: CompanyScope, userIds: readonly string[]) => Promise<ReadonlyMap<string, string>>;
-  /** A transaction that holds the company's row. */
-  transaction: CompanyTransaction;
-}
-
-const sellerAt = (companyId: string, rowId: string) => ({ companyId, column: 'seller', rowId });
-
-/** The seller's details as a sent quote prints them. */
-export function openSeller(
-  cipher: FieldCipher,
-  row: Pick<Row, 'id' | 'companyId'> & { seller: string },
-): PrintedSeller {
-  // Written by `send` below, and nothing else.
-  return JSON.parse(cipher.decrypt(row.seller, sellerAt(row.companyId, row.id))) as PrintedSeller;
-}
-
-const linesOf = (scope: CompanyScope, quoteId: string): Promise<LineRow[]> =>
+export const linesOf = (scope: CompanyScope, quoteId: string): Promise<LineRow[]> =>
   scope
     .select()
     .from(quoteLines)
     .where(eq(quoteLines.quoteId, quoteId))
     .orderBy(asc(quoteLines.position));
 
-const detailsOf = (line: LineRow): LineDetails => ({
-  description: line.description,
-  quantity: line.quantity,
-  unit: line.unit,
-  unitPrice: line.unitPrice,
-  vatRate: line.vatRate,
-  exemptReason: line.exemptReason,
-});
+/** The rates a quote's lines can have: those of the day. */
+const rateIds = (country: Seller['country'], on: IsoDate) =>
+  ratesFor({ country, on }).map((rate) => rate.id);
 
-/** The time of a change: always later than the one before, so no two versions look the same. */
-const after = (row: Row, now: Date) =>
-  new Date(Math.max(now.getTime(), row.updatedAt.getTime() + 1));
-
-export function createQuotes({ cipher, names, transaction }: QuoteSources) {
+export function createQuotes({ cipher, names, transaction }: SalesSources) {
   const profiles = createProfileStore(cipher);
+  const write = companyWriter(transaction);
 
   /** The company's profile, and what decides the VAT of a quote that isn't sent yet. */
   async function basisOf(
@@ -134,70 +109,27 @@ export function createQuotes({ cipher, names, transaction }: QuoteSources) {
     row: Row,
     lines: readonly LineDetails[],
     customer: CustomerRow | null,
-    { profile, context }: { profile: CompanyProfile; context: VatContext },
+    basis: { profile: CompanyProfile; context: VatContext },
   ) {
-    const all = totalsOf(lines, context);
-    const missing: Quote['missing'] = {
-      quote: quoteGaps(
-        {
-          customer: customer === null ? null : { archived: customer.archivedAt !== null },
-          lines,
-          validUntil: row.validUntil,
-        },
-        context,
-      ),
-      company: missingForQuotes(context.country, profile),
-    };
+    const { profile, context } = basis;
+    const { validUntil } = row;
+    const buyer = customer === null ? null : { archived: customer.archivedAt !== null };
     return {
-      lines: lines.map((line, i) => ({
-        ...line,
-        basisPoints: basisPointsOf(line, context),
-        net: all?.lineNets[i] ?? null,
-      })),
-      smallBusinessExempt: context.smallBusinessExempt,
+      ...draftContent(lines, customer, row.language, basis),
       seller: printedSeller(context.country, profile),
-      // Only a code from the list is ever written.
-      buyer:
-        customer === null
-          ? null
-          : printedBuyer({ ...customer, country: customer.country as Country }),
-      notes: printedNotes(context.country, profile, row.language),
-      totals:
-        all === undefined
-          ? null
-          : { perRate: all.perRate, net: all.net, vat: all.vat, total: all.total },
-      missing,
+      missing: {
+        quote: quoteGaps({ customer: buyer, lines, validUntil }, context),
+        company: missingForQuotes(context.country, profile),
+      } satisfies Quote['missing'],
     };
   }
 
   /** A sent quote, from the copy it keeps. */
-  function sentView(row: Row, lines: readonly LineRow[]) {
-    const { seller, buyerName, buyerAddress, notes, vatPerRate, net, vat, total } = row;
-    if (
-      seller === null ||
-      buyerName === null ||
-      buyerAddress === null ||
-      vatPerRate === null ||
-      net === null ||
-      vat === null ||
-      total === null
-    ) {
-      throw new Error('a sent quote is missing its copy');
-    }
-    return {
-      lines: lines.map((line) => ({
-        ...detailsOf(line),
-        basisPoints: line.basisPoints,
-        net: line.net,
-      })),
-      smallBusinessExempt: row.smallBusinessExempt ?? false,
-      seller: openSeller(cipher, { ...row, seller }),
-      buyer: { name: buyerName, ...buyerAddress },
-      notes: notes ?? [],
-      totals: { perRate: vatPerRate, net, vat, total },
-      missing: { quote: [], company: [] },
-    };
-  }
+  const sentView = (row: Row, lines: readonly LineRow[]) => ({
+    ...keptContent(row, lines),
+    seller: openSeller(cipher, row),
+    missing: { quote: [], company: [] },
+  });
 
   async function one(
     scope: CompanyScope,
@@ -206,17 +138,20 @@ export function createQuotes({ cipher, names, transaction }: QuoteSources) {
     now: Date,
   ): Promise<Quote | undefined> {
     const [found] = await scope
-      .select({ quote: quotes, customer: customers })
+      .select({
+        quote: quotes,
+        customer: customers,
+        invoice: { id: invoices.id, number: invoices.number },
+      })
       .from(quotes)
       .leftJoin(customers, eq(customers.id, quotes.customerId))
+      .leftJoin(invoices, eq(invoices.quoteId, quotes.id))
       .where(eq(quotes.id, id));
     if (found === undefined) return undefined;
-    const { quote: row, customer } = found;
-    const people = [row.createdBy, row.sentBy].filter((userId) => userId !== null);
-    const [lines, nameOf] = await Promise.all([
-      linesOf(scope, id),
-      names(scope, [...new Set(people)]),
-    ]);
+    const { quote: row, customer, invoice } = found;
+    // One after the other: many people at once then don't fill the queue for a connection.
+    const lines = await linesOf(scope, id);
+    const nameOf = await namesOf(names, scope, [row.createdBy, row.sentBy]);
     const view =
       row.status === 'draft'
         ? draftView(row, lines.map(detailsOf), customer, await basisOf(scope, seller, now))
@@ -225,10 +160,8 @@ export function createQuotes({ cipher, names, transaction }: QuoteSources) {
       id,
       status: shownStatus(row, todayAt(seller.country, now)),
       number: row.number,
-      customer:
-        customer === null
-          ? null
-          : { id: customer.id, name: customer.name, archived: customer.archivedAt !== null },
+      customer: customerLink(customer),
+      invoice,
       validUntil: row.validUntil as IsoDate | null,
       reference: row.reference,
       text: row.text,
@@ -236,8 +169,8 @@ export function createQuotes({ cipher, names, transaction }: QuoteSources) {
       sentOn: row.status === 'draft' ? null : (row.datedOn as IsoDate),
       answeredOn: row.answeredOn as IsoDate | null,
       ...view,
-      createdBy: nameOf.get(row.createdBy ?? '') ?? null,
-      sentBy: nameOf.get(row.sentBy ?? '') ?? null,
+      createdBy: nameOf(row.createdBy),
+      sentBy: nameOf(row.sentBy),
       createdAt: row.createdAt.toISOString(),
       updatedAt: row.updatedAt.toISOString(),
     };
@@ -247,27 +180,6 @@ export function createQuotes({ cipher, names, transaction }: QuoteSources) {
   async function locked(scope: CompanyScope, id: string): Promise<Row | undefined> {
     const [row] = await scope.select().from(quotes).where(eq(quotes.id, id)).for('update');
     return row;
-  }
-
-  /**
-   * What stands in the way of these details: a customer who isn't the company's or is archived, unless
-   * the quote was for them already, or a rate the country doesn't have.
-   */
-  async function refused(
-    scope: CompanyScope,
-    { customerId, lines }: QuoteDetails,
-    context: Pick<VatContext, 'country' | 'on'>,
-    row?: Row,
-  ): Promise<'no-such-customer' | 'no-such-rate' | undefined> {
-    if (customerId !== null && customerId !== row?.customerId) {
-      const [customer] = await scope
-        .select({ archivedAt: customers.archivedAt })
-        .from(customers)
-        .where(eq(customers.id, customerId));
-      if (customer?.archivedAt !== null) return 'no-such-customer';
-    }
-    const known = new Set<string | null>([null, ...ratesFor(context).map((rate) => rate.id)]);
-    return lines.every((line) => known.has(line.vatRate)) ? undefined : 'no-such-rate';
   }
 
   /** Writes a quote's lines in place of the ones it had. */
@@ -312,12 +224,6 @@ export function createQuotes({ cipher, names, transaction }: QuoteSources) {
     return { id };
   }
 
-  /** Work on the company's quotes, one at a time, and again when it clashes with someone else's. */
-  const write = <R>(
-    companyId: string,
-    work: (scope: CompanyScope, seller: Seller) => Promise<R>,
-  ): Promise<R> => retryOnClash(() => transaction(companyId, work));
-
   return {
     one,
 
@@ -327,7 +233,11 @@ export function createQuotes({ cipher, names, transaction }: QuoteSources) {
       return {
         smallBusinessExempt: context.smallBusinessExempt,
         today: context.on,
-        missing: missingForQuotes(seller.country, profile),
+        paymentTermsDays: profile.paymentTermsDays,
+        missing: {
+          quotes: missingForQuotes(seller.country, profile),
+          invoices: missingForInvoicing(seller.country, profile),
+        },
       };
     },
 
@@ -349,9 +259,7 @@ export function createQuotes({ cipher, names, transaction }: QuoteSources) {
       const where = and(
         inStatus,
         customerId === null ? undefined : eq(quotes.customerId, customerId),
-        year === null
-          ? undefined
-          : and(gte(quotes.datedOn, `${year}-01-01`), lt(quotes.datedOn, `${year + 1}-01-01`)),
+        inYear(quotes.datedOn, year),
         search === ''
           ? undefined
           : or(
@@ -377,8 +285,8 @@ export function createQuotes({ cipher, names, transaction }: QuoteSources) {
           .where(where)
           // The ID last keeps pages from overlapping.
           .orderBy(desc(quotes.datedOn), desc(quotes.createdAt), asc(quotes.id))
-          .limit(quotePageSize)
-          .offset((page - 1) * quotePageSize),
+          .limit(documentPageSize)
+          .offset((page - 1) * documentPageSize),
         scope
           .select({ total: count() })
           .from(quotes)
@@ -410,7 +318,6 @@ export function createQuotes({ cipher, names, transaction }: QuoteSources) {
           ? null
           : (totalsOf(linesIn.get(id) ?? [], draftContext)?.total ?? null);
 
-      const yearOf = (day: string) => Number(day.slice(0, 4));
       return {
         items: rows.map((row) => ({
           ...row,
@@ -419,10 +326,7 @@ export function createQuotes({ cipher, names, transaction }: QuoteSources) {
         })),
         total: all?.total ?? 0,
         page,
-        years:
-          span?.from == null || span.to === null
-            ? null
-            : { from: yearOf(span.from), to: yearOf(span.to) },
+        years: yearSpan(span),
         customer: customer ?? null,
       };
     },
@@ -430,7 +334,7 @@ export function createQuotes({ cipher, names, transaction }: QuoteSources) {
     create(companyId: string, userId: string, details: QuoteDetails, now: Date): Promise<Written> {
       return write(companyId, async (scope, { country }) => {
         const today = todayAt(country, now);
-        const problem = await refused(scope, details, { country, on: today });
+        const problem = await refusedDetails(scope, details, rateIds(country, today));
         return problem ?? addDraft(scope, details, { userId, today, now });
       });
     },
@@ -447,8 +351,8 @@ export function createQuotes({ cipher, names, transaction }: QuoteSources) {
         if (row === undefined) return 'not-found';
         if (row.status !== 'draft') return 'already-sent';
         if (row.updatedAt.getTime() !== basedOn.getTime()) return 'changed-meanwhile';
-        const on = todayAt(country, now);
-        const problem = await refused(scope, { lines, ...details }, { country, on }, row);
+        const rates = rateIds(country, todayAt(country, now));
+        const problem = await refusedDetails(scope, { lines, ...details }, rates, row);
         if (problem !== undefined) return problem;
         await scope
           .update(quotes)
@@ -500,41 +404,22 @@ export function createQuotes({ cipher, names, transaction }: QuoteSources) {
         // A rate or the exemption changed since the page was opened.
         if (totals.total !== total) return 'changed-meanwhile';
 
-        const year = Number(context.on.slice(0, 4));
+        const year = numberYear(context.on);
         const number = await takeNumber(scope, 'quote', profile.quoteNumbering, year);
-        const { name: buyerName, ...buyerAddress } = buyer;
+        const content = { ...view, buyer, totals };
         await scope
           .update(quotes)
           .set({
             status: 'sent',
             datedOn: context.on,
             number,
-            seller: cipher.encrypt(JSON.stringify(view.seller), sellerAt(companyId, id)),
-            buyerName,
-            buyerAddress,
-            notes: view.notes,
-            smallBusinessExempt: context.smallBusinessExempt,
-            vatPerRate: totals.perRate,
-            net: totals.net,
-            vat: totals.vat,
-            total: totals.total,
+            ...copyOf(cipher, row, view.seller, content),
             keepUntil: addYears(row.validUntil as IsoDate, yearsWithoutAnswer),
             sentBy: userId,
             updatedAt: after(row, now),
           })
           .where(eq(quotes.id, id));
-        await writeLines(
-          scope,
-          id,
-          view.lines.map((line) => ({
-            ...line,
-            vatRate: context.smallBusinessExempt ? null : line.vatRate,
-            exemptReason: context.smallBusinessExempt ? null : line.exemptReason,
-            // Every line has a rate, or something would be missing, and every total adds up.
-            basisPoints: line.basisPoints ?? 0,
-            net: line.net ?? 0,
-          })),
-        );
+        await writeLines(scope, id, lineCopies(content));
         return { id };
       });
     },
@@ -547,6 +432,10 @@ export function createQuotes({ cipher, names, transaction }: QuoteSources) {
         if (row.status !== from || row.validUntil === null) return 'changed-meanwhile';
         // Kept only because it was accepted: the rest went with the customer (§12).
         if (from === 'accepted' && row.customerId === null) return 'customer-deleted';
+        // An invoice made from it rests on the customer having said yes (§3).
+        if (from === 'accepted' && (await scope.count(invoices, eq(invoices.quoteId, id))) > 0) {
+          return 'already-invoiced';
+        }
         const today = todayAt(country, now);
         await scope
           .update(quotes)

@@ -1,4 +1,4 @@
-// The lines of a quote, and of an invoice from T43 (SPEC-sales §4, §16, T42): each with what it's
+// The lines of a quote or an invoice (SPEC-sales §4, §16, T42, T43): each with what it's
 // for, how much, the price and the VAT rate, and what it comes to as it's typed.
 // - The order changes by button, so it works the same by touch, by keyboard and with a screen
 //   reader. The focus follows the line that moved, and what happened is said.
@@ -18,20 +18,14 @@ import {
   ratesFor,
   units,
   type Unit,
+  type VatContext,
 } from '../../../shared/sales/lines.ts';
 import { SelectField, TextField } from '../../components/ui/fields.tsx';
 import { IconButton } from '../../components/ui/icon-button.tsx';
 import { usePreferences } from '../../lib/PreferencesProvider.tsx';
 import { useSession } from '../identity/session.tsx';
 import { Money } from './Money.tsx';
-import {
-  lineField,
-  moved,
-  newLine,
-  type LineDraft,
-  type QuoteContext,
-  type QuoteErrors,
-} from './quote-draft.ts';
+import { lineField, moved, newLine, type DraftErrors, type LineDraft } from './document-draft.ts';
 
 /** A longer text can be pasted and is then said to be too long, rather than cut without a word. */
 const roomToPaste = 10;
@@ -46,8 +40,9 @@ export const lineFieldId = (id: string, key: string, field: string) => `${id}-li
 interface LinesEditorProps {
   id: string;
   lines: readonly LineDraft[];
-  context: QuoteContext;
-  errors: QuoteErrors;
+  /** Whose rates there are to choose from, on the day that counts. */
+  vat: VatContext;
+  errors: DraftErrors;
   nets: ReadonlyMap<string, number>;
   onChange: (lines: readonly LineDraft[], changed?: string) => void;
   /** What the lines come to, under them. */
@@ -57,7 +52,7 @@ interface LinesEditorProps {
 export function LinesEditor({
   id,
   lines,
-  context,
+  vat,
   errors,
   nets,
   onChange,
@@ -71,7 +66,7 @@ export function LinesEditor({
   const added = useRef(0);
   /** What gets the focus once the lines have been drawn again. */
   const focusNext = useRef<string | undefined>(undefined);
-  const { country, smallBusinessExempt } = context.vat;
+  const { country, smallBusinessExempt } = vat;
   const { code: currency } = getJurisdiction(country).currency;
   const number = new Intl.NumberFormat(language);
 
@@ -81,7 +76,7 @@ export function LinesEditor({
     focusNext.current = undefined;
   }, [lines]);
 
-  const rates = ratesFor(context.vat).map(({ id: rate, basisPoints }) => ({
+  const rates = ratesFor(vat).map(({ id: rate, basisPoints }) => ({
     value: rate,
     label: t('sales.rate', {
       rate: formatRate(basisPoints, language),

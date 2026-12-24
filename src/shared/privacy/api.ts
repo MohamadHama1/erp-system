@@ -66,12 +66,13 @@ export const personalTables = [
   'tasks',
   'task_comments',
   'quotes',
+  'invoices',
   'security_events',
 ] as const;
 export type PersonalTable = (typeof personalTables)[number];
 
 /** Why a record stays unchanged after its person is deleted. */
-export const keptReasons = ['security-log', 'accepted-quotes'] as const;
+export const keptReasons = ['security-log', 'accepted-quotes', 'issued-invoices'] as const;
 export type KeptBecause = (typeof keptReasons)[number];
 
 /** What deleting a person does to one table (§4). `rows` is how many of its rows are theirs. */

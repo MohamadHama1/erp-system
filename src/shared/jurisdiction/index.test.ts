@@ -36,6 +36,18 @@ describe('Sweden', () => {
     expect(se.municipalHolidays(null)).toEqual([]);
   });
 
+  it('knows the first day a rate changes within a period of supply', () => {
+    // Food went from 12% to 6% on 1 April 2026, and goes back on 1 January 2028.
+    expect(se.vat.rateChange('food', '2026-03-31', '2026-04-01')).toBe('2026-04-01');
+    expect(se.vat.rateChange('food', '2026-01-01', '2028-06-30')).toBe('2026-04-01');
+    expect(se.vat.rateChange('food', '2027-12-01', '2028-01-31')).toBe('2028-01-01');
+    // The last day before it, and the first one after it, belong to one rate.
+    expect(se.vat.rateChange('food', '2026-03-01', '2026-03-31')).toBeUndefined();
+    expect(se.vat.rateChange('food', '2026-04-01', '2026-04-30')).toBeUndefined();
+    expect(se.vat.rateChange('standard', '2026-03-31', '2026-04-01')).toBeUndefined();
+    expect(se.vat.rateChange('food', '2026-04-01', '2026-04-01')).toBeUndefined();
+  });
+
   it('has 25%, 12%, 6% and 0%, with food at 6% for now', () => {
     expect(ratesOn(se, '2026-11-29')).toEqual({
       standard: 2500,
@@ -259,11 +271,13 @@ describe('in every country', () => {
 
   it.each(countryCodes)('%s names a company’s numbers in every document language', (code) => {
     const { taxNumber, vatNumber, register } = getJurisdiction(code).companyTerms;
-    for (const term of [taxNumber, vatNumber, ...Object.values(register ?? {})]) {
+    for (const term of [taxNumber, vatNumber, ...Object.values(register)]) {
       expect(Object.keys(term).sort()).toEqual(['de', 'en', 'sv']);
       expect(Object.values(term)).not.toContain('');
     }
-    // Only a German GmbH or UG prints its register (§ 35a GmbHG).
-    expect(register === undefined).toBe(code === 'SE');
+    // An aktiebolag prints its seat (ABL 28 kap. 5 §), a GmbH or UG its register too (§ 35a GmbHG).
+    expect(Object.keys(register)).toEqual(
+      code === 'SE' ? ['seat'] : ['seat', 'court', 'number', 'directors', 'supervisoryChair'],
+    );
   });
 });

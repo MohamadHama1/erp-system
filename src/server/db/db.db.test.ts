@@ -84,6 +84,8 @@ describe('migrations', () => {
       'customers',
       'document_counters',
       'invitations',
+      'invoice_lines',
+      'invoices',
       'job_runs',
       'known_devices',
       'leave_adjustments',

@@ -18,18 +18,20 @@ import {
   users,
   type Role,
 } from '../src/server/db/schema/index.ts';
-import { demoDetails } from '../src/server/modules/company/seed.ts';
+import { demoAccounts, demoDetails } from '../src/server/modules/company/seed.ts';
 import { createProfileStore } from '../src/server/modules/company/store.ts';
 import { todayAt } from '../src/server/modules/company/today.ts';
 import { seedDemoCustomers, seedDemoNotes } from '../src/server/modules/customers/seed.ts';
 import { companyTransaction } from '../src/server/modules/identity/company-record.ts';
 import { hashPassword } from '../src/server/modules/identity/passwords.ts';
-import { forCompany } from '../src/server/modules/identity/scope.ts';
+import { forCompany, type CompanyScope } from '../src/server/modules/identity/scope.ts';
 import { demoCompanies, seedDemoCompanies } from '../src/server/modules/identity/seed.ts';
+import { createInvoices } from '../src/server/modules/sales/invoices.ts';
 import { createQuotes } from '../src/server/modules/sales/quotes.ts';
 import { createFieldCipher } from '../src/server/security/field-crypto.ts';
 import { detailsBody } from '../src/shared/company/profile.ts';
 import { addDays } from '../src/shared/days.ts';
+import { invoiceBody } from '../src/shared/sales/invoice.ts';
 import { quoteBody } from '../src/shared/sales/quote.ts';
 import { testAppLogin } from '../tests/setup/db.ts';
 import { totpCode } from '../tests/setup/totp.ts';
@@ -220,9 +222,13 @@ export async function freshCompany(options: { country?: 'SE' | 'DE' } = {}): Pro
 
 /**
  * Gives a workspace the first demo company's fictional customers and their notes (T32, T33), seven
- * and one archived, or as many plain ones as named.
+ * and one archived, or another demo company's, or as many plain ones as named.
  */
-export async function giveCustomers(workspace: string, plain = 0): Promise<void> {
+export async function giveCustomers(
+  workspace: string,
+  plain = 0,
+  from = e2eWorkspace.slug,
+): Promise<void> {
   const dataKey = process.env.E2E_DATA_KEY;
   if (dataKey === undefined) throw new Error('E2E_DATA_KEY isn’t set');
   const handle = createDatabase(testAppLogin());
@@ -248,8 +254,8 @@ export async function giveCustomers(workspace: string, plain = 0): Promise<void>
       return;
     }
     const cipher = createFieldCipher(dataKey);
-    await seedDemoCustomers(scope, cipher, e2eWorkspace.slug);
-    await seedDemoNotes(scope, e2eWorkspace.slug);
+    await seedDemoCustomers(scope, cipher, from);
+    await seedDemoNotes(scope, from);
   } finally {
     await handle.close();
   }
@@ -403,7 +409,10 @@ export async function giveComments(workspace: string, title: string, count: numb
   }
 }
 
-/** Fills in a company's page with a demo company's details (T42), under the company's own name. */
+/**
+ * Fills in a company's page with a demo company's details (T42) and example account (T43), under the
+ * company's own name.
+ */
 export async function giveDetails(
   workspace: string,
   { smallBusinessExempt = false } = {},
@@ -421,9 +430,10 @@ export async function giveDetails(
     if (demo === undefined) throw new Error(`no demo details for ${company.country}`);
     const { country, ...details } = { ...demo, name: company.name, smallBusinessExempt };
     const store = createProfileStore(createFieldCipher(dataKey));
-    await companyTransaction(handle.db)(company.id, (scope, record) =>
-      store.saveDetails(scope, record, detailsBody[country].parse(details), new Date()),
-    );
+    await companyTransaction(handle.db)(company.id, async (scope, record) => {
+      await store.saveDetails(scope, record, detailsBody[country].parse(details), new Date());
+      await store.saveBank(scope, record, demoAccounts[country], new Date());
+    });
   } finally {
     await handle.close();
   }
@@ -442,11 +452,29 @@ interface GivenQuote {
   validDays?: number;
 }
 
-/**
- * Gives a company quotes, written and sent through the app's own rules. It needs its customers and
- * its details first (`giveCustomers`, `giveDetails`).
- */
-export async function giveQuotes(workspace: string, given: readonly GivenQuote[]): Promise<void> {
+/** What the sales helpers work with: a company, its Owner and its customers. */
+interface SalesCompany {
+  companyId: string;
+  ownerId: string;
+  seller: { name: string; country: 'SE' | 'DE' };
+  scope: CompanyScope;
+  sources: Parameters<typeof createQuotes>[0];
+  customerId: (name: string) => string;
+}
+
+/** Something written through the app's own rules, or an error that says why it was refused. */
+function written(result: string | object): string {
+  if (typeof result === 'string' || !('id' in result)) {
+    throw new Error(`it was refused: ${JSON.stringify(result)}`);
+  }
+  return String(result.id);
+}
+
+/** It needs its customers and its details first (`giveCustomers`, `giveDetails`). */
+async function inSales(
+  workspace: string,
+  work: (company: SalesCompany) => Promise<void>,
+): Promise<void> {
   const dataKey = process.env.E2E_DATA_KEY;
   if (dataKey === undefined) throw new Error('E2E_DATA_KEY isn’t set');
   const handle = createDatabase(testAppLogin());
@@ -464,54 +492,112 @@ export async function giveQuotes(workspace: string, given: readonly GivenQuote[]
     if (found === undefined) throw new Error(`there's no workspace ${workspace}`);
     const { id: companyId, ownerId, ...seller } = found;
     const scope = forCompany(handle.db, companyId);
-    const store = createQuotes({
-      cipher: createFieldCipher(dataKey),
-      transaction: companyTransaction(handle.db),
-      names: () => Promise.resolve(new Map()),
-    });
     const customerIds = new Map(
       (await scope.select({ id: customers.id, name: customers.name }).from(customers)).map(
         (one) => [one.name, one.id],
       ),
     );
-    const done = (result: Awaited<ReturnType<typeof store.create>>): string => {
-      if (typeof result === 'string' || !('id' in result)) {
-        throw new Error(`a quote was refused: ${JSON.stringify(result)}`);
-      }
-      return result.id;
-    };
+    await work({
+      companyId,
+      ownerId,
+      seller,
+      scope,
+      sources: {
+        cipher: createFieldCipher(dataKey),
+        transaction: companyTransaction(handle.db),
+        names: () => Promise.resolve(new Map()),
+      },
+      customerId: (name) => {
+        const id = customerIds.get(name);
+        if (id === undefined) throw new Error(`${workspace} has no ${name}`);
+        return id;
+      },
+    });
+  } finally {
+    await handle.close();
+  }
+}
+
+/** One line, at a price in whole kronor or euros without VAT. */
+const oneLine = (description: string, price: number) => [
+  {
+    description,
+    quantity: 1000,
+    unit: 'flat',
+    unitPrice: price * 100,
+    vatRate: 'standard',
+    exemptReason: null,
+  },
+];
+
+const daysBefore = (days: number) => new Date(Date.now() - days * 24 * 60 * 60_000);
+
+/** Gives a company quotes, written and sent through the app's own rules. */
+export function giveQuotes(workspace: string, given: readonly GivenQuote[]): Promise<void> {
+  return inSales(workspace, async ({ companyId, ownerId, seller, scope, sources, customerId }) => {
+    const store = createQuotes(sources);
     for (const { reference, customer, price, status, daysAgo = 0, validDays = 30 } of given) {
-      const at = new Date(Date.now() - daysAgo * 24 * 60 * 60_000);
+      const at = daysBefore(daysAgo);
       const body = quoteBody.parse({
-        customerId: customerIds.get(customer),
+        customerId: customerId(customer),
         validUntil: addDays(todayAt(seller.country, at), validDays),
         reference,
         text: null,
         language: 'en',
-        lines: [
-          {
-            description: reference,
-            quantity: 1000,
-            unit: 'flat',
-            unitPrice: price * 100,
-            vatRate: 'standard',
-            exemptReason: null,
-          },
-        ],
+        lines: oneLine(reference, price),
       });
-      const id = done(await store.create(companyId, ownerId, body, at));
+      const id = written(await store.create(companyId, ownerId, body, at));
       if (status === 'draft') continue;
       const draft = await store.one(scope, seller, id, at);
       const basedOn = new Date(draft?.updatedAt ?? at);
       const total = draft?.totals?.total ?? 0;
-      done(await store.send(companyId, ownerId, id, { basedOn, total, now: at }));
+      written(await store.send(companyId, ownerId, id, { basedOn, total, now: at }));
       if (status !== 'sent') {
-        done(await store.answer(companyId, id, { from: 'sent', to: status }, at));
+        written(await store.answer(companyId, id, { from: 'sent', to: status }, at));
       }
     }
-  } finally {
-    await handle.close();
-  }
+  });
+}
+
+interface GivenInvoice extends Pick<GivenQuote, 'reference' | 'customer' | 'price' | 'daysAgo'> {
+  status: 'draft' | 'issued';
+  /** 30 when left out. */
+  paymentTermsDays?: number;
+}
+
+/** Gives a company invoices for work done the day they were written, issued by the app's own rules. */
+export function giveInvoices(workspace: string, given: readonly GivenInvoice[]): Promise<void> {
+  return inSales(workspace, async ({ companyId, ownerId, seller, scope, sources, customerId }) => {
+    const store = createInvoices(sources);
+    for (const {
+      reference,
+      customer,
+      price,
+      status,
+      daysAgo = 0,
+      paymentTermsDays = 30,
+    } of given) {
+      const at = daysBefore(daysAgo);
+      const day = todayAt(seller.country, at);
+      const body = invoiceBody.parse({
+        customerId: customerId(customer),
+        supplyFrom: day,
+        supplyTo: day,
+        paymentTermsDays,
+        reference,
+        text: null,
+        language: 'en',
+        lines: oneLine(reference, price),
+      });
+      const id = written(await store.create(companyId, ownerId, body, at));
+      if (status === 'draft') continue;
+      const review = await store.review(scope, seller, id, at);
+      if (typeof review === 'string') throw new Error(`no review: ${review}`);
+      const { invoice, printed, confirm: confirmed } = review;
+      const basedOn = new Date(invoice.updatedAt);
+      written(await store.issue(companyId, ownerId, id, { basedOn, printed, confirmed, now: at }));
+    }
+  });
 }
 
 /** Switches someone's account off, as an Owner does on the members page. */

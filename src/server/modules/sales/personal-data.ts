@@ -1,5 +1,5 @@
 // The sales module's part in exports and deletions (SPEC-sales §11, §12, SPEC-privacy §4 to §7, T42):
-// quotes, their lines and the document counters.
+// quotes, their lines and the document counters, and invoices through invoice-data.ts (T43).
 // - A customer's export has the quotes for them, with their lines and what each printed, and nothing
 //   about the staff. A person's says which quotes they created and sent, by number and date.
 // - Deleting a customer deletes their drafts and the quotes that weren't accepted. Accepted ones stay
@@ -7,14 +7,35 @@
 //   The deletion page says how many, and until when.
 // - Deleting a person empties who created and sent a quote. No quote prints a member of staff.
 import { and, asc, eq, inArray, max, ne, or } from 'drizzle-orm';
-import { documentCounters, quoteLines, quotes } from '../../db/schema/index.ts';
+import {
+  documentCounters,
+  invoiceLines,
+  invoices,
+  quoteLines,
+  quotes,
+} from '../../db/schema/index.ts';
 import type { FieldCipher } from '../../security/field-crypto.ts';
 import type { CompanyScope } from '../identity/scope.ts';
 import type { Described, Outcome, PersonalDataHandler, Subject } from '../privacy/types.ts';
-import { openSeller } from './quotes.ts';
+import {
+  buyerCells,
+  buyerHeader,
+  contentOf,
+  lineCells,
+  lineHeader,
+  linesOfEach,
+  sellerIn,
+  textCells,
+  textHeader,
+} from './export-parts.ts';
+import {
+  eraseFromInvoices,
+  exportInvoices,
+  exportInvoicesOf,
+  invoiceOutcomes,
+} from './invoice-data.ts';
 
 type Row = typeof quotes.$inferSelect;
-type LineRow = typeof quoteLines.$inferSelect;
 
 const about = {
   all: {
@@ -84,53 +105,25 @@ async function outcomesFor(scope: CompanyScope, subject: Subject): Promise<Outco
       });
     }
   }
+  outcomes.push(...(await invoiceOutcomes(scope, subject)));
   return outcomes.filter((outcome) => outcome.rows > 0);
 }
 
 /** What's on a quote, without anyone of the staff. */
-const contentOf = (row: Row) => ({
+const quoteIn = (row: Row) => ({
   id: row.id,
   number: row.number,
   status: row.status,
   datedOn: row.datedOn,
   validUntil: row.validUntil,
   answeredOn: row.answeredOn,
-  reference: row.reference,
-  text: row.text,
-  language: row.language,
-  buyer: row.buyerName === null ? null : { name: row.buyerName, ...row.buyerAddress },
-  notes: row.notes,
-  smallBusinessExempt: row.smallBusinessExempt,
-  vatPerRate: row.vatPerRate,
-  net: row.net,
-  vat: row.vat,
-  total: row.total,
-  createdAt: row.createdAt,
-  updatedAt: row.updatedAt,
+  ...contentOf(row),
 });
-
-const lineOf = (line: LineRow) => ({
-  description: line.description,
-  quantity: line.quantity,
-  unit: line.unit,
-  unitPrice: line.unitPrice,
-  vatRate: line.vatRate,
-  exemptReason: line.exemptReason,
-  basisPoints: line.basisPoints,
-  net: line.net,
-});
-
-/** Each quote's lines, in their order. */
-function byQuote(quoteIds: readonly string[], lines: readonly LineRow[]) {
-  const linesIn = new Map<string, LineRow[]>(quoteIds.map((id) => [id, []]));
-  for (const line of lines) linesIn.get(line.quoteId)?.push(line);
-  return (id: string) => (linesIn.get(id) ?? []).map(lineOf);
-}
 
 export function salesPersonalData(cipher: FieldCipher): PersonalDataHandler {
   return {
     module: 'sales',
-    tables: [quotes, quoteLines, documentCounters],
+    tables: [quotes, quoteLines, invoices, invoiceLines, documentCounters],
     noticeSections: ['sales.documents'],
 
     async exportCompany({ scope }, out) {
@@ -150,17 +143,13 @@ export function salesPersonalData(cipher: FieldCipher): PersonalDataHandler {
         })
         .from(documentCounters)
         .orderBy(asc(documentCounters.kind), asc(documentCounters.year));
-      const linesIn = byQuote(
-        rows.map(({ id }) => id),
-        lines,
-      );
-      const sellerOf = (row: Row) =>
-        row.seller === null ? null : openSeller(cipher, { ...row, seller: row.seller });
+      const linesIn = linesOfEach(lines, (line) => line.quoteId);
+      const sellerOf = (row: Row) => sellerIn(cipher, row);
       await out.json(
         'sales/quotes.json',
         {
           quotes: rows.map((row) => ({
-            ...contentOf(row),
+            ...quoteIn(row),
             seller: sellerOf(row),
             customerId: row.customerId,
             keepUntil: row.keepUntil,
@@ -182,94 +171,43 @@ export function salesPersonalData(cipher: FieldCipher): PersonalDataHandler {
           'dated_on',
           'valid_until',
           'answered_on',
-          'reference',
-          'text',
-          'language',
-          'seller_name',
-          'seller_tax_number',
-          'seller_vat_number',
-          'buyer_name',
-          'buyer_street',
-          'buyer_street2',
-          'buyer_postal_code',
-          'buyer_city',
-          'buyer_country',
-          'small_business_exempt',
-          'net',
-          'vat',
-          'total',
+          ...textHeader,
+          ...buyerHeader,
           'keep_until',
           'created_by_member_id',
           'sent_by_member_id',
           'created_at',
           'updated_at',
         ],
-        rows.map((row) => {
-          const seller = sellerOf(row);
-          return [
-            row.id,
-            row.number,
-            row.status,
-            row.customerId,
-            row.datedOn,
-            row.validUntil,
-            row.answeredOn,
-            row.reference,
-            row.text,
-            row.language,
-            seller?.name ?? null,
-            seller?.taxNumber ?? null,
-            seller?.vatNumber ?? null,
-            row.buyerName,
-            row.buyerAddress?.street ?? null,
-            row.buyerAddress?.street2 ?? null,
-            row.buyerAddress?.postalCode ?? null,
-            row.buyerAddress?.city ?? null,
-            row.buyerAddress?.country ?? null,
-            row.smallBusinessExempt,
-            row.net,
-            row.vat,
-            row.total,
-            row.keepUntil,
-            row.createdBy,
-            row.sentBy,
-            row.createdAt,
-            row.updatedAt,
-          ];
-        }),
+        rows.map((row) => [
+          row.id,
+          row.number,
+          row.status,
+          row.customerId,
+          row.datedOn,
+          row.validUntil,
+          row.answeredOn,
+          ...textCells(row, sellerOf(row)),
+          ...buyerCells(row),
+          row.keepUntil,
+          row.createdBy,
+          row.sentBy,
+          row.createdAt,
+          row.updatedAt,
+        ]),
         about.all,
       );
       await out.csv(
         'sales/quote-lines.csv',
-        [
-          'quote_id',
-          'position',
-          'description',
-          'quantity',
-          'unit',
-          'unit_price',
-          'vat_rate',
-          'exempt_reason',
-          'basis_points',
-          'net',
-        ],
-        lines.map((line) => [
-          line.quoteId,
-          line.position,
-          line.description,
-          line.quantity,
-          line.unit,
-          line.unitPrice,
-          line.vatRate,
-          line.exemptReason,
-          line.basisPoints,
-          line.net,
-        ]),
+        ['quote_id', ...lineHeader],
+        lines.map((line) => [line.quoteId, ...lineCells(line)]),
         about.lines,
       );
+      await exportInvoices(scope, cipher, out);
     },
 
     async exportPerson({ scope }, subject, out) {
+      await exportInvoicesOf(scope, subject, out);
       if (subject.kind === 'member') {
         const rows = await scope
           .select({
@@ -312,10 +250,10 @@ export function salesPersonalData(cipher: FieldCipher): PersonalDataHandler {
               .from(quoteLines)
               .where(inArray(quoteLines.quoteId, ids))
               .orderBy(asc(quoteLines.position));
-      const linesIn = byQuote(ids, lines);
+      const linesIn = linesOfEach(lines, (line) => line.quoteId);
       await out.json(
         'sales/quotes.json',
-        { quotes: rows.map((row) => ({ ...contentOf(row), lines: linesIn(row.id) })) },
+        { quotes: rows.map((row) => ({ ...quoteIn(row), lines: linesIn(row.id) })) },
         about.customer,
       );
     },
@@ -325,6 +263,7 @@ export function salesPersonalData(cipher: FieldCipher): PersonalDataHandler {
     async erasePerson({ scope }, subject) {
       // Counted before anything goes, on the same transaction, so the answer is what happened.
       const done = await outcomesFor(scope, subject);
+      await eraseFromInvoices(scope, subject);
       if (subject.kind === 'member') {
         for (const by of ['createdBy', 'sentBy'] as const) {
           await scope
@@ -342,6 +281,8 @@ export function salesPersonalData(cipher: FieldCipher): PersonalDataHandler {
     },
 
     async eraseCompany({ scope }) {
+      // Their lines go with them: the database lets nobody delete those on their own (§8).
+      await scope.delete(invoices);
       await scope.delete(quoteLines);
       await scope.delete(quotes);
       await scope.delete(documentCounters);

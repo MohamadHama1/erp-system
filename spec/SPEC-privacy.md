@@ -57,7 +57,6 @@ registry.register({
   describeErasure(ctx, subject) → Outcome[],                // what will happen, before confirming
   erasePerson(ctx, subject) → Outcome[],                    // inside the shared transaction
   eraseCompany(ctx),                                        // inside the company's deletion
-  expire(tx, now) → number,                                 // the daily retention job (§10), from T30
   noticeSections: ['identity.account', 'identity.security'], // its parts of the staff notice (§8.2), from T29
 });
 
@@ -228,7 +227,7 @@ One daily job, after the backup. Each step deletes in batches, logs how many row
 | Notifications | 90 days after their last update (SPEC-notifications §5) |
 | Leave, of every type | Two years after the end of the leave year it ended in (SPEC-staff §10, T35) |
 | Reserved workspace addresses | 90 days after the company was deleted (§7) |
-| Records kept for the law | When `jurisdiction`'s date has passed, through each handler's `expire`: invoices at the end of the 8th year after their year of issue, accepted quotes after 8 years (SE) or 6 (DE) (SPEC-sales §11, T43) |
+| Records kept for the law | When `jurisdiction`'s date has passed: invoices at the end of the 8th year after their year of issue, accepted quotes after 8 years (SE) or 6 (DE) (SPEC-sales §11, T43) |
 | Quotes that came to nothing | Two years after their valid-until date (SPEC-sales §11, T43) |
 | Uploaded files nothing points to | 24 hours after they were written (the orphan sweep) |
 | Backups | 30 days old (§9) |
@@ -238,7 +237,7 @@ One daily job, after the backup. Each step deletes in batches, logs how many row
 - An invitation goes 30 days after it was used, withdrawn or ran out. A failed sign-in counter goes 24 hours after the last failure, unless its wait is still running. An Owner's devices and countries go after 400 days unused.
 - **It doesn't get in anyone's way.** A plain `DELETE … WHERE expires_at < now` also locks live rows, so it would wait for people using the app, or deadlock with them. Each batch reads the old rows' keys without locking, deletes exactly those, and runs again if the database reports a clash. A test holds a live row in every table while its step runs.
 - Each module keeps its own deletions, and `src/server/jobs/retention.ts` lists them in order. The security log's cutoff uses the database's clock, as its triggers do.
-- **`expire` waits for T43.** No module holds a record the law says to keep yet, so there is nothing to run or test it on.
+- **Records kept for the law (T43):** the `quotes-and-invoices` step deletes each document once its `keep_until` has passed, with its lines. The date is worked out from `jurisdiction` when the document goes out. This spec planned an `expire` function in each handler, but the job already had a list of steps, one per module, so `sales` adds its own there.
 
 ## 11. Running jobs on Hostinger (T30)
 

@@ -1,5 +1,6 @@
-// `pnpm db:seed`: the demo companies' own details (T42), so their quotes have something to print.
-// Everything here is made up: the numbers only pass the check digits. There are no bank details.
+// `pnpm db:seed`: the demo companies' own details and bank accounts (T42, T43), so their quotes and
+// invoices have something to print. Everything here is made up: the numbers only pass the check digits,
+// and the accounts are the examples that Bankgirot and the Bundesbank print.
 import { detailsBody } from '../../../shared/company/profile.ts';
 import type { FieldCipher } from '../../security/field-crypto.ts';
 import type { CompanyTransaction } from '../identity/company-record.ts';
@@ -22,6 +23,8 @@ export const demoDetails = {
     vatNumber: 'SE559123456101',
     smallBusinessExempt: false,
     fSkatt: true,
+    aktiebolag: true,
+    seat: 'Stockholm',
   },
   'bergmann-haustechnik': {
     country: 'DE',
@@ -48,6 +51,12 @@ export const demoDetails = {
   },
 } as const;
 
+/** The account each asks to be paid to. */
+export const demoAccounts = {
+  SE: { bankgiro: '991-2346' },
+  DE: { iban: 'DE89370400440532013000' },
+} as const;
+
 /**
  * Fills in a demo company's page. Safe to run again: a company whose page was ever saved is left as
  * it is, and so is one that has moved to another country. Returns whether it did.
@@ -67,6 +76,7 @@ export function seedDemoDetails(
     const { country, ...details } = demo;
     // Checked as a save would be.
     await store.saveDetails(scope, record, detailsBody[country].parse(details), now);
+    await store.saveBank(scope, record, demoAccounts[country], now);
     return true;
   });
 }

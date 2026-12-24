@@ -32,7 +32,8 @@ export interface Dated<T> {
 
 /**
  * Which rate a line uses. The id stays the same when the law changes the percentage, so a line of
- * food gets 12% or 6% from its invoice date alone.
+ * food gets 12% or 6% from its last day of supply alone, which is the day both laws go by
+ * (SPEC-sales §2).
  */
 export type VatRateId = 'standard' | 'reduced' | 'reduced-low' | 'food' | 'exempt';
 
@@ -59,6 +60,11 @@ export interface VatRules {
   rates(on: IsoDate): VatRate[];
   /** The rate with that id in force on that date, or undefined when there is none. */
   rate(id: VatRateId, on: IsoDate): VatRate | undefined;
+  /**
+   * The first day after `from`, and no later than `to`, on which that rate is another percentage
+   * than on `from`. A supply that goes on across it needs an invoice for each side.
+   */
+  rateChange(id: VatRateId, from: IsoDate, to: IsoDate): IsoDate | undefined;
   readonly smallBusinessExemption: readonly Dated<SmallBusinessExemption>[];
 }
 
@@ -182,6 +188,7 @@ export type InvoiceFieldCondition =
   | 'exempt'
   | 'supply-date-differs'
   | 'has-f-skatt'
+  | 'aktiebolag'
   | 'gmbh'
   /** Reverse charge, self-billing, margin schemes and the like, which V1 never issues (§13). */
   | 'not-in-v1';
@@ -206,6 +213,7 @@ export type InvoiceFieldId =
   | 'margin-scheme-note'
   | 'buyer-retention-note'
   | 'f-skatt'
+  | 'company-seat'
   | 'company-register-details';
 
 export interface InvoiceField {
@@ -234,8 +242,44 @@ export interface InvoiceSituation {
   readonly supplyDateDiffers: boolean;
   /** Sweden: the company is approved for F-skatt. */
   readonly fSkatt?: boolean;
+  /** Sweden: the company is an aktiebolag (ABL 28 kap. 5 §). */
+  readonly aktiebolag?: boolean;
   /** Germany: the company is a GmbH (§ 35a GmbHG). */
   readonly gmbh?: boolean;
+}
+
+/** The facts that decide whether an invoice has to be a structured e-invoice. */
+export interface EInvoiceSituation {
+  readonly issuedOn: IsoDate;
+  /** The last day of supply. */
+  readonly suppliedOn: IsoDate;
+  /** What it comes to with VAT, in minor units. */
+  readonly total: number;
+  readonly smallBusinessExempt: boolean;
+  /** Every line is exempt from VAT. */
+  readonly whollyExempt: boolean;
+  readonly buyer: { readonly business: boolean; readonly country: string };
+}
+
+/** What the law says about an invoice that ought to be a structured e-invoice, and is a PDF. */
+export interface EInvoiceNotice {
+  /**
+   * Whether a PDF will do: for now, only for a seller whose turnover the year before was within the
+   * limit, or not any more.
+   */
+  readonly pdf: 'allowed' | 'small-sellers' | 'no-longer';
+  /** The last day a PDF will do from anyone. */
+  readonly allowedUntil: IsoDate;
+  /** The last day it will do from a small seller. */
+  readonly smallSellersUntil: IsoDate;
+  /** A small seller's turnover the year before, at most, in minor units. */
+  readonly turnoverLimit: number;
+}
+
+export interface EInvoiceRules {
+  /** Undefined for an invoice that may be a PDF whenever it's issued. */
+  noticeFor(invoice: EInvoiceSituation): EInvoiceNotice | undefined;
+  readonly sources: readonly Source[];
 }
 
 export interface InvoiceRules {
@@ -247,6 +291,8 @@ export interface InvoiceRules {
   readonly smallBusinessExemptionNote: InvoiceNote;
   /** Sweden: the F-skatt statement, for a company approved for F-skatt. */
   readonly fSkattNote?: InvoiceNote;
+  /** Germany: when businesses have to send each other structured e-invoices (SPEC-sales §10). */
+  readonly eInvoices?: EInvoiceRules;
 }
 
 /** A word in every language a document can be in. */
@@ -256,9 +302,13 @@ type InDocumentLanguages = Readonly<Record<InvoiceLanguage, string>>;
 export interface CompanyTerms {
   readonly taxNumber: InDocumentLanguages;
   readonly vatNumber: InDocumentLanguages;
-  /** Germany: what a GmbH or UG prints on every business letter (§ 35a GmbHG). */
-  readonly register?: Readonly<
-    Record<'seat' | 'court' | 'number' | 'directors' | 'supervisoryChair', InDocumentLanguages>
+  /**
+   * What a limited company prints on every letter: an aktiebolag its seat (ABL 28 kap. 5 §), and a
+   * GmbH or UG its register too (§ 35a GmbHG).
+   */
+  readonly register: Readonly<
+    Record<'seat', InDocumentLanguages> &
+      Partial<Record<'court' | 'number' | 'directors' | 'supervisoryChair', InDocumentLanguages>>
   >;
 }
 

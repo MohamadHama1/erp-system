@@ -19,6 +19,8 @@ import { runMigrations } from '../db/migrations.ts';
 import {
   companies,
   companyProfiles,
+  invoiceLines,
+  invoices,
   jobRuns,
   leaveAdjustments,
   leaveRequests,
@@ -159,6 +161,51 @@ async function seed(): Promise<void> {
     halfDays: -3,
     updatedAt: now,
   });
+  // An issued invoice (T43): the database takes no more lines for one, so its lines have to come back
+  // before it does.
+  const invoiceId = randomUUID();
+  await db.insert(invoices).values({
+    id: invoiceId,
+    companyId: company.id,
+    datedOn: '2026-12-21',
+    supplyFrom: '2026-12-01',
+    supplyTo: '2026-12-18',
+    paymentTermsDays: 30,
+    language: 'sv',
+    createdAt: now,
+    updatedAt: now,
+  });
+  await db.insert(invoiceLines).values({
+    id: randomUUID(),
+    companyId: company.id,
+    invoiceId,
+    position: 0,
+    description: 'Räksmörgås ليلى 👋',
+    quantity: 7500,
+    unit: 'hour',
+    unitPrice: -5000,
+    vatRate: 'standard',
+    basisPoints: 2500,
+    net: -37_500,
+  });
+  await db
+    .update(invoices)
+    .set({
+      number: 'F-2026-0001',
+      dueOn: '2027-01-20',
+      seller: 'v1:already-encrypted-with-DATA_KEY',
+      buyerName: 'Kafé Måsen',
+      buyerAddress: { street: null, street2: null, postalCode: null, city: null, country: 'SE' },
+      notes: ['Dröjsmålsränta enligt räntelagen.'],
+      smallBusinessExempt: false,
+      vatPerRate: [{ basisPoints: 2500, net: -37_500, vat: -9375 }],
+      net: -37_500,
+      vat: -9375,
+      total: -46_875,
+      keepUntil: '2034-12-31',
+      updatedAt: now,
+    })
+    .where(eq(invoices.id, invoiceId));
   await db.insert(jobRuns).values({
     id: randomUUID(),
     name: 'daily',

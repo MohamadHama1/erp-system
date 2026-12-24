@@ -170,6 +170,7 @@
       "vat-rate": "VAT rate",
       "vat-amount": "VAT amount",
       "f-skatt": "Approved for F-skatt",
+      "company-seat": "Company's registered office",
       "company-register-details": "Register court and number"
     },
     "expenses": {

@@ -47,6 +47,12 @@ export function pathInWorkspace(pathname: string): string {
   return match[1] ?? '/';
 }
 
+/** Whether an address is the workspace's login page, with either of its steps. */
+export function isLoginPage(workspace: string, pathname: string): boolean {
+  const login = loginHref(workspace);
+  return pathname === login || pathname.startsWith(`${login}/`);
+}
+
 /**
  * Where to go after signing in: back to the page the session ended on, but only a page of this
  * workspace's app, and never the login page or 2FA setup.
@@ -56,7 +62,7 @@ export function returnPath(workspace: string, from: unknown): string {
   if (typeof from !== 'string') return home;
   const inApp = from === home || from.startsWith(`${home}/`);
   const under = (path: string) => from === path || from.startsWith(`${path}/`);
-  return inApp && !under(loginHref(workspace)) && !under(twoFactorSetupHref(workspace))
+  return inApp && !isLoginPage(workspace, from) && !under(twoFactorSetupHref(workspace))
     ? from
     : home;
 }

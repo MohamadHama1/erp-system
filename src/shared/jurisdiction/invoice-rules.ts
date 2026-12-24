@@ -2,10 +2,12 @@
 // and says when it applies. The app always issues full invoices, which satisfy both laws.
 // Laws aren't protected by copyright in either country (URL 9 §, § 5 UrhG), so they're quoted.
 import type {
+  EInvoiceRules,
   InvoiceField,
   InvoiceFieldCondition,
   InvoiceRules,
   InvoiceSituation,
+  IsoDate,
   Source,
 } from './types.ts';
 
@@ -18,13 +20,14 @@ const applies: Readonly<Record<InvoiceFieldCondition, (situation: InvoiceSituati
   exempt: (situation) => situation.smallBusinessExempt || situation.hasExemptLines,
   'supply-date-differs': (situation) => situation.supplyDateDiffers,
   'has-f-skatt': (situation) => situation.fSkatt === true,
+  aktiebolag: (situation) => situation.aktiebolag === true,
   gmbh: (situation) => situation.gmbh === true,
   'not-in-v1': () => false,
 };
 
 function invoiceRules(
   requiredFields: readonly InvoiceField[],
-  notes: Pick<InvoiceRules, 'smallBusinessExemptionNote' | 'fSkattNote'>,
+  notes: Omit<InvoiceRules, 'requiredFields' | 'fieldsFor'>,
 ): InvoiceRules {
   return {
     requiredFields,
@@ -34,7 +37,8 @@ function invoiceRules(
 }
 
 // ---------------------------------------------------------------------------------------------
-// Sweden: mervärdesskattelagen (2023:200) 17 kap. 24 §, and skatteförfarandelagen for F-skatt.
+// Sweden: mervärdesskattelagen (2023:200) 17 kap. 24 §, skatteförfarandelagen for F-skatt, and
+// aktiebolagslagen for what an aktiebolag says on every letter.
 
 const mervardesskattelagen: Source = {
   title: 'Mervärdesskattelag (2023:200), 17 kap. 24 §',
@@ -45,6 +49,11 @@ const skatteforfarandelagen: Source = {
   title: 'Skatteförfarandelag (2011:1244), 10 kap. 12 §',
   url: 'https://www.riksdagen.se/sv/dokument-och-lagar/dokument/svensk-forfattningssamling/skatteforfarandelag-20111244_sfs-2011-1244/',
   checked,
+};
+const aktiebolagslagen: Source = {
+  title: 'Aktiebolagslag (2005:551), 28 kap. 5 §',
+  url: 'https://www.riksdagen.se/sv/dokument-och-lagar/dokument/svensk-forfattningssamling/aktiebolagslag-2005551_sfs-2005-551/',
+  checked: '2026-12-24',
 };
 
 const ml = (point: number, id: InvoiceField['id'], when: InvoiceFieldCondition, text: string) =>
@@ -151,6 +160,14 @@ const swedishFields: readonly InvoiceField[] = [
     text: 'Den som betalar ut ersättning för arbete får godta en uppgift om godkännande för F-skatt från mottagaren om den lämnas i en handling som upprättas i samband med uppdraget och som innehåller nödvändiga identifikationsuppgifter för utbetalaren och mottagaren',
     when: 'has-f-skatt',
     source: skatteforfarandelagen,
+  },
+  // The second sentence of the paragraph, on a company in liquidation, isn't modelled.
+  {
+    id: 'company-seat',
+    reference: 'ABL 28 kap. 5 §',
+    text: 'Ett aktiebolags brev, fakturor, orderblanketter och webbplatser ska ange bolagets företagsnamn, den ort där styrelsen har sitt säte samt bolagets organisationsnummer enligt lagen (1974:174) om identitetsbeteckning för juridiska personer m.fl.',
+    when: 'aktiebolag',
+    source: aktiebolagslagen,
   },
 ];
 
@@ -267,7 +284,55 @@ const germanFields: readonly InvoiceField[] = [
   },
 ];
 
+/** Businesses in Germany have to send each other structured e-invoices, with a time for PDFs. */
+const eInvoiceSources: readonly Source[] = [
+  { ...ustg14, checked: '2026-12-24' },
+  {
+    title: '§ 27 Abs. 38 UStG (Allgemeine Übergangsvorschriften)',
+    url: 'https://www.gesetze-im-internet.de/ustg_1980/__27.html',
+    checked: '2026-12-24',
+  },
+  {
+    title: '§ 33 UStDV (Rechnungen über Kleinbeträge)',
+    url: 'https://www.gesetze-im-internet.de/ustdv_1980/__33.html',
+    checked: '2026-12-24',
+  },
+  {
+    title: '§ 34a UStDV (Rechnungen von Kleinunternehmern)',
+    url: 'https://www.gesetze-im-internet.de/ustdv_1980/__34a.html',
+    checked: '2026-12-24',
+  },
+];
+
+/** € 250 with VAT: such an invoice may always be a "sonstige Rechnung" (§ 33 UStDV). */
+const smallInvoice = 25_000;
+/** § 27 Abs. 38 Nr. 1 UStG: issued by then, for what was done by then. */
+const pdfUntil: IsoDate = '2026-12-31';
+/** Nr. 2: issued by then, for what was done in 2027, by a seller within the limit below. */
+const pdfFromSmallSellersUntil: IsoDate = '2027-12-31';
+const smallSellerTurnover = 80_000_000;
+
+const germanEInvoices: EInvoiceRules = {
+  sources: eInvoiceSources,
+  noticeFor: ({ issuedOn, suppliedOn, total, smallBusinessExempt, whollyExempt, buyer }) => {
+    // § 14 Abs. 2 Satz 2 Nr. 1 UStG: to a business, both of them in Germany, and not for a sale
+    // that § 4 Nr. 8 bis 29 exempts.
+    if (!buyer.business || buyer.country !== 'DE' || smallBusinessExempt || whollyExempt) {
+      return undefined;
+    }
+    if (total <= smallInvoice) return undefined;
+    const inTwentySeven = suppliedOn > pdfUntil && issuedOn <= pdfFromSmallSellersUntil;
+    return {
+      pdf: issuedOn <= pdfUntil ? 'allowed' : inTwentySeven ? 'small-sellers' : 'no-longer',
+      allowedUntil: pdfUntil,
+      smallSellersUntil: pdfFromSmallSellersUntil,
+      turnoverLimit: smallSellerTurnover,
+    };
+  },
+};
+
 export const germanInvoiceRules: InvoiceRules = invoiceRules(germanFields, {
+  eInvoices: germanEInvoices,
   // § 34a Satz 1 Nr. 5 UStDV asks for "einen Hinweis darauf, dass für die Lieferung oder sonstige
   // Leistung die Steuerbefreiung für Kleinunternehmer gilt (§ 19 des Gesetzes)". The BMF accepts
   // any wording that names the exemption clearly (BMF-Schreiben 18.03.2025).

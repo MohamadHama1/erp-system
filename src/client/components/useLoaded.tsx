@@ -1,12 +1,9 @@
-// Loading what a page shows (staff T34, leave T35, projects T38, tasks T39, quotes T42), and what it says while it can't:
-// loading, not there, or not reachable. A session that has ended goes to the login page, and comes
-// back here after it.
+// Loading what a page shows (from T34 on), and what it says while it can't: loading, not there, or
+// not reachable. A session that has ended goes to the login page, and comes back here after it.
 import { useCallback, useEffect, useId, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useNavigate, useParams } from 'react-router';
 import { ApiError, api } from '../lib/api.ts';
-import { loginHref } from '../modules/identity/paths.ts';
-import type { LoginState } from '../modules/identity/session.tsx';
+import { useSessionEnded } from '../modules/identity/session.tsx';
 
 type Load = 'loading' | 'ready' | 'gone' | 'failed';
 
@@ -30,18 +27,11 @@ export function useLoaded<T>(
   source: string | (() => Promise<T>),
   { keep = false } = {},
 ): Loaded<T> {
-  const { workspace = '' } = useParams();
-  const navigate = useNavigate();
   const [load, setLoad] = useState<Load>('loading');
   const [data, setData] = useState<T | undefined>();
   const [attempt, setAttempt] = useState(0);
 
-  const sessionEnded = useCallback(() => {
-    void navigate(loginHref(workspace), {
-      replace: true,
-      state: { notice: 'ended', from: window.location.pathname } satisfies LoginState,
-    });
-  }, [navigate, workspace]);
+  const sessionEnded = useSessionEnded();
 
   useEffect(() => {
     let current = true;
@@ -109,7 +99,7 @@ export function NotLoaded({
 }: Pick<Loaded<unknown>, 'load' | 'retry'> & {
   back?: ReactNode;
   /** What it's loading, for the words. */
-  of?: 'staff' | 'staff.leave' | 'projects' | 'tasks' | 'quotes';
+  of?: 'staff' | 'staff.leave' | 'projects' | 'tasks' | 'quotes' | 'invoices';
 }) {
   const { t } = useTranslation();
   if (load === 'failed') {

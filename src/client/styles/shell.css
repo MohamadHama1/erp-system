@@ -668,6 +668,11 @@
     padding-inline-start: 30px;
   }
 
+  .company-storage {
+    max-inline-size: 70ch;
+    margin-block: 16px;
+  }
+
   .company-missing {
     display: flex;
     flex-wrap: wrap;
@@ -2855,8 +2860,77 @@
     margin-block-start: 18px;
   }
 
-  #quote-missing:focus {
+  .sale-missing-head:focus {
     outline: none;
+  }
+
+  /* The last look before an invoice goes out: the facts in two columns, the sum the largest. */
+  .invoice-summary {
+    display: grid;
+    margin-block-start: 16px;
+    gap: 10px;
+  }
+
+  .invoice-summary > div {
+    display: grid;
+    align-items: baseline;
+    grid-template-columns: minmax(7rem, 11rem) minmax(0, 1fr);
+    gap: 4px 20px;
+  }
+
+  .invoice-summary dt {
+    color: var(--muted-foreground);
+  }
+
+  .invoice-total {
+    font-size: 1.375rem;
+    font-weight: 600;
+    line-height: 1.2;
+  }
+
+  .invoice-accounts {
+    display: grid;
+    justify-items: start;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .invoice-notice {
+    max-inline-size: none;
+  }
+
+  .invoice-notice > .members-card-title {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .invoice-notice-icon {
+    flex: none;
+    inline-size: 20px;
+    block-size: 20px;
+  }
+
+  .invoice-notice > p {
+    max-inline-size: 70ch;
+    margin-block-start: 8px;
+  }
+
+  .invoice-notice > .company-check {
+    margin-block: 16px 0;
+  }
+
+  .invoice-issue {
+    margin-block-start: 16px;
+  }
+
+  .invoice-issue .button-primary {
+    inline-size: auto;
+    gap: 8px;
+  }
+
+  .invoice-preview {
+    display: grid;
+    gap: 12px;
   }
 
   .members-page > .customer-dates {
@@ -2909,19 +2983,25 @@
     font-weight: 600;
   }
 
-  .document-facts {
+  .document-facts,
+  .document-payment {
     display: grid;
     min-inline-size: 0;
     gap: 4px;
   }
 
-  .document-facts > div {
+  .document-payment {
+    margin-block-start: 24px;
+    font-variant-numeric: tabular-nums;
+  }
+
+  :is(.document-facts, .document-payment) > div {
     display: grid;
-    grid-template-columns: 9.5rem minmax(0, 14rem);
+    grid-template-columns: 10rem minmax(0, 14rem);
     gap: 16px;
   }
 
-  .document-facts dt {
+  :is(.document-facts, .document-payment) dt {
     color: var(--muted-foreground);
   }
 
@@ -2978,8 +3058,17 @@
   }
 
   @media (max-width: 639px) {
-    .document-facts > div {
-      grid-template-columns: 8.5rem minmax(0, 1fr);
+    .invoice-summary > div {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    /* The buyer and the facts under each other, even before there's a buyer. */
+    .document-parties > * {
+      flex-basis: 100%;
+    }
+
+    :is(.document-facts, .document-payment) > div {
+      grid-template-columns: 9rem minmax(0, 1fr);
     }
 
     .document-lines,
