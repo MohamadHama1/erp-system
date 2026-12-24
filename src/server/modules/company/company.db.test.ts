@@ -4,6 +4,7 @@
 // and every Owner told of new bank details; the country locked by any quote or invoice and the
 // number patterns by the first issued document; the logo's whole path (INP-5, RATE-1); and the
 // events, with field names and never values (LOG-1, LOG-2).
+import { randomUUID } from 'node:crypto';
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -23,7 +24,13 @@ import {
   type Person,
 } from '../../../../tests/setup/identity-app.ts';
 import type { CompanyView } from '../../../shared/company/view.ts';
-import { companies, companyProfiles, users } from '../../db/schema/index.ts';
+import {
+  companies,
+  companyProfiles,
+  documentCounters,
+  quotes,
+  users,
+} from '../../db/schema/index.ts';
 import { maxLogoBytes } from './logo-image.ts';
 
 const workspace = 'nordvik-lund';
@@ -75,9 +82,6 @@ const germanDetails = {
   supervisoryChair: null,
 };
 
-/** The quotes and invoices the fake `sales` reports (until T43). */
-const documents = { any: false, issued: { quote: false, invoice: false } };
-
 let t: IdentityApp;
 let storageDir: string;
 let companyA: string;
@@ -86,13 +90,7 @@ const people = {} as Record<'astrid' | 'bo' | 'johan' | 'layla' | 'greta', Perso
 
 beforeAll(async () => {
   storageDir = mkdtempSync(join(tmpdir(), 'erp-company-'));
-  t = await createIdentityApp({
-    storageDir,
-    documents: {
-      any: () => Promise.resolve(documents.any),
-      issued: (_scope, kind) => Promise.resolve(documents.issued[kind]),
-    },
-  });
+  t = await createIdentityApp({ storageDir });
 });
 
 afterAll(async () => {
@@ -102,8 +100,6 @@ afterAll(async () => {
 
 beforeEach(async () => {
   await t.reset();
-  documents.any = false;
-  documents.issued = { quote: false, invoice: false };
   companyA = await t.addCompany(workspace, 'Nordvik & Lund AB');
   companyB = await t.addCompany(german, 'Bergmann Haustechnik GmbH', 'DE');
   const add = async (
@@ -355,7 +351,11 @@ describe('saving the details (§3, §4)', () => {
   it('refuses a new number pattern once a document of its kind is issued (§5)', async () => {
     const session = await signedIn('astrid');
     await put(session, '', swedish);
-    documents.issued.invoice = true;
+    // Seven invoices this year (T43): the next one is the eighth.
+    const year = new Date(t.clock.now).getFullYear();
+    await t.db
+      .insert(documentCounters)
+      .values({ id: randomUUID(), companyId: companyA, kind: 'invoice', year, last: 7 });
     const res = await put(session, '', { ...swedish, invoiceNumbering: 'INV-{YYYY}-{00001}' });
     expect(res.statusCode).toBe(409);
     expect(res.json()).toMatchObject({ error: { code: 'NUMBERING_LOCKED' } });
@@ -363,7 +363,7 @@ describe('saving the details (§3, §4)', () => {
     const ok = await put(session, '', { ...swedish, quoteNumbering: 'OFF-{0001}', city: 'Malmö' });
     expect(ok.statusCode).toBe(200);
     expect(view(ok).numberingLocked).toEqual({ quote: false, invoice: true });
-    expect(view(ok).nextNumbers.quote).toBe('OFF-0001');
+    expect(view(ok).nextNumbers).toEqual({ quote: 'OFF-0001', invoice: `F-${year}-0008` });
   });
 });
 
@@ -499,7 +499,16 @@ describe('the country (§7)', () => {
   });
 
   it('is locked once the company has any quote or invoice, drafts included', async () => {
-    documents.any = true;
+    const at = new Date(t.clock.now);
+    await t.db.insert(quotes).values({
+      id: randomUUID(),
+      companyId: companyA,
+      status: 'draft',
+      datedOn: '2027-01-13',
+      language: 'sv',
+      createdAt: at,
+      updatedAt: at,
+    });
     const session = await signedIn('astrid', true);
     expect(view(await t.request('GET', base, { cookies: [session] })).countryLocked).toBe(true);
     const res = await put(session, '/country', { country: 'DE' });

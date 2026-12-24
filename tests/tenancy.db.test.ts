@@ -27,9 +27,12 @@ import {
   type CompanyTable,
 } from '../src/server/modules/identity/scope.ts';
 import { seedDemoCustomers, seedDemoNotes } from '../src/server/modules/customers/seed.ts';
+import { seedDemoDetails } from '../src/server/modules/company/seed.ts';
+import { companyTransaction } from '../src/server/modules/identity/company-record.ts';
 import { contactsInCompany } from '../src/server/modules/identity/members.ts';
 import { hashPassword } from '../src/server/modules/identity/passwords.ts';
 import { demoCompanies, seedDemoCompanies } from '../src/server/modules/identity/seed.ts';
+import { seedDemoQuotes } from '../src/server/modules/sales/seed.ts';
 import {
   seedDemoAdjustments,
   seedDemoLeave,
@@ -64,6 +67,7 @@ const attemptedChanges: Record<string, Record<string, unknown>> = {
   customer_notes: { body: 'changed by the sweep' },
   customer_tags: { tag: 'changed by the sweep' },
   customers: { name: 'changed by the sweep' },
+  document_counters: { last: 99 },
   invitations: { role: 'owner' },
   leave_adjustments: { halfDays: 99 },
   leave_requests: { status: 'cancelled' },
@@ -71,6 +75,8 @@ const attemptedChanges: Record<string, Record<string, unknown>> = {
   notifications: { count: 99 },
   project_members: { projectId: 'changed by the sweep' },
   projects: { name: 'changed by the sweep' },
+  quote_lines: { description: 'changed by the sweep' },
+  quotes: { reference: 'changed by the sweep' },
   security_events: { outcome: 'changed by the sweep' },
   sessions: { userAgent: 'changed by the sweep' },
   staff_profiles: { position: 'changed by the sweep' },
@@ -83,19 +89,6 @@ const attemptedChanges: Record<string, Record<string, unknown>> = {
  * exist once someone signs in, so the sweep makes one per company.
  */
 const sweepRows: Record<string, (companyId: string, userId: string, at: Date) => object> = {
-  // A profile exists once a company first saves its settings page (T27).
-  company_profiles: (companyId, _userId, at) => ({
-    id: randomUUID(),
-    companyId,
-    paymentTermsDays: 14,
-    quoteNumbering: 'Q-{0001}',
-    invoiceNumbering: 'I-{0001}',
-    smallBusinessExempt: false,
-    fSkatt: false,
-    directors: [],
-    createdAt: at,
-    updatedAt: at,
-  }),
   invitations: (companyId, userId, at) => ({
     id: randomUUID(),
     companyId,
@@ -160,9 +153,9 @@ const memberOfA = seedA.people.find((p) => p.role === 'employee');
 /** The app's settings. The seed seals VAT IDs and leave with the same key, so the app can open them. */
 const config = loadConfig({ NODE_ENV: 'test', APP_ORIGIN: 'https://erp.example.com' });
 
-/** The seed's customers, notes, work details, leave, projects, tasks and comments, in both. */
+/** The seed's customers, notes, work details, leave, projects, tasks, comments and quotes, in both. */
 async function seedCompanyData(handle: DatabaseHandle, at: Date): Promise<void> {
-  for (const { id, slug } of await handle.db.select().from(schema.companies)) {
+  for (const { id, slug, name, country } of await handle.db.select().from(schema.companies)) {
     const scope = forCompany(handle.db, id);
     const created = await seedDemoCustomers(scope, createFieldCipher(config.dataKey), slug, at);
     if (created === 0) throw new Error(`no demo customers for ${slug}`);
@@ -180,6 +173,16 @@ async function seedCompanyData(handle: DatabaseHandle, at: Date): Promise<void> 
     if (tasks === 0) throw new Error(`no demo tasks for ${slug}`);
     const comments = await seedDemoComments(scope, contacts, slug);
     if (comments === 0) throw new Error(`no demo comments for ${slug}`);
+    const sources = {
+      cipher: createFieldCipher(config.dataKey),
+      transaction: companyTransaction(handle.db),
+      contacts,
+    };
+    if (!(await seedDemoDetails(id, sources.transaction, sources.cipher, slug, at))) {
+      throw new Error(`no demo details for ${slug}`);
+    }
+    const quotes = await seedDemoQuotes(scope, sources, { name, country }, slug, at);
+    if (quotes === 0) throw new Error(`no demo quotes for ${slug}`);
   }
 }
 
@@ -428,6 +431,12 @@ describe('routes', () => {
     tasksOf(companyId: string): Promise<(typeof schema.tasks.$inferSelect)[]>;
     /** The comments on a company's tasks (T41). */
     commentsOf(companyId: string): Promise<(typeof schema.taskComments.$inferSelect)[]>;
+    /** A company's quotes, their lines and the last numbers given (T42). */
+    quotesOf(companyId: string): Promise<{
+      quotes: (typeof schema.quotes.$inferSelect)[];
+      lines: (typeof schema.quoteLines.$inferSelect)[];
+      counters: (typeof schema.documentCounters.$inferSelect)[];
+    }>;
   }
 
   /**
@@ -1540,6 +1549,133 @@ describe('routes', () => {
     ),
   } satisfies Record<string, (t: Sweep) => Promise<void>>);
 
+  // Quotes (T42). As above, for each of B's quotes; B's customers can't be chosen for a quote of A's,
+  // nor looked for in A's list, and A's numbers never count B's.
+  const quoteRoute =
+    (
+      method: 'GET' | 'HEAD' | 'POST' | 'PUT' | 'DELETE',
+      path: (id: string) => string,
+      { own, payload }: { own: number; payload?: object },
+    ) =>
+    async (t: Sweep) => {
+      const cookie = await t.ownerOfA();
+      const before = await t.quotesOf(t.b.id);
+      expect(before.quotes.length).toBeGreaterThan(0);
+      for (const { id } of before.quotes) {
+        for (const [workspace, status] of [
+          [t.a.slug, own],
+          [t.b.slug, 401],
+        ] as const) {
+          const res = await t.request(method, `/api/c/${workspace}${path(id)}`, {
+            cookie,
+            ...(payload === undefined ? {} : { payload }),
+          });
+          expect([workspace, res.statusCode]).toEqual([workspace, status]);
+          if (method === 'HEAD') expect(res.body).toBe('');
+          await t.expectNoDataOfB(res);
+        }
+        // One is enough where the path names none of them.
+        if (path(id) === path('')) break;
+      }
+      expect(await t.quotesOf(t.b.id)).toEqual(before);
+    };
+  const newQuote = {
+    customerId: null,
+    lines: [],
+    validUntil: null,
+    reference: 'Changed by the sweep',
+    text: null,
+    language: 'en',
+  };
+  /** B's customer, chosen for a quote in A's own workspace: refused like an unknown ID. */
+  const quoteForCustomerOfB =
+    (method: 'POST' | 'PUT') =>
+    async (t: Sweep): Promise<void> => {
+      const cookie = await t.ownerOfA();
+      const before = await t.quotesOf(t.a.id);
+      const own = before.quotes.find((quote) => quote.status === 'draft');
+      const [theirs] = (await t.customersOf(t.b.id)).customers;
+      const path = method === 'POST' ? '/quotes' : `/quotes/${own?.id ?? ''}`;
+      const res = await t.request(method, `/api/c/${t.a.slug}${path}`, {
+        cookie,
+        payload: {
+          ...newQuote,
+          customerId: theirs?.id,
+          ...(method === 'POST' ? {} : { updatedAt: own?.updatedAt.toISOString() }),
+        },
+      });
+      expect([res.statusCode, res.json<{ error: { fields: unknown } }>().error.fields]).toEqual([
+        422,
+        { 'body.customerId': 'cannot_be_chosen' },
+      ]);
+      await t.expectNoDataOfB(res);
+      expect(await t.quotesOf(t.a.id)).toEqual(before);
+    };
+  const wholeList = { search: '', status: null, customerId: null, year: null, page: 1 };
+  const updatedAt = '2026-12-01T09:00:00.000Z';
+  Object.assign(companyRouteSweeps, {
+    'POST /api/c/:workspace/quotes/search': async (t) => {
+      const search = (payload: object) =>
+        quoteRoute('POST', () => '/quotes/search', { own: 200, payload })(t);
+      await search(wholeList);
+      const cookie = await t.ownerOfA();
+      const { quotes: ofA } = await t.quotesOf(t.a.id);
+      const all = await t.request('POST', `/api/c/${t.a.slug}/quotes/search`, {
+        cookie,
+        payload: wholeList,
+      });
+      // The total counts A's own only.
+      expect(all.json()).toMatchObject({ total: ofA.length });
+      // B's customer, a name and a number of B's find nothing.
+      const [customer] = (await t.customersOf(t.b.id)).customers;
+      const theirs = (await t.quotesOf(t.b.id)).quotes.find((quote) => quote.number !== null);
+      for (const narrowed of [
+        { customerId: customer?.id },
+        { search: theirs?.number },
+        { search: theirs?.buyerName },
+      ]) {
+        const res = await t.request('POST', `/api/c/${t.a.slug}/quotes/search`, {
+          cookie,
+          payload: { ...wholeList, ...narrowed },
+        });
+        expect([narrowed, res.statusCode, res.json()]).toMatchObject([
+          narrowed,
+          200,
+          { items: [], total: 0, customer: null },
+        ]);
+      }
+    },
+    'GET /api/c/:workspace/quotes/basis': quoteRoute('GET', () => '/quotes/basis', { own: 200 }),
+    'HEAD /api/c/:workspace/quotes/basis': quoteRoute('HEAD', () => '/quotes/basis', { own: 200 }),
+    'GET /api/c/:workspace/quotes/:id': quoteRoute('GET', (id) => `/quotes/${id}`, { own: 404 }),
+    'HEAD /api/c/:workspace/quotes/:id': quoteRoute('HEAD', (id) => `/quotes/${id}`, { own: 404 }),
+    'POST /api/c/:workspace/quotes': async (t) => {
+      await quoteForCustomerOfB('POST')(t);
+      await quoteRoute('POST', () => '/quotes', { own: 201, payload: newQuote })(t);
+    },
+    'PUT /api/c/:workspace/quotes/:id': async (t) => {
+      await quoteForCustomerOfB('PUT')(t);
+      await quoteRoute('PUT', (id) => `/quotes/${id}`, {
+        own: 404,
+        payload: { ...newQuote, updatedAt },
+      })(t);
+    },
+    'DELETE /api/c/:workspace/quotes/:id': quoteRoute('DELETE', (id) => `/quotes/${id}`, {
+      own: 404,
+    }),
+    'POST /api/c/:workspace/quotes/:id/send': quoteRoute('POST', (id) => `/quotes/${id}/send`, {
+      own: 404,
+      payload: { updatedAt, total: 100 },
+    }),
+    'POST /api/c/:workspace/quotes/:id/answer': quoteRoute('POST', (id) => `/quotes/${id}/answer`, {
+      own: 404,
+      payload: { from: 'sent', to: 'accepted' },
+    }),
+    'POST /api/c/:workspace/quotes/:id/copy': quoteRoute('POST', (id) => `/quotes/${id}/copy`, {
+      own: 404,
+    }),
+  } satisfies Record<string, (t: Sweep) => Promise<void>>);
+
   // Exporting one customer shares the export's route (T28).
   const exportSweep = companyRouteSweeps['POST /api/c/:workspace/privacy/export'];
   companyRouteSweeps['POST /api/c/:workspace/privacy/export'] = async (t) => {
@@ -1639,6 +1775,14 @@ describe('routes', () => {
       .select({ id: schema.taskComments.id, body: schema.taskComments.body })
       .from(schema.taskComments)
       .where(eq(schema.taskComments.companyId, b.id));
+    const quotesOfB = await handle.db
+      .select({
+        id: schema.quotes.id,
+        number: schema.quotes.number,
+        reference: schema.quotes.reference,
+      })
+      .from(schema.quotes)
+      .where(eq(schema.quotes.companyId, b.id));
 
     const request: Sweep['request'] = async (method, url, options = {}) => {
       nextIp += 1;
@@ -1709,6 +1853,7 @@ describe('routes', () => {
           ...projectsOfB.flatMap((project) => [project.id, project.name]),
           ...tasksOfB.flatMap((task) => [task.id, task.title]),
           ...commentsOfB.flatMap((c) => [c.id, JSON.stringify(c.body).slice(1, -1)]),
+          ...quotesOfB.flatMap(({ id, number, reference }) => [id, number ?? id, reference ?? id]),
         ]) {
           expect(res.body).not.toContain(value);
         }
@@ -1789,6 +1934,23 @@ describe('routes', () => {
           .from(schema.taskComments)
           .where(eq(schema.taskComments.companyId, companyId))
           .orderBy(schema.taskComments.id),
+      quotesOf: async (companyId) => ({
+        quotes: await handle.db
+          .select()
+          .from(schema.quotes)
+          .where(eq(schema.quotes.companyId, companyId))
+          .orderBy(schema.quotes.id),
+        lines: await handle.db
+          .select()
+          .from(schema.quoteLines)
+          .where(eq(schema.quoteLines.companyId, companyId))
+          .orderBy(schema.quoteLines.id),
+        counters: await handle.db
+          .select()
+          .from(schema.documentCounters)
+          .where(eq(schema.documentCounters.companyId, companyId))
+          .orderBy(schema.documentCounters.id),
+      }),
       notificationsOf: (companyId) =>
         handle.db
           .select()

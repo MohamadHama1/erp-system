@@ -49,7 +49,8 @@ interface Jurisdiction {
   invoiceRules: InvoiceRules; // §7: requiredFields, fieldsFor(situation), the notes
   municipalHolidays(state): MunicipalHoliday[]; // §6: the town-only days a company can switch on (T36)
   leave: { minimumDays(workdaysPerWeek: number): number; source; firstYear; carryOver; … }; // §8
-  retention: { years: Record<RecordType, number>; source }; // §8
+  companyTerms: CompanyTerms; // §7: what documents call the company's numbers, in each language (T42)
+  retention: { years: Record<RecordType, number>; keepUntil(type, day): IsoDate; source }; // §8
   legalPages: LegalPage[]; // §8
 }
 
@@ -210,6 +211,8 @@ Sources for the lists: [riksdagen.se, ML (2023:200)](https://www.riksdagen.se/sv
 
 **Simplified invoices.** Sweden allows them up to SEK 4,000 including VAT; Germany allows Kleinbetragsrechnungen up to €250 (§ 33 UStDV) and simplified Kleinunternehmer invoices (§ 34a UStDV). **The app always issues full invoices.** They satisfy both laws, and that's simpler and safer.
 
+**The company's own details** have names in each document language (`companyTerms`, T42): "Org.nr" and "Momsreg.nr" in Sweden, "Steuernummer" and "USt-IdNr." in Germany, and for a GmbH the seat, court, register number, managing directors and supervisory board.
+
 **Exemption notes** (copied verbatim, by invoice language, in T16):
 
 | | SV | DE | EN |
@@ -263,7 +266,7 @@ Where the wordings come from (checked 2026-11-29):
 | Books, ledgers and annual accounts | 7 | 10 |
 | Business letters and other records | 7 | 6 |
 
-**In Sweden, the 7 years start after the calendar year in which the company's financial year ended,** and the app doesn't know that year. So T43 adds a "keep until" date that counts one year more there: an invoice is kept to the end of the 8th year after its year of issue, as in Germany (SPEC-sales §11).
+**In Sweden, the 7 years start after the calendar year in which the company's financial year ended,** and the app doesn't know that year. So `retention.keepUntil(type, day)` counts one year more there (T42): an invoice is kept to the end of the 8th year after its year of issue, as in Germany (SPEC-sales §11).
 
 **Legal pages** (the `privacy` module writes them in T29):
 - **SE:** a privacy notice.

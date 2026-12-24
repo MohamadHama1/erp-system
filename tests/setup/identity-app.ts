@@ -22,7 +22,6 @@ import {
 } from '../../src/server/db/schema/index.ts';
 import { loggerOptions } from '../../src/server/logger.ts';
 import { memoryMailer } from '../../src/server/mail/mailer.ts';
-import type { CompanyDocuments } from '../../src/server/modules/company/documents.ts';
 import { hashPassword } from '../../src/server/modules/identity/passwords.ts';
 import type { CountryLookup } from '../../src/server/security/geo.ts';
 import { databaseStore } from '../../src/server/security/rate-limit.ts';
@@ -110,8 +109,6 @@ export interface IdentityAppOptions {
   countryOf?: CountryLookup;
   /** Where uploads are kept: a fresh temporary folder in tests that upload. */
   storageDir?: string;
-  /** What the company profile hears about quotes and invoices (until `sales`, T43). */
-  documents?: CompanyDocuments;
   /**
    * Count limits in the database, as production does, rather than in memory per route: for a
    * limit two routes share by its scope, such as the invitation link's (SPEC-privacy §13).
@@ -152,7 +149,6 @@ export async function createIdentityApp(options: IdentityAppOptions = {}): Promi
       ...(options.countryOf === undefined ? {} : { countryOf: options.countryOf }),
     },
     securityLog: { db: handle.db, now: () => new Date(clock.now) },
-    ...(options.documents === undefined ? {} : { company: { documents: options.documents } }),
     ...(options.databaseLimits === true
       ? { rateLimitStore: databaseStore(handle.db, () => new Date(clock.now)) }
       : {}),

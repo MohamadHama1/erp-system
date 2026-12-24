@@ -13,6 +13,7 @@ import {
   validateSwedishPostalCode,
   validateSwedishVatNumber,
 } from './validators.ts';
+import { retentionRules } from './retention.ts';
 import { vatRules } from './vat.ts';
 
 const checked = '2026-11-29';
@@ -105,8 +106,14 @@ export const se: Jurisdiction = {
   holidaysByState: false,
   municipalHolidays: () => [],
   invoiceRules: swedishInvoiceRules,
+  companyTerms: {
+    taxNumber: { sv: 'Org.nr', de: 'Org.-Nr.', en: 'Company reg. no.' },
+    vatNumber: { sv: 'Momsreg.nr', de: 'USt-IdNr.', en: 'VAT no.' },
+  },
   leave: swedishLeave,
-  retention: { years: { vouchers: 7, books: 7, correspondence: 7 }, source: bokforingslagen },
+  // One year more than the law's seven: a record from December can belong to a financial year that
+  // ends in the next calendar year, and the app doesn't know the company's (SPEC-sales §11).
+  retention: retentionRules({ vouchers: 7, books: 7, correspondence: 7 }, 1, bokforingslagen),
   legalPages: [
     {
       id: 'privacy-notice',

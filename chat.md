@@ -1532,3 +1532,40 @@ The 7 open questions in app.md §16:
 - **Tests:** 4,028 unit and database tests, 237 browser tests and the 4 website speed tests pass, with lint, formatting, the type check, knip, full coverage of `jurisdiction`, the bundle secrets check and the website budget clean. `pnpm audit --prod` finds no known vulnerabilities, GitHub has no open dependency or secret alerts, and gitleaks finds no secrets in the history. The comments were looked at in English, Swedish and Arabic, light and dark, at desktop and phone width, in the default design. German is covered by the browser tests. 29 rules were broken on purpose, and a test fails for each. One needed a new check first: that refreshing the list leaves a comment being changed alone.
 - **For a local copy:** `pnpm db:migrate` adds the new table. `pnpm db:seed` adds 7 and 6 comments to the demo companies.
 - **Next:** commit and open a PR, on your word. That completes the `tasks` module. Then T42, quotes.
+
+### T42: quotes (built 2026-12-24)
+- **Asked:** "Start T42", after T41 was merged (PR #61).
+- **Built, as SPEC-sales §3, §4 and §7 say:**
+  - Owners and Managers write quotes: a customer, up to 100 lines, a valid-until date, a reference, a text and the document's language.
+  - The server works out every total. The browser can't send one, nor a VAT percentage, a number or a date of sending (INP-4).
+  - **Mark as sent** gives the quote its number and today's date, copies everything it prints, and locks it. The page lists what's missing first, with links to it.
+  - The customer's answer is entered as accepted or rejected, and can be undone. An expired quote can still be accepted, after a question.
+  - **Copy to a new draft** is how a sent quote gets corrected.
+  - The list has search, and filters for status, year and customer. What's searched for never gets into an address or a log.
+  - The company's country locks with its first quote, and the number format with the first sent one.
+- **Decided while building, within the spec:**
+  - One extra route, `GET …/quotes/basis`. The form needs to know whether the company is exempt from VAT and which of its details are missing. The company page is for Owners only, and Managers write quotes too.
+  - The quote is shown as it will be printed, in its own language and left to right, also when the app is in Arabic.
+  - No bank account on a quote, because there's nothing to pay yet.
+  - When two people work on the same quote, the slower one is told, and nothing is overwritten.
+  - An accepted quote whose customer was deleted can't be undone any more, because it's only kept since it was accepted.
+  - An Employee who opens a quote's address reads that the page isn't part of their role.
+- **Privacy:**
+  - The seller's details in a sent quote are encrypted, bound to that quote.
+  - Deleting a customer deletes their drafts and the quotes that weren't accepted. Accepted ones stay until the end of the 8th year in Sweden or the 6th in Germany, and the page says so first.
+  - Quotes are in the exports of the company, of a customer and of a person (only numbers and dates there).
+  - The staff notice covers quotes, in Swedish, German and English. COMPLIANCE.md classifies the new columns.
+- **Found and fixed while building:**
+  - An Employee who typed the address got an empty list instead of being told that the page isn't for them. The server had refused the data all along.
+  - "The draft is saved" didn't get the keyboard focus when the quote took a moment to load.
+  - A field and the box around it had the same name, so a screen reader said it twice.
+  - "Sent" and "Expired" had the same colour in three of the designs.
+- **Not there yet:** the PDF and the logo on it (T44), making an invoice of a quote (T43), and the nightly deletion of quotes past their date (T43).
+- **No new packages, and no GEN-2 item beyond the ones approved with the spec.**
+- **Two older browser tests failed now and then, and are fixed.** Neither was a fault in the app:
+  - One closed the window before its comment was sent, because it took the words in the text box for the comment.
+  - Three sign-up tests started their clock before the server did. On a busy computer the sign-up then looked too fast, like a bot's, and got no email, as designed.
+- **Tests:** 4,276 unit and database tests, 248 browser tests and the 4 website speed tests pass, with lint, formatting, the type check, knip, full coverage of `jurisdiction`, the bundle secrets check and the website budget clean. `pnpm audit --prod` finds no known vulnerabilities, GitHub has no open dependency or secret alerts, and gitleaks finds no secrets in the history. The new pages were looked at in English (light) and Arabic (dark), at desktop and phone width, in the default design. 11 of the server's rules were broken on purpose, and a test fails for each.
+- **For a local copy:** `pnpm db:migrate` adds the three new tables. `pnpm db:seed` fills in both demo companies' details and gives them quotes in every status.
+- **Next:** commit and open a PR, on your word. Then T43, invoices.
+- **Security pass 2** still runs before the first deploy. The owner decides when that is.

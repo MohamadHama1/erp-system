@@ -1,9 +1,6 @@
 // Reading and writing customers and their tags (SPEC-customers §3, §4, §8), always through the
 // company scope (TEN-1). The VAT ID is sealed before it's written and opened after it's read, bound
 // to its company, column and row, so the rest of the module only ever sees the plain value.
-//
-// The search names its collation rather than using the database's default, which differs between
-// servers, as the orders do (db/alphabet.ts).
 import { randomUUID } from 'node:crypto';
 import {
   and,
@@ -20,7 +17,6 @@ import {
   sql,
 } from 'drizzle-orm';
 import type { SQL } from 'drizzle-orm';
-import type { MySqlColumn } from 'drizzle-orm/mysql-core';
 import type { Country } from '../../../shared/customers/countries.ts';
 import {
   customerPageSize,
@@ -35,6 +31,7 @@ import {
 import { inAlphabet } from '../../db/alphabet.ts';
 import { retryOnClash } from '../../db/batches.ts';
 import { customers, customerTags } from '../../db/schema/index.ts';
+import { contains } from '../../db/search.ts';
 import type { FieldCipher } from '../../security/field-crypto.ts';
 import type { CompanyScope } from '../identity/scope.ts';
 
@@ -42,16 +39,6 @@ type Row = typeof customers.$inferSelect;
 
 /** Tags the filter and the suggestions list, the most used first. */
 export const maxListedTags = 500;
-
-/** Matches without capitals and accents: "muller" is "Müller" and "Malmo" is "Malmö" (§4). */
-function contains(column: MySqlColumn, text: string): SQL {
-  return sql`${column} collate utf8mb4_unicode_520_ci like ${`%${escapeLike(text)}%`} escape '!'`;
-}
-
-/** The text with LIKE's own signs made ordinary, so `%` finds only names with a % in them. */
-export function escapeLike(text: string): string {
-  return text.replace(/[!%_]/g, '!$&');
-}
 
 /**
  * The digits to look for in phone numbers, or undefined when the text isn't one. Numbers are kept as

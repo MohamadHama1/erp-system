@@ -249,6 +249,19 @@ export interface InvoiceRules {
   readonly fSkattNote?: InvoiceNote;
 }
 
+/** A word in every language a document can be in. */
+type InDocumentLanguages = Readonly<Record<InvoiceLanguage, string>>;
+
+/** What quotes and invoices call the company's own numbers and details (SPEC-sales §3, §5). */
+export interface CompanyTerms {
+  readonly taxNumber: InDocumentLanguages;
+  readonly vatNumber: InDocumentLanguages;
+  /** Germany: what a GmbH or UG prints on every business letter (§ 35a GmbHG). */
+  readonly register?: Readonly<
+    Record<'seat' | 'court' | 'number' | 'directors' | 'supervisoryChair', InDocumentLanguages>
+  >;
+}
+
 /** A leave year, first and last day included. */
 export interface LeaveYear {
   readonly start: IsoDate;
@@ -297,6 +310,11 @@ export type RecordType = 'vouchers' | 'books' | 'correspondence';
 export interface RetentionRules {
   /** Whole years, counted from the end of the year the record belongs to (§8). */
   readonly years: Readonly<Record<RecordType, number>>;
+  /**
+   * The last day the app keeps a record made on `day` (SPEC-sales §11): the end of a year. It's never
+   * earlier than the law asks, even where the law counts from a financial year the app can't know.
+   */
+  keepUntil(type: RecordType, day: IsoDate): IsoDate;
   readonly source: Source;
 }
 
@@ -343,6 +361,7 @@ export interface Jurisdiction {
   /** The days off a company in that state can switch on, because only some towns there have them. */
   municipalHolidays(state: GermanState | null): readonly MunicipalHoliday[];
   readonly invoiceRules: InvoiceRules;
+  readonly companyTerms: CompanyTerms;
   readonly leave: LeaveRules;
   readonly retention: RetentionRules;
   /** The pages the company's public site must have (§8). */

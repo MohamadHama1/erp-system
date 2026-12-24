@@ -236,7 +236,7 @@ These are the headline criteria. Each module's own spec adds detail before it's 
 - [x] Assigning a task or commenting on one sends a notification. (T39, T41)
 
 ### sales
-- [ ] **Quotes:** a customer, line items (description, quantity, unit, net unit price, VAT rate from the company's country) and a valid-until date. Status is draft, sent, accepted, rejected or expired.
+- [x] **Quotes:** a customer, line items (description, quantity, unit, net unit price, VAT rate from the company's country) and a valid-until date. Status is draft, sent, accepted, rejected or expired.
 - [ ] An accepted quote converts to an invoice with the same lines.
 - [ ] **Invoice numbers** follow the company format and have no gaps. A number is assigned only when the invoice is issued.
 - [ ] **Required fields:** an invoice can't be issued while any field the country requires is missing, and the app lists what's missing.

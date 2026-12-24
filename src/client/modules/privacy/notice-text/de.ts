@@ -162,6 +162,19 @@ const de: NoticeText = {
           'Ihren Projekten genommen, und Ihre Aufgaben, Ihre Kommentare und was Sie angelegt ' +
           'haben bleiben ohne Ihren Namen.',
       },
+      'sales.documents': {
+        title: 'Angebote, an denen Sie gearbeitet haben',
+        what:
+          'Welche Angebote Sie angelegt und welche Sie versendet haben, und wann. Die Inhaber und ' +
+          'Manager der Firma können das sehen. Auf keinem Angebot steht Ihr Name.',
+        why: 'Damit Kollegen wissen, wen sie zu einem Angebot fragen können.',
+        basis:
+          'Das berechtigte Interesse der Firma zu wissen, wer ihre Angebote bearbeitet hat ' +
+          '(Art. 6 Abs. 1 lit. f DSGVO).',
+        kept:
+          'So lange wie das Angebot. Werden Sie aus der App gelöscht, verschwindet Ihr Name, die ' +
+          'Angebote bleiben.',
+      },
       'company.details': {
         title: 'Die Firmendaten',
         what:

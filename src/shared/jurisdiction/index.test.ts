@@ -87,6 +87,9 @@ describe('Sweden', () => {
   it('keeps every record for 7 years (BFL 7 kap. 2 §)', () => {
     expect(se.retention.years).toEqual({ vouchers: 7, books: 7, correspondence: 7 });
     expect(se.retention.source.title).toContain('Bokföringslag');
+    // Seven after a financial year that can end in the next calendar year (SPEC-sales §11).
+    expect(se.retention.keepUntil('vouchers', '2027-01-13')).toBe('2035-12-31');
+    expect(se.retention.keepUntil('correspondence', '2027-12-31')).toBe('2035-12-31');
   });
 
   it('needs a privacy notice on the company site', () => {
@@ -200,6 +203,9 @@ describe('Germany', () => {
   it('keeps vouchers 8 years, books 10 and letters 6 (§ 147 Abs. 3 AO)', () => {
     expect(de.retention.years).toEqual({ vouchers: 8, books: 10, correspondence: 6 });
     expect(de.retention.source.url).toContain('ao_1977/__147');
+    // Counted from the end of the calendar year (§ 147 Abs. 4 AO).
+    expect(de.retention.keepUntil('vouchers', '2027-01-13')).toBe('2035-12-31');
+    expect(de.retention.keepUntil('correspondence', '2027-12-31')).toBe('2033-12-31');
   });
 
   it('needs a privacy notice, and no Impressum while companies have no public pages (T29)', () => {
@@ -249,5 +255,15 @@ describe('in every country', () => {
     expect(validators.iban('DE89370400440532013000')).toMatchObject({ ok: true });
     expect(validators.iban('SE4550000000058398257466')).toMatchObject({ ok: true });
     expect(validators.bic('NDEASESS')).toMatchObject({ ok: true });
+  });
+
+  it.each(countryCodes)('%s names a company’s numbers in every document language', (code) => {
+    const { taxNumber, vatNumber, register } = getJurisdiction(code).companyTerms;
+    for (const term of [taxNumber, vatNumber, ...Object.values(register ?? {})]) {
+      expect(Object.keys(term).sort()).toEqual(['de', 'en', 'sv']);
+      expect(Object.values(term)).not.toContain('');
+    }
+    // Only a German GmbH or UG prints its register (§ 35a GmbHG).
+    expect(register === undefined).toBe(code === 'SE');
   });
 });

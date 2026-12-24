@@ -186,6 +186,19 @@ const en: NoticeText = {
           'If you’re deleted from the app, you’re taken off your projects, and your tasks, your ' +
           'comments and what you created stay without your name.',
       },
+      'sales.documents': {
+        title: 'Quotes you worked on',
+        what:
+          'Which quotes you created and which you sent, and when. The company’s Owners and ' +
+          'Managers can see it. No quote prints your name.',
+        why: 'So colleagues know whom to ask about a quote.',
+        basis:
+          'The company’s legitimate interest in knowing who handled its quotes (GDPR Article ' +
+          '6(1)(f)).',
+        kept:
+          'As long as the quote. If you’re deleted from the app, your name goes and the quotes ' +
+          'stay.',
+      },
       'company.details': companyDetails,
     },
   },

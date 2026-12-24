@@ -21,6 +21,8 @@ test.describe('company sign-up', () => {
     await expect(
       page.getByRole('heading', { level: 1, name: 'Create your company' }),
     ).toBeVisible();
+    // The server's clock starts when the form gets its token, which also switches the button on.
+    await expect(page.getByRole('button', { name: 'Create company' })).toBeEnabled();
     const formOpened = Date.now();
 
     await page.getByLabel('Company name').fill('Nordvik Lund AB');

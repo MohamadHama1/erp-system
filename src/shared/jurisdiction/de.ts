@@ -11,6 +11,7 @@ import {
   validateUstIdNr,
   validateGermanPostalCode,
 } from './validators.ts';
+import { retentionRules } from './retention.ts';
 import { vatRules } from './vat.ts';
 
 const checked = '2026-11-29';
@@ -88,8 +89,24 @@ export const de: Jurisdiction = {
   holidaysByState: true,
   municipalHolidays: germanMunicipalHolidays,
   invoiceRules: germanInvoiceRules,
+  companyTerms: {
+    taxNumber: { de: 'Steuernummer', sv: 'Skattenummer', en: 'Tax no.' },
+    vatNumber: { de: 'USt-IdNr.', sv: 'Momsreg.nr', en: 'VAT no.' },
+    register: {
+      seat: { de: 'Sitz der Gesellschaft', sv: 'Säte', en: 'Registered office' },
+      court: { de: 'Registergericht', sv: 'Registerdomstol', en: 'Register court' },
+      number: { de: 'Registernummer', sv: 'Registernummer', en: 'Register no.' },
+      directors: { de: 'Geschäftsführung', sv: 'Företagsledning', en: 'Managing directors' },
+      supervisoryChair: {
+        de: 'Vorsitz des Aufsichtsrats',
+        sv: 'Ordförande i tillsynsrådet',
+        en: 'Chair of the supervisory board',
+      },
+    },
+  },
   leave: germanLeave,
-  retention: { years: { vouchers: 8, books: 10, correspondence: 6 }, source: abgabenordnung },
+  // Counted from the end of the calendar year the record was made in (§ 147 Abs. 4 AO).
+  retention: retentionRules({ vouchers: 8, books: 10, correspondence: 6 }, 0, abgabenordnung),
   legalPages: [{ id: 'privacy-notice', name: 'Datenschutzerklärung', source: gdpr }],
   dataProtection: {
     authorityFor: (state) => (state === null ? undefined : germanAuthorities[state]),

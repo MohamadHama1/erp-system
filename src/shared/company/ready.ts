@@ -2,6 +2,8 @@
 // page lists them, and `sales` (T43) asks the same function before it issues an invoice, so the two
 // always agree. The fields the law needs come from `jurisdiction`'s invoice rules; the ones this
 // module needs besides (the org. number, a bank account, the state, the legal form) are added here.
+// A quote needs less (`missingForQuotes`, SPEC-sales §3): the name, the address, and what the legal form
+// has to print on every letter.
 import { getJurisdiction } from '../jurisdiction/index.ts';
 import type { CountryCode, InvoiceSituation } from '../jurisdiction/types.ts';
 import { isGmbh, type CompanyProfile } from './profile.ts';
@@ -40,6 +42,26 @@ export function companySituation(
 
 const empty = (value: string | null) => value === null || value.trim() === '';
 
+const missingAddress = (profile: CompanyProfile): MissingField[] =>
+  (['name', 'street', 'postalCode', 'city'] as const).filter((field) => empty(profile[field]));
+
+/** A GmbH's or UG's, on every business letter (§ 35a GmbHG). */
+const missingRegister = (profile: CompanyProfile): MissingField[] => [
+  ...(['seat', 'registerCourt', 'registerNumber'] as const).filter((field) =>
+    empty(profile[field]),
+  ),
+  ...(profile.directors.length === 0 ? (['directors'] as const) : []),
+];
+
+/** What has to be filled in before a quote can be sent, in the page's order. */
+export function missingForQuotes(country: CountryCode, profile: CompanyProfile): MissingField[] {
+  const missing = missingAddress(profile);
+  // Until a German company says what it is, nobody knows whether its register details are needed.
+  if (country === 'DE' && profile.legalForm === null) missing.push('legalForm');
+  if (isGmbh(profile.legalForm)) missing.push(...missingRegister(profile));
+  return missing;
+}
+
 /** The required fields still empty, in the page's order. An empty list means ready to invoice. */
 export function missingForInvoicing(country: CountryCode, profile: CompanyProfile): MissingField[] {
   const situation: InvoiceSituation = {
@@ -57,12 +79,7 @@ export function missingForInvoicing(country: CountryCode, profile: CompanyProfil
     if (isEmpty) missing.push(field);
   };
 
-  if (needed.has('seller-name-address')) {
-    need('name', empty(profile.name));
-    need('street', empty(profile.street));
-    need('postalCode', empty(profile.postalCode));
-    need('city', empty(profile.city));
-  }
+  if (needed.has('seller-name-address')) missing.push(...missingAddress(profile));
   if (country === 'SE') {
     need('taxNumber', empty(profile.taxNumber));
     if (needed.has('seller-vat-number')) need('vatNumber', empty(profile.vatNumber));
@@ -73,12 +90,7 @@ export function missingForInvoicing(country: CountryCode, profile: CompanyProfil
       need('taxIds', empty(profile.taxNumber) && empty(profile.vatNumber));
     }
     need('legalForm', profile.legalForm === null);
-    if (needed.has('company-register-details')) {
-      need('seat', empty(profile.seat));
-      need('registerCourt', empty(profile.registerCourt));
-      need('registerNumber', empty(profile.registerNumber));
-      need('directors', profile.directors.length === 0);
-    }
+    if (needed.has('company-register-details')) missing.push(...missingRegister(profile));
   }
   if (country === 'SE') {
     need('bankAccount', empty(profile.bankgiro) && empty(profile.plusgiro) && empty(profile.iban));

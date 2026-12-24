@@ -18,13 +18,19 @@ import {
   users,
   type Role,
 } from '../src/server/db/schema/index.ts';
+import { demoDetails } from '../src/server/modules/company/seed.ts';
+import { createProfileStore } from '../src/server/modules/company/store.ts';
 import { todayAt } from '../src/server/modules/company/today.ts';
 import { seedDemoCustomers, seedDemoNotes } from '../src/server/modules/customers/seed.ts';
+import { companyTransaction } from '../src/server/modules/identity/company-record.ts';
 import { hashPassword } from '../src/server/modules/identity/passwords.ts';
 import { forCompany } from '../src/server/modules/identity/scope.ts';
 import { demoCompanies, seedDemoCompanies } from '../src/server/modules/identity/seed.ts';
+import { createQuotes } from '../src/server/modules/sales/quotes.ts';
 import { createFieldCipher } from '../src/server/security/field-crypto.ts';
+import { detailsBody } from '../src/shared/company/profile.ts';
 import { addDays } from '../src/shared/days.ts';
+import { quoteBody } from '../src/shared/sales/quote.ts';
 import { testAppLogin } from '../tests/setup/db.ts';
 import { totpCode } from '../tests/setup/totp.ts';
 import { giveTwoFactor } from '../tests/setup/two-factor.ts';
@@ -392,6 +398,117 @@ export async function giveComments(workspace: string, title: string, count: numb
           createdAt: new Date(now - (count - i) * 60_000),
         })),
       );
+  } finally {
+    await handle.close();
+  }
+}
+
+/** Fills in a company's page with a demo company's details (T42), under the company's own name. */
+export async function giveDetails(
+  workspace: string,
+  { smallBusinessExempt = false } = {},
+): Promise<void> {
+  const dataKey = process.env.E2E_DATA_KEY;
+  if (dataKey === undefined) throw new Error('E2E_DATA_KEY isn’t set');
+  const handle = createDatabase(testAppLogin());
+  try {
+    const [company] = await handle.db
+      .select({ id: companies.id, name: companies.name, country: companies.country })
+      .from(companies)
+      .where(eq(companies.slug, workspace));
+    if (company === undefined) throw new Error(`there's no workspace ${workspace}`);
+    const demo = Object.values(demoDetails).find((one) => one.country === company.country);
+    if (demo === undefined) throw new Error(`no demo details for ${company.country}`);
+    const { country, ...details } = { ...demo, name: company.name, smallBusinessExempt };
+    const store = createProfileStore(createFieldCipher(dataKey));
+    await companyTransaction(handle.db)(company.id, (scope, record) =>
+      store.saveDetails(scope, record, detailsBody[country].parse(details), new Date()),
+    );
+  } finally {
+    await handle.close();
+  }
+}
+
+interface GivenQuote {
+  reference: string;
+  /** One of the company's customers, by name. */
+  customer: string;
+  /** Whole kronor or euros without VAT, on one line. */
+  price: number;
+  status: 'draft' | 'sent' | 'accepted' | 'rejected';
+  /** How many days ago it was written, and sent unless it's a draft. Today when left out. */
+  daysAgo?: number;
+  /** How many days it can be accepted for: 30 when left out. */
+  validDays?: number;
+}
+
+/**
+ * Gives a company quotes, written and sent through the app's own rules. It needs its customers and
+ * its details first (`giveCustomers`, `giveDetails`).
+ */
+export async function giveQuotes(workspace: string, given: readonly GivenQuote[]): Promise<void> {
+  const dataKey = process.env.E2E_DATA_KEY;
+  if (dataKey === undefined) throw new Error('E2E_DATA_KEY isn’t set');
+  const handle = createDatabase(testAppLogin());
+  try {
+    const [found] = await handle.db
+      .select({
+        id: companies.id,
+        name: companies.name,
+        country: companies.country,
+        ownerId: memberships.userId,
+      })
+      .from(companies)
+      .innerJoin(memberships, eq(memberships.companyId, companies.id))
+      .where(and(eq(companies.slug, workspace), eq(memberships.role, 'owner')));
+    if (found === undefined) throw new Error(`there's no workspace ${workspace}`);
+    const { id: companyId, ownerId, ...seller } = found;
+    const scope = forCompany(handle.db, companyId);
+    const store = createQuotes({
+      cipher: createFieldCipher(dataKey),
+      transaction: companyTransaction(handle.db),
+      names: () => Promise.resolve(new Map()),
+    });
+    const customerIds = new Map(
+      (await scope.select({ id: customers.id, name: customers.name }).from(customers)).map(
+        (one) => [one.name, one.id],
+      ),
+    );
+    const done = (result: Awaited<ReturnType<typeof store.create>>): string => {
+      if (typeof result === 'string' || !('id' in result)) {
+        throw new Error(`a quote was refused: ${JSON.stringify(result)}`);
+      }
+      return result.id;
+    };
+    for (const { reference, customer, price, status, daysAgo = 0, validDays = 30 } of given) {
+      const at = new Date(Date.now() - daysAgo * 24 * 60 * 60_000);
+      const body = quoteBody.parse({
+        customerId: customerIds.get(customer),
+        validUntil: addDays(todayAt(seller.country, at), validDays),
+        reference,
+        text: null,
+        language: 'en',
+        lines: [
+          {
+            description: reference,
+            quantity: 1000,
+            unit: 'flat',
+            unitPrice: price * 100,
+            vatRate: 'standard',
+            exemptReason: null,
+          },
+        ],
+      });
+      const id = done(await store.create(companyId, ownerId, body, at));
+      if (status === 'draft') continue;
+      const draft = await store.one(scope, seller, id, at);
+      const basedOn = new Date(draft?.updatedAt ?? at);
+      const total = draft?.totals?.total ?? 0;
+      done(await store.send(companyId, ownerId, id, { basedOn, total, now: at }));
+      if (status !== 'sent') {
+        done(await store.answer(companyId, id, { from: 'sent', to: status }, at));
+      }
+    }
   } finally {
     await handle.close();
   }

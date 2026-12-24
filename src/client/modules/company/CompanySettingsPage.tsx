@@ -42,6 +42,7 @@ import {
   type BankDraft,
   type DetailsDraft,
 } from './draft.ts';
+import { explanationOf, fieldLabel, termOf } from './labels.ts';
 import { MunicipalDays } from './MunicipalDays.tsx';
 
 type Load = 'loading' | 'ready' | 'forbidden' | 'failed';
@@ -96,52 +97,6 @@ const fieldOfMissing: Record<MissingField, string> = {
   bankAccount: 'bankgiro',
   iban: 'iban',
 };
-
-/** The local terms, written as each country writes them, in every language. */
-const swedishTerms = [
-  'taxNumber',
-  'vatNumber',
-  'smallBusinessExempt',
-  'fSkatt',
-  'bankgiro',
-  'plusgiro',
-] as const;
-const germanTerms = [
-  'taxNumber',
-  'vatNumber',
-  'smallBusinessExempt',
-  'state',
-  'legalForm',
-  'seat',
-  'registerCourt',
-  'registerNumber',
-  'directors',
-  'supervisoryChair',
-] as const;
-type SwedishTerm = (typeof swedishTerms)[number];
-type GermanTerm = (typeof germanTerms)[number];
-const isSwedishTerm = (field: string): field is SwedishTerm =>
-  (swedishTerms as readonly string[]).includes(field);
-const isGermanTerm = (field: string): field is GermanTerm =>
-  (germanTerms as readonly string[]).includes(field);
-
-/** The fields with the same name everywhere, translated. */
-const plainFields = [
-  'name',
-  'street',
-  'street2',
-  'postalCode',
-  'city',
-  'paymentTermsDays',
-  'privacyContact',
-  'iban',
-  'bic',
-  'quoteNumbering',
-  'invoiceNumbering',
-] as const;
-type PlainField = (typeof plainFields)[number];
-const isPlainField = (field: string): field is PlainField =>
-  (plainFields as readonly string[]).includes(field);
 
 const numberingProblems = ['length', 'characters', 'counter', 'year'] as const;
 const isNumberingProblem = (code: string): code is (typeof numberingProblems)[number] =>
@@ -475,25 +430,10 @@ export default function CompanySettingsPage() {
   const otherCountry: CountryCode = country === 'SE' ? 'DE' : 'SE';
   const gmbh = country === 'DE' && isGmbh(details.legalForm === '' ? null : details.legalForm);
 
-  /** The local term for a field in this company's country, kept as the country writes it. */
-  function termOf(field: string): string | undefined {
-    if (country === 'SE') return isSwedishTerm(field) ? t(`company.terms.SE.${field}`) : undefined;
-    return isGermanTerm(field) ? t(`company.terms.DE.${field}`) : undefined;
-  }
-  /** What a local term means, in the page's language. */
-  function explain(field: string): string | undefined {
-    if (country === 'SE')
-      return isSwedishTerm(field) ? t(`company.explain.SE.${field}`) : undefined;
-    return isGermanTerm(field) ? t(`company.explain.DE.${field}`) : undefined;
-  }
-  /** A field's label: the local term where there is one, otherwise its name in this language. */
-  function labelText(field: string): string {
-    const term = termOf(field);
-    if (term !== undefined) return term;
-    return isPlainField(field) ? t(`company.fields.${field}`) : field;
-  }
+  const explain = (field: string) => explanationOf(t, country, field);
+  const labelText = (field: string) => fieldLabel(t, country, field);
   const label = (field: string) =>
-    termOf(field) === undefined ? labelText(field) : <bdi>{labelText(field)}</bdi>;
+    termOf(t, country, field) === undefined ? labelText(field) : <bdi>{labelText(field)}</bdi>;
 
   function errorText(field: string, code: string | undefined): string | undefined {
     if (code === undefined) return undefined;
