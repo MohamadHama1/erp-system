@@ -1,4 +1,4 @@
-// Everything a quote or an invoice prints, word by word (SPEC-sales §9, §16, T42 to T44): in its own
+// Everything a quote or an invoice prints, word by word (SPEC-sales §6, §9, §16, T42 to T45): in its own
 // language, with its dates and amounts written out. The page's preview and the PDF both draw this, so
 // they can't say different things.
 // - It's a fixed list. Who made or sent the document isn't on it, and neither is any ID (DB-5).
@@ -47,7 +47,7 @@ export interface Printout {
   lines: PrintedLine[];
   /** The totals. The last one is what it comes to. */
   sums: Fact[];
-  /** Where to pay, and the number to give with it. Nothing on a quote. */
+  /** Where to pay, and the number to give with it. Nothing on a quote or a cancellation. */
   payment: Fact[];
   text: string | null;
   notes: string[];
@@ -70,7 +70,10 @@ type Common = Pick<
 >;
 type PrintedQuote = Common & Pick<Quote, 'sentOn' | 'validUntil'>;
 type PrintedInvoice = Common &
-  Pick<Invoice, 'seller' | 'issuedOn' | 'dueOn' | 'supplyFrom' | 'supplyTo' | 'paymentTermsDays'>;
+  Pick<
+    Invoice,
+    'seller' | 'issuedOn' | 'dueOn' | 'supplyFrom' | 'supplyTo' | 'paymentTermsDays' | 'cancels'
+  >;
 
 /** What a draft doesn't have yet. */
 const none = '–';
@@ -91,23 +94,30 @@ export function quotePrintout(quote: PrintedQuote, country: CountryCode): Printo
 }
 
 export function invoicePrintout(invoice: PrintedInvoice, country: CountryCode): Printout {
-  const { language, supplyFrom, supplyTo, paymentTermsDays, seller } = invoice;
+  const { language, supplyFrom, supplyTo, paymentTermsDays, seller, cancels } = invoice;
   const words = documentWords[language];
   const day = dayIn(language);
-  const accounts = bankText(seller.bank);
+  // Nobody pays a cancellation. A draft without an account has nothing to say either.
+  const accounts = cancels === null ? bankText(seller.bank) : [];
   return printout(invoice, country, {
-    title: words.invoice,
+    title: cancels === null ? words.invoice : words.cancellation,
     facts: [
       [words.invoiceNumber, invoice.number ?? none],
       [words.invoiceDate, day(invoice.issuedOn)],
+      ...(cancels === null
+        ? []
+        : [[words.cancels, words.ofDay(cancels.number, day(cancels.issuedOn))] as const]),
       supplyFrom === null || supplyTo === null || supplyFrom === supplyTo
         ? [words.supplyDay, day(supplyTo)]
         : [words.supplyPeriod, periodText(supplyFrom, supplyTo, language)],
       ...theirReference(invoice),
-      [words.paymentTerms, termsText(paymentTermsDays, language)],
-      [words.dueDate, day(invoice.dueOn)],
+      ...(cancels === null
+        ? [
+            [words.paymentTerms, termsText(paymentTermsDays, language)] as const,
+            [words.dueDate, day(invoice.dueOn)] as const,
+          ]
+        : []),
     ],
-    // A draft without an account has nothing to say.
     payment:
       accounts.length === 0
         ? []

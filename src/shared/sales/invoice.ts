@@ -1,9 +1,11 @@
-// Invoices (SPEC-sales §5, §6, §10, §14, T43), shared by the browser and the server so both check the
+// Invoices (SPEC-sales §5, §6, §10, §14, T43, T45), shared by the browser and the server so both check the
 // same shapes. The server has the final say (INP-1).
 // - A draft can be incomplete: `invoiceGaps` lists what's missing before it can be issued.
 // - VAT is the rate on the last day of supply, in both countries (§2).
 // - Nobody sends a total, a percentage, a number or an issue date: the schemas are strict, and the
 //   server works those out (INP-4). An issued invoice is never sent back changed.
+// - A cancellation invoice is an invoice too: it has a number from the same series, and names the one
+//   it cancels.
 import { z } from 'zod';
 import type { CompanyProfile } from '../company/profile.ts';
 import { maxPaymentTermsDays } from '../company/profile.ts';
@@ -29,8 +31,19 @@ import { lineGaps, type LineGap } from './lines.ts';
 import type { Unprintable } from './printable.ts';
 import type { PrintedBuyer, PrintedPayee } from './printed.ts';
 
-/** Worked out from its dates when it's shown, never stored. T45 adds paid and cancelled. */
-export const shownInvoiceStatuses = ['draft', 'open', 'overdue'] as const;
+/** What the database holds: an invoice, or the one that cancels it. */
+export const invoiceKinds = ['invoice', 'cancellation'] as const;
+
+/** Worked out from its dates when it's shown, never stored. The last two are a cancellation's. */
+export const shownInvoiceStatuses = [
+  'draft',
+  'open',
+  'overdue',
+  'paid',
+  'cancelled',
+  'to-repay',
+  'cancellation',
+] as const;
 export type ShownInvoiceStatus = (typeof shownInvoiceStatuses)[number];
 
 const fields = {
@@ -82,6 +95,17 @@ export const invoiceIssueBody = z
   })
   .strict();
 export type InvoiceIssue = z.input<typeof invoiceIssueBody>;
+
+/**
+ * The day its money arrived, or none to undo that (`POST …/invoices/:id/payment`). For a cancellation
+ * it's the day the money went back. Always all of it: there are no part payments (§6).
+ */
+export const invoicePaymentBody = z.object({ paidOn: day.nullable(), updatedAt: version }).strict();
+export type InvoicePayment = z.input<typeof invoicePaymentBody>;
+
+/** Cancelling (`POST …/invoices/:id/cancel`), from the version the page showed. */
+export const invoiceCancelBody = z.object({ updatedAt: version }).strict();
+export type InvoiceCancel = z.input<typeof invoiceCancelBody>;
 
 /** A page of the list (`POST …/invoices/search`): a POST for the same reason as the quotes'. */
 export const invoiceSearchBody = z
@@ -137,7 +161,19 @@ export interface Invoice {
   language: InvoiceLanguage;
   /** Null for a draft. */
   issuedOn: IsoDate | null;
+  /** Null for a draft, and for a cancellation: nothing is due on one. */
   dueOn: IsoDate | null;
+  /**
+   * For a cancellation: the invoice it cancels, by the number and the date it prints. The ID is null
+   * once that invoice's time is over (§11).
+   */
+  cancels: { id: string | null; number: string; issuedOn: IsoDate } | null;
+  /** The cancellation of this invoice, once it has one. */
+  cancelledBy: { id: string; number: string | null } | null;
+  /** The day its money arrived. For a cancellation, the day it went back. */
+  paidOn: IsoDate | null;
+  /** The days that can be entered for that now, or null when none can. */
+  paymentDays: { from: IsoDate; to: IsoDate } | null;
   smallBusinessExempt: boolean;
   seller: PrintedPayee;
   buyer: PrintedBuyer | null;
@@ -155,6 +191,8 @@ export interface Invoice {
   confirmed: InvoiceConfirmation | null;
   createdBy: string | null;
   issuedBy: string | null;
+  /** Who entered `paidOn`. */
+  paidBy: string | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -174,13 +212,44 @@ export interface InvoiceReview {
   overLimit: { limit: number; invoiced: number } | null;
 }
 
+/** What decides where an invoice stands (§6). */
+export interface InvoiceState {
+  readonly issuedOn: string | null;
+  readonly dueOn: string | null;
+  /** The day its money arrived, or for a cancellation went back. */
+  readonly paidOn: string | null;
+  /** Whether it has a cancellation. */
+  readonly cancelled: boolean;
+  /** For a cancellation: the day the invoice it cancels was paid, if it was. */
+  readonly cancels: { readonly paidOn: string | null } | null;
+}
+
 /** The status an invoice shows on a day (§6). */
 export function shownInvoiceStatus(
-  { issuedOn, dueOn }: { issuedOn: string | null; dueOn: string | null },
+  { issuedOn, dueOn, paidOn, cancelled, cancels }: InvoiceState,
   today: IsoDate,
 ): ShownInvoiceStatus {
   if (issuedOn === null) return 'draft';
+  if (cancels !== null) {
+    return cancels.paidOn !== null && paidOn === null ? 'to-repay' : 'cancellation';
+  }
+  if (cancelled) return 'cancelled';
+  if (paidOn !== null) return 'paid';
   return dueOn !== null && dueOn < today ? 'overdue' : 'open';
+}
+
+/**
+ * The days its money can have arrived on: from the first day of supply to today (§6). For a
+ * cancellation, the days it can have gone back on, from the day it arrived. Null when there's nothing
+ * to enter: a draft, a cancelled invoice, or the cancellation of one that was never paid.
+ */
+export function paymentDays(
+  { issuedOn, cancelled, cancels, supplyFrom }: InvoiceState & { supplyFrom: string | null },
+  today: IsoDate,
+): Invoice['paymentDays'] {
+  const from = cancels === null ? supplyFrom : cancels.paidOn;
+  if (issuedOn === null || cancelled || from === null) return null;
+  return { from: from as IsoDate, to: today };
 }
 
 export interface InvoiceDraft {

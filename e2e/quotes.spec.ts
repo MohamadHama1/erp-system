@@ -212,6 +212,11 @@ test.describe('quotes', () => {
     await expect(page.getByText('This is a new draft with the same content.')).toBeFocused();
     await expect(page).not.toHaveURL(its);
     await expect(paper(page).getByRole('rowheader')).toContainText('Round oak table, 70 cm');
+    // What's said of the copy isn't said of the one it came from.
+    await page.goBack();
+    await expect(statusTag(page, 'Rejected')).toBeVisible();
+    await expect(page.getByText('This is a new draft with the same content.')).toHaveCount(0);
+    await page.goForward();
     await expect(statusTag(page, 'Draft')).toBeVisible();
 
     // Deleting it asks first, and gives the focus back.

@@ -1,7 +1,8 @@
 // Every field the law asks for is in the PDF (app.md §12, criterion 3; SPEC-sales §5, §18, T44): an
 // invoice is really issued, for each country, with and without the small-business exemption, in each
 // language. Its PDF is downloaded and read back, and each field that `jurisdiction` requires is looked
-// for by what it has to say, written out here by hand. Everyone here is made up.
+// for by what it has to say, written out here by hand. The same goes for the invoice that cancels it,
+// which has to name it too (§6, T45). Everyone here is made up.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { plainSpaces, readPdf } from '../../../../tests/setup/read-pdf.ts';
 import {
@@ -15,6 +16,7 @@ import { getJurisdiction } from '../../../shared/jurisdiction/index.ts';
 import type { InvoiceFieldId, InvoiceLanguage } from '../../../shared/jurisdiction/types.ts';
 import { documentLanguages } from '../../../shared/sales/document.ts';
 import type { Invoice, InvoiceReview } from '../../../shared/sales/invoice.ts';
+import { sessions } from '../../db/schema/index.ts';
 
 let app: SalesApp;
 const customer = { SE: '', DE: '' };
@@ -30,6 +32,13 @@ type Country = keyof typeof customer;
 const who = { SE: 'astrid', DE: 'katrin' } as const;
 const company = { SE: swedish, DE: german } as const;
 
+async function printed({ id, number }: Invoice, country: Country) {
+  const res = await app.request('GET', `/invoices/${id}/pdf`, who[country]);
+  expect(res.statusCode).toBe(200);
+  return { number: number ?? '', text: plainSpaces(readPdf(res.rawPayload).text) };
+}
+
+/** Issues an invoice, cancels it, and reads both. */
 async function issue(country: Country, language: InvoiceLanguage, exempt: boolean) {
   const send = async <T>(method: 'GET' | 'POST', path: string, payload?: object): Promise<T> => {
     const res = await app.request(method, path, who[country], payload);
@@ -64,12 +73,14 @@ async function issue(country: Country, language: InvoiceLanguage, exempt: boolea
     text: null,
     language,
   });
-  const { printed, confirm } = await send<InvoiceReview>('GET', `/invoices/${draft.id}/review`);
-  const seen = { updatedAt: draft.updatedAt, printed, confirmed: confirm };
+  const review = await send<InvoiceReview>('GET', `/invoices/${draft.id}/review`);
+  const { printed: print, confirm } = review;
+  const seen = { updatedAt: draft.updatedAt, printed: print, confirmed: confirm };
   const invoice = await send<Invoice>('POST', `/invoices/${draft.id}/issue`, seen);
-  const res = await app.request('GET', `/invoices/${invoice.id}/pdf`, who[country]);
-  expect(res.statusCode).toBe(200);
-  return { number: invoice.number ?? '', text: plainSpaces(readPdf(res.rawPayload).text) };
+  await app.t.db.update(sessions).set({ reauthenticatedAt: new Date(app.t.clock.now) });
+  const { updatedAt } = invoice;
+  const cancels = await send<Invoice>('POST', `/invoices/${invoice.id}/cancel`, { updatedAt });
+  return { invoice: await printed(invoice, country), cancels: await printed(cancels, country) };
 }
 
 /** An amount in cents or öre, as each language writes it. */
@@ -166,7 +177,7 @@ describe('the fields the law asks for are in the PDF (app.md §12)', () => {
   );
   it.each(cases)('from %s, exempt: %s, in %s', async (country, exempt, language) => {
     await app.setProfile(company[country], { smallBusinessExempt: exempt });
-    const { number, text } = await issue(country, language, exempt);
+    const { invoice, cancels } = await issue(country, language, exempt);
     const required = getJurisdiction(country).invoiceRules.fieldsFor({
       smallBusinessExempt: exempt,
       hasExemptLines: !exempt,
@@ -176,15 +187,37 @@ describe('the fields the law asks for are in the PDF (app.md §12)', () => {
       gmbh: country === 'DE',
     });
     expect(required.length).toBeGreaterThan(8);
-    const expected = wanted(country, language, exempt, number);
-    for (const { id, reference } of required) {
-      expect(expected[id], `${id} (${reference})`).toBeDefined();
-      for (const words of expected[id] ?? []) expect(text, `${id} (${reference})`).toContain(words);
+    for (const { number, text } of [invoice, cancels]) {
+      const expected = wanted(country, language, exempt, number);
+      for (const { id, reference } of required) {
+        const where = `${id} (${reference}) of ${number}`;
+        expect(expected[id], where).toBeDefined();
+        for (const words of expected[id] ?? []) expect(text, where).toContain(words);
+      }
+      // An exempt company shows no VAT rate, amount or number: what's shown is owed (§ 14c UStG).
+      if (exempt) {
+        expect(text).not.toMatch(/\d\s?%/);
+        expect(text).not.toContain('SE559123456101');
+      }
     }
-    // An exempt company shows no VAT rate, amount or number: what's shown is owed (§ 14c UStG).
-    if (exempt) {
-      expect(text).not.toMatch(/\d\s?%/);
-      expect(text).not.toContain('SE559123456101');
+    // It names the one it cancels by its number and date, and every amount is below zero (§6). In
+    // Germany, "Gutschrift" is something else: an invoice the buyer writes.
+    const { text } = cancels;
+    expect(text).toContain(
+      {
+        sv: `Krediterar faktura ${invoice.number} från den 13 januari 2027`,
+        de: `Storno zu Rechnung ${invoice.number} vom 13. Januar 2027`,
+        en: `Cancels invoice ${invoice.number} of 13 January 2027`,
+      }[language],
+    );
+    expect(text).toContain(
+      { sv: 'Kreditfaktura', de: 'Stornorechnung', en: 'Cancellation invoice' }[language],
+    );
+    const minus = language === 'sv' ? '−' : '-';
+    for (const minor of [85_000, 637_500, 200_000]) {
+      expect(text).toContain(minus + amount(minor, language));
+      expect(invoice.text).not.toContain(minus + amount(minor, language));
     }
+    expect(text).not.toMatch(/Gutschrift|991-2346|DE89/);
   });
 });

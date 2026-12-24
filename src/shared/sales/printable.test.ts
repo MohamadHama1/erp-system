@@ -48,10 +48,11 @@ describe('the characters a PDF can show (§9)', () => {
 
   it('cover everything the app itself writes on a document', () => {
     for (const language of documentLanguages) {
-      const { vatOn, pageOf, ...words } = documentWords[language];
+      const { vatOn, ofDay, pageOf, ...words } = documentWords[language];
       const written = [
         ...Object.values(words),
         vatOn(new Intl.NumberFormat(language, { style: 'percent' }).format(0.25), '−1 000,00'),
+        ofDay('F-2027-0001', '13'),
         pageOf(1, 2),
         ...units.map((unit) => quantityText(1_234_567, unit, language)),
         periodText('2026-12-28', '2027-01-14', language),

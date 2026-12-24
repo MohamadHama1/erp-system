@@ -123,6 +123,7 @@ function invoiceOf(
     supplyFrom: '2027-01-11',
     supplyTo: '2027-01-12',
     paymentTermsDays: 30,
+    cancels: null,
     ...over,
     seller: { ...seller, vatNumber: exempt ? null : seller.vatNumber, ...over.seller },
     lines: details.map((line, i) => ({
@@ -213,6 +214,24 @@ describe('an invoice’s PDF (§9, app.md §12)', () => {
       expect(author).toBe(sellers[country].name);
       // No VAT anywhere on an exempt one, in its own words or as a rate.
       if (exempt) expect(text).not.toMatch(/\d\s?%/);
+    },
+  );
+
+  it.each(cases)(
+    'from %s, exempt: %s, in %s, for one that cancels another, is as neat',
+    async (country, exempt, language) => {
+      const cancels = { id: null, number: 'F-2026-0047', issuedOn: '2026-12-30' } as const;
+      const base = invoiceOf(country, { language, smallBusinessExempt: exempt });
+      const below = base.lines.map((line) => ({ ...line, unitPrice: 0 - line.unitPrice }));
+      const lines = below as LineDetails[];
+      const over = { language, smallBusinessExempt: exempt, cancels, dueOn: null, text: null };
+      const printout = invoicePrintout(invoiceOf(country, { ...over, lines }), country);
+      const { text, pages, title } = await read(printout);
+      for (const word of wordsOf(printout)) expect(text).toContain(word);
+      expect(text).toContain('F-2026-0047');
+      expect(text).toMatch(/[-−]\d/);
+      expect(title).toMatch(/^(Kreditfaktura|Stornorechnung|Cancellation invoice) /);
+      expectNeat(pages);
     },
   );
 

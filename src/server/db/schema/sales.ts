@@ -1,4 +1,4 @@
-// Quotes, invoices, their lines and the document counters (SPEC-sales §3, §5, §7, §13, T42, T43).
+// Quotes, invoices, their lines and the document counters (SPEC-sales §3, §5 to §7, §13, T42 to T45).
 // - Encrypted (DB-3): `seller`, a sent quote's or issued invoice's copy of the company's details. A
 //   Swedish sole trader's org. number is their personnummer, and an invoice has the bank accounts. It's
 //   bound to the company, the column and the row (security/field-crypto.ts).
@@ -6,8 +6,9 @@
 //   and the amounts, because the reports will add them up (§13).
 // - A draft holds only what someone typed. What it would print is worked out each time it's shown.
 //   Sending or issuing fills in the copy (from `number` to `total`), and nothing changes it afterwards
-//   (§8). For an issued invoice and its lines, triggers in migrations 0022 and 0023 refuse the change
-//   too. Its PDF is written once, right after (§9).
+//   (§8). For an issued invoice and its lines, triggers in migrations 0022 to 0024 refuse the change
+//   too. Its PDF is written once, right after (§9). Only its payment can still change (§6), and that
+//   isn't printed.
 // - `keep_until` is the last day the app keeps a sent quote or an issued invoice (§11). Drafts are
 //   kept until someone deletes them.
 import {
@@ -23,6 +24,7 @@ import {
   text,
   uniqueIndex,
   varchar,
+  type AnyMySqlColumn,
 } from 'drizzle-orm/mysql-core';
 import type { RateTotal } from '../../../shared/jurisdiction/money.ts';
 import {
@@ -37,7 +39,7 @@ import {
   maxDocumentText,
   maxReference,
 } from '../../../shared/sales/document.ts';
-import { invoiceConfirmations } from '../../../shared/sales/invoice.ts';
+import { invoiceConfirmations, invoiceKinds } from '../../../shared/sales/invoice.ts';
 import { quoteStatuses } from '../../../shared/sales/quote.ts';
 import { customers } from './customers.ts';
 import { companies, users } from './identity.ts';
@@ -157,7 +159,7 @@ export const quoteLines = mysqlTable(
   ],
 );
 
-/** Invoices (§5). T45 adds payments and cancellations. */
+/** Invoices (§5), and the ones that cancel them (§6). */
 export const invoices = mysqlTable(
   'invoices',
   {
@@ -166,21 +168,36 @@ export const invoices = mysqlTable(
     companyId: varchar('company_id', { length: 36 })
       .notNull()
       .references(() => companies.id),
+    kind: mysqlEnum('kind', invoiceKinds).notNull().default('invoice'),
     /** Whom it's for. Emptied when they're deleted: an issued invoice stays (§12). */
     customerId: varchar('customer_id', { length: 36 }).references(() => customers.id, {
       onDelete: 'set null',
     }),
-    /** The quote it was made from. Unique, so a quote is never invoiced twice. */
+    /**
+     * The quote it was made from. Unique, so a quote is never invoiced twice. Emptied when the invoice
+     * is cancelled, which frees the quote.
+     */
     quoteId: varchar('quote_id', { length: 36 }).references(() => quotes.id, {
       onDelete: 'set null',
     }),
+    /**
+     * For a cancellation: the invoice it cancels, whose lines and details it has with every amount
+     * negated. Unique, so nothing is cancelled twice. Emptied when that one's time is over (§11).
+     */
+    cancelsInvoiceId: varchar('cancels_invoice_id', { length: 36 }).references(
+      (): AnyMySqlColumn => invoices.id,
+      { onDelete: 'set null' },
+    ),
+    /** What a cancellation prints of it, so it still names it after that. */
+    cancelsNumber: varchar('cancels_number', { length: 40 }),
+    cancelsDatedOn: date('cancels_dated_on', { mode: 'string' }),
     /** The day it was issued, and until then the day it was started, by the company's own clock. */
     datedOn: date('dated_on', { mode: 'string' }).notNull(),
     /** The first and the last day it was delivered or done. The last one decides the VAT rates. */
     supplyFrom: date('supply_from', { mode: 'string' }),
     supplyTo: date('supply_to', { mode: 'string' }),
     paymentTermsDays: int('payment_terms_days').notNull(),
-    /** Empty for a draft, and for nothing else. */
+    /** Empty for a draft and for a cancellation, and for nothing else. */
     dueOn: date('due_on', { mode: 'string' }),
     reference: varchar('reference', { length: maxReference }),
     /** Printed under the lines. Plain text, with `\n` between lines. */
@@ -190,11 +207,20 @@ export const invoices = mysqlTable(
     /** What whoever issued it had to say yes to (§5, §10), if anything. */
     confirmed: mysqlEnum('confirmed', invoiceConfirmations),
     keepUntil: date('keep_until', { mode: 'string' }),
+    /** The day all its money arrived, and for a cancellation the day it went back (§6). */
+    paidOn: date('paid_on', { mode: 'string' }),
+    repaidOn: date('repaid_on', { mode: 'string' }),
+    /** When Owners and Managers were told it's overdue: once, whatever happens after. */
+    overdueNotifiedAt: timestamp('overdue_notified_at'),
     /** Who created and issued it, from their sessions. Emptied when they're deleted. */
     createdBy: varchar('created_by', { length: 36 }).references(() => users.id, {
       onDelete: 'set null',
     }),
     issuedBy: varchar('issued_by', { length: 36 }).references(() => users.id, {
+      onDelete: 'set null',
+    }),
+    /** Who entered `paid_on` or `repaid_on`. Emptied with it, and when they're deleted. */
+    paidBy: varchar('paid_by', { length: 36 }).references(() => users.id, {
       onDelete: 'set null',
     }),
     createdAt: timestamp('created_at').notNull(),
@@ -205,6 +231,7 @@ export const invoices = mysqlTable(
     // The last guard against two invoices with one number. The counter below is the first.
     uniqueIndex('invoices_number_unique').on(table.companyId, table.number),
     uniqueIndex('invoices_quote_unique').on(table.quoteId),
+    uniqueIndex('invoices_cancels_unique').on(table.cancelsInvoiceId),
     // The list, newest first, and its status filter, which goes by the due date.
     index('invoices_company_idx').on(table.companyId, table.datedOn, table.createdAt),
     index('invoices_due_idx').on(table.companyId, table.dueOn, table.datedOn),

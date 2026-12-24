@@ -1640,3 +1640,31 @@ The 7 open questions in app.md §16:
 - **For a local copy:** `pnpm install`, then `pnpm db:migrate`, which adds the PDFs' columns.
 - **Next:** T45, payments and cancellation invoices, on your word.
 - **Security pass 2** still runs before the first deploy. The owner decides when that is.
+
+### T45: payments and cancellation invoices (built 2026-12-25)
+- **Asked:** "Start T45", after T44 was merged (PR #64). It goes out the way the owner decided with T44: a pull request with Auto-fix on, merged once its checks are green.
+- **Built, as SPEC-sales §6 says:**
+  - **Mark as paid** asks for the day the money arrived, from the first day of supply to today. It can be corrected or undone.
+  - **Overdue invoices:** the nightly job tells Owners and Managers in the bell, once per invoice.
+  - **Cancel invoice,** for Owners with a fresh 2FA code, makes a cancellation invoice (*kreditfaktura*, *Stornorechnung*): the next number, today's date, every amount below zero, and the number and date of the invoice it cancels. Both stay, and lead to each other.
+  - **"To repay"** shows on the cancellation when the invoice was already paid, until the day the money went back is entered.
+  - **"Copy to a new draft"** is the main button of a cancelled invoice, for the corrected one. The quote it came from is free again.
+- **Decided while building, within the spec:**
+  - A cancellation has a status of its own, "Cancellation", so the list doesn't call it open or paid.
+  - It asks nobody to pay: no due date, no payment terms and no bank accounts.
+  - It keeps the number and date of the original itself, because the law lets the original go a year earlier.
+  - Once an invoice is cancelled, its payment can't change any more. Only the repayment can.
+  - The copy of a cancelled invoice keeps the days of supply. Any other copy starts without them.
+  - A cancelled invoice doesn't count towards the small-business limit.
+- **Privacy:** the exports say when something was paid and repaid, and which invoices a person entered a payment for. Deleting a person empties that. The staff notice says it in its three languages, and COMPLIANCE.md has the eight new columns.
+- **Found and fixed while building:**
+  - What the page said about one document, such as "It's marked as repaid", stayed on screen when a link led straight to another. Quotes had it too, after going back from a copy.
+  - An English cancellation's PDF had a space in its file name, so the browser saved it as `invoices.pdf`.
+  - One new test passed or failed by chance, because its clock stood still. It doesn't any more.
+- **No new packages, and no GEN-2 item beyond the ones approved with the spec.**
+- **Speed:** the lists still answer within 300 ms (p95) with 10,000 invoices, in every status.
+- **Tests:** 4,704 unit and database tests, 263 browser tests and the 4 website speed tests pass, with lint, formatting, the type check, knip, full coverage of `jurisdiction`, the bundle secrets check and the website budget clean. `pnpm audit --prod` finds no known vulnerabilities, and GitHub has no open dependency or secret alerts. A sale goes from quote to repaid in the browser for a Swedish and a German company. 12 cancellation PDFs (both countries, with and without the exemption, in three languages) pass veraPDF. The new pages were looked at in English at desktop width, in Arabic at phone width, and one of them in German at phone width. 10 of the server's rules were broken on purpose, and a test failed for each.
+- **Not tested:** a real phone, Safari and Firefox.
+- **For a local copy:** `pnpm db:migrate` adds the new columns. `pnpm db:seed` gives paid and cancelled invoices only to a demo company that has no invoices yet.
+- **Next:** Checkpoint F, on your word.
+- **Security pass 2** still runs before the first deploy. The owner decides when that is.

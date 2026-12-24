@@ -23,6 +23,7 @@ import {
 } from './modules/privacy/routes.ts';
 import { leaveResolver } from './modules/staff/leave.ts';
 import { registerLeaveRoutes } from './modules/staff/leave-routes.ts';
+import { invoiceResolver } from './modules/sales/invoices.ts';
 import { salesDocuments } from './modules/sales/numbers.ts';
 import { registerSalesRoutes } from './modules/sales/routes.ts';
 import { keepLeaveAsIn } from './modules/staff/retention.ts';
@@ -170,6 +171,7 @@ export async function buildApp(
           ...resolvers,
           leave: leaveResolver(identity.contacts),
           task: taskResolver,
+          invoice: invoiceResolver,
         },
       },
       now,

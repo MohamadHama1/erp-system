@@ -87,10 +87,29 @@ export function PageMessage({
   );
 }
 
-interface QuestionProps {
+interface QuestionCardProps {
   title: string;
   titleRef: Ref<HTMLHeadingElement>;
   text: string;
+  /** How it's answered. */
+  children: ReactNode;
+}
+
+/** Something the page asks before it goes on. */
+export function QuestionCard({ title, titleRef, text, children }: QuestionCardProps) {
+  const id = useId();
+  return (
+    <section className="card members-card project-question" aria-labelledby={id}>
+      <h3 id={id} ref={titleRef} tabIndex={-1} className="members-card-title">
+        {title}
+      </h3>
+      <p className="members-card-intro">{text}</p>
+      {children}
+    </section>
+  );
+}
+
+interface QuestionProps extends Omit<QuestionCardProps, 'children'> {
   /** The answer that does it. */
   yes: string;
   no: string;
@@ -113,13 +132,8 @@ export function Question({
   onYes,
   onNo,
 }: QuestionProps) {
-  const id = useId();
   return (
-    <section className="card members-card project-question" aria-labelledby={id}>
-      <h3 id={id} ref={titleRef} tabIndex={-1} className="members-card-title">
-        {title}
-      </h3>
-      <p className="members-card-intro">{text}</p>
+    <QuestionCard title={title} titleRef={titleRef} text={text}>
       <div className="button-row">
         <button
           type="button"
@@ -133,7 +147,7 @@ export function Question({
           {no}
         </button>
       </div>
-    </section>
+    </QuestionCard>
   );
 }
 

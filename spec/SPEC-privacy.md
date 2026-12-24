@@ -219,7 +219,7 @@ The website's footer links to them: `/legal/privacy`, `/legal/imprint` and `/leg
 
 ## 10. Retention (T30, DB-5, LOG-4)
 
-One daily job, after the backup. Each step deletes in batches, logs how many rows it removed, and goes on to the next step if one fails.
+One daily job, after the backup. Each step deletes in batches, logs how many rows it removed, and goes on to the next step if one fails. One step deletes nothing: since T45, it tells Owners and Managers about overdue invoices (SPEC-sales §6).
 
 | What | When it's deleted |
 |---|---|

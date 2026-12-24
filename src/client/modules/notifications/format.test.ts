@@ -54,9 +54,17 @@ const examples: Record<NotificationType, NotificationItem[]> = {
     count,
     subject: { label: 'Fix the boiler', path: '/tasks/1' },
   })),
+  'invoice.overdue': [
+    {
+      ...item('invoice.overdue', {}),
+      actor: null,
+      subject: { label: 'F-2027-0047', path: '/invoices/1' },
+    },
+  ],
 };
-/** About the reader's own leave, so there's no one to name. */
-const aboutTheReader = [
+/** About the reader's own leave, or from the app itself, so there's no one to name. */
+const withoutAName = [
+  ...examples['invoice.overdue'],
   ...examples['leave.approved'],
   ...examples['leave.rejected'],
   ...examples['leave.cancelled'].slice(0, 1),
@@ -75,7 +83,7 @@ describe('notificationText', () => {
       const texts = all.map((example) => notificationText(example, t));
       for (const [index, text] of texts.entries()) {
         const example = all[index];
-        const named = example !== undefined && !aboutTheReader.includes(example);
+        const named = example !== undefined && !withoutAName.includes(example);
         expect(text.includes('Oskar Nyberg'), text).toBe(named);
         expect(text).not.toMatch(/notifications\.|\{\{|undefined/);
       }
@@ -105,6 +113,15 @@ describe('notificationText', () => {
     ] as const) {
       const byNobody = { ...given, actor: { name: null } };
       expect(notificationText(byNobody, translators[language])).toBe(text);
+    }
+  });
+
+  it('names an overdue invoice by its number (SPEC-sales §12)', () => {
+    const [overdue] = examples['invoice.overdue'];
+    if (overdue === undefined) throw new Error('no example');
+    expect(notificationText(overdue, translators.en)).toBe('F-2027-0047 is overdue');
+    for (const t of Object.values(translators)) {
+      expect(notificationText(overdue, t)).toContain('F-2027-0047');
     }
   });
 

@@ -6,6 +6,8 @@
 //   the database refuses to change it (migration 0022).
 // - Every write locks the company's row first, as quotes do, so the numbers have no gaps and a quote
 //   becomes one invoice.
+// - Where an issued one stands comes from its dates and from its links (§6): payments.ts enters the
+//   dates, and cancel.ts makes the invoice that cancels another.
 import { createHash, randomUUID } from 'node:crypto';
 import {
   and,
@@ -22,10 +24,13 @@ import {
   min,
   or,
   sql,
+  type SQL,
 } from 'drizzle-orm';
+import { alias } from 'drizzle-orm/mysql-core';
 import type { CompanyProfile } from '../../../shared/company/profile.ts';
 import { missingForInvoicing } from '../../../shared/company/ready.ts';
 import { addDays } from '../../../shared/days.ts';
+import { can } from '../../../shared/identity/permissions.ts';
 import { inForce } from '../../../shared/jurisdiction/dated.ts';
 import { getJurisdiction } from '../../../shared/jurisdiction/index.ts';
 import type { IsoDate } from '../../../shared/jurisdiction/types.ts';
@@ -34,6 +39,7 @@ import {
   confirmationFor,
   eInvoiceNoticeFor,
   invoiceGaps,
+  paymentDays,
   rateChangeIn,
   ratesDay,
   shownInvoiceStatus,
@@ -44,6 +50,8 @@ import {
   type InvoicePage,
   type InvoiceReview,
   type InvoiceSearch,
+  type InvoiceState,
+  type ShownInvoiceStatus,
 } from '../../../shared/sales/invoice.ts';
 import { totalsOf, type LineDetails } from '../../../shared/sales/lines.ts';
 import { unprintable } from '../../../shared/sales/printable.ts';
@@ -53,6 +61,7 @@ import { contains } from '../../db/search.ts';
 import { createProfileStore } from '../company/store.ts';
 import { todayAt } from '../company/today.ts';
 import type { CompanyScope } from '../identity/scope.ts';
+import type { Resolved, Resolver } from '../notifications/resolve.ts';
 import {
   after,
   companyWriter,
@@ -61,6 +70,7 @@ import {
   detailsOf,
   draftContent,
   inYear,
+  keptCancels,
   keptContent,
   lineCopies,
   namesOf,
@@ -87,6 +97,10 @@ export type InvoiceProblem =
   | 'already-invoiced'
   /** The buyer or the law asks for a yes that didn't come with the request (§5, §10). */
   | 'confirmation-needed'
+  /** It has a cancellation, or is one: neither can be cancelled, paid or copied like an invoice. */
+  | 'already-cancelled'
+  /** A payment on a day it can't have arrived. */
+  | 'no-such-day'
   /** What's missing before it can be issued, or can't be printed. */
   | Pick<Invoice, 'missing' | 'unprintable'>;
 
@@ -105,6 +119,29 @@ interface Draft {
 }
 
 const isIssued = isNotNull(invoices.number);
+
+/** An invoice's cancellation, and the invoice a cancellation cancels: the same table, once more. */
+export const cancellation = alias(invoices, 'cancellation');
+export const original = alias(invoices, 'original');
+export const isItsCancellation = eq(cancellation.cancelsInvoiceId, invoices.id);
+export const isItsOriginal = eq(original.id, invoices.cancelsInvoiceId);
+/** Issued, and neither cancelled nor a cancellation. */
+const isLive = and(isIssued, eq(invoices.kind, 'invoice'), isNull(cancellation.id));
+/** Money that should still come. Only an issued invoice has a due date, and a cancellation has none. */
+export const isUnpaid = and(isLive, isNull(invoices.paidOn));
+
+/** What decides where an invoice stands: its own dates, and those of the one it's linked to. */
+export const stateOf = (
+  row: Pick<Row, 'kind' | 'number' | 'datedOn' | 'dueOn' | 'paidOn' | 'repaidOn'>,
+  links: { cancellation: { id: string } | null; original: { paidOn: string | null } | null },
+): InvoiceState => ({
+  issuedOn: row.number === null ? null : row.datedOn,
+  dueOn: row.dueOn,
+  paidOn: row.kind === 'cancellation' ? row.repaidOn : row.paidOn,
+  cancelled: links.cancellation !== null,
+  // Once the invoice's own time is over, nobody asks any more whether it was paid.
+  cancels: row.kind === 'cancellation' ? { paidOn: links.original?.paidOn ?? null } : null,
+});
 
 /** Every rate the country has ever had: which ones fit depends on the day of supply. */
 const rateIds = (country: Seller['country']) =>
@@ -210,22 +247,29 @@ export function createInvoices({ cipher, names, transaction }: SalesSources) {
         row: invoices,
         customer: customers,
         quote: { id: quotes.id, number: quotes.number },
+        cancellation: { id: cancellation.id, number: cancellation.number },
+        original: { id: original.id, paidOn: original.paidOn },
       })
       .from(invoices)
       .leftJoin(customers, eq(customers.id, invoices.customerId))
       .leftJoin(quotes, eq(quotes.id, invoices.quoteId))
+      .leftJoin(cancellation, isItsCancellation)
+      .leftJoin(original, isItsOriginal)
       .where(eq(invoices.id, id));
     if (found === undefined) return undefined;
     const { row, customer, quote } = found;
     // One after the other: many people at once then don't fill the queue for a connection.
     const basis = await basisOf(scope, seller, now);
     const lines = await linesOf(scope, id);
-    const nameOf = await namesOf(names, scope, [row.createdBy, row.issuedBy]);
+    const nameOf = await namesOf(names, scope, [row.createdBy, row.issuedBy, row.paidBy]);
     const draft: Draft = { row, customer, lines: lines.map(detailsOf) };
     const issuedOn = row.number === null ? null : (row.datedOn as IsoDate);
+    const { today } = basis.context;
+    const state = stateOf(row, found);
+    const cancels = keptCancels(row);
     const invoice: Invoice = {
       id,
-      status: shownInvoiceStatus({ issuedOn, dueOn: row.dueOn }, basis.context.today),
+      status: shownInvoiceStatus(state, today),
       number: row.number,
       customer: customerLink(customer),
       quote,
@@ -236,10 +280,15 @@ export function createInvoices({ cipher, names, transaction }: SalesSources) {
       language: row.language,
       issuedOn,
       dueOn: row.dueOn as IsoDate | null,
+      cancels: cancels && { id: row.cancelsInvoiceId, ...cancels },
+      cancelledBy: found.cancellation,
+      paidOn: state.paidOn as IsoDate | null,
+      paymentDays: paymentDays({ ...state, supplyFrom: row.supplyFrom }, today),
       ...(issuedOn === null ? draftView(draft, basis) : issuedView(row, lines)),
       confirmed: row.confirmed,
       createdBy: nameOf(row.createdBy),
       issuedBy: nameOf(row.issuedBy),
+      paidBy: nameOf(row.paidBy),
       createdAt: row.createdAt.toISOString(),
       updatedAt: row.updatedAt.toISOString(),
     };
@@ -248,7 +297,8 @@ export function createInvoices({ cipher, names, transaction }: SalesSources) {
 
   /**
    * This year's invoices with a draft that comes to `net`, when an exempt company passes its limit
-   * with them (§5). They count by the day they were issued: the app knows no better, and says so.
+   * with them (§5). They count by the day they were issued: the app knows no better, and says so. A
+   * cancelled one doesn't count, whichever year it was cancelled in.
    */
   async function overLimit(
     scope: CompanyScope,
@@ -261,7 +311,8 @@ export function createInvoices({ cipher, names, transaction }: SalesSources) {
     const [issued] = await scope
       .select({ net: sql`coalesce(sum(${invoices.net}), 0)`.mapWith(Number) })
       .from(invoices)
-      .where(and(isIssued, inYear(invoices.datedOn, numberYear(today))));
+      .leftJoin(cancellation, isItsCancellation)
+      .where(and(isLive, inYear(invoices.datedOn, numberYear(today))));
     const limit = exemption.value.currentYearLimit;
     const invoiced = (issued?.net ?? 0) + net;
     return invoiced > limit ? { limit, invoiced } : null;
@@ -352,16 +403,22 @@ export function createInvoices({ cipher, names, transaction }: SalesSources) {
       const today = todayAt(seller.country, now);
       // As it's shown: the name an issued invoice prints, or a draft's customer by their name now.
       const customerName = sql<string | null>`coalesce(${invoices.buyerName}, ${customers.name})`;
-      const inStatus =
-        status === null
-          ? undefined
-          : {
-              draft: isNull(invoices.dueOn),
-              open: gte(invoices.dueOn, today),
-              overdue: lt(invoices.dueOn, today),
-            }[status];
+      const isToRepay = and(isNotNull(original.paidOn), isNull(invoices.repaidOn));
+      // The same as `shownInvoiceStatus`, for the database.
+      const inStatus: Record<ShownInvoiceStatus, SQL | undefined> = {
+        draft: isNull(invoices.number),
+        open: and(isUnpaid, gte(invoices.dueOn, today)),
+        overdue: and(isUnpaid, lt(invoices.dueOn, today)),
+        paid: and(isLive, isNotNull(invoices.paidOn)),
+        cancelled: isNotNull(cancellation.id),
+        'to-repay': isToRepay,
+        cancellation: and(
+          eq(invoices.kind, 'cancellation'),
+          or(isNull(original.paidOn), isNotNull(invoices.repaidOn)),
+        ),
+      };
       const where = and(
-        inStatus,
+        status === null ? undefined : inStatus[status],
         customerId === null ? undefined : eq(invoices.customerId, customerId),
         inYear(invoices.datedOn, year),
         search === ''
@@ -376,6 +433,7 @@ export function createInvoices({ cipher, names, transaction }: SalesSources) {
         scope
           .select({
             id: invoices.id,
+            kind: invoices.kind,
             number: invoices.number,
             customerName,
             reference: invoices.reference,
@@ -384,9 +442,15 @@ export function createInvoices({ cipher, names, transaction }: SalesSources) {
             total: invoices.total,
             supplyFrom: invoices.supplyFrom,
             supplyTo: invoices.supplyTo,
+            paidOn: invoices.paidOn,
+            repaidOn: invoices.repaidOn,
+            cancellation: { id: cancellation.id },
+            original: { id: original.id, paidOn: original.paidOn },
           })
           .from(invoices)
           .leftJoin(customers, eq(customers.id, invoices.customerId))
+          .leftJoin(cancellation, isItsCancellation)
+          .leftJoin(original, isItsOriginal)
           .where(where)
           // The ID last keeps pages from overlapping.
           .orderBy(desc(invoices.datedOn), desc(invoices.createdAt), asc(invoices.id))
@@ -396,6 +460,8 @@ export function createInvoices({ cipher, names, transaction }: SalesSources) {
           .select({ total: count() })
           .from(invoices)
           .leftJoin(customers, eq(customers.id, invoices.customerId))
+          .leftJoin(cancellation, isItsCancellation)
+          .leftJoin(original, isItsOriginal)
           .where(where),
         scope.select({ from: min(invoices.datedOn), to: max(invoices.datedOn) }).from(invoices),
         customerId === null
@@ -422,15 +488,15 @@ export function createInvoices({ cipher, names, transaction }: SalesSources) {
       }
 
       return {
-        items: rows.map(({ id, number, customerName: name, reference, datedOn, dueOn, total }) => ({
-          id,
-          number,
-          status: shownInvoiceStatus({ issuedOn: number === null ? null : datedOn, dueOn }, today),
-          customerName: name,
-          reference,
-          datedOn,
-          dueOn,
-          total: draftTotals.get(id) ?? total,
+        items: rows.map((row) => ({
+          id: row.id,
+          number: row.number,
+          status: shownInvoiceStatus(stateOf(row, row), today),
+          customerName: row.customerName,
+          reference: row.reference,
+          datedOn: row.datedOn,
+          dueOn: row.dueOn,
+          total: draftTotals.get(row.id) ?? row.total,
         })),
         total: all?.total ?? 0,
         page,
@@ -551,17 +617,29 @@ export function createInvoices({ cipher, names, transaction }: SalesSources) {
       });
     },
 
-    /** A new draft with the same customer, lines and texts, for a delivery of its own. */
+    /**
+     * A new draft with the same customer, lines and texts, for a delivery of its own. Only from a
+     * cancelled invoice it keeps the days of supply too: that one's draft is for the same delivery.
+     */
     copy(companyId: string, userId: string, id: string, now: Date): Promise<InvoiceWritten> {
       return write(companyId, async (scope, { country }) => {
-        const [row] = await scope.select().from(invoices).where(eq(invoices.id, id));
-        if (row === undefined) return 'not-found';
+        const [found] = await scope
+          .select({ row: invoices, cancellation: { id: cancellation.id } })
+          .from(invoices)
+          .leftJoin(cancellation, isItsCancellation)
+          .where(eq(invoices.id, id));
+        if (found === undefined) return 'not-found';
+        const { row } = found;
+        // Its lines are below zero: the invoice it cancels is the one to start from.
+        if (row.kind === 'cancellation') return 'already-cancelled';
         const { customerId, reference, text, language, paymentTermsDays } = row;
         const lines = (await linesOf(scope, id)).map(detailsOf);
         const details = { customerId, reference, text, language, paymentTermsDays, lines };
+        const supply =
+          found.cancellation === null ? { supplyFrom: null, supplyTo: null } : supplyOf(row);
         return addDraft(
           scope,
-          { ...details, supplyFrom: null, supplyTo: null },
+          { ...details, ...supply },
           { userId, today: todayAt(country, now), now },
         );
       });
@@ -602,3 +680,17 @@ export function createInvoices({ cipher, names, transaction }: SalesSources) {
     },
   };
 }
+
+/** What a notification calls an invoice (SPEC-notifications §4): its number, for who may open it. */
+export const invoiceResolver: Resolver = async (scope, viewer, ids) => {
+  const resolved = new Map<string, Resolved>();
+  if (ids.length === 0 || !can(viewer.role, 'sales:read')) return resolved;
+  const rows = await scope
+    .select({ id: invoices.id, number: invoices.number })
+    .from(invoices)
+    .where(and(isIssued, inArray(invoices.id, [...ids])));
+  for (const { id, number } of rows) {
+    resolved.set(id, { label: number ?? '', path: `/invoices/${id}` });
+  }
+  return resolved;
+};

@@ -169,9 +169,10 @@ test.describe('invoices', () => {
     // Locked: nothing edits it, deletes it or issues it again.
     const its = page.url();
     await expect(page.getByRole('link', { name: 'Edit' })).toHaveCount(0);
-    await expect(page.getByRole('button', { name: 'More actions for this invoice' })).toHaveCount(
-      0,
-    );
+    const more = page.getByRole('button', { name: 'More actions for this invoice' });
+    await more.click();
+    await expect(page.getByRole('menuitem')).toHaveText(['Copy to a new draft', 'Cancel invoice']);
+    await page.keyboard.press('Escape');
     await page.goto(`${its}/edit`);
     await expect(page.getByText('This invoice has been issued, so it can’t change')).toBeVisible();
     await expect(page.getByRole('textbox')).toHaveCount(0);
@@ -188,10 +189,11 @@ test.describe('invoices', () => {
     await expect(page).toHaveURL(its);
 
     // A copy starts the next one, without the days. Deleting that leaves the issued one alone.
-    await page.getByRole('button', { name: 'Copy to a new draft' }).click();
+    await more.click();
+    await page.getByRole('menuitem', { name: 'Copy to a new draft' }).click();
     await expect(page.getByText('This is a new draft with the same content.')).toBeFocused();
     await expect(missing.getByRole('listitem')).toHaveText(['When it was delivered or done']);
-    await page.getByRole('button', { name: 'More actions for this invoice' }).click();
+    await more.click();
     await page.getByRole('menuitem', { name: 'Delete' }).click();
     await expect(page.getByRole('heading', { name: 'Delete this draft?' })).toBeFocused();
     await page.getByRole('button', { name: 'Delete draft' }).click();

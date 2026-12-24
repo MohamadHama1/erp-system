@@ -6,14 +6,18 @@ import type { CountryCode, IsoDate } from '../jurisdiction/types.ts';
 import {
   confirmationFor,
   invoiceBody,
+  invoiceCancelBody,
   invoiceGaps,
   invoiceIssueBody,
+  invoicePaymentBody,
   invoiceSaveBody,
   invoiceSearchBody,
+  paymentDays,
   rateChangeIn,
   shownInvoiceStatus,
   type InvoiceDraft,
   type InvoiceInput,
+  type InvoiceState,
 } from './invoice.ts';
 import type { LineInput } from './lines.ts';
 
@@ -125,12 +129,89 @@ describe('the list’s request', () => {
 describe('the status shown (§6)', () => {
   const today = '2027-01-13' as IsoDate;
 
+  const open = {
+    issuedOn: '2027-01-01',
+    dueOn: today,
+    paidOn: null,
+    cancelled: false,
+    cancels: null,
+  } as const;
+  const shown = (over: Partial<InvoiceState>) => shownInvoiceStatus({ ...open, ...over }, today);
+
   it('is a draft until it’s issued, then open, and overdue from the day after it was due', () => {
-    expect(shownInvoiceStatus({ issuedOn: null, dueOn: null }, today)).toBe('draft');
-    expect(shownInvoiceStatus({ issuedOn: '2027-01-01', dueOn: today }, today)).toBe('open');
-    expect(shownInvoiceStatus({ issuedOn: '2027-01-01', dueOn: '2027-01-12' }, today)).toBe(
-      'overdue',
-    );
+    expect(shown({ issuedOn: null, dueOn: null })).toBe('draft');
+    expect(shown({})).toBe('open');
+    expect(shown({ dueOn: '2027-01-12' })).toBe('overdue');
+  });
+
+  it('is paid once it has a payment date, however late that was', () => {
+    expect(shown({ paidOn: '2027-01-12' })).toBe('paid');
+    expect(shown({ dueOn: '2027-01-02', paidOn: '2027-01-12' })).toBe('paid');
+  });
+
+  it('is cancelled once it has a cancellation, paid or not', () => {
+    expect(shown({ cancelled: true })).toBe('cancelled');
+    expect(shown({ cancelled: true, dueOn: '2027-01-02' })).toBe('cancelled');
+    expect(shown({ cancelled: true, paidOn: '2027-01-12' })).toBe('cancelled');
+  });
+
+  it('is to be repaid while it cancels an invoice that was paid and nothing went back', () => {
+    const cancellation = { dueOn: null, cancels: { paidOn: '2027-01-12' } } as const;
+    expect(shown(cancellation)).toBe('to-repay');
+    expect(shown({ ...cancellation, paidOn: '2027-01-13' })).toBe('cancellation');
+    expect(shown({ dueOn: null, cancels: { paidOn: null } })).toBe('cancellation');
+  });
+
+  describe('and the days a payment can have', () => {
+    const days = (over: Partial<Parameters<typeof paymentDays>[0]>) =>
+      paymentDays({ ...open, supplyFrom: '2027-01-04', ...over }, today);
+
+    it('are from the first day of supply to today, for the one paid late too', () => {
+      expect(days({})).toEqual({ from: '2027-01-04', to: today });
+      expect(days({ dueOn: '2027-01-02' })).toEqual({ from: '2027-01-04', to: today });
+      expect(days({ paidOn: '2027-01-12' })).toEqual({ from: '2027-01-04', to: today });
+    });
+
+    it('are none for a draft and a cancelled invoice', () => {
+      expect(days({ issuedOn: null, dueOn: null })).toBeNull();
+      expect(days({ cancelled: true, paidOn: '2027-01-12' })).toBeNull();
+    });
+
+    it('are from the day it was paid for a cancellation, and none if it never was', () => {
+      const cancellation = { dueOn: null, cancels: { paidOn: '2027-01-12' } } as const;
+      expect(days(cancellation)).toEqual({ from: '2027-01-12', to: today });
+      expect(days({ ...cancellation, paidOn: today })).toEqual({ from: '2027-01-12', to: today });
+      expect(days({ dueOn: null, cancels: { paidOn: null } })).toBeNull();
+    });
+  });
+});
+
+describe('a payment and a cancellation', () => {
+  const updatedAt = '2027-01-13T09:00:00.000Z';
+
+  it('are a day or none, and the version they started from', () => {
+    for (const paidOn of ['2027-01-13', null]) {
+      expect(invoicePaymentBody.parse({ paidOn, updatedAt })).toEqual({ paidOn, updatedAt });
+    }
+    for (const body of [
+      { updatedAt },
+      { paidOn: '2027-01-13' },
+      { paidOn: '13 January', updatedAt },
+      { paidOn: '2027-02-30', updatedAt },
+      { paidOn: '0207-01-13', updatedAt },
+      { paidOn: '', updatedAt },
+      { paidOn: '2027-01-13', updatedAt, paidBy: 'me' },
+      { paidOn: '2027-01-13', updatedAt, amount: 100 },
+    ]) {
+      expect(invoicePaymentBody.safeParse(body).success, JSON.stringify(body)).toBe(false);
+    }
+  });
+
+  it('take nothing the server works out itself', () => {
+    expect(invoiceCancelBody.parse({ updatedAt })).toEqual({ updatedAt });
+    for (const body of [{}, { updatedAt, total: -100 }, { updatedAt, number: 'F-1' }]) {
+      expect(invoiceCancelBody.safeParse(body).success, JSON.stringify(body)).toBe(false);
+    }
   });
 });
 

@@ -39,7 +39,7 @@ export interface DocumentState {
   /** The list they were opened from: its query, and what was searched for. */
   list?: { query: string; search: string };
   /** What was just done, for the document's page to say once. */
-  done?: 'added' | 'saved' | 'copied' | 'converted' | 'issued';
+  done?: 'added' | 'saved' | 'copied' | 'corrected' | 'converted' | 'issued' | 'cancelled';
 }
 
 /** Where "back to the list" goes: the list as it was left. */

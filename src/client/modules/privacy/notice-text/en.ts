@@ -189,8 +189,9 @@ const en: NoticeText = {
       'sales.documents': {
         title: 'Quotes and invoices you worked on',
         what:
-          'Which quotes and invoices you created, and which you sent or issued, and when. The ' +
-          'company’s Owners and Managers can see it. Neither prints your name.',
+          'Which quotes and invoices you created, which you sent, issued or cancelled, and which ' +
+          'payments you entered, and when. The company’s Owners and Managers can see it. Neither ' +
+          'prints your name.',
         why: 'So colleagues know whom to ask about a quote or an invoice.',
         basis:
           'The company’s legitimate interest in knowing who handled its quotes and invoices ' +

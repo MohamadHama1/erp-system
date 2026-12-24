@@ -36,6 +36,7 @@ import { companyTransaction } from '../identity/company-record.ts';
 import { contactsInCompany } from '../identity/members.ts';
 import { forCompany } from '../identity/scope.ts';
 import { demoCompanies } from '../identity/seed.ts';
+import { stateOf } from './invoices.ts';
 import { demoInvoices, seedDemoInvoices } from './seed-invoices.ts';
 import { demoQuotes, seedDemoQuotes } from './seed.ts';
 
@@ -420,9 +421,11 @@ describe('the demo quotes and invoices, and deleting a company', () => {
         .from(invoices)
         .where(eq(invoices.companyId, id))
         .orderBy(asc(invoices.datedOn), asc(invoices.createdAt));
-      const statuses = rows.map(({ number, datedOn, dueOn }) =>
-        shownInvoiceStatus({ issuedOn: number === null ? null : datedOn, dueOn }, '2027-01-13'),
-      );
+      const statuses = rows.map((row) => {
+        const original = rows.find(({ id: other }) => other === row.cancelsInvoiceId) ?? null;
+        const cancellation = rows.find((other) => other.cancelsInvoiceId === row.id) ?? null;
+        return shownInvoiceStatus(stateOf(row, { original, cancellation }), '2027-01-13');
+      });
       expect(new Set(statuses), slug).toEqual(new Set(shownInvoiceStatuses));
       expect(rows.filter((row) => row.quoteId !== null)).toHaveLength(1);
       const prefix = demoDetails[slug as keyof typeof demoDetails].invoiceNumbering.split('-')[0];

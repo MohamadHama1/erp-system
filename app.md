@@ -203,7 +203,7 @@ These are the headline criteria. Each module's own spec adds detail before it's 
 - [x] Event: someone you invited joined (added 2026-12-20, built in T26).
 - [x] Events: leave waiting for you, leave approved or rejected, leave cancelled. (T35)
 - [x] Events: task assigned to you, comment on a task you have or created. (T39, T41)
-- [ ] Event: invoice overdue. It comes with its module.
+- [x] Event: invoice overdue. (T45)
 - [x] The app checks for new notifications every 60 seconds. There are no websockets on shared hosting.
 - [x] Checking doesn't keep a session alive, and nobody sees a notification about an item they can't open.
 
@@ -213,7 +213,7 @@ These are the headline criteria. Each module's own spec adds detail before it's 
 - [x] **Germany:** Steuernummer and/or USt-IdNr., IBAN and BIC, Kleinunternehmer on or off, and federal state. A GmbH or UG adds its register details (§ 35a GmbHG).
 - [x] **Number formats:** invoice and quote numbers default by country (SE `F-{YYYY}-{0001}` / `O-…`, DE `RE-{YYYY}-{0001}` / `AN-…`).
 - [x] **Validation:** every ID and bank field is checked by `jurisdiction`.
-- [ ] These details appear on every quote and invoice.
+- [x] These details appear on every quote and invoice. (T43, T44)
 - [x] ID numbers and bank details are encrypted at rest, and bank details change only with a fresh 2FA code and an email to every Owner.
 
 ### customers
@@ -244,8 +244,8 @@ These are the headline criteria. Each module's own spec adds detail before it's 
 - [x] **Small-business exemption:** no VAT lines, and the invoice carries the country's legal note. (T43, T44)
 - [x] **Totals:** the server calculates all totals in integer minor units (öre / cent) using `jurisdiction` (INP-4). (T42, T43)
 - [x] **PDF:** in EN, SV or DE, with the company logo, generated in under 3 seconds. (T44; measured again on Hostinger after the first deploy)
-- [ ] **Payment status:** open, then paid (with the payment date). An invoice is overdue when its due date passes unpaid, and Owners and Managers are told once.
-- [ ] **Locking:** issued invoices can't be edited. The Owner cancels one by creating a cancellation invoice (kreditfaktura / Stornorechnung) with its own number, which references the original. It needs a fresh 2FA code. If the invoice was already paid, it shows "To repay" until the money is returned.
+- [x] **Payment status:** open, then paid (with the payment date). An invoice is overdue when its due date passes unpaid, and Owners and Managers are told once. (T45)
+- [x] **Locking:** issued invoices can't be edited. The Owner cancels one by creating a cancellation invoice (kreditfaktura / Stornorechnung) with its own number, which references the original. It needs a fresh 2FA code. If the invoice was already paid, it shows "To repay" until the money is returned. (T43, T45)
 - [x] **Kept as long as the law says:** invoices for 8 years after the year of issue, and accepted quotes for 8 (SE) or 6 (DE), even when the customer is deleted. Quotes that came to nothing go 2 years after their valid-until date. (T43)
 
 ### calendar

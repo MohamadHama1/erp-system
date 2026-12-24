@@ -159,6 +159,6 @@ Both were decided on 2026-12-20, with the recommendations.
 - [x] Event: someone you invited joined (T26).
 - [x] Events: leave waiting for you, leave approved or rejected, and leave cancelled (T35, SPEC-staff §8). None of them says what type of leave it is.
 - [x] Events: task assigned to you, comment on a task you have or created (T39 and T41, SPEC-tasks §9).
-- [ ] Event: invoice overdue. It's added by its module and tested there.
+- [x] Event: invoice overdue (T45, SPEC-sales §6 and §12).
 - [x] The app checks for new notifications every 60 seconds. There are no websockets on shared hosting.
 - [x] Checking doesn't keep a session alive, and nobody sees a notification about an item they can't open.

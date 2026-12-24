@@ -485,6 +485,11 @@
         "job_trigger_refused": "Anrop till schemalagt jobb nekat",
         "task_comment_removed": "Någon annans kommentar till en uppgift raderad",
         "invoice_issued": "Faktura utfärdad",
+        "invoice_paid": "Faktura markerad som betald",
+        "invoice_unpaid": "Fakturabetalning ångrad",
+        "invoice_cancelled": "Faktura krediterad",
+        "invoice_repaid": "Krediterad faktura markerad som återbetald",
+        "invoice_repayment_undone": "Återbetalning av krediterad faktura ångrad",
         "document_file_refused": "Ett dokuments PDF nekades: filen har ändrats eller saknas"
       },
       "alerts": {
@@ -549,6 +554,9 @@
         "assigned": "{{name}} gav dig en uppgift: {{title}}",
         "commented_one": "{{name}} kommenterade {{title}}",
         "commented_more": "Nya kommentarer till {{title}}, senast från {{name}}"
+      },
+      "invoice": {
+        "overdue": "{{number}} har förfallit"
       }
     }
   },
@@ -1541,7 +1549,11 @@
     "statuses": {
       "draft": "Utkast",
       "open": "Öppen",
-      "overdue": "Förfallen"
+      "overdue": "Förfallen",
+      "paid": "Betald",
+      "cancelled": "Krediterad",
+      "to-repay": "Ska återbetalas",
+      "cancellation": "Kreditfaktura"
     },
     "back": "Fakturor",
     "loading": "Hämtar fakturan…",
@@ -1580,10 +1592,49 @@
       "issuedBy": "Utfärdad av {{name}} den {{date}}",
       "issuedByFormer": "Utfärdad av en tidigare medlem den {{date}}",
       "fromQuote": "Från offert",
+      "cancellation": "Kreditfakturan som kunden ser den",
+      "wasPaid": "Den är markerad som betald.",
+      "wasUnpaid": "Betalningen är ångrad.",
+      "wasRepaid": "Den är markerad som återbetald.",
+      "wasUnrepaid": "Återbetalningen är ångrad.",
+      "wasCancelled": "Faktura {{cancelled}} är krediterad, och det här är kreditfakturan. Skicka den till kunden själv: det gör inte appen.",
+      "wasCorrected": "Det här är ett nytt utkast med samma innehåll och samma dagar. Rätta det, kontrollera det och utfärda fakturan.",
+      "cancels": "Krediterar faktura",
+      "cancelledBy": "Krediterad med",
+      "paidOn": "Betald den {{date}}",
+      "repaidOn": "Återbetald den {{date}}",
+      "toRepay": "Kunden betalade den {{date}}, så {{amount}} ska betalas tillbaka.",
+      "paidBy": "Betalningen angavs av {{name}}",
+      "paidByFormer": "Betalningen angavs av en tidigare medlem",
+      "repaidBy": "Återbetalningen angavs av {{name}}",
+      "repaidByFormer": "Återbetalningen angavs av en tidigare medlem",
       "confirmed": {
         "foreign-vat": "Den har företagets egen moms för en köpare i ett annat land. Det bekräftades när den utfärdades.",
         "e-invoice": "Den är en PDF där tysk lag kräver en e-faktura. Det bekräftades när den utfärdades."
       }
+    },
+    "payment": {
+      "mark": "Markera som betald",
+      "undo": "Ångra betalningen",
+      "title": "När kom pengarna?",
+      "text": "Ange dagen då hela beloppet fanns på kontot. Appen håller inte reda på delbetalningar.",
+      "day": "Betalningsdatum",
+      "markRepaid": "Markera som återbetald",
+      "undoRepaid": "Ångra återbetalningen",
+      "titleRepaid": "När betalade du tillbaka?",
+      "textRepaid": "Ange dagen då hela beloppet gick tillbaka till kunden.",
+      "dayRepaid": "Återbetalningsdatum",
+      "saving": "Sparar…",
+      "wrongDay": "Ange ett datum från {{from}} till {{to}}."
+    },
+    "cancel": {
+      "open": "Kreditera fakturan",
+      "title": "Kreditera faktura {{number}}?",
+      "text": "Det blir en kreditfaktura med eget nummer, dagens datum och alla belopp under noll. Båda fakturorna finns kvar, och det kan inte ångras.",
+      "paid": "Den betalades den {{date}}. Kreditfakturan visar ”Ska återbetalas” tills du anger dagen då pengarna gick tillbaka.",
+      "confirm": "Kreditera fakturan",
+      "busy": "Krediterar…",
+      "code": "Ange en kod för att kreditera faktura {{number}}."
     },
     "form": {
       "newTitle": "Ny faktura",

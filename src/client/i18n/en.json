@@ -485,6 +485,11 @@
         "job_trigger_refused": "Scheduled job call refused",
         "task_comment_removed": "Someone else’s comment on a task deleted",
         "invoice_issued": "Invoice issued",
+        "invoice_paid": "Invoice marked as paid",
+        "invoice_unpaid": "Invoice payment undone",
+        "invoice_cancelled": "Invoice cancelled",
+        "invoice_repaid": "Cancelled invoice marked as repaid",
+        "invoice_repayment_undone": "Repayment of a cancelled invoice undone",
         "document_file_refused": "A document’s PDF refused: its file was changed or is missing"
       },
       "alerts": {
@@ -549,6 +554,9 @@
         "assigned": "{{name}} gave you a task: {{title}}",
         "commented_one": "{{name}} commented on {{title}}",
         "commented_more": "New comments on {{title}}, the latest from {{name}}"
+      },
+      "invoice": {
+        "overdue": "{{number}} is overdue"
       }
     }
   },
@@ -1541,7 +1549,11 @@
     "statuses": {
       "draft": "Draft",
       "open": "Open",
-      "overdue": "Overdue"
+      "overdue": "Overdue",
+      "paid": "Paid",
+      "cancelled": "Cancelled",
+      "to-repay": "To repay",
+      "cancellation": "Cancellation"
     },
     "back": "Invoices",
     "loading": "Loading the invoice…",
@@ -1580,10 +1592,49 @@
       "issuedBy": "Issued by {{name}} on {{date}}",
       "issuedByFormer": "Issued by a former member on {{date}}",
       "fromQuote": "From quote",
+      "cancellation": "The cancellation invoice as the customer sees it",
+      "wasPaid": "It’s marked as paid.",
+      "wasUnpaid": "The payment is undone.",
+      "wasRepaid": "It’s marked as repaid.",
+      "wasUnrepaid": "The repayment is undone.",
+      "wasCancelled": "Invoice {{cancelled}} is cancelled, and this is its cancellation invoice. Send it to the customer yourself: the app doesn’t.",
+      "wasCorrected": "This is a new draft with the same content and the same days. Correct it, then check it and issue it.",
+      "cancels": "Cancels invoice",
+      "cancelledBy": "Cancelled by",
+      "paidOn": "Paid on {{date}}",
+      "repaidOn": "Repaid on {{date}}",
+      "toRepay": "The customer paid on {{date}}, so {{amount}} has to go back to them.",
+      "paidBy": "Payment entered by {{name}}",
+      "paidByFormer": "Payment entered by a former member",
+      "repaidBy": "Repayment entered by {{name}}",
+      "repaidByFormer": "Repayment entered by a former member",
       "confirmed": {
         "foreign-vat": "It charges the company’s own VAT to a buyer in another country. That was confirmed when it was issued.",
         "e-invoice": "It’s a PDF where German law asks for an e-invoice. That was confirmed when it was issued."
       }
+    },
+    "payment": {
+      "mark": "Mark as paid",
+      "undo": "Undo payment",
+      "title": "When did the money arrive?",
+      "text": "Enter the day all of it was in your account. The app doesn’t keep track of part payments.",
+      "day": "Date of payment",
+      "markRepaid": "Mark as repaid",
+      "undoRepaid": "Undo repayment",
+      "titleRepaid": "When did you pay it back?",
+      "textRepaid": "Enter the day all of it went back to the customer.",
+      "dayRepaid": "Date of repayment",
+      "saving": "Saving…",
+      "wrongDay": "Enter a date from {{from}} to {{to}}."
+    },
+    "cancel": {
+      "open": "Cancel invoice",
+      "title": "Cancel invoice {{number}}?",
+      "text": "This makes a cancellation invoice with its own number, today’s date and every amount below zero. Both invoices stay, and it can’t be undone.",
+      "paid": "It was paid on {{date}}. The cancellation shows “To repay” until you enter the day the money went back.",
+      "confirm": "Cancel the invoice",
+      "busy": "Cancelling…",
+      "code": "Enter a code to cancel invoice {{number}}."
     },
     "form": {
       "newTitle": "New invoice",

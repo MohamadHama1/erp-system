@@ -21,7 +21,12 @@ export function QuoteDocument({ quote, country }: { quote: Quote; country: Count
 export function InvoiceDocument({ invoice, country }: { invoice: Invoice; country: CountryCode }) {
   const { t } = useTranslation();
   return (
-    <SaleDocument label={t('invoices.detail.document')} of={invoicePrintout(invoice, country)} />
+    <SaleDocument
+      label={
+        invoice.cancels === null ? t('invoices.detail.document') : t('invoices.detail.cancellation')
+      }
+      of={invoicePrintout(invoice, country)}
+    />
   );
 }
 

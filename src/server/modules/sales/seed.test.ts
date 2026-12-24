@@ -57,9 +57,24 @@ describe('the demo invoices', () => {
       );
       const demo = demoInvoices[slug] ?? [];
       expect(demo.length).toBeGreaterThan(0);
-      for (const { by, daysAgo, supplied, outcome, ...rest } of demo) {
-        expect(['owner', 'manager']).toContain(people.find(({ email }) => email === by)?.role);
-        if (outcome === 'issued') expect(supplied).not.toBeNull();
+      for (const [index, one] of demo.entries()) {
+        const role = people.find(({ email }) => email === one.by)?.role;
+        if ('cancels' in one) {
+          expect(role).toBe('owner');
+          // It cancels one that was issued before it.
+          const wrong = demo
+            .slice(0, index)
+            .find((other) => 'reference' in other && other.reference === one.cancels);
+          expect(wrong).toBeDefined();
+          if (wrong !== undefined && 'outcome' in wrong) expect(wrong.outcome).not.toBe('draft');
+          continue;
+        }
+        const { by, daysAgo, supplied, outcome, ...rest } = one;
+        expect(by).toBe(one.by);
+        expect(['owner', 'manager']).toContain(role);
+        if (outcome !== 'draft') expect(supplied).not.toBeNull();
+        // Paid by today.
+        if (typeof outcome === 'object') expect(outcome.paidAfter).toBeLessThanOrEqual(daysAgo);
         // From the first day of supply to the last, and not after it was issued.
         if (supplied !== null) expect(supplied[0]).toBeGreaterThanOrEqual(supplied[1]);
         if (supplied !== null) expect(supplied[1]).toBeGreaterThanOrEqual(0);

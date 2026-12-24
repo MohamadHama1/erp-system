@@ -27,6 +27,7 @@ import { hashPassword } from '../src/server/modules/identity/passwords.ts';
 import { forCompany, type CompanyScope } from '../src/server/modules/identity/scope.ts';
 import { demoCompanies, seedDemoCompanies } from '../src/server/modules/identity/seed.ts';
 import { createInvoices } from '../src/server/modules/sales/invoices.ts';
+import { notifyOverdueInvoices } from '../src/server/modules/sales/overdue.ts';
 import { createQuotes } from '../src/server/modules/sales/quotes.ts';
 import { createFieldCipher } from '../src/server/security/field-crypto.ts';
 import { detailsBody } from '../src/shared/company/profile.ts';
@@ -598,6 +599,16 @@ export function giveInvoices(workspace: string, given: readonly GivenInvoice[]):
       written(await store.issue(companyId, ownerId, id, { basedOn, printed, confirmed, now: at }));
     }
   });
+}
+
+/** The nightly step that tells people of overdue invoices (T45), in every company. */
+export async function tellOfOverdueInvoices(): Promise<void> {
+  const handle = createDatabase(testAppLogin());
+  try {
+    await notifyOverdueInvoices(handle.db, new Date());
+  } finally {
+    await handle.close();
+  }
 }
 
 /** Switches someone's account off, as an Owner does on the members page. */

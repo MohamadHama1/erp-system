@@ -20,7 +20,7 @@ import { logoFiles } from '../company/logo-files.ts';
 import { createPrintLogos } from '../company/logo-print.ts';
 import { createProfileStore } from '../company/store.ts';
 import type { CompanyScope } from '../identity/scope.ts';
-import { keptContent, openSeller } from './documents.ts';
+import { keptCancels, keptContent, openSeller } from './documents.ts';
 import { linesOf as linesOfInvoice } from './invoices.ts';
 import { documentPdf } from './pdf/document-pdf.ts';
 import { linesOf as linesOfQuote } from './quotes.ts';
@@ -38,8 +38,11 @@ export type PdfProblem = 'not-found' | 'pdf-damaged';
 
 export type DocumentPdfs = ReturnType<typeof createDocumentPdfs>;
 
-/** A document's number as part of a file's name. Its pattern allows `/`, and nothing else that's unsafe. */
-export const numberInName = (number: string) => number.replace(/[^A-Za-z0-9._-]/g, '-');
+/**
+ * A document's number, or its word, as part of a file's name. A number's pattern allows `/`, and
+ * "Cancellation invoice" has a space.
+ */
+const inName = (text: string) => text.replace(/[^A-Za-z0-9._-]/g, '-');
 
 const sha256 = (bytes: Buffer) => createHash('sha256').update(bytes).digest('hex');
 
@@ -69,17 +72,23 @@ export function createDocumentPdfs({
     }
     const [row] = await scope.select().from(invoices).where(eq(invoices.id, id));
     if (row === undefined) return undefined;
-    const word = documentWords[row.language].invoice;
+    const cancels = keptCancels(row);
+    const words = documentWords[row.language];
+    const word = cancels === null ? words.invoice : words.cancellation;
     const print = async (): Promise<Printout> => {
       const seller = openSeller<PrintedPayee>(cipher, row);
       const kept = keptContent(row, await linesOfInvoice(scope, id));
       const days = {
         issuedOn: row.datedOn as IsoDate,
-        dueOn: row.dueOn as IsoDate,
+        dueOn: row.dueOn as IsoDate | null,
         supplyFrom: row.supplyFrom as IsoDate,
         supplyTo: row.supplyTo as IsoDate,
       };
-      return invoicePrintout({ ...row, ...kept, ...days, seller }, countryOf(seller));
+      const printed = { ...row, ...kept, ...days, seller };
+      return invoicePrintout(
+        { ...printed, cancels: cancels && { id: row.cancelsInvoiceId, ...cancels } },
+        countryOf(seller),
+      );
     };
     return { row, word, print };
   }
@@ -134,7 +143,7 @@ export function createDocumentPdfs({
     if (found === undefined || found.row.number === null) return 'not-found';
     const { row, word, print } = found;
     const { companyId } = scope;
-    const name = `${word}-${numberInName(found.row.number)}.pdf`;
+    const name = `${inName(word)}-${inName(found.row.number)}.pdf`;
     const whose = { companyId, kind, documentId: id };
     if (row.pdfFile !== null) {
       const bytes = await stored(whose, { pdfFile: row.pdfFile, pdfSha256: row.pdfSha256 });

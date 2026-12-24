@@ -147,8 +147,9 @@ const sv: NoticeText = {
       'sales.documents': {
         title: 'Offerter och fakturor du har arbetat med',
         what:
-          'Vilka offerter och fakturor du har skapat, vilka du har skickat eller utfärdat, och ' +
-          'när. Företagets ägare och chefer kan se det. Ditt namn trycks inte på någon av dem.',
+          'Vilka offerter och fakturor du har skapat, vilka du har skickat, utfärdat eller ' +
+          'krediterat, vilka betalningar du har registrerat, och när. Företagets ägare och chefer ' +
+          'kan se det. Ditt namn trycks inte på någon av dem.',
         why: 'För att kollegor ska veta vem de kan fråga om en offert eller en faktura.',
         basis:
           'Företagets berättigade intresse av att veta vem som har hanterat dess offerter och ' +

@@ -37,6 +37,7 @@ const sentences: { [T in NotificationType]: (line: Line<T>, t: TFunction) => str
       name: actor,
       title: label,
     }),
+  'invoice.overdue': ({ label }, t) => t('notifications.types.invoice.overdue', { number: label }),
 };
 
 const sentenceOf = <T extends NotificationType>(type: T, line: Line<T>, t: TFunction) =>

@@ -69,6 +69,7 @@ export function useDocumentPage<
   }, [asking]);
 
   const say = useCallback((what: What) => setMessage({ tone: 'notice', what }), []);
+  const sayProblem = (what: What | 'failed') => setMessage({ tone: 'alert', what });
 
   /** What went wrong with an action. A page that was behind shows how the document looks now. */
   async function refused(error: unknown): Promise<void> {
@@ -87,13 +88,13 @@ export function useDocumentPage<
     setMessage({ tone: 'alert', what: 'failed' });
   }
 
-  async function act(what: Doing, work: () => Promise<void>): Promise<void> {
+  /** Does something. What `work` gives back is still asked: it needs another answer first. */
+  async function act(what: Doing, work: () => Promise<Asked | undefined>): Promise<void> {
     if (busy !== undefined) return;
     setMessage(undefined);
     setBusy(what);
     try {
-      await work();
-      setAsking(undefined);
+      setAsking(await work());
     } catch (error) {
       setAsking(undefined);
       await refused(error);
@@ -115,6 +116,7 @@ export function useDocumentPage<
     message,
     messageBox,
     say,
+    sayProblem,
     busy,
     act,
     asking,
@@ -124,11 +126,12 @@ export function useDocumentPage<
       setAsking(what);
     },
     stopAsking: () => setAsking(undefined),
-    copy: () =>
+    /** Opens the copy, which says what `done` stands for. */
+    copy: (done: DocumentState['done'] = 'copied') =>
       act('copy', async () => {
         const copied = await api.post<Saved>(`${path}/copy`);
         void navigate(documentHref(of, workspace, copied.id), {
-          state: { ...opened, done: 'copied' } satisfies DocumentState,
+          state: { ...opened, done } satisfies DocumentState,
         });
       }),
     /** Its PDF. The browser says itself that it's downloading, and where it went. */
