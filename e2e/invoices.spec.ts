@@ -229,7 +229,10 @@ test.describe('invoices', () => {
     await page.getByLabel('Street address').fill('Exempelgatan 9');
     await page.getByLabel('Postal code').fill('411 05');
     await page.getByRole('button', { name: 'Save' }).click();
-    await expect(page.getByRole('heading', { level: 2, name: 'Omar Haddadi' })).toBeVisible();
+    // The form's heading has the name in it too, and leaving before the save is done would cancel it.
+    await expect(
+      page.getByRole('heading', { level: 2, name: 'Omar Haddadi', exact: true }),
+    ).toBeVisible();
     await page.goto(`${its}/issue`);
     await issueButton(page).click();
     await expect(page.getByText(/^It’s invoice F-\d{4}-0001 now\./)).toBeFocused();
