@@ -21,7 +21,7 @@ import { ApiError, api } from '../../lib/api.ts';
 import { formatDay } from '../../lib/dates.ts';
 import { usePreferences } from '../../lib/PreferencesProvider.tsx';
 import { useSession } from '../identity/session.tsx';
-import { apart } from './apart.ts';
+import { apart } from '../../lib/apart.ts';
 import { BackLink, Missing, PageMessage } from './DocumentParts.tsx';
 import { Money } from './Money.tsx';
 import { documentHref, type DocumentState } from './paths.ts';

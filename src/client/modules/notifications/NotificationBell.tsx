@@ -248,7 +248,9 @@ export function NotificationBell() {
                 >
                   <Icon className="notification-icon" aria-hidden="true" />
                   <span className="notification-body">
-                    <span className="notification-text">{notificationText(item, t)}</span>
+                    <span className="notification-text">
+                      {notificationText(item, t, i18n.language)}
+                    </span>
                     <time className="notification-time" dateTime={item.at}>
                       {timeAgo(item.at, list.at, i18n.language)}
                     </time>

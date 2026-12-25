@@ -1720,3 +1720,24 @@ The 7 open questions in app.md §16:
 - **Changed on approval:** app.md (§2, §5, §6 and §13), SPEC-company, SPEC-identity, SPEC-jurisdiction, SPEC-notifications, SPEC-privacy, SPEC-staff, and T47 to T51 in tasks/todo.md.
 - **Corrected on approval:** the calendar spec said what happens when someone also works for another company. An account has belonged to one company since T23a, so that rule had nothing to protect. Nothing the owner decided depends on it.
 - **Next:** T47, appointments.
+
+### T47: appointments (built 2026-12-25)
+- **Asked:** "Start T47", after T46's merge (PR #67).
+- **Built,** as [SPEC-calendar](spec/SPEC-calendar.md) §3 to §6 and §8 to §11 say:
+  - Appointments with a title, start and end, one or more people, and an optional customer, place and notes. Everyone sees them all. An Employee changes only the ones where they're the only person.
+  - Stored in UTC and shown by the company's clock. A time in the hour the clocks skip is refused, with the reason.
+  - A warning when someone is booked already or on approved leave, with **Save anyway** and **Change the time**.
+  - The week as a list, grouped by day, at every width. It marks double-bookings, absences and public holidays.
+  - Three new kinds of notification, exports, deleting a person or a customer, the two-year deletion, and a section in the staff notice.
+  - Fictional appointments in both demo companies.
+- **The impact assessment for leave was looked at again** (COMPLIANCE.md §6), because colleagues now see "Absent" in the calendar. They see it from the current week on, never the type and never that a request is waiting. The conclusion is the same: the risk that's left isn't high.
+- **Decided while building,** where the spec left it open (SPEC-calendar §21):
+  - A changed time asks about everyone on the appointment, and the same time only about the people who are new.
+  - Whoever is put on or taken off hears just that, not that it changed as well.
+  - An absence in an earlier week is left out of the warning and the marks too, for people who may not open that leave.
+  - A customer's deletion takes their appointments along without a notification. The deletion page says how many.
+- **GEN-2:** only what the owner approved with the spec: who is where and when, colleagues seeing "Absent", and the three notifications.
+- **No new packages.** One database change: migration 0025 adds two tables.
+- **Tests:** 5,003 unit and database tests, 274 browser tests and the 4 website speed tests pass, with lint, formatting, the type check, knip, full coverage of `jurisdiction`, the bundle secrets check and the website budget clean. `pnpm audit --prod` finds no known vulnerabilities.
+- **Not tested:** a real phone, Safari and Firefox.
+- **Next:** a pull request with Auto-fix on, merged once its checks are green. After that T48, the day and week views, on the owner's word.

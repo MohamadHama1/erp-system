@@ -3,6 +3,7 @@
 // that brings a table registers its handler here.
 import type { AppConfig } from '../../config/env.ts';
 import { createFieldCipher } from '../../security/field-crypto.ts';
+import { calendarPersonalData } from '../calendar/personal-data.ts';
 import { logoFiles } from '../company/logo-files.ts';
 import { companyPersonalData } from '../company/personal-data.ts';
 import { customersPersonalData } from '../customers/personal-data.ts';
@@ -40,5 +41,6 @@ export function createPrivacyRegistry(
   registry.register(tasksPersonalData);
   const pdfs = createDocumentPdfs({ cipher, storageDir: config.storageDir });
   registry.register(salesPersonalData({ cipher, pdfs }));
+  registry.register(calendarPersonalData);
   return registry;
 }

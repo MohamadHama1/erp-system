@@ -4,7 +4,7 @@ This file is the evidence side of [security_Rules.md](security_Rules.md). It lis
 
 Update it in the same change as any schema change. A schema change isn't done until every new column is listed here.
 
-**Last updated:** 2026-12-25 (T45: payments and cancellation invoices)
+**Last updated:** 2026-12-25 (T47: appointments, and who sees absences)
 
 ---
 
@@ -84,7 +84,7 @@ Update it in the same change as any schema change. A schema change isn't done un
 | `staff_profiles` | `id`, `company_id`, `user_id`, `created_at`, `updated_at` | Personal once linked to the person: whose profile it is, and when it was first saved and last changed | Finding the profile, and noticing two people changing it at once | Same row |
 | `leave_requests` | `type` | **Sensitive (health)**: whether a member's leave is vacation, special, unpaid or sick leave (SPEC-staff §4, §5, T35). That someone is off sick is health data, even without a reason (GDPR Art. 9), and the app never asks for one. Encrypted with AES-256-GCM and `DATA_KEY`, bound to the company, the column and the row (DB-3); every type is sealed as one letter, so the ciphertexts are as long as each other. Opened only for the person, their manager and the Owners. Never in a log, an address, an error or a notification (LOG-2) | Deciding on leave, planning the work, and giving the leave and sick pay the law gives. Legal basis: the employment contract and the laws on paid leave and sick pay (GDPR Art. 6(1)(b) and (c)). For sick leave also Art. 9(2)(b), with 3 kap. 2 § of Sweden's Data Protection Act (2018:218) and § 26 Abs. 3 BDSG | Two years after the end of the leave year it ended in, the same for every type; the daily job deletes it. Sooner when the person is deleted through `privacy`, or the company deletes itself |
 | `leave_requests` | `comment`, `decision_note` | **Confidential**: what the person wrote with a request, and the note with a rejection. People write private things there, so both are encrypted like `type`, though the form asks them to leave health details out. Sick leave has no comment at all. The same people read them | Explaining a request, and why it was rejected | Same row |
-| `leave_requests` | `first_day`, `first_part`, `last_day`, `last_part`, `status` | Personal: when a member is away, and whether that was approved. Not encrypted: checking for overlaps needs them. Leave that was recorded on its first day and never decided can hint at illness, which section 6 weighs. Colleagues don't see them | Counting the days, refusing two at once, and showing an approver who else is away | Same row |
+| `leave_requests` | `first_day`, `first_part`, `last_day`, `last_part`, `status` | Personal: when a member is away, and whether that was approved. Not encrypted: checking for overlaps needs them. Leave that was recorded on its first day and never decided can hint at illness, which section 6 weighs. From the current week on, colleagues see the days of approved leave in the calendar as "Absent", never the status or the type (SPEC-calendar §8, T47) | Counting the days, refusing two at once, and showing an approver who else is away | Same row |
 | `leave_requests` | `decided_by`, `decided_at` | Personal: who last decided, cancelled or changed it, and when | Showing the person who did, and settling who changed what | Same row; `decided_by` is emptied when that person is deleted: it then says "A former member" |
 | `leave_requests` | `id`, `company_id`, `user_id`, `delete_on`, `created_at`, `updated_at` | Personal once linked to the person: whose leave it is, when it was sent and last changed, and the day it's deleted | Finding it, and deleting it on time without opening anything encrypted | Same row |
 | `leave_adjustments` | `year_start`, `half_days` | Personal: days an Owner added to a member's leave for one leave year, or took off it, such as saved ones (SPEC-staff §7, T36). Only an Owner sets them, and the number has no reason next to it. They're part of the balance, which only the person, their manager and the Owners see (ADM-1). The security log names the field, never the number (LOG-2) | Knowing how much leave someone has left. Legal basis: the employment contract and the law on paid leave (GDPR Art. 6(1)(b) and (c)) | Until the person is deleted through `privacy`, or the company deletes itself. Setting it to nothing deletes the row |
@@ -121,6 +121,12 @@ Update it in the same change as any schema change. A schema change isn't done un
 | `invoice_lines` | `description`, `exempt_reason` | Personal once linked to a customer: what they bought, in the company's own words, and why a line has no VAT | Printed on the invoice. Same legal basis as the invoice | Deleted with its invoice, and never on its own once it's issued |
 | `invoice_lines` | `id`, `company_id`, `invoice_id`, `position`, `quantity`, `unit`, `unit_price`, `vat_rate`, `basis_points`, `net` | As above: the line's place, quantity, price and VAT rate | Working out the totals on the server (INP-4) | Same row |
 | `document_counters` | `id`, `company_id`, `kind`, `year`, `last` | Non-personal: the last number given in each series, such as quotes in 2027 (SPEC-sales §7, T42) | Numbers without gaps, and never the same one twice. Also what says that a company has sent something, which locks its country and its number format | As long as the company exists, even after its quotes and invoices are gone |
+| `appointments` | `title`, `place`, `notes` | Personal: what the company wrote about a visit or a meeting, in its own words, and where it is, which can be a customer's home (SPEC-calendar §3 and §10, T47). Everyone at the company can read it. The form says so and asks people to leave health and other private details out. Never logged and never in an address (LOG-2). The notes aren't in a member's own export: they can be about someone else | Planning who does what. Legal basis: the company's legitimate interest (GDPR Art. 6(1)(f)) | Two years after the appointment ends, deleted by the daily job, or with the customer |
+| `appointments` | `starts_at`, `ends_at` | Personal once linked to a person: when a member of staff is somewhere, or when a customer is visited. In UTC | Showing the week, and warning that someone is booked twice or on leave. Same legal basis | Same row |
+| `appointments` | `customer_id` | Personal: which customer it's with | Finding their name and page. Same legal basis | Deleting the customer deletes the appointment too: its place and notes would still say who it was |
+| `appointments` | `created_by`, `updated_by` | Personal: which member made it and changed it last, from their sessions. Never in the customer's export: it's about the employee | Colleagues knowing whom to ask, and telling whoever made it when it changes. Same legal basis | Emptied when that person is deleted: it then says "A former member" |
+| `appointments` | `id`, `company_id`, `created_at`, `updated_at` | Personal once linked to a person: when it was added and last changed | Finding it, and noticing that two people change it at once | Same row |
+| `appointment_people` | `id`, `company_id`, `appointment_id`, `user_id` | Personal: which members of staff are on an appointment, so where each of them is and when. Everyone at the company can see it (T47) | A person's own calendar, and the warnings. Same legal basis | Deleted with the appointment, when they're taken off it, or with the person. An appointment only they were on goes with them |
 | `job_runs` | `id`, `name`, `started_at`, `finished_at`, `outcome`, `steps` | Non-personal: when the daily job ran, how it ended, and each step's name, row or file count and error code (SPEC-privacy §11, T30) | Knowing that backups and retention ran, and noticing a missed night | Kept with the database; nothing in it is tied to a person |
 | `retired_workspaces` | `slug_skeleton`, `free_from` | Non-personal: a deleted company's workspace address, as its look-alike skeleton, and the day it can be taken again. Nothing about the company or a person is kept with it (SPEC-privacy §7, T28) | Refusing the address at sign-up for 90 days, so nobody receives the old company's bookmarks and links | 90 days, then free; the daily job (T30) deletes the row |
 
@@ -195,7 +201,9 @@ The mapping of every rule to ISO 27001, SOC 2 and GDPR is in [security_Rules.md]
 
 **Whose it is:** each company decides over its own staff's data, and ERP System handles it for them. A company that used the app for real would need an assessment of its own, and could start from this one. The app holds only made-up people today.
 
-**Made** on 2026-12-22 with T35. The owner approved storing sick leave (GEN-2) with SPEC-staff the same day. **Look at it again** when colleagues start to see absences in the calendar (T47), or before anything new about an absence is stored.
+**Made** on 2026-12-22 with T35. The owner approved storing sick leave (GEN-2) with SPEC-staff the same day. **Look at it again** before anything new about an absence is stored, or before anyone else gets to see one.
+
+**Looked at again** on 2026-12-25 with T47, because colleagues now see approved leave in the calendar. The owner approved that with SPEC-calendar (§12) the same day. What changed is marked T47 below.
 
 ### What happens to the data
 
@@ -205,15 +213,17 @@ An employee asks for leave or reports sick. Their manager, or an Owner, decides 
 
 - **Needed:** an employer has to know who is away, how much paid leave is used, and from when to pay sick pay.
 - **Left out:** the reason, a diagnosis and a doctor's certificate. Neither country's law needs the employee to say what's wrong (SPEC-staff §5.1). There's no field for it, and the form for other leave asks people to leave health details out.
-- **As few people as possible:** the person, their manager and the Owners.
-- **Informed:** the staff notice has a section on it, in the country's language and English.
+- **As few people as possible:** the person, their manager and the Owners see the leave itself. Colleagues see only that someone is "Absent", on which days or half days, and only from the current week on (T47). They need that to plan with each other. They don't need to know how often someone was away before.
+- **Informed:** the staff notice has a section on it, in the country's language and English. It says what colleagues see (T47).
 - **Their rights:** an Owner exports or deletes a person's data in the app (SPEC-privacy §5 and §6).
 
 ### The risks, and what's done about them
 
 | Risk to the person | What's done | What's left |
 |---|---|---|
-| A colleague learns that someone is or was ill | Out of reach looks like it doesn't exist (ADM-1). The one function that tells others about absences doesn't read the type, and merges sick leave during a vacation into one absence. The bell says the same for every type | Low. Someone away without notice may still be noticed at work |
+| A colleague learns that someone is or was ill | The leave itself looks like it doesn't exist (ADM-1), and the calendar says "Absent" for every type (T47). The one function that tells others about absences doesn't read the type, and merges sick leave during a vacation into one absence. The bell says the same for every type | Low. Someone away without notice may still be noticed at work |
+| A colleague adds up how often someone is away (T47) | Earlier weeks show no absences to colleagues, whichever way they ask: the week, the marks on an appointment, or the warning when booking someone. The server cuts every absence to the days asked for, so it never says when a leave began or ends. Tested | Low. Someone could write it down week by week |
+| Pending leave gets out before it's decided (T47) | The calendar reads approved leave only. Booking someone whose leave is waiting gives no warning, even to a colleague who tries | Low |
 | A manager who no longer manages them keeps seeing it | The role and the manager are read again on every request, and on every change | Low |
 | Another company sees it | The company scope on every query (TEN-1), tested for every route | Low |
 | The database or a backup is stolen | The type, the comment and the note are encrypted, tied to their row, with a key that is in neither. Backups are encrypted again (DB-4) | **Accepted:** the days are readable. Leave recorded on its first day and never decided hints at illness. Encrypting the days would stop the overlap check and the calendar |
@@ -221,4 +231,4 @@ An employee asks for leave or reports sick. Their manager, or an Owner, decides 
 | Someone writes a diagnosis in a comment | Sick leave has no comment. The form asks people to leave health details out, and what they write is encrypted | Low, and theirs to delete by asking an Owner |
 | It's kept too long, or used against them later | The same two years for every type, deleted by the daily job. No totals or reports on sick leave | Low |
 
-**Conclusion:** the risk that's left isn't high, so the authority doesn't have to be consulted first (Art. 36).
+**Conclusion,** the same after T47: the risk that's left isn't high, so the authority doesn't have to be consulted first (Art. 36).

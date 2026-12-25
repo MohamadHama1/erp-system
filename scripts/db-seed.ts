@@ -10,6 +10,7 @@ import {
   seedDemoCustomers,
   seedDemoNotes,
 } from '../src/server/modules/customers/seed.ts';
+import { demoAppointments, seedDemoAppointments } from '../src/server/modules/calendar/seed.ts';
 import { demoDetails, seedDemoDetails } from '../src/server/modules/company/seed.ts';
 import { companyTransaction } from '../src/server/modules/identity/company-record.ts';
 import { contactsInCompany } from '../src/server/modules/identity/members.ts';
@@ -114,6 +115,24 @@ const seeders: Seeder[] = [
         parts.push(tasks > 0 ? `${tasks} tasks there` : 'and no new tasks');
         const comments = await seedDemoComments(scope, contacts, slug);
         parts.push(comments > 0 ? `${comments} comments on them` : 'and no new comments');
+      }
+      return parts.join('; ') || 'no demo company to give them to';
+    },
+  },
+  {
+    name: 'demo appointments (calendar, T47)',
+    async run(db) {
+      const parts: string[] = [];
+      for (const slug of Object.keys(demoAppointments)) {
+        const [company] = await db
+          .select({ id: companies.id })
+          .from(companies)
+          .where(eq(companies.slug, slug));
+        if (company === undefined) continue;
+        const scope = forCompany(db, company.id);
+        const contacts = (ids: readonly string[]) => contactsInCompany(scope, db, ids);
+        const created = await seedDemoAppointments(scope, contacts, slug);
+        parts.push(created > 0 ? `${created} in ${slug}` : `${slug} already has appointments`);
       }
       return parts.join('; ') || 'no demo company to give them to';
     },

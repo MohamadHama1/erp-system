@@ -99,7 +99,7 @@ export function NotLoaded({
 }: Pick<Loaded<unknown>, 'load' | 'retry'> & {
   back?: ReactNode;
   /** What it's loading, for the words. */
-  of?: 'staff' | 'staff.leave' | 'projects' | 'tasks' | 'quotes' | 'invoices';
+  of?: 'staff' | 'staff.leave' | 'projects' | 'tasks' | 'quotes' | 'invoices' | 'calendar';
 }) {
   const { t } = useTranslation();
   if (load === 'failed') {

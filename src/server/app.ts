@@ -10,6 +10,8 @@ import type { AppConfig } from './config/env.ts';
 import type { DatabaseHandle } from './db/client.ts';
 import { registerAccessGuard, requireAccessDeclarations } from './http/access.ts';
 import { registerErrorHandling } from './http/errors.ts';
+import { appointmentResolver, dayResolver } from './modules/calendar/appointments.ts';
+import { registerCalendarRoutes } from './modules/calendar/routes.ts';
 import { logoUploads, registerCompanyRoutes } from './modules/company/routes.ts';
 import { registerNoteRoutes } from './modules/customers/notes-routes.ts';
 import { registerCustomerRoutes } from './modules/customers/routes.ts';
@@ -172,6 +174,8 @@ export async function buildApp(
           leave: leaveResolver(identity.contacts),
           task: taskResolver,
           invoice: invoiceResolver,
+          appointment: appointmentResolver,
+          day: dayResolver,
         },
       },
       now,
@@ -204,6 +208,7 @@ export async function buildApp(
     registerTaskRoutes(app, work);
     registerCommentRoutes(app, work);
     registerSalesRoutes(app, { ...work, config });
+    registerCalendarRoutes(app, work);
     // Export and deletion (SPEC-privacy, T28): every module that stores personal data registers
     // its handler; identity's comes first and is erased last.
     const privacy = createPrivacyRegistry(config, identity.personalData.handler);

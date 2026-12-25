@@ -28,6 +28,7 @@ import {
   type CompanyScope,
   type CompanyTable,
 } from '../src/server/modules/identity/scope.ts';
+import { seedDemoAppointments } from '../src/server/modules/calendar/seed.ts';
 import { seedDemoCustomers, seedDemoNotes } from '../src/server/modules/customers/seed.ts';
 import { seedDemoDetails } from '../src/server/modules/company/seed.ts';
 import { companyTransaction } from '../src/server/modules/identity/company-record.ts';
@@ -66,6 +67,8 @@ const companyTables = allTables.filter(isCompanyTable);
  * the seed gives it rows in both companies.
  */
 const attemptedChanges: Record<string, Record<string, unknown>> = {
+  appointment_people: { appointmentId: 'changed by the sweep' },
+  appointments: { title: 'changed by the sweep' },
   company_profiles: { city: 'changed by the sweep' },
   customer_notes: { body: 'changed by the sweep' },
   customer_tags: { tag: 'changed by the sweep' },
@@ -164,7 +167,7 @@ const config = loadConfig({
   STORAGE_DIR: storageDir,
 });
 
-/** The seed's customers, notes, work details, leave, projects, tasks, comments, quotes and invoices. */
+/** The seed's customers, notes, work details, leave, projects, tasks, quotes, appointments and so on. */
 async function seedCompanyData(handle: DatabaseHandle, at: Date): Promise<void> {
   for (const { id, slug, name, country } of await handle.db.select().from(schema.companies)) {
     const scope = forCompany(handle.db, id);
@@ -184,6 +187,8 @@ async function seedCompanyData(handle: DatabaseHandle, at: Date): Promise<void> 
     if (tasks === 0) throw new Error(`no demo tasks for ${slug}`);
     const comments = await seedDemoComments(scope, contacts, slug);
     if (comments === 0) throw new Error(`no demo comments for ${slug}`);
+    const booked = await seedDemoAppointments(scope, contacts, slug, at);
+    if (booked === 0) throw new Error(`no demo appointments for ${slug}`);
     const sources = {
       cipher: createFieldCipher(config.dataKey),
       transaction: companyTransaction(handle.db),
@@ -444,6 +449,11 @@ describe('routes', () => {
     tasksOf(companyId: string): Promise<(typeof schema.tasks.$inferSelect)[]>;
     /** The comments on a company's tasks (T41). */
     commentsOf(companyId: string): Promise<(typeof schema.taskComments.$inferSelect)[]>;
+    /** A company's appointments and who is on them (T47). */
+    appointmentsOf(companyId: string): Promise<{
+      appointments: (typeof schema.appointments.$inferSelect)[];
+      people: (typeof schema.appointmentPeople.$inferSelect)[];
+    }>;
     /** A company's quotes, their lines and the last numbers given (T42). */
     quotesOf(companyId: string): Promise<{
       quotes: (typeof schema.quotes.$inferSelect)[];
@@ -1367,6 +1377,149 @@ describe('routes', () => {
     }),
   } satisfies Record<string, (t: Sweep) => Promise<void>>);
 
+  // Appointments (T47). B's workspace refuses A's session, and each of B's appointments is 404 in A,
+  // also for A's Owner. B's people and customers can't be put on one of A's, nor looked for in A's
+  // calendar, and nothing says when they're busy.
+  const appointmentRoute =
+    (
+      method: 'GET' | 'HEAD' | 'POST' | 'PUT' | 'DELETE',
+      path: (id: string) => string,
+      { own, payload }: { own: number; payload?: object },
+    ) =>
+    async (t: Sweep) => {
+      const cookie = await t.ownerOfA();
+      const before = await t.appointmentsOf(t.b.id);
+      expect(before.appointments.length).toBeGreaterThan(0);
+      for (const { id } of before.appointments) {
+        for (const [workspace, status] of [
+          [t.a.slug, own],
+          [t.b.slug, 401],
+        ] as const) {
+          const res = await t.request(method, `/api/c/${workspace}${path(id)}`, {
+            cookie,
+            ...(payload === undefined ? {} : { payload }),
+          });
+          expect([workspace, res.statusCode, res.body]).toEqual([
+            workspace,
+            status,
+            method === 'HEAD' ? '' : res.body,
+          ]);
+          await t.expectNoDataOfB(res);
+        }
+        // One is enough where the path names none of them.
+        if (path(id) === path('')) break;
+      }
+      expect(await t.appointmentsOf(t.b.id)).toEqual(before);
+    };
+  /** An appointment for A's own Owner, at a time that B's first one is on too. */
+  async function newAppointment(t: Sweep) {
+    const [own] = await t.membershipsOf(t.a.id);
+    const [theirs] = (await t.appointmentsOf(t.b.id)).appointments;
+    // Both companies' clocks are an hour or two ahead of UTC, and this is around both.
+    const day = theirs?.startsAt.toISOString().slice(0, 10) ?? '';
+    return {
+      title: 'Changed by the sweep',
+      from: `${day}T00:00`,
+      to: `${day}T23:55`,
+      personIds: [own?.id],
+      customerId: null,
+      place: null,
+      notes: null,
+      despiteConflicts: false,
+    };
+  }
+  const bookedWithSomeoneOfB =
+    (method: 'POST' | 'PUT') =>
+    async (t: Sweep): Promise<void> => {
+      const cookie = await t.ownerOfA();
+      const before = await t.appointmentsOf(t.a.id);
+      const own = before.appointments[0];
+      const path = method === 'POST' ? '/appointments' : `/appointments/${own?.id ?? ''}`;
+      const payload = await newAppointment(t);
+      const [member] = await t.membershipsOf(t.b.id);
+      const [customer] = (await t.customersOf(t.b.id)).customers;
+      for (const [field, theirs] of [
+        ['personIds', { personIds: [...payload.personIds, member?.id] }],
+        ['customerId', { customerId: customer?.id }],
+      ] as const) {
+        const res = await t.request(method, `/api/c/${t.a.slug}${path}`, {
+          cookie,
+          payload: {
+            ...payload,
+            ...theirs,
+            ...(method === 'POST' ? {} : { updatedAt: own?.updatedAt.toISOString() }),
+          },
+        });
+        // The same as for an ID that names nobody, with nothing about when they're busy.
+        expect([res.statusCode, res.json<{ error: object }>().error]).toEqual([
+          422,
+          expect.objectContaining({ fields: { [`body.${field}`]: 'cannot_be_chosen' } }),
+        ]);
+        expect(res.body).not.toContain('details');
+        await t.expectNoDataOfB(res);
+      }
+      expect(await t.appointmentsOf(t.a.id)).toEqual(before);
+    };
+  Object.assign(companyRouteSweeps, {
+    'GET /api/c/:workspace/calendar': async (t) => {
+      const [first] = (await t.appointmentsOf(t.b.id)).appointments;
+      const day = first?.startsAt.toISOString().slice(0, 10) ?? '';
+      const path = `/calendar?from=${day}&to=${day}&who=all`;
+      await appointmentRoute('GET', () => path, { own: 200 })(t);
+      // Someone at B is nobody here.
+      const [member] = await t.membershipsOf(t.b.id);
+      const res = await t.request(
+        'GET',
+        `/api/c/${t.a.slug}/calendar?from=${day}&to=${day}&who=${member?.id ?? ''}`,
+        { cookie: await t.ownerOfA() },
+      );
+      expect(res.statusCode).toBe(422);
+      await t.expectNoDataOfB(res);
+    },
+    'HEAD /api/c/:workspace/calendar': appointmentRoute(
+      'HEAD',
+      () => '/calendar?from=2027-01-11&to=2027-01-11',
+      { own: 200 },
+    ),
+    'GET /api/c/:workspace/calendar/people': async (t) => {
+      await appointmentRoute('GET', () => '/calendar/people', { own: 200 })(t);
+      const res = await t.request('GET', `/api/c/${t.a.slug}/calendar/people`, {
+        cookie: await t.ownerOfA(),
+      });
+      expect(res.json<{ people: unknown[] }>().people).toHaveLength(
+        (await t.membershipsOf(t.a.id)).length,
+      );
+    },
+    'HEAD /api/c/:workspace/calendar/people': appointmentRoute('HEAD', () => '/calendar/people', {
+      own: 200,
+    }),
+    'GET /api/c/:workspace/appointments/:id': appointmentRoute(
+      'GET',
+      (id) => `/appointments/${id}`,
+      { own: 404 },
+    ),
+    'HEAD /api/c/:workspace/appointments/:id': appointmentRoute(
+      'HEAD',
+      (id) => `/appointments/${id}`,
+      { own: 404 },
+    ),
+    'POST /api/c/:workspace/appointments': async (t) => {
+      await bookedWithSomeoneOfB('POST')(t);
+      const payload = { ...(await newAppointment(t)), despiteConflicts: true };
+      await appointmentRoute('POST', () => '/appointments', { own: 201, payload })(t);
+    },
+    'PUT /api/c/:workspace/appointments/:id': async (t) => {
+      await bookedWithSomeoneOfB('PUT')(t);
+      const payload = { ...(await newAppointment(t)), updatedAt: new Date().toISOString() };
+      await appointmentRoute('PUT', (id) => `/appointments/${id}`, { own: 404, payload })(t);
+    },
+    'DELETE /api/c/:workspace/appointments/:id': appointmentRoute(
+      'DELETE',
+      (id) => `/appointments/${id}`,
+      { own: 404 },
+    ),
+  } satisfies Record<string, (t: Sweep) => Promise<void>>);
+
   // Tasks (T39). As above, for each of B's tasks; and B's projects and people can't be chosen for a
   // task of A's, nor looked for in A's list.
   const taskRoute =
@@ -1959,6 +2112,14 @@ describe('routes', () => {
       .select({ id: schema.taskComments.id, body: schema.taskComments.body })
       .from(schema.taskComments)
       .where(eq(schema.taskComments.companyId, b.id));
+    const appointmentsOfB = await handle.db
+      .select({
+        id: schema.appointments.id,
+        title: schema.appointments.title,
+        place: schema.appointments.place,
+      })
+      .from(schema.appointments)
+      .where(eq(schema.appointments.companyId, b.id));
     const quotesOfB = await handle.db
       .select({
         id: schema.quotes.id,
@@ -2045,6 +2206,7 @@ describe('routes', () => {
           ...projectsOfB.flatMap((project) => [project.id, project.name]),
           ...tasksOfB.flatMap((task) => [task.id, task.title]),
           ...commentsOfB.flatMap((c) => [c.id, JSON.stringify(c.body).slice(1, -1)]),
+          ...appointmentsOfB.flatMap((one) => [one.id, one.title, one.place ?? one.id]),
           ...[...quotesOfB, ...invoicesOfB].flatMap(({ id, number, reference }) => [
             id,
             number ?? id,
@@ -2130,6 +2292,18 @@ describe('routes', () => {
           .from(schema.taskComments)
           .where(eq(schema.taskComments.companyId, companyId))
           .orderBy(schema.taskComments.id),
+      appointmentsOf: async (companyId) => ({
+        appointments: await handle.db
+          .select()
+          .from(schema.appointments)
+          .where(eq(schema.appointments.companyId, companyId))
+          .orderBy(schema.appointments.startsAt),
+        people: await handle.db
+          .select()
+          .from(schema.appointmentPeople)
+          .where(eq(schema.appointmentPeople.companyId, companyId))
+          .orderBy(schema.appointmentPeople.id),
+      }),
       quotesOf: async (companyId) => ({
         quotes: await handle.db
           .select()

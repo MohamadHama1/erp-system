@@ -15,6 +15,7 @@ import {
   retiredWorkspaces,
 } from '../db/schema/index.ts';
 import type { UploadFolder } from '../files/company-files.ts';
+import { deleteExpiredAppointments } from '../modules/calendar/retention.ts';
 import { identityRetention } from '../modules/identity/retention.ts';
 import { deleteExpiredNotifications } from '../modules/notifications/retention.ts';
 import { deleteExpiredDocuments } from '../modules/sales/retention.ts';
@@ -119,6 +120,7 @@ export function retentionSteps(options: { db: Database; storageDir: string }): J
     { name: 'rate-limit-counters', run: (now) => deleteExpiredCounters(db, now) },
     { name: 'notifications', run: (now) => deleteExpiredNotifications(db, now) },
     { name: 'leave', run: (now) => deleteExpiredLeave(db, now) },
+    { name: 'appointments', run: (now) => deleteExpiredAppointments(db, now) },
     { name: 'quotes-and-invoices', run: (now) => deleteExpiredDocuments(db, now) },
     {
       name: 'reserved-addresses',

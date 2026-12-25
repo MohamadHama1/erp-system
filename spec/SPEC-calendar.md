@@ -1,7 +1,7 @@
 # Spec: calendar — V1
 
 - **Module:** `calendar` (app.md §4). Tasks T47 to T49 in `tasks/todo.md`.
-- **Status:** approved by the owner on 2026-12-25 ("Approve both"), with the recommendations for the four open questions. This is the approval for the items in §12: the new personal data (GEN-2), colleagues seeing approved leave as "Absent", and the three new kinds of notification. Nothing is built yet.
+- **Status:** approved by the owner on 2026-12-25 ("Approve both"), with the recommendations for the four open questions. This is the approval for the items in §12: the new personal data (GEN-2), colleagues seeing approved leave as "Absent", and the three new kinds of notification. T47 is built (§21). T48 and T49 aren't yet.
 - **Builds on:** SPEC-identity (members and roles), SPEC-customers (the customer of an appointment), SPEC-staff (who is away), SPEC-jurisdiction (time zone and public holidays), SPEC-company (the federal state), SPEC-notifications (the bell) and SPEC-privacy (export and deletion).
 
 ## 1. Objective
@@ -277,10 +277,38 @@ The owner approved the recommendation for each.
 
 ## 20. Acceptance criteria (app.md §5, calendar)
 
-- [ ] Appointments have a title, start and end time, one or more staff, an optional customer, location and notes. (T47)
+- [x] Appointments have a title, start and end time, one or more staff, an optional customer, location and notes. (T47)
 - [ ] Day, week and staff views, built without paid calendar libraries. The staff view shows one column per employee. (T48, T49)
-- [ ] The app warns when a staff member is double-booked or on approved leave. (T47)
+- [x] The app warns when a staff member is double-booked or on approved leave. (T47)
 - [ ] Times are correct across daylight-saving changes (stored in UTC, shown in the company's time zone). (T47, T48)
 - [ ] Approved leave shows in the calendar as "Absent", whatever its type (app.md §5, staff). (T49)
-- [ ] An Employee changes only appointments where they're the only person. (T47)
+- [x] An Employee changes only appointments where they're the only person. (T47)
 - [ ] The views answer within 300 ms (p95) with 20,000 appointments. (T48, T49)
+
+## 21. As built in T47 (2026-12-25)
+
+What the spec left open, or what building it settled:
+
+**The list**
+- It's one week, grouped by day, at every width. The address is `/calendar?day=2027-01-12&who=me`. T48 adds `view`.
+- A day has its public holidays and who is absent in its heading. An appointment over several days is on each of them, as "From 22:00", "All day" and "Until 06:00".
+- When this device shows another time than the company's clock, the page says whose times these are and names the time zone.
+- An unknown person in the address is 422. The page says that person isn't there, and offers one's own calendar.
+
+**The warning**
+- A changed time asks about everyone on the appointment. The same time asks only about the people who are new.
+- The 409 carries the list in `error.details`: at most 20 lines, and how many more there are.
+- What a colleague may not see in the calendar isn't in the warning or the marks either: an absence in an earlier week is left out, unless they may open that leave.
+- A time that isn't changed isn't checked again, however long ago it is by now. So the notes of an old appointment can still be corrected.
+
+**Notifications**
+- Whoever is put on hears only that, and whoever is taken off hears only that. The others hear that it changed, if the time or the place did.
+- Moving an appointment that's over to a time still to come does tell people.
+- Several gone on one day read "Appointments on 12 January are off your calendar", since they can be of both kinds.
+- Deleting a customer deletes their appointments without a word in the bell. The deletion page says how many.
+
+**People**
+- Someone whose account is switched off stays on what they had, marked, and can't be put on anything new. They aren't listed as absent in everyone's calendar, but still are in their own.
+- Refusals by §4's rule are in the security log with the reason `appointment-not-theirs`.
+
+**Checked:** every hour of the months the clocks change in, from 2026 to 2035, to UTC and back in both time zones; the same clock in Stockholm and Berlin from 2020 to 2039; every route in the tenancy sweep; axe-core on every page in English and Arabic at 375 and 1440 px; and the script strings of INP-2 in the week, the page, the form, the warning and the bell.

@@ -176,6 +176,13 @@
       "when": 1798153614517,
       "tag": "0024_payments_and_cancellations",
       "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "5",
+      "when": 1798206386239,
+      "tag": "0025_appointments",
+      "breakpoints": true
     }
   ]
 }

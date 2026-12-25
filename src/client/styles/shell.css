@@ -2259,7 +2259,7 @@
     margin-inline-start: auto;
   }
 
-  .tasks-bar .customers-add {
+  :is(.tasks-bar, .calendar-bar) .customers-add {
     inline-size: auto;
     gap: 8px;
     text-decoration: none;
@@ -2613,6 +2613,7 @@
 
   @media (hover: hover) {
     .customers-table > tbody > .customers-row:hover .customers-link,
+    .agenda-row:hover .customers-link,
     .tag-link:hover {
       text-decoration: underline;
       text-underline-offset: 3px;
@@ -3605,5 +3606,272 @@
 
   .privacy-confirm .field {
     inline-size: 100%;
+  }
+
+  /* ---------- Calendar (T47): a week as a list grouped by day, one appointment, and its form ---------- */
+
+  /* Which week it is, how to get to another, and adding to it at the other end of the line. */
+  .calendar-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px 16px;
+  }
+
+  .calendar-steps {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .calendar-steps .icon-button {
+    min-inline-size: 44px;
+    block-size: 44px;
+    text-decoration: none;
+  }
+
+  /* Where the calendar ends there's nothing to press, and the other buttons stay where they are. */
+  .calendar-steps .icon-button[data-off] {
+    color: var(--muted-foreground);
+    cursor: default;
+    opacity: 0.5;
+  }
+
+  .calendar-week {
+    flex: 1 1 auto;
+    font-size: 1.25rem;
+    font-weight: 600;
+    line-height: 1.3;
+  }
+
+  .calendar-days {
+    display: block;
+    color: var(--muted-foreground);
+    font-size: 0.875rem;
+    font-weight: 400;
+  }
+
+  /* On a phone the week has a line of its own, and the buttons share the next one. */
+  @media (max-width: 767px) {
+    .calendar-week {
+      flex-basis: 100%;
+      order: -1;
+    }
+
+    .calendar-bar .customers-add {
+      flex: 1 1 auto;
+    }
+  }
+
+  .calendar-page > .form-alert,
+  .calendar-results > .form-notice {
+    margin-block-end: 0;
+  }
+
+  .calendar-page > .form-alert .button-secondary {
+    margin-block-start: 12px;
+  }
+
+  .calendar-too-many {
+    font-weight: 600;
+  }
+
+  .agenda {
+    padding: 0;
+    transition: opacity 150ms ease;
+  }
+
+  .customers-results[aria-busy='true'] .agenda {
+    opacity: 0.6;
+  }
+
+  .agenda-day {
+    display: grid;
+    padding: 14px 16px;
+    gap: 8px 24px;
+    scroll-margin-block: 80px;
+  }
+
+  .agenda-day + .agenda-day {
+    border-block-start: 1px solid var(--border);
+  }
+
+  .agenda-heading {
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .agenda-title {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 2px 8px;
+    font-size: 1rem;
+    font-weight: 600;
+    line-height: 1.5;
+  }
+
+  .agenda-today {
+    background: var(--primary);
+    color: var(--primary-foreground);
+  }
+
+  .agenda-note {
+    display: flex;
+    align-items: baseline;
+    margin-block-start: 2px;
+    gap: 6px;
+    color: var(--muted-foreground);
+    font-size: 0.875rem;
+  }
+
+  .agenda-note .staff-tag-icon {
+    align-self: flex-start;
+    margin-block-start: 0.25em;
+  }
+
+  .agenda-none {
+    color: var(--muted-foreground);
+  }
+
+  .agenda-list {
+    display: grid;
+    min-inline-size: 0;
+    padding: 0;
+    gap: 4px;
+    list-style: none;
+  }
+
+  /* The link's own box covers its appointment, as on the customers' list. */
+  .agenda-row {
+    position: relative;
+    display: grid;
+    min-inline-size: 0;
+    grid-template-columns: 6.5rem minmax(0, 1fr);
+    padding: 8px;
+    margin-inline: -8px;
+    border-radius: var(--corner-control);
+    gap: 2px 12px;
+    overflow-wrap: anywhere;
+  }
+
+  .agenda-time {
+    font-variant-numeric: tabular-nums;
+  }
+
+  .agenda-where > bdi + bdi::before {
+    content: ' · ';
+  }
+
+  .agenda-marks {
+    display: flex;
+    flex-wrap: wrap;
+    margin-block-start: 4px;
+    gap: 6px;
+  }
+
+  .agenda-marks .staff-tag {
+    border-radius: 12px;
+  }
+
+  @media (min-width: 900px) {
+    .agenda-day {
+      grid-template-columns: minmax(0, 16rem) minmax(0, 1fr);
+      align-items: baseline;
+    }
+
+    /* The day and what's on it start on the same line. */
+    .agenda-list {
+      margin-block: -8px;
+    }
+  }
+
+  @media (hover: hover) {
+    .agenda-row:hover {
+      background: var(--accent);
+    }
+  }
+
+  /* What stands in an appointment's way: a warning, not an error, since it can be saved anyway. */
+  .calendar-warning {
+    padding: 16px;
+    border: 1px solid var(--warning);
+    border-radius: var(--corner-control);
+    background: var(--warning-soft);
+    color: var(--foreground);
+    overflow-wrap: anywhere;
+  }
+
+  .calendar-warning-title {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-weight: 600;
+  }
+
+  /* It takes focus so the warning is read first; it's no control, so no ring. */
+  .calendar-warning-title:focus {
+    outline: none;
+  }
+
+  .calendar-warning .customer-link {
+    color: inherit;
+    font-weight: inherit;
+  }
+
+  .calendar-warning .button-row {
+    margin-block-start: 16px;
+  }
+
+  .calendar-warning .button-primary {
+    inline-size: auto;
+  }
+
+  .calendar-clashes {
+    display: grid;
+    margin-block: 8px;
+    padding-inline-start: 1.25rem;
+    gap: 4px;
+    list-style: disc;
+  }
+
+  .calendar-clashes:last-child {
+    margin-block-end: 0;
+  }
+
+  .calendar-people {
+    display: grid;
+    padding: 0;
+    gap: 2px;
+    list-style: none;
+  }
+
+  .calendar-notes-title {
+    margin-block-start: 18px;
+    color: var(--muted-foreground);
+    font-size: 0.8125rem;
+    font-weight: 600;
+  }
+
+  .calendar-notes-title + .project-text {
+    margin-block-start: 2px;
+  }
+
+  .calendar-read-only {
+    margin-block-start: 12px;
+    color: var(--muted-foreground);
+    font-size: 0.875rem;
+  }
+
+  /* A day and its time side by side, on a phone too. */
+  .calendar-when {
+    display: grid;
+    grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
+    align-items: start;
+    column-gap: 16px;
+  }
+
+  .calendar-zone:empty {
+    display: none;
   }
 }

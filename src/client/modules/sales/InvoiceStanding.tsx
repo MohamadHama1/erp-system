@@ -8,7 +8,7 @@ import type { Invoice } from '../../../shared/sales/invoice.ts';
 import { formatDay } from '../../lib/dates.ts';
 import { usePreferences } from '../../lib/PreferencesProvider.tsx';
 import { useSession } from '../identity/session.tsx';
-import { apart } from './apart.ts';
+import { apart } from '../../lib/apart.ts';
 import { documentHref, type DocumentState } from './paths.ts';
 
 export function InvoiceStanding({

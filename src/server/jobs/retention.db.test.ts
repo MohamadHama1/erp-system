@@ -170,6 +170,7 @@ describe('the steps', () => {
       'rate-limit-counters',
       'notifications',
       'leave',
+      'appointments',
       'quotes-and-invoices',
       'reserved-addresses',
       'orphan-uploads',
