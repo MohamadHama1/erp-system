@@ -1,14 +1,16 @@
 // Where a quote or an invoice stands (SPEC-sales §3, §6): in words, with an icon, never by colour
 // alone. What's waiting for an answer or a payment has the colour of what's open (DESIGN.md). An
 // expired quote has none, since that one is amber too in three designs. An overdue invoice is red:
-// it's money that should have come.
+// it's money that should have come. So is what has to be repaid: it's money that should have gone.
 import {
   CircleCheck,
   CircleX,
   ClockAlert,
+  FileX,
   Hourglass,
   PencilLine,
   Send,
+  Undo2,
   type LucideIcon,
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
@@ -32,6 +34,10 @@ const invoiceLooks: Record<ShownInvoiceStatus, Look> = {
   draft: { icon: PencilLine },
   open: { icon: Hourglass, tone: 'open' },
   overdue: { icon: ClockAlert, tone: 'danger' },
+  paid: { icon: CircleCheck, tone: 'success' },
+  cancelled: { icon: CircleX },
+  'to-repay': { icon: Undo2, tone: 'danger' },
+  cancellation: { icon: FileX },
 };
 
 function Tag({ look: { icon: Icon, tone }, children }: { look: Look; children: string }) {

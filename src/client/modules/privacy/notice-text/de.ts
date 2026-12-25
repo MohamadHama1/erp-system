@@ -165,9 +165,9 @@ const de: NoticeText = {
       'sales.documents': {
         title: 'Angebote und Rechnungen, an denen Sie gearbeitet haben',
         what:
-          'Welche Angebote und Rechnungen Sie angelegt, welche Sie versendet oder ausgestellt ' +
-          'haben, und wann. Die Inhaber und Manager der Firma können das sehen. Ihr Name wird auf ' +
-          'keinem davon gedruckt.',
+          'Welche Angebote und Rechnungen Sie angelegt, welche Sie versendet, ausgestellt oder ' +
+          'storniert und welche Zahlungen Sie eingetragen haben, und wann. Die Inhaber und Manager ' +
+          'der Firma können das sehen. Ihr Name wird auf keinem davon gedruckt.',
         why: 'Damit Kollegen wissen, wen sie zu einem Angebot oder einer Rechnung fragen können.',
         basis:
           'Das berechtigte Interesse der Firma zu wissen, wer ihre Angebote und Rechnungen ' +

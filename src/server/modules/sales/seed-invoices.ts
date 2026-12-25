@@ -1,7 +1,8 @@
-// `pnpm db:seed`: invoices for the demo companies (T43): drafts, open and overdue ones, one made from
-// an accepted quote and one for a buyer in another country, each written and issued through the same
-// rules as the app's own, by a clock that's turned back. Everything here is made up. Amounts are in
-// öre or cents, quantities in thousandths.
+// `pnpm db:seed`: invoices for the demo companies (T43, T45), in every status: drafts, open, overdue and
+// paid ones, one that was wrong and cancelled the next day, one cancelled after it was paid, one made
+// from an accepted quote and one for a buyer in another country. Each is written, issued, paid and
+// cancelled through the same rules as the app's own, by a clock that's turned back. Everything here is
+// made up. Amounts are in öre or cents, quantities in thousandths.
 import { eq } from 'drizzle-orm';
 import { missingForInvoicing } from '../../../shared/company/ready.ts';
 import { addDays } from '../../../shared/days.ts';
@@ -11,8 +12,10 @@ import { invoices, quotes } from '../../db/schema/index.ts';
 import { createProfileStore } from '../company/store.ts';
 import { todayAt } from '../company/today.ts';
 import type { CompanyScope } from '../identity/scope.ts';
+import { createCancellations } from './cancel.ts';
 import { detailsOf, type Seller } from './documents.ts';
-import { createInvoices, type InvoiceWritten } from './invoices.ts';
+import { createInvoices, type InvoiceProblem } from './invoices.ts';
+import { createPayments } from './payments.ts';
 import { isProblem } from './refusals.ts';
 import { astrid, castOf, johan, katrin, line, lukas, type SeedSources } from './seed.ts';
 
@@ -25,7 +28,7 @@ interface DemoInvoice extends Pick<InvoiceInput, 'reference' | 'text' | 'languag
   daysAgo: number;
   /** The first and the last day of supply, in days before that. */
   supplied: readonly [number, number] | null;
-  outcome: 'draft' | 'issued';
+  outcome: 'draft' | 'issued' | { paidAfter: number };
 }
 
 /** Made from the accepted quote with this reference in `demoQuotes`, with its customer and lines. */
@@ -33,8 +36,15 @@ interface FromQuote extends Pick<DemoInvoice, 'by' | 'daysAgo' | 'supplied' | 'o
   quote: string;
 }
 
+/** Cancels the invoice above with this reference. */
+interface Cancelled extends Pick<DemoInvoice, 'by' | 'daysAgo'> {
+  cancels: string;
+}
+
 /** By workspace address, the oldest first: that's the order they get their numbers in. */
-export const demoInvoices: Readonly<Record<string, readonly (DemoInvoice | FromQuote)[]>> = {
+export const demoInvoices: Readonly<
+  Record<string, readonly (DemoInvoice | FromQuote | Cancelled)[]>
+> = {
   'nordvik-lund': [
     {
       customer: 'Björkvikens Snickeri AB',
@@ -50,13 +60,41 @@ export const demoInvoices: Readonly<Record<string, readonly (DemoInvoice | FromQ
         line('Leverans', 1000, 'flat', 79000),
       ],
     },
+    {
+      // It was 4 of them, not 14.
+      customer: 'Kafé Måsen i Malmö',
+      by: johan,
+      daysAgo: 44,
+      supplied: [2, 2],
+      outcome: 'issued',
+      reference: 'Barpallar',
+      text: null,
+      language: 'sv',
+      lines: [line('Barpall i björk, 65 cm', 14000, 'piece', 215000)],
+    },
+    { cancels: 'Barpallar', by: astrid, daysAgo: 43 },
+    {
+      customer: 'Bostadsrättsföreningen Lyktan 7',
+      by: johan,
+      daysAgo: 36,
+      supplied: [5, 4],
+      outcome: { paidAfter: 9 },
+      reference: 'Bänk till innergården',
+      text: null,
+      language: 'sv',
+      lines: [
+        line('Bänk i lärk, 180 cm', 1000, 'piece', 690000),
+        line('Montering', 3000, 'hour', 62000),
+      ],
+    },
     { quote: 'Uteserveringen', by: johan, daysAgo: 20, supplied: [6, 5], outcome: 'issued' },
+    { cancels: 'Bänk till innergården', by: astrid, daysAgo: 15 },
     {
       customer: 'Ingrid Ståhl',
       by: astrid,
       daysAgo: 12,
       supplied: [1, 1],
-      outcome: 'issued',
+      outcome: { paidAfter: 5 },
       reference: null,
       text: 'Tack för att du lagar i stället för att köpa nytt.',
       language: 'sv',
@@ -117,13 +155,38 @@ export const demoInvoices: Readonly<Record<string, readonly (DemoInvoice | FromQ
         line('Umwälzpumpe', 1000, 'piece', 28900),
       ],
     },
+    {
+      // It was 2 of them, not 12.
+      customer: 'Tomasz Zieliński',
+      by: lukas,
+      daysAgo: 30,
+      supplied: [1, 1],
+      outcome: 'issued',
+      reference: 'Thermostate',
+      text: null,
+      language: 'de',
+      lines: [line('Thermostatkopf', 12000, 'piece', 2490), line('Montage', 1000, 'hour', 7200)],
+    },
+    { cancels: 'Thermostate', by: katrin, daysAgo: 29 },
+    {
+      customer: 'Bäckerei Körnle',
+      by: lukas,
+      daysAgo: 24,
+      supplied: [3, 2],
+      outcome: { paidAfter: 7 },
+      reference: 'Backstube Lüftung',
+      text: null,
+      language: 'de',
+      lines: [line('Abluftventilator', 1000, 'piece', 64900), line('Einbau', 4500, 'hour', 8900)],
+    },
+    { cancels: 'Backstube Lüftung', by: katrin, daysAgo: 12 },
     { quote: 'Jahreswartung', by: lukas, daysAgo: 9, supplied: [3, 3], outcome: 'issued' },
     {
       customer: 'Renate Vogel',
       by: katrin,
       daysAgo: 6,
       supplied: [2, 2],
-      outcome: 'issued',
+      outcome: { paidAfter: 3 },
       reference: null,
       text: 'Vielen Dank für Ihren Auftrag.',
       language: 'de',
@@ -175,8 +238,10 @@ export async function seedDemoInvoices(
   const { companyId } = scope;
   const { userOf, customerOf } = await castOf(scope, contacts);
   const store = createInvoices({ cipher, transaction, names: () => Promise.resolve(new Map()) });
+  const payments = createPayments({ transaction });
+  const cancellations = createCancellations({ cipher, transaction });
   /** The demo's invoices are complete, so a step that's refused is a mistake in them. */
-  const done = (result: InvoiceWritten): { id: string } => {
+  const done = <T extends { id: string }>(result: T | InvoiceProblem): T => {
     if (isProblem(result)) {
       throw new Error(`a demo invoice of ${workspace} was refused: ${JSON.stringify(result)}`);
     }
@@ -190,10 +255,20 @@ export async function seedDemoInvoices(
 
   let created = 0;
   for (const demo of demoInvoices[workspace] ?? []) {
-    const { by, daysAgo, supplied, outcome } = demo;
+    const { by, daysAgo } = demo;
     const userId = userOf(by);
     const at = new Date(now.getTime() - daysAgo * 24 * 60 * 60_000);
     const today = todayAt(seller.country, at);
+    if ('cancels' in demo) {
+      const named = eq(invoices.reference, demo.cancels);
+      const [wrong] = await scope.select().from(invoices).where(named);
+      if (userId === undefined || wrong === undefined) continue;
+      const basedOn = wrong.updatedAt;
+      done(await cancellations.cancel(companyId, userId, wrong.id, { basedOn, now: at }));
+      created += 1;
+      continue;
+    }
+    const { supplied, outcome } = demo;
     const before = (days: number): IsoDate => addDays(today, -days);
     const supply = {
       supplyFrom: supplied === null ? null : before(supplied[0]),
@@ -231,6 +306,17 @@ export async function seedDemoInvoices(
         printed,
         confirmed: confirm,
         now: at,
+      }),
+    );
+    if (outcome === 'issued') continue;
+    const [issued] = await scope.select().from(invoices).where(eq(invoices.id, id));
+    if (issued === undefined) throw new Error('the demo invoice is gone');
+    const then = new Date(at.getTime() + outcome.paidAfter * 24 * 60 * 60_000);
+    done(
+      await payments.enter(companyId, userId, id, {
+        paidOn: addDays(today, outcome.paidAfter),
+        basedOn: issued.updatedAt,
+        now: then,
       }),
     );
   }

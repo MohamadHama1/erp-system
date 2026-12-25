@@ -625,8 +625,8 @@ Phase 2 can run alongside Phase 1, and it only touches `src/shared/jurisdiction/
   - In the exports, and deleted with their documents.
   - Generated in under 3 s with 100 lines.
 - [ ] **After the first deploy: measure a PDF on Hostinger.** One invoice with 100 lines has to be ready within 3 s (SPEC-sales §9).
-- [ ] **T45 · Payments and cancellation invoices** (SPEC-sales §6).
-  - Mark as paid.
+- [x] **T45 · Payments and cancellation invoices** (SPEC-sales §6). Built 2026-12-25.
+  - Mark as paid, with the day the money arrived, and undo it.
   - Overdue invoices, with one notification each from the nightly job.
   - Cancellation invoices with their own number, referencing the original. Owners only, with a fresh 2FA code.
   - "To repay" when the invoice was already paid.

@@ -18,10 +18,12 @@ const answers: Record<
   'already-sent': { status: 409, code: 'ALREADY_ISSUED' },
   'already-issued': { status: 409, code: 'ALREADY_ISSUED' },
   'already-invoiced': { status: 409, code: 'ALREADY_INVOICED' },
+  'already-cancelled': { status: 409, code: 'ALREADY_CANCELLED' },
   'changed-meanwhile': { status: 409, code: 'CHANGED_MEANWHILE' },
   'customer-deleted': { status: 409, code: 'CUSTOMER_DELETED' },
   'no-such-customer': { status: 422, fields: { 'body.customerId': cannotBeChosen } },
   'no-such-rate': { status: 422, fields: { 'body.lines': cannotBeChosen } },
+  'no-such-day': { status: 422, fields: { 'body.paidOn': cannotBeChosen } },
   'confirmation-needed': { status: 422, code: 'CONFIRMATION_NEEDED' },
   // Something is wrong on the server, and trying again won't help.
   'pdf-damaged': { status: 500, code: 'PDF_DAMAGED' },

@@ -1837,6 +1837,17 @@ describe('routes', () => {
       (id) => `/invoices/${id}/issue`,
       { own: 404, payload: { updatedAt, printed: '0'.repeat(64), confirmed: null } },
     ),
+    // Payments and cancellations (T45). `ownerOfA` has just confirmed a code, so it isn't what stops it.
+    'POST /api/c/:workspace/invoices/:id/payment': invoiceRoute(
+      'POST',
+      (id) => `/invoices/${id}/payment`,
+      { own: 404, payload: { paidOn: '2027-01-13', updatedAt } },
+    ),
+    'POST /api/c/:workspace/invoices/:id/cancel': invoiceRoute(
+      'POST',
+      (id) => `/invoices/${id}/cancel`,
+      { own: 404, payload: { updatedAt } },
+    ),
     'POST /api/c/:workspace/invoices/:id/copy': invoiceRoute(
       'POST',
       (id) => `/invoices/${id}/copy`,

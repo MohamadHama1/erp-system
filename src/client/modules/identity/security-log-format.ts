@@ -63,7 +63,15 @@ export const eventGroups = {
     'privacy_company_deleted',
   ],
   tasks: ['task_comment_removed'],
-  invoices: ['invoice_issued', 'document_file_refused'],
+  invoices: [
+    'invoice_issued',
+    'invoice_paid',
+    'invoice_unpaid',
+    'invoice_cancelled',
+    'invoice_repaid',
+    'invoice_repayment_undone',
+    'document_file_refused',
+  ],
   signup: ['signup_requested', 'signup_blocked', 'signup_completed', 'signup_link_invalid'],
   alerts: ['alert_sent'],
 } as const satisfies Record<string, readonly SecurityEvent[]>;

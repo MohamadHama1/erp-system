@@ -21,6 +21,7 @@ import { ApiError, api } from '../../lib/api.ts';
 import { formatDay } from '../../lib/dates.ts';
 import { usePreferences } from '../../lib/PreferencesProvider.tsx';
 import { useSession } from '../identity/session.tsx';
+import { apart } from './apart.ts';
 import { BackLink, Missing, PageMessage } from './DocumentParts.tsx';
 import { Money } from './Money.tsx';
 import { documentHref, type DocumentState } from './paths.ts';
@@ -36,9 +37,6 @@ const behind: Partial<Record<string, Problem>> = {
 };
 
 const isIssued = (error: unknown) => error instanceof ApiError && error.code === 'ALREADY_ISSUED';
-
-/** Kept in one piece inside a sentence that runs from right to left. */
-const apart = (text: string) => `\u2066${text}\u2069`;
 
 export default function InvoiceReviewPage() {
   const { t } = useTranslation();

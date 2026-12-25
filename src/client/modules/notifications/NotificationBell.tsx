@@ -10,6 +10,7 @@ import {
   CalendarDays,
   CalendarCheck,
   CalendarX,
+  ClockAlert,
   MessageSquare,
   SquareCheck,
   UserPlus,
@@ -47,6 +48,7 @@ const icons: Record<NotificationIcon, LucideIcon> = {
   'calendar-x': CalendarX,
   'square-check': SquareCheck,
   'message-square': MessageSquare,
+  'clock-alert': ClockAlert,
 };
 
 /** How long "New notifications: 2" stays in the live region, so the next one is a change too. */

@@ -103,6 +103,7 @@ describe('the daily job', () => {
     expect(result.steps.map((step) => step.step)).toEqual([
       'database-backup',
       'uploads-snapshot',
+      'overdue-invoices',
       'security-log',
       'sessions',
       'sign-in-steps',
@@ -307,7 +308,7 @@ describe('POST /api/jobs/daily', () => {
     expect(res.headers['cache-control']).toBe('no-store');
     const body = res.json<{ outcome: string; steps: { step: string; ok: boolean }[] }>();
     expect(body.outcome).toBe('succeeded');
-    expect(body.steps).toHaveLength(17);
+    expect(body.steps).toHaveLength(18);
     expect(await runs()).toHaveLength(1);
     expect(t.mailer.sent).toEqual([]);
     expect(t.logText()).not.toContain(jobsToken);

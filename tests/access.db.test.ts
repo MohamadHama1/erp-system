@@ -295,6 +295,7 @@ describe('the destructive actions (ADM-2)', () => {
       ['members/:employee/two-factor-reset', { language: 'en' }],
       ['invitations', { email: 'nils@nordvik-lund.example', role: 'owner', language: 'en' }],
       ['two-factor/backup-codes', undefined], // no body, as the page sends it
+      [`invoices/${randomUUID()}/cancel`, { updatedAt: '2027-01-13T09:00:00.000Z' }],
     ] as const;
     for (const [path, payload] of destructive) {
       const url = `/api/c/${workspace}/${path}`

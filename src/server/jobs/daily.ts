@@ -1,4 +1,5 @@
-// The daily job (SPEC-privacy §9–§11, T30): the backup first, then the retention steps. hPanel's
+// The daily job (SPEC-privacy §9–§11, T30): the backup first, then the overdue invoices (SPEC-sales §6,
+// T45) and the retention steps. hPanel's
 // cron starts it once a night through POST /api/jobs/daily (routes.ts).
 //
 // - One run at a time: a database lock (GET_LOCK) held on the job's own connection, so a second
@@ -14,6 +15,7 @@ import type mysql from 'mysql2/promise';
 import type { Database } from '../db/client.ts';
 import { errorCode } from '../db/error-code.ts';
 import { jobRuns, type JobStepResult } from '../db/schema/index.ts';
+import { notifyOverdueInvoices } from '../modules/sales/overdue.ts';
 import { backupKeyBytes } from './backup-file.ts';
 import { backUpDatabase, snapshotUploads } from './backup.ts';
 import { retentionSteps, type JobStep } from './retention.ts';
@@ -151,6 +153,7 @@ async function run(options: DailyJobOptions, connection: mysql.Connection): Prom
       },
     },
     { name: 'uploads-snapshot', run: (now) => snapshotUploads(storageDir, now) },
+    { name: 'overdue-invoices', run: (now) => notifyOverdueInvoices(db, now) },
     ...retentionSteps({ db, storageDir }),
   ];
   const results: JobStepResult[] = [];

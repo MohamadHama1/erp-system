@@ -485,6 +485,11 @@
         "job_trigger_refused": "Aufruf eines geplanten Jobs abgelehnt",
         "task_comment_removed": "Fremder Kommentar zu einer Aufgabe gelöscht",
         "invoice_issued": "Rechnung ausgestellt",
+        "invoice_paid": "Rechnung als bezahlt markiert",
+        "invoice_unpaid": "Zahlung einer Rechnung zurückgenommen",
+        "invoice_cancelled": "Rechnung storniert",
+        "invoice_repaid": "Stornierte Rechnung als erstattet markiert",
+        "invoice_repayment_undone": "Erstattung einer stornierten Rechnung zurückgenommen",
         "document_file_refused": "PDF eines Dokuments abgelehnt: Die Datei wurde geändert oder fehlt"
       },
       "alerts": {
@@ -549,6 +554,9 @@
         "assigned": "{{name}} hat Ihnen eine Aufgabe gegeben: {{title}}",
         "commented_one": "{{name}} hat {{title}} kommentiert",
         "commented_more": "Neue Kommentare zu {{title}}, zuletzt von {{name}}"
+      },
+      "invoice": {
+        "overdue": "{{number}} ist überfällig"
       }
     }
   },
@@ -1541,7 +1549,11 @@
     "statuses": {
       "draft": "Entwurf",
       "open": "Offen",
-      "overdue": "Überfällig"
+      "overdue": "Überfällig",
+      "paid": "Bezahlt",
+      "cancelled": "Storniert",
+      "to-repay": "Zu erstatten",
+      "cancellation": "Stornorechnung"
     },
     "back": "Rechnungen",
     "loading": "Rechnung wird geladen…",
@@ -1580,10 +1592,49 @@
       "issuedBy": "Ausgestellt von {{name}} am {{date}}",
       "issuedByFormer": "Ausgestellt von einem ehemaligen Mitglied am {{date}}",
       "fromQuote": "Aus Angebot",
+      "cancellation": "Die Stornorechnung, wie der Kunde sie sieht",
+      "wasPaid": "Sie ist als bezahlt markiert.",
+      "wasUnpaid": "Die Zahlung ist zurückgenommen.",
+      "wasRepaid": "Sie ist als erstattet markiert.",
+      "wasUnrepaid": "Die Erstattung ist zurückgenommen.",
+      "wasCancelled": "Rechnung {{cancelled}} ist storniert, und das ist die Stornorechnung dazu. Schicken Sie sie dem Kunden selbst: Die App tut das nicht.",
+      "wasCorrected": "Das ist ein neuer Entwurf mit demselben Inhalt und denselben Tagen. Korrigieren Sie ihn, prüfen Sie ihn und stellen Sie die Rechnung aus.",
+      "cancels": "Storno zu Rechnung",
+      "cancelledBy": "Storniert durch",
+      "paidOn": "Bezahlt am {{date}}",
+      "repaidOn": "Erstattet am {{date}}",
+      "toRepay": "Der Kunde hat am {{date}} bezahlt, deshalb sind {{amount}} zu erstatten.",
+      "paidBy": "Zahlung eingetragen von {{name}}",
+      "paidByFormer": "Zahlung eingetragen von einem ehemaligen Mitglied",
+      "repaidBy": "Erstattung eingetragen von {{name}}",
+      "repaidByFormer": "Erstattung eingetragen von einem ehemaligen Mitglied",
       "confirmed": {
         "foreign-vat": "Sie enthält die Umsatzsteuer des eigenen Landes für einen Käufer in einem anderen Land. Das wurde beim Ausstellen bestätigt.",
         "e-invoice": "Sie ist ein PDF, wo das Gesetz eine E-Rechnung verlangt. Das wurde beim Ausstellen bestätigt."
       }
+    },
+    "payment": {
+      "mark": "Als bezahlt markieren",
+      "undo": "Zahlung zurücknehmen",
+      "title": "Wann ist das Geld eingegangen?",
+      "text": "Geben Sie den Tag ein, an dem der ganze Betrag auf dem Konto war. Teilzahlungen verwaltet die App nicht.",
+      "day": "Zahlungsdatum",
+      "markRepaid": "Als erstattet markieren",
+      "undoRepaid": "Erstattung zurücknehmen",
+      "titleRepaid": "Wann haben Sie das Geld erstattet?",
+      "textRepaid": "Geben Sie den Tag ein, an dem der ganze Betrag an den Kunden zurückging.",
+      "dayRepaid": "Erstattungsdatum",
+      "saving": "Wird gespeichert…",
+      "wrongDay": "Geben Sie ein Datum vom {{from}} bis {{to}} ein."
+    },
+    "cancel": {
+      "open": "Rechnung stornieren",
+      "title": "Rechnung {{number}} stornieren?",
+      "text": "Es entsteht eine Stornorechnung mit eigener Nummer, dem heutigen Datum und allen Beträgen unter null. Beide Rechnungen bleiben, und das lässt sich nicht rückgängig machen.",
+      "paid": "Sie wurde am {{date}} bezahlt. Die Stornorechnung zeigt „Zu erstatten“, bis Sie den Tag eintragen, an dem das Geld zurückging.",
+      "confirm": "Rechnung stornieren",
+      "busy": "Wird storniert…",
+      "code": "Geben Sie einen Code ein, um Rechnung {{number}} zu stornieren."
     },
     "form": {
       "newTitle": "Neue Rechnung",

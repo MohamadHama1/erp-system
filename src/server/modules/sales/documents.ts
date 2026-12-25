@@ -102,7 +102,7 @@ export function draftContent(
   };
 }
 
-interface Content extends Omit<ReturnType<typeof draftContent>, 'buyer' | 'totals'> {
+export interface Content extends Omit<ReturnType<typeof draftContent>, 'buyer' | 'totals'> {
   buyer: PrintedBuyer;
   totals: Omit<Totals, 'lineNets'>;
 }
@@ -165,6 +165,15 @@ export function keptContent(row: CopyRow, lines: readonly LineRow[]): Content {
     totals: { perRate: vatPerRate, net, vat, total },
   };
 }
+
+/** What a cancellation printed of the invoice it cancels (§6). Null for any other. */
+export const keptCancels = (row: {
+  cancelsNumber: string | null;
+  cancelsDatedOn: string | null;
+}): { number: string; issuedOn: IsoDate } | null =>
+  row.cancelsNumber === null || row.cancelsDatedOn === null
+    ? null
+    : { number: row.cancelsNumber, issuedOn: row.cancelsDatedOn as IsoDate };
 
 /** The time of a change: always later than the one before, so no two versions look the same. */
 export const after = (row: { updatedAt: Date }, now: Date) =>

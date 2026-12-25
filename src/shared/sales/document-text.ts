@@ -21,6 +21,10 @@ export interface DocumentWords {
   invoice: string;
   invoiceNumber: string;
   invoiceDate: string;
+  /** An invoice that cancels another one (§6). It names that one by its number and its date. */
+  cancellation: string;
+  cancels: string;
+  ofDay: (number: string, day: string) => string;
   /** When it was delivered or done: on one day, or from one day to another. */
   supplyDay: string;
   supplyPeriod: string;
@@ -56,6 +60,9 @@ export const documentWords: Readonly<Record<InvoiceLanguage, DocumentWords>> = {
     invoice: 'Invoice',
     invoiceNumber: 'Invoice number',
     invoiceDate: 'Invoice date',
+    cancellation: 'Cancellation invoice',
+    cancels: 'Cancels invoice',
+    ofDay: (number, day) => `${number} of ${day}`,
     supplyDay: 'Date of supply',
     supplyPeriod: 'Period of supply',
     paymentTerms: 'Payment terms',
@@ -82,6 +89,9 @@ export const documentWords: Readonly<Record<InvoiceLanguage, DocumentWords>> = {
     invoice: 'Faktura',
     invoiceNumber: 'Fakturanummer',
     invoiceDate: 'Fakturadatum',
+    cancellation: 'Kreditfaktura',
+    cancels: 'Krediterar faktura',
+    ofDay: (number, day) => `${number} från den ${day}`,
     supplyDay: 'Leveransdatum',
     supplyPeriod: 'Leveransperiod',
     paymentTerms: 'Betalningsvillkor',
@@ -108,6 +118,10 @@ export const documentWords: Readonly<Record<InvoiceLanguage, DocumentWords>> = {
     invoice: 'Rechnung',
     invoiceNumber: 'Rechnungsnummer',
     invoiceDate: 'Rechnungsdatum',
+    // Never "Gutschrift": in VAT law that's an invoice the buyer writes (§ 14 Abs. 2 UStG).
+    cancellation: 'Stornorechnung',
+    cancels: 'Storno zu Rechnung',
+    ofDay: (number, day) => `${number} vom ${day}`,
     supplyDay: 'Leistungsdatum',
     supplyPeriod: 'Leistungszeitraum',
     paymentTerms: 'Zahlungsziel',

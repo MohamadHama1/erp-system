@@ -3,7 +3,7 @@
 - **Module:** `sales` (app.md §4). Tasks T42 to T45 in `tasks/todo.md`.
 - **Status:** approved by the owner on 2026-12-23 ("Approve both"), with the recommendations for the five open questions. This is the approval for the items in §15: the new sensitive data (GEN-2), the packages, the fonts and the PDF checker.
 - **Builds on:** SPEC-jurisdiction (VAT, money, required fields, retention), SPEC-company (the company's details and number formats), SPEC-customers (the buyer), SPEC-notifications, SPEC-privacy and SPEC-identity (roles, the fresh 2FA code).
-- **Built:** quotes (T42), invoices (T43) and their PDFs (T44) on 2026-12-24. Payments and cancellations are T45.
+- **Built:** quotes (T42), invoices (T43) and their PDFs (T44) on 2026-12-24, and payments and cancellations (T45) on 2026-12-25.
 - **Laws and libraries** were read on 2026-12-23. This spec is for a portfolio project, not legal advice.
 
 ## 1. Objective
@@ -169,6 +169,18 @@ An invoice draft has the fields of a quote, except "valid until". It has these b
 - **Both stay,** each linked to the other. A cancellation covers the whole invoice and can't be cancelled itself. "Copy to a new draft" starts the corrected one.
 - **If it was already paid,** the payment date stays, and the cancellation shows **To repay** until someone enters the date it was repaid (Open question 4). `finance` counts the payment in its month, and the repayment in its own.
 
+**As built in T45 (2026-12-25):**
+- **A cancellation has two statuses of its own:** "To repay", and "Cancellation" once there's nothing (left) to repay. The list filters by all seven.
+- **It keeps the number and date of the invoice it cancels,** as well as the link. The original can be deleted a year earlier (§11), and the cancellation still says what it cancels.
+- **It asks nobody to pay:** it has no due date, no payment terms and no bank accounts, and its copy of the company's details leaves the accounts out too (DB-5). Quantities stay as they were, and the prices are below zero. The original's free text isn't repeated.
+- **A day of payment** can be corrected or undone until the invoice is cancelled. After that, only the repayment can change: from the day the customer paid to today.
+- **`paid_by` is whoever entered the day.** On a cancellation, that's the day of the repayment. Undoing it empties both.
+- **"Copy to a new draft" from a cancelled invoice keeps the days of supply,** because the corrected one is for the same delivery. Any other copy starts without them. A cancellation can't be copied: its prices are below zero.
+- **The quote is free at once:** it can be answered differently, or become an invoice again.
+- **A cancelled invoice doesn't count towards the small-business limit** (§5).
+- **Told once means once.** An invoice that was paid, undone and is late again isn't told a second time. Each country's own day decides when it's late.
+- **The database's lock covers it** (migration 0024): what a cancellation prints of the original can't change, and the link can only be emptied. Payment days can change, because they aren't printed.
+
 ## 7. Numbering
 
 - **A counter per company, kind (quotes, invoices) and year,** in the format from SPEC-company §5. The year is the issue date's.
@@ -263,7 +275,7 @@ An invoice draft has the fields of a quote, except "valid until". It has these b
 
 **The staff notice** gains a section, **quotes and invoices you worked on.**
 
-**A new notification,** `invoice.overdue`: "F-2026-0047 is overdue". The params hold nothing, and the number is looked up with the reader's rights.
+**A new notification,** `invoice.overdue`: "F-2026-0047 is overdue". The params hold nothing, and the number is looked up with the reader's rights. (T45)
 
 ## 13. Data
 
@@ -275,7 +287,8 @@ An invoice draft has the fields of a quote, except "valid until". It has these b
 | `kind` | Invoice or cancellation (T45) |
 | `number` | Empty for a draft. Unique per company |
 | `customer_id` | Emptied when the customer is deleted |
-| `quote_id`, `cancels_invoice_id` | Each unique among the live ones, so nothing is converted or cancelled twice |
+| `quote_id`, `cancels_invoice_id` | Each unique, so nothing is converted or cancelled twice. Cancelling an invoice empties its `quote_id` |
+| `cancels_number`, `cancels_dated_on` | The number and date a cancellation prints of the invoice it cancels (T45) |
 | `language`, `reference`, `text`, `payment_terms_days` | §3, §5 |
 | `supply_from`, `supply_to`, `dated_on`, `due_on` | Dates. `dated_on` is the issue date, and the day a draft was started |
 | `seller` | The copy of the company's details, **encrypted** and bound to this row |
@@ -433,6 +446,6 @@ All five were decided on 2026-12-23, with the recommendations.
 - [x] **Small-business exemption:** no VAT lines, and the invoice carries the country's legal note. (T43, T44)
 - [x] **Totals:** the server calculates all totals in whole öre or cents using `jurisdiction`. (T42, T43)
 - [x] **PDF:** in English, Swedish or German, with the company logo, in under 3 seconds. Every required field is found in the file for both countries, with and without the exemption. (T44)
-- [ ] **Payment status:** open, then paid with the payment date, and overdue once the due date passes. Owners and Managers are told once. (T45)
-- [ ] **Locking:** issued invoices can't be edited, not even in the database. The Owner cancels one with a cancellation invoice that has its own number and names the original. (T43, T45)
+- [x] **Payment status:** open, then paid with the payment date, and overdue once the due date passes. Owners and Managers are told once. (T45)
+- [x] **Locking:** issued invoices can't be edited, not even in the database. The Owner cancels one with a cancellation invoice that has its own number and names the original. (T43, T45)
 - [x] The lists answer within 300 ms (p95) with 10,000 customers and 10,000 invoices. (T43)

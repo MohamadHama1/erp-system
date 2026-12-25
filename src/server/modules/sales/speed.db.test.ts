@@ -12,6 +12,7 @@ import {
   type InvoicePage,
   type InvoiceReview,
   type InvoiceSearch,
+  type ShownInvoiceStatus,
 } from '../../../shared/sales/invoice.ts';
 import { maxLines } from '../../../shared/sales/lines.ts';
 import {
@@ -79,7 +80,11 @@ const copy = {
   total: 37_500,
 };
 
-/** As many invoices as quotes, three of four issued, each due after 30 days. */
+/**
+ * As many invoices as quotes, three of four issued, each due after 30 days. Of four in a row, one is a
+ * draft, one is unpaid and one is paid. The fourth is paid too, or cancels the one before it, and then
+ * half of what was paid has gone back.
+ */
 async function fillInvoices(companyId: string, by: string, customerOf: (i: number) => string) {
   const at = new Date();
   const rows = Array.from({ length: perCompany }, (_, i): InvoiceRow => {
@@ -92,6 +97,9 @@ async function fillInvoices(companyId: string, by: string, customerOf: (i: numbe
       datedOn,
       supplyFrom: datedOn,
       supplyTo: datedOn,
+      paidOn: i % 4 === 2 || i % 8 === 7 ? today : null,
+      kind: i % 8 === 3 ? 'cancellation' : 'invoice',
+      repaidOn: i % 16 === 3 ? today : null,
       // Which of them the update below issues.
       paymentTermsDays: i % 4 === 0 ? 14 : 30,
       reference: `${i}`.padStart(5, '0'),
@@ -101,6 +109,9 @@ async function fillInvoices(companyId: string, by: string, customerOf: (i: numbe
       updatedAt: createdAt,
     };
   });
+  for (const [i, row] of rows.entries()) {
+    if (row.kind === 'cancellation') row.cancelsInvoiceId = rows[i - 1]?.id ?? null;
+  }
   await inThousands(rows, (some) => t.db.insert(invoices).values(some));
   const lines = rows.flatMap(({ id }) =>
     linesFor(companyId).map((one) => ({ ...one, id: randomUUID(), invoiceId: id })),
@@ -289,11 +300,23 @@ describe('10,000 quotes', () => {
 });
 
 describe('10,000 invoices', () => {
-  const statusOf = (row: InvoiceRow) =>
-    shownInvoiceStatus(
-      { issuedOn: row.number === undefined ? null : row.datedOn, dueOn: row.dueOn ?? null },
-      today,
-    );
+  let cancelled: Set<unknown>;
+  let paidOn: Map<string, string | null>;
+  beforeAll(() => {
+    cancelled = new Set(madeInvoices.map((row) => row.cancelsInvoiceId ?? null));
+    paidOn = new Map(madeInvoices.map((row) => [row.id, row.paidOn ?? null]));
+  });
+  const statusOf = (row: InvoiceRow): ShownInvoiceStatus => {
+    const original = row.cancelsInvoiceId ?? null;
+    const state = {
+      issuedOn: row.number === undefined ? null : row.datedOn,
+      dueOn: row.dueOn ?? null,
+      paidOn: (original === null ? row.paidOn : row.repaidOn) ?? null,
+      cancelled: cancelled.has(row.id),
+      cancels: original === null ? null : { paidOn: paidOn.get(original) ?? null },
+    };
+    return shownInvoiceStatus(state, today);
+  };
 
   it.each<[string, () => Partial<InvoiceSearch>, (row: InvoiceRow) => boolean]>([
     ['all of them', () => ({}), () => true],
@@ -303,8 +326,14 @@ describe('10,000 invoices', () => {
       () => ({ status: 'draft' }),
       (row) => statusOf(row) === 'draft',
     ],
-    ['the open ones', () => ({ status: 'open' }), (row) => statusOf(row) === 'open'],
-    ['the overdue ones', () => ({ status: 'overdue' }), (row) => statusOf(row) === 'overdue'],
+    ...(['open', 'overdue', 'paid', 'cancelled', 'to-repay', 'cancellation'] as const).map(
+      (status) =>
+        [
+          `the ones with status ${status}`,
+          () => ({ status }),
+          (row: InvoiceRow) => statusOf(row) === status,
+        ] as [string, () => Partial<InvoiceSearch>, (row: InvoiceRow) => boolean],
+    ),
     [
       'one customer’s',
       () => ({ customerId: customerIds[7] ?? null }),
@@ -373,7 +402,9 @@ describe('10,000 invoices', () => {
     const review = (await ask()).json<InvoiceReview>();
     expect(review.invoice.lines).toHaveLength(maxLines);
     const year = today.slice(0, 4);
-    const issued = madeInvoices.filter((r) => r.number !== undefined && r.datedOn.startsWith(year));
+    // What was cancelled doesn't count, and neither does its cancellation.
+    const live = new Set<ShownInvoiceStatus>(['open', 'overdue', 'paid']);
+    const issued = madeInvoices.filter((r) => live.has(statusOf(r)) && r.datedOn.startsWith(year));
     expect(review.overLimit).toEqual({
       limit: 12_000_000,
       invoiced: issued.length * copy.net + maxLines * 10_000,

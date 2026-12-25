@@ -15,8 +15,11 @@ export default function InvoicesPage() {
       statuses={shownInvoiceStatuses}
       statusName={(status) => t(`invoices.statuses.${status}`)}
       statusTag={({ status }: InvoiceListItem) => <InvoiceStatusTag status={status} />}
-      until={({ dueOn }) =>
-        dueOn && t('invoices.list.dueDay', { date: formatDay(dueOn, language, 'medium') })
+      // Once it's paid or cancelled, nobody waits for that day any more.
+      until={({ status, dueOn }) =>
+        (status === 'open' || status === 'overdue') && dueOn !== null
+          ? t('invoices.list.dueDay', { date: formatDay(dueOn, language, 'medium') })
+          : null
       }
     />
   );

@@ -29,6 +29,7 @@ import {
   memberships,
   quoteLines,
   quotes,
+  sessions,
 } from '../../db/schema/index.ts';
 import { deleteExpiredDocuments } from './retention.ts';
 
@@ -78,6 +79,25 @@ async function issue(invoice: Invoice, who: Who = 'astrid', confirmed: string | 
   const res = await post(`/invoices/${invoice.id}/issue`, seen, who);
   expect(res.statusCode, res.body).toBe(200);
   return res.json<Invoice>();
+}
+async function pay({ id, updatedAt }: Invoice, paidOn: string, who: Who = 'johan') {
+  const res = await post(`/invoices/${id}/payment`, { paidOn, updatedAt }, who);
+  expect(res.statusCode, res.body).toBe(200);
+  return res.json<Invoice>();
+}
+async function cancel({ id, updatedAt }: Invoice): Promise<Invoice> {
+  // Exports list the oldest first, so the cancellation is a moment younger, as it always is.
+  t.clock.now += 1000;
+  // As if the Owner had just confirmed a code: the clock may have moved since `beforeEach`.
+  await t.db.update(sessions).set({ reauthenticatedAt: new Date(t.clock.now) });
+  const res = await post(`/invoices/${id}/cancel`, { updatedAt });
+  expect(res.statusCode, res.body).toBe(201);
+  return res.json<Invoice>();
+}
+/** An invoice that was paid and then cancelled, and the cancellation, which was repaid. */
+async function cancelledAndRepaid(): Promise<[Invoice, Invoice]> {
+  const original = await pay(await issue(await draft()), '2027-01-12');
+  return [original, await pay(await cancel(original), today)];
 }
 const memberIdOf = async (who: Who) =>
   (
@@ -162,8 +182,8 @@ describe('exports (§12)', () => {
     expect(inZip?.data.equals(opened.rawPayload)).toBe(true);
     const rows = fileOf(res, 'sales/invoices.csv').split('\r\n');
     expect(rows).toHaveLength(4);
-    expect(rows[0]).toMatch(/^\uFEFFid,number,customer_id,quote_id,/);
-    expect(rows[1]).toContain(`${issued.id},F-2027-0001,${lindholm},,${today},2027-02-12,`);
+    expect(rows[0]).toMatch(/^\uFEFFid,kind,number,customer_id,quote_id,/);
+    expect(rows[1]).toContain(`${issued.id},invoice,F-2027-0001,${lindholm},,${today},2027-02-12,`);
     // The reference would run as a formula in a spreadsheet, so it's defused.
     expect(rows[1]).toContain(`,'=1+1,`);
     expect(rows[1]).toContain('991-2346');
@@ -174,6 +194,42 @@ describe('exports (§12)', () => {
         `${issued.id},0,Konsulttimmar,7500,hour,85000,standard,,2500,637500\r\n` +
         `${issued.id},1,Rabatt,1000,hour,-5000,standard,,2500,-5000\r\n`,
     );
+  });
+
+  it('say what was paid, what was cancelled by which, and when it was repaid (T45)', async () => {
+    const [original, cancellation] = await cancelledAndRepaid();
+    const cancels = {
+      cancelsInvoiceId: original.id,
+      cancelsNumber: 'F-2027-0001',
+      cancelsDatedOn: today,
+    };
+    const none = { cancelsInvoiceId: null, cancelsNumber: null, cancelsDatedOn: null };
+    const expected = [
+      { id: original.id, kind: 'invoice', paidOn: '2027-01-12', repaidOn: null, ...none },
+      { id: cancellation.id, kind: 'cancellation', paidOn: null, repaidOn: today, ...cancels },
+    ];
+    const [company, customer] = [
+      await exportOf({ scope: 'company' }),
+      await exportOf({ scope: 'customer', customerId: lindholm }),
+    ];
+    const invoicesIn = (res: typeof company) =>
+      (JSON.parse(fileOf(res, 'sales/invoices.json')) as { invoices: unknown[] }).invoices;
+    expect(invoicesIn(company)).toMatchObject([
+      { ...expected[0], paidByMemberId: app.people.johan.id },
+      { ...expected[1], paidByMemberId: app.people.johan.id },
+    ]);
+    expect(invoicesIn(customer)).toMatchObject(expected);
+    expect(everythingIn(customer)).not.toContain(app.people.johan.id);
+    const rows = fileOf(company, 'sales/invoices.csv').split('\r\n');
+    expect(rows[2]).toContain(
+      `${cancellation.id},cancellation,F-2027-0002,${lindholm},,${today},,,${today},${original.id},F-2027-0001,${today},`,
+    );
+    const pdfs = ['Faktura-F-2027-0001.pdf', 'Kreditfaktura-F-2027-0002.pdf'];
+    for (const res of [company, customer]) {
+      expect([...unzip(res.rawPayload).keys()].filter((name) => name.endsWith('.pdf'))).toEqual(
+        pdfs.map((name) => `files/sales/invoices/${name}`),
+      );
+    }
   });
 
   it('a customer’s has the invoices for them and nobody else’s, without the staff', async () => {
@@ -240,17 +296,19 @@ describe('exports (§12)', () => {
     expect(fileOf(res, 'README.txt')).toContain('files/sales/quotes/\r\n');
   });
 
-  it('a person’s says which invoices they created and issued, not what’s in them', async () => {
+  it('a person’s says which invoices they created, issued and marked as paid, not what’s in them', async () => {
     const both = await issue(await draft({ text: 'Hemligt.' }, 'johan'), 'johan');
     const created = await draft({}, 'johan');
     const issued = await issue(await draft(), 'johan');
+    const paid = await pay(await issue(await draft()), today);
     await issue(await draft());
     const res = await exportOf({ scope: 'member', memberId: await memberIdOf('johan') });
     expect(fileOf(res, 'sales/invoices-worked-on.csv')).toBe(
-      '\uFEFFnumber,dated_on,created,issued,created_at\r\n' +
-        `F-2027-0001,${today},true,true,${both.createdAt}\r\n` +
-        `,${today},true,false,${created.createdAt}\r\n` +
-        `F-2027-0002,${today},false,true,${issued.createdAt}\r\n`,
+      '\uFEFFnumber,dated_on,created,issued,paid,created_at\r\n' +
+        `F-2027-0001,${today},true,true,false,${both.createdAt}\r\n` +
+        `,${today},true,false,false,${created.createdAt}\r\n` +
+        `F-2027-0002,${today},false,true,false,${issued.createdAt}\r\n` +
+        `F-2027-0003,${today},false,false,true,${paid.createdAt}\r\n`,
     );
     // The PDFs are about the customer, and stay out of it.
     expect([...unzip(res.rawPayload).keys()].filter((name) => name.endsWith('.pdf'))).toEqual([]);
@@ -303,12 +361,13 @@ describe('deletions (§12)', () => {
     const both = await issue(await draft({}, 'johan'), 'johan');
     const open = await draft({}, 'johan');
     const other = await issue(await draft());
+    const paid = await pay(await issue(await draft()), today);
     const id = await memberIdOf('johan');
     const shown = await get(`/privacy/members/${id}/erasure`);
     expect(shown.json<{ outcomes: unknown[] }>().outcomes).toContainEqual({
       table: 'invoices',
       action: 'anonymised',
-      rows: 2,
+      rows: 3,
     });
     const { email } = app.people.johan;
     const res = await post(`/privacy/members/${id}/erase`, { email });
@@ -317,12 +376,30 @@ describe('deletions (§12)', () => {
     expect((await get(`/invoices/${both.id}`)).json()).toEqual({ ...both, ...gone });
     expect((await get(`/invoices/${open.id}`)).json()).toEqual({ ...open, ...gone });
     expect((await get(`/invoices/${other.id}`)).json()).toEqual(other);
+    // The payment stays, as the law's records do.
+    expect((await get(`/invoices/${paid.id}`)).json()).toEqual({ ...paid, paidBy: null });
     const stored = JSON.stringify(await t.db.select().from(invoices));
     expect(stored).not.toContain(app.people.johan.id);
   });
 });
 
 describe('the nightly job (§11)', () => {
+  it('deletes a cancelled invoice before its cancellation, which keeps naming it (T45)', async () => {
+    const original = await issue(await draft());
+    await app.setClock(Date.parse('2028-02-01T09:00:00.000Z'));
+    const cancellation = await cancel(original);
+    const pdf = (await get(`/invoices/${cancellation.id}/pdf`)).rawPayload;
+    expect(await deleteExpiredDocuments(t.db, new Date('2036-01-01T02:00:00.000Z'))).toBe(1);
+    expect((await get(`/invoices/${original.id}`)).statusCode).toBe(404);
+    expect((await get(`/invoices/${cancellation.id}`)).json()).toEqual({
+      ...cancellation,
+      cancels: { id: null, number: 'F-2027-0001', issuedOn: today },
+    });
+    expect((await get(`/invoices/${cancellation.id}/pdf`)).rawPayload.equals(pdf)).toBe(true);
+    expect(await deleteExpiredDocuments(t.db, new Date('2037-01-01T02:00:00.000Z'))).toBe(1);
+    expect(await t.db.$count(invoices)).toBe(0);
+  });
+
   it('deletes an invoice and a quote the day after their last one, and nothing else', async () => {
     const issued = await issue(await draft());
     const open = await draft();

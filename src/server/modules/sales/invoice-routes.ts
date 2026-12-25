@@ -1,14 +1,18 @@
-// The routes of invoices (SPEC-sales §14, T43). Reading needs `sales:read` and changing `sales:write`,
+// The routes of invoices (SPEC-sales §14, T43, T45). Reading needs `sales:read` and changing `sales:write`,
 // which Owners and Managers hold (ADM-1). Another company's invoice answers 404 (TEN-1).
 // - Nobody sends a number, an issue date, a percentage or a total. The fingerprint and the
 //   confirmation that come with "issue" are only compared with the server's own (INP-4).
-// - Issuing goes in the security log: who and when, with no amount and no name (LOG-1, LOG-2).
+// - Issuing, paying and cancelling go in the security log: who and when, with no amount and no name
+//   (LOG-1, LOG-2).
+// - Cancelling is for Owners only, with a code confirmed in the last five minutes (ADM-2).
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { workspaceParams } from '../../../shared/identity/session.ts';
 import { documentParams } from '../../../shared/sales/document.ts';
 import {
   invoiceBody,
+  invoiceCancelBody,
   invoiceIssueBody,
+  invoicePaymentBody,
   invoiceSaveBody,
   invoiceSearchBody,
   type Invoice,
@@ -17,12 +21,21 @@ import {
 } from '../../../shared/sales/invoice.ts';
 import { noBody, type ZodTypeProvider } from '../../http/validation.ts';
 import { logSecurityEvent } from '../../security/events.ts';
+import { requireRecentReauth } from '../identity/reauth.ts';
 import { signedIn } from '../identity/tenant.ts';
+import { createCancellations } from './cancel.ts';
 import { sellerOf, type SalesSources } from './documents.ts';
 import { createInvoices, type InvoiceWritten } from './invoices.ts';
+import { createPayments } from './payments.ts';
 import { makePdf } from './pdf-routes.ts';
 import type { DocumentPdfs } from './pdfs.ts';
 import { isProblem, refuse } from './refusals.ts';
+
+/** What the security log calls a payment, or for a cancellation the money going back. */
+const paymentEvents = {
+  invoice: { entered: 'invoice_paid', undone: 'invoice_unpaid' },
+  cancellation: { entered: 'invoice_repaid', undone: 'invoice_repayment_undone' },
+} as const;
 
 export function registerInvoiceRoutes(
   app: FastifyInstance,
@@ -30,6 +43,8 @@ export function registerInvoiceRoutes(
 ): void {
   const routes = app.withTypeProvider<ZodTypeProvider>();
   const invoices = createInvoices(sources);
+  const payments = createPayments(sources);
+  const cancellations = createCancellations(sources);
   const read = 'sales:read';
   const write = 'sales:write';
 
@@ -128,6 +143,47 @@ export function registerInvoiceRoutes(
         await makePdf(request, pdfs, { kind: 'invoice', id: issued.id, now: at });
       }
       return answer(request, reply, issued);
+    },
+  );
+
+  routes.post(
+    '/api/c/:workspace/invoices/:id/payment',
+    { config: { access: write }, schema: { params: documentParams, body: invoicePaymentBody } },
+    async (request, reply) => {
+      const me = signedIn(request);
+      const { paidOn, updatedAt } = request.body;
+      const paid = await payments.enter(me.companyId, me.userId, request.params.id, {
+        paidOn,
+        basedOn: new Date(updatedAt),
+        now: now(),
+      });
+      if (isProblem(paid)) return refuse(request, reply, paid);
+      const event = paymentEvents[paid.kind][paidOn === null ? 'undone' : 'entered'];
+      logSecurityEvent(request, event, 'succeeded', { documentId: paid.id });
+      return answer(request, reply, paid);
+    },
+  );
+
+  routes.post(
+    '/api/c/:workspace/invoices/:id/cancel',
+    {
+      config: { access: 'invoices:cancel' },
+      schema: { params: documentParams, body: invoiceCancelBody },
+    },
+    async (request, reply) => {
+      const me = signedIn(request);
+      const at = now();
+      if (!(await requireRecentReauth(request, reply, me, at))) return reply;
+      const { id } = request.params;
+      const cancelled = await cancellations.cancel(me.companyId, me.userId, id, {
+        basedOn: new Date(request.body.updatedAt),
+        now: at,
+      });
+      if (!isProblem(cancelled)) {
+        logSecurityEvent(request, 'invoice_cancelled', 'succeeded', { documentId: id });
+        await makePdf(request, pdfs, { kind: 'invoice', id: cancelled.id, now: at });
+      }
+      return answer(request, reply.code(201), cancelled);
     },
   );
 

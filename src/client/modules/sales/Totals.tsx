@@ -6,6 +6,7 @@ import type { VatContext } from '../../../shared/sales/lines.ts';
 import { maxTotal } from '../../../shared/sales/lines.ts';
 import { formatAmount, formatMoney, formatRate } from '../../../shared/sales/amounts.ts';
 import { usePreferences } from '../../lib/PreferencesProvider.tsx';
+import { apart } from './apart.ts';
 import { Money } from './Money.tsx';
 
 interface TotalsProps {
@@ -17,8 +18,6 @@ interface TotalsProps {
 export function Totals({ totals, vat: { country, smallBusinessExempt } }: TotalsProps) {
   const { t } = useTranslation();
   const { language } = usePreferences();
-  // Kept in one piece inside a sentence that runs from right to left, with a minus in its place.
-  const apart = (text: string) => `\u2066${text}\u2069`;
   if (totals === undefined) {
     return (
       <p className="field-error">

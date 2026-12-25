@@ -38,6 +38,8 @@ export const notificationTypes = {
   'task.assigned': { subject: 'task', icon: 'square-check', params: nothing },
   /** Someone commented on a task you have or created (tasks, T41). Never what they wrote. */
   'task.commented': { subject: 'task', icon: 'message-square', params: nothing },
+  /** An invoice wasn't paid in time (sales, T45). Its number is the item's label. */
+  'invoice.overdue': { subject: 'invoice', icon: 'clock-alert', params: nothing },
 } as const satisfies Record<
   string,
   { subject: string; icon: string; params: z.ZodType<Record<string, string | number>> }

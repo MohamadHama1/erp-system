@@ -21,7 +21,7 @@ import {
 } from 'lucide-react';
 import { useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link, useNavigate } from 'react-router';
+import { Link, useNavigate, useParams } from 'react-router';
 import type { Invoice } from '../../../shared/sales/invoice.ts';
 import type { Quote, QuoteAnswer, QuoteSend } from '../../../shared/sales/quote.ts';
 import {
@@ -76,7 +76,13 @@ const problems: Partial<Record<string, Said>> = {
 /** What's asked before it's done. */
 type Asked = 'send' | 'acceptExpired' | 'delete';
 
+/** Each one starts afresh: a copy leads straight to another, which nothing said here is about. */
 export default function QuotePage() {
+  const { id } = useParams();
+  return <OneQuote key={id} />;
+}
+
+function OneQuote() {
   const { t } = useTranslation();
   const { language } = usePreferences();
   const { session } = useSession();

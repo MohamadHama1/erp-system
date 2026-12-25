@@ -1,5 +1,5 @@
 // The database's own lock on issued invoices (SPEC-sales §8, T43): the triggers of migrations 0022
-// and 0023 refuse every change to what an issued invoice prints and to its lines, whatever code asks
+// to 0024 refuse every change to what an issued invoice prints and to its lines, whatever code asks
 // for it. These tests write to the tables directly, past the app's own checks. Everyone here is made up.
 import { randomUUID } from 'node:crypto';
 import { eq, getTableColumns } from 'drizzle-orm';
@@ -127,6 +127,10 @@ beforeEach(async () => {
 
 /** Another value for every column that never changes again. */
 const changes = {
+  kind: 'cancellation',
+  cancelsInvoiceId: () => randomUUID(),
+  cancelsNumber: 'F-2026-0009',
+  cancelsDatedOn: '2026-12-01',
   id: '11111111-1111-4111-8111-111111111111',
   companyId: () => otherCompany,
   customerId: () => randomUUID(),
@@ -156,12 +160,71 @@ const changes = {
   createdBy: () => other,
   issuedBy: () => other,
   createdAt: new Date(at.getTime() + 1),
-} satisfies Record<Exclude<keyof typeof invoices.$inferInsert, 'updatedAt'>, unknown>;
+} satisfies Record<Exclude<keyof typeof invoices.$inferInsert, keyof typeof payment>, unknown>;
+/** What isn't printed, and says how it goes on from there (§6). */
+const payment = {
+  paidOn: '2027-01-20',
+  repaidOn: '2027-01-21',
+  paidBy: () => other,
+  overdueNotifiedAt: new Date(at.getTime() + 2),
+  updatedAt: new Date(at.getTime() + 3),
+};
 
 describe('an issued invoice', () => {
-  it('has a test for every column but the time of its last change', () => {
-    const columns = Object.keys(getTableColumns(invoices)).filter((name) => name !== 'updatedAt');
-    expect(Object.keys(changes).sort()).toEqual(columns.sort());
+  it('has a test for every column', () => {
+    const tested = [...Object.keys(changes), ...Object.keys(payment)];
+    expect(tested.sort()).toEqual(Object.keys(getTableColumns(invoices)).sort());
+  });
+
+  it('can be paid, and that can be undone, as often as it takes (§6)', async () => {
+    const id = await invoice({ issued: true });
+    const before = await stored(id);
+    await change(id, { ...payment, paidBy: other });
+    expect(await stored(id)).toEqual({ ...before, ...payment, paidBy: other });
+    await change(id, { paidOn: null, repaidOn: null, paidBy: null });
+    expect(await stored(id)).toMatchObject({ number: 'F-2027-0001', paidOn: null, paidBy: null });
+  });
+
+  it('that cancels another keeps saying which, and can only lose the link to it (§6, §11)', async () => {
+    const original = await invoice({ issued: true });
+    const id = randomUUID();
+    const names = { cancelsNumber: 'F-2027-0001', cancelsDatedOn: '2027-01-13' };
+    await t.db.insert(invoices).values({
+      id,
+      companyId,
+      kind: 'cancellation',
+      cancelsInvoiceId: original,
+      ...names,
+      datedOn: '2027-01-14',
+      paymentTermsDays: 30,
+      language: 'sv',
+      createdAt: at,
+      updatedAt: at,
+    });
+    await change(id, { ...issuedCopy, number: 'F-2027-0002', dueOn: null });
+    for (const over of [{ cancelsNumber: null }, { cancelsDatedOn: null }, { kind: 'invoice' }]) {
+      await expect(change(id, over as { kind: 'invoice' })).rejects.toMatchObject(locked);
+    }
+    // The second one for the same invoice is refused by the unique link.
+    const second = t.db.insert(invoices).values({
+      id: randomUUID(),
+      companyId,
+      kind: 'cancellation',
+      cancelsInvoiceId: original,
+      datedOn: '2027-01-14',
+      paymentTermsDays: 30,
+      language: 'sv',
+      createdAt: at,
+      updatedAt: at,
+    });
+    await expect(second).rejects.toMatchObject({ cause: { code: 'ER_DUP_ENTRY' } });
+    // The invoice's own time is over first, when it was cancelled in a later year.
+    await t.db.delete(invoices).where(eq(invoices.id, original));
+    expect(await stored(id)).toMatchObject({
+      kind: 'cancellation',
+      cancelsInvoiceId: null,
+      ...names,
+    });
   });
 
   it.each(Object.entries(changes))('keeps its %s', async (column, to) => {

@@ -2937,6 +2937,29 @@
     margin-block-start: 0;
   }
 
+  /* The day it was paid, and the invoice that cancels it or that it cancels: above the document, which
+     says nothing of it. */
+  .invoice-standing {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 4px 20px;
+    overflow-wrap: anywhere;
+  }
+
+  .payment-form {
+    margin-block-start: 16px;
+  }
+
+  .payment-form .field {
+    max-inline-size: 320px;
+    margin-block-end: 0;
+  }
+
+  .payment-form .button-row {
+    margin-block-start: 16px;
+  }
+
   /* The document reads as a letter does: who and what on top, the lines, and who sent it below. It's
      always left to right, in a language of its own. */
   .sale-document {
