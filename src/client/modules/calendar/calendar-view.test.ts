@@ -1,42 +1,85 @@
 import { describe, expect, it } from 'vitest';
 import type { CalendarAppointment, CalendarDays } from '../../../shared/calendar/appointment.ts';
-import { agendaOf, byName, partOn, queryOf, viewOf, weekBeside, weekOf } from './calendar-view.ts';
+import {
+  agendaOf,
+  byName,
+  daysBeside,
+  daysOf,
+  partOn,
+  queryOf,
+  startTimeOf,
+  viewOf,
+  weekOf,
+} from './calendar-view.ts';
 
 const anna = '0a0c4a52-3f3e-4c39-9d0a-3d5a3f1f0a01';
 const kim = { id: '6f1f3c1e-5a57-4a0e-8a35-0b8f6f1f7c02', name: 'Kim Lind' };
 
 describe('the address (SPEC-calendar §7)', () => {
   it.each([
-    ['', { who: 'me' }],
-    ['?day=2027-01-12', { day: '2027-01-12', who: 'me' }],
-    ['?day=2027-01-12&who=all', { day: '2027-01-12', who: 'all' }],
-    [`?who=${anna}`, { who: anna }],
+    ['', { view: 'week', who: 'me' }],
+    ['?day=2027-01-12', { view: 'week', day: '2027-01-12', who: 'me' }],
+    ['?day=2027-01-12&who=all', { view: 'week', day: '2027-01-12', who: 'all' }],
+    [`?who=${anna}`, { view: 'week', who: anna }],
+    ['?view=day', { view: 'day', who: 'me' }],
+    [`?view=day&day=2027-01-12&who=${anna}`, { view: 'day', day: '2027-01-12', who: anna }],
   ])('“%s” is a view, and back', (query, view) => {
     expect(viewOf(new URLSearchParams(query))).toEqual(view);
     expect(queryOf(viewOf(new URLSearchParams(query)))).toBe(query);
   });
 
-  it.each(['?day=2027-02-30', '?day=today', '?day=1999-01-01', '?day=2100-01-01', '?who=anna'])(
-    '%s asks for nothing the calendar knows, so it’s one’s own week',
-    (query) => {
-      expect(viewOf(new URLSearchParams(query))).toEqual({ who: 'me' });
-    },
-  );
+  it('can also say that it’s a week, which is what it shows anyway', () => {
+    expect(viewOf(new URLSearchParams('?view=week'))).toEqual({ view: 'week', who: 'me' });
+    expect(queryOf({ view: 'week', who: 'me' })).toBe('');
+  });
+
+  it.each([
+    '?day=2027-02-30',
+    '?day=today',
+    '?day=1999-01-01',
+    '?day=2100-01-01',
+    '?who=anna',
+    '?view=year',
+  ])('%s asks for nothing the calendar knows, so it’s one’s own week', (query) => {
+    expect(viewOf(new URLSearchParams(query))).toEqual({ view: 'week', who: 'me' });
+  });
+
+  it('has a time only when it’s one, on the hour or not', () => {
+    expect(startTimeOf('09:30')).toBe('09:30');
+    expect(startTimeOf('23:59')).toBe('23:59');
+    for (const text of [null, '', '9:30', '24:00', '09:60', '09:30:00', 'noon']) {
+      expect(startTimeOf(text)).toBeUndefined();
+    }
+  });
 });
 
 describe('weeks', () => {
   it('run from Monday to Sunday', () => {
     expect(weekOf('2027-01-13')).toEqual({ first: '2027-01-11', last: '2027-01-17' });
-    expect(weekBeside('2027-01-13', 1)).toBe('2027-01-18');
-    expect(weekBeside('2027-01-13', -1)).toBe('2027-01-04');
+    expect(daysOf('week', '2027-01-13')).toEqual(weekOf('2027-01-13'));
+    expect(daysBeside('week', '2027-01-13', 1)).toBe('2027-01-18');
+    expect(daysBeside('week', '2027-01-13', -1)).toBe('2027-01-04');
   });
 
   it('stop where the calendar does', () => {
     expect(weekOf('2023-01-01')).toEqual({ first: '2023-01-01', last: '2023-01-01' });
-    expect(weekBeside('2023-01-04', -1)).toBe('2023-01-01');
-    expect(weekBeside('2023-01-01', -1)).toBeUndefined();
+    expect(daysBeside('week', '2023-01-04', -1)).toBe('2023-01-01');
+    expect(daysBeside('week', '2023-01-01', -1)).toBeUndefined();
     expect(weekOf('2099-12-31')).toEqual({ first: '2099-12-28', last: '2099-12-31' });
-    expect(weekBeside('2099-12-31', 1)).toBeUndefined();
+    expect(daysBeside('week', '2099-12-31', 1)).toBeUndefined();
+  });
+});
+
+describe('one day', () => {
+  it('has the day before and after beside it, over a month’s end too', () => {
+    expect(daysOf('day', '2027-01-31')).toEqual({ first: '2027-01-31', last: '2027-01-31' });
+    expect(daysBeside('day', '2027-01-31', 1)).toBe('2027-02-01');
+    expect(daysBeside('day', '2027-01-31', -1)).toBe('2027-01-30');
+  });
+
+  it('stops where the calendar does', () => {
+    expect(daysBeside('day', '2023-01-01', -1)).toBeUndefined();
+    expect(daysBeside('day', '2099-12-31', 1)).toBeUndefined();
   });
 });
 

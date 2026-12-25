@@ -7,9 +7,13 @@ export function calendarHref(workspace: string, query = ''): string {
   return `${workspaceHref(workspace, '/calendar')}${query}`;
 }
 
-/** The form for a new appointment, on this day if one is given. */
-export function newAppointmentHref(workspace: string, day?: IsoDate): string {
-  return `${calendarHref(workspace)}/new${day === undefined ? '' : `?day=${day}`}`;
+/** The form for a new appointment, on this day and from this time if they're given. */
+export function newAppointmentHref(workspace: string, day?: IsoDate, time?: string): string {
+  const query = new URLSearchParams();
+  if (day !== undefined) query.set('day', day);
+  if (time !== undefined) query.set('time', time);
+  const text = query.toString();
+  return `${calendarHref(workspace)}/new${text === '' ? '' : `?${text}`}`;
 }
 
 export function appointmentHref(workspace: string, id: string): string {

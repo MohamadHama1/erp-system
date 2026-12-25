@@ -252,7 +252,7 @@ These are the headline criteria. Each module's own spec adds detail before it's 
 - [x] Appointments have a title, start and end time, one or more staff, an optional customer, location and notes.
 - [ ] Day, week and staff views, built without paid calendar libraries. The staff view shows one column per employee.
 - [x] The app warns when a staff member is double-booked or on approved leave.
-- [ ] Times are correct across daylight-saving changes (stored in UTC, shown in the company's time zone).
+- [x] Times are correct across daylight-saving changes (stored in UTC, shown in the company's time zone).
 - [x] An Employee changes only appointments where they're the only person. Owners and Managers change all of them.
 - [x] People are told when they're put on an appointment, when its time or place changes, and when it's gone.
 - [ ] Every view marks double-bookings and absences. Colleagues see absences from the current week on.

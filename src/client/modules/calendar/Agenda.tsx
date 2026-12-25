@@ -1,16 +1,15 @@
-// A week as a list grouped by day, at every width (SPEC-calendar §7, T47). Each day is a section with
-// its heading, its public holidays and who is absent, and a list of links in the order of time.
-import { CalendarHeart, UserX } from 'lucide-react';
+// A week as a list grouped by day, on a phone (SPEC-calendar §7, T47). Each day is a section with its
+// heading, its public holidays and who is absent, and a list of links in the order of time.
 import { useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import type { CalendarAppointment } from '../../../shared/calendar/appointment.ts';
 import type { IsoDate } from '../../../shared/jurisdiction/types.ts';
-import { apart } from '../../lib/apart.ts';
 import { usePreferences } from '../../lib/PreferencesProvider.tsx';
-import { awayText, dayText, timesText } from './calendar-format.ts';
-import { CalendarTags } from './CalendarTags.tsx';
+import { dayText, partText } from './calendar-format.ts';
 import { byName, type AgendaDay, type DayPart } from './calendar-view.ts';
+import { CalendarTags } from './CalendarTags.tsx';
+import { DayNotes } from './DayNotes.tsx';
 import { appointmentHref, type AppointmentState } from './paths.ts';
 
 interface AgendaProps {
@@ -57,24 +56,7 @@ export function Agenda({ workspace, days, today, wanted, holidayLanguage, query 
                 <span className="member-tag agenda-today">{t('calendar.week.today')}</span>
               )}
             </h3>
-            {holidays.map((name) => (
-              <p key={name} className="agenda-note">
-                <CalendarHeart className="staff-tag-icon" aria-hidden="true" />
-                <span>
-                  {t('calendar.week.holiday')}: <bdi lang={holidayLanguage}>{name}</bdi>
-                </span>
-              </p>
-            ))}
-            {away.length > 0 && (
-              <p className="agenda-note">
-                <UserX className="staff-tag-icon" aria-hidden="true" />
-                <span>
-                  {t('calendar.absentWho', {
-                    names: awayText(byName(away, language), language, t),
-                  })}
-                </span>
-              </p>
-            )}
+            <DayNotes day={{ holidays, away }} holidayLanguage={holidayLanguage} />
           </div>
           {appointments.length === 0 ? (
             <p className="agenda-none">{t('calendar.week.nothing')}</p>
@@ -112,12 +94,7 @@ function AgendaRow({ appointment, part, to, state }: AgendaRowProps) {
   const isMarked = people.some(({ doubleBooked, absent }) => doubleBooked || absent);
   return (
     <li className="agenda-row">
-      <p className="agenda-time">
-        {part.kind === 'times' && timesText(appointment)}
-        {part.kind === 'allDay' && t('calendar.when.allDay')}
-        {(part.kind === 'from' || part.kind === 'until') &&
-          t(`calendar.when.${part.kind}`, { time: apart(part.time) })}
-      </p>
+      <p className="agenda-time">{partText(part, appointment, t)}</p>
       <div className="agenda-what">
         <Link to={to} state={state} className="customers-link">
           <bdi>{title}</bdi>

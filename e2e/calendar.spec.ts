@@ -1,9 +1,11 @@
-// The calendar in a real browser (SPEC-calendar §13 and §18, T47):
+// The calendar in a real browser (SPEC-calendar §13 and §18, T47 and T48):
 // - a Manager books two people who aren't free, is told who and why, saves it anyway and sees the
 //   marks, and they hear of it in the bell;
 // - an Employee on a phone finds their visit and moves it, and can only read one with others on it;
 // - a night over the change to summer time, and an hour that doesn't exist;
-// - the weeks work with the keyboard, the back button and the address;
+// - the weeks and days work with the keyboard, the back button and the address;
+// - on the hour grid, appointments are where their times are and side by side when they overlap, what
+//   doesn't fit is counted, an empty half hour opens the form, and a line shows the current time;
 // - nobody's change is overwritten, and a form with changes asks before it's left;
 // - a device in another time zone is told whose times these are;
 // - the pages fit a phone, in English and Arabic.
@@ -11,10 +13,11 @@
 // Each test has a company of its own. The server's rules are tested in src/server/modules/calendar/
 // and tests/tenancy.db.test.ts.
 import AxeBuilder from '@axe-core/playwright';
-import type { Browser, Page } from '@playwright/test';
+import type { Browser, Locator, Page } from '@playwright/test';
 import { todayAt } from '../src/server/modules/company/today.ts';
 import { mondayOf, weekNumber } from '../src/shared/calendar/week.ts';
 import { addDays } from '../src/shared/days.ts';
+import { momentAt } from '../src/shared/time-zone.ts';
 import type { IsoDate } from '../src/shared/jurisdiction/types.ts';
 import {
   freshCompany,
@@ -69,6 +72,24 @@ const detail = (page: Page, name: string) =>
     .locator('.customer-detail')
     .filter({ has: page.getByRole('term').filter({ hasText: name }) })
     .getByRole('definition');
+
+/** How high an hour is on the grid, which shows from 07:00 when nothing is earlier. */
+const hourPx = 64;
+
+async function boxOf(locator: Locator) {
+  const box = await locator.boundingBox();
+  if (box === null) throw new Error('it isn’t on the page');
+  return { ...box, end: box.x + box.width, bottom: box.y + box.height };
+}
+
+/** Where something is on its day's grid, in hours from the first one. */
+async function hoursInto(page: Page, day: IsoDate, locator: Locator): Promise<number> {
+  const column = await boxOf(dayOnPage(page, day).locator('.hours-column'));
+  return Math.round(((await boxOf(locator)).y - column.y) * (10 / hourPx)) / 10;
+}
+
+const onGrid = (page: Page, title: string | RegExp) =>
+  page.locator('.hours-item').filter({ has: page.getByRole('link', { name: title }) });
 
 /** Without the marks that keep a time or a name in its own direction. */
 const plain = async (texts: Promise<string[]>) =>
@@ -202,10 +223,13 @@ test.describe('the calendar', () => {
     await expect(page).toHaveURL(`${home}?day=${tuesday}&who=all`);
     const row = dayOnPage(page, tuesday).getByRole('listitem').filter({ hasText: 'Service visit' });
     await expect(row).toContainText('Double-booked: ');
-    expect(await plain(row.locator('.staff-tag').allInnerTexts())).toEqual([
+    expect(await plain(row.locator('.hours-words').allInnerTexts())).toEqual([
       'Double-booked: Layla Haddad',
       'Absent: Noah Berg',
     ]);
+    // There's no room for the words on it, so its icons are explained under the grid.
+    await expect(row.locator('.hours-mark')).toHaveCount(2);
+    await expect(page.locator('.hours-key')).toHaveText(/^Double-booked\s*Absent$/);
 
     // She hears of it, and it opens from the bell. It goes back to the week it's in.
     const laylas = await windowOf(browser, baseURL, layla.email, company.slug);
@@ -265,6 +289,15 @@ test.describe('the calendar', () => {
     expect(await fitsTheScreen(page)).toBe(true);
     expect(await axeViolations(page)).toEqual([]);
 
+    // The week is a list here, and a day keeps its hours.
+    await expect(page.locator('.hours')).toHaveCount(0);
+    await page.getByRole('button', { name: 'Day', exact: true }).click();
+    await expect(page).toHaveURL(`${home}?view=day&day=${wednesday}`);
+    expect(await hoursInto(page, wednesday, onGrid(page, 'Site visit'))).toBe(2);
+    await expect(dayOnPage(page, wednesday).getByText('Storgatan 4, Lund')).toBeVisible();
+    expect(await fitsTheScreen(page)).toBe(true);
+    expect(await axeViolations(page)).toEqual([]);
+
     // Her own moves, and the end with it.
     await page.getByRole('link', { name: 'Site visit' }).click();
     await page.getByRole('link', { name: 'Edit' }).click();
@@ -284,6 +317,8 @@ test.describe('the calendar', () => {
 
     // Someone else is on this one: it can be read, and its form says why it can't be changed.
     await page.getByRole('main').getByRole('link', { name: 'Calendar' }).click();
+    await expect(page).toHaveURL(`${home}?view=day&day=${wednesday}`);
+    await page.getByRole('button', { name: 'Week', exact: true }).click();
     await page.getByRole('link', { name: 'Weekly meeting' }).click();
     const why = page.getByText(
       'Others are on this appointment, so only Owners and Managers can change it.',
@@ -328,6 +363,156 @@ test.describe('the calendar', () => {
     await page.goto(`/c/${company.slug}/calendar?day=${sunday}`);
     await expect(dayOnPage(page, sunday).getByRole('listitem')).toContainText('Until ');
     await expect(dayOnPage(page, addDays(sunday, -1)).getByRole('listitem')).toContainText('From ');
+
+    // The grid goes by the clock, so the hour that's missing moves nothing: until 06:00 is at 06:00.
+    await page.goto(`/c/${company.slug}/calendar?view=day&day=${sunday}`);
+    const night = onGrid(page, 'Night shift');
+    await expect(page.locator('.hours-label').first()).toHaveText(/05:00/);
+    expect(await hoursInto(page, sunday, night)).toBe(0);
+    expect(Math.round((await boxOf(night)).height / hourPx)).toBe(1);
+  });
+
+  test('appointments are where their times are, and side by side when they overlap', async ({
+    page,
+    browser,
+    baseURL,
+  }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    const company = await freshCompany();
+    const me = company.owner.email;
+    const layla = await freshPerson({ workspace: company.slug, name: 'Layla Haddad' });
+    await giveAppointments(company.slug, [
+      { title: 'Terrace', from: `${tuesday}T09:00`, to: `${tuesday}T11:00`, people: [layla.email] },
+      { title: 'Service', from: `${tuesday}T10:30`, to: `${tuesday}T11:30`, people: [layla.email] },
+      { title: 'Lunch', from: `${tuesday}T12:00`, to: `${tuesday}T13:00`, people: [me] },
+      // Three at once, so each of them is double-booked, the hidden ones as well.
+      ...['One', 'Two', 'Three'].map((title) => ({
+        title,
+        from: `${wednesday}T14:00`,
+        to: `${wednesday}T15:00`,
+        people: [me],
+      })),
+      { title: 'Early', from: `${thursday}T07:15`, to: `${thursday}T07:20`, people: [me] },
+    ]);
+    await signIn(page, baseURL ?? '', me, company.slug);
+    const home = `/c/${company.slug}/calendar`;
+    await page.goto(`${home}?day=${tuesday}&who=all`);
+
+    // Two at the same time share the width, and the one after them has all of it.
+    const [terrace, service, lunch] = await Promise.all(
+      ['Terrace', 'Service', 'Lunch'].map((title) => boxOf(onGrid(page, title))),
+    );
+    if (!terrace || !service || !lunch) throw new Error('three expected');
+    expect(terrace.end).toBeLessThanOrEqual(service.x);
+    expect(service.y).toBeLessThan(terrace.bottom);
+    expect(lunch.x).toBe(terrace.x);
+    expect(lunch.end).toBeCloseTo(service.end, 0);
+    expect(await hoursInto(page, tuesday, onGrid(page, 'Terrace'))).toBe(2);
+    expect(await hoursInto(page, tuesday, onGrid(page, 'Service'))).toBe(3.5);
+    expect(await hoursInto(page, tuesday, onGrid(page, 'Lunch'))).toBe(5);
+    // One of five minutes is still high enough to press.
+    expect((await boxOf(onGrid(page, 'Early'))).height).toBeGreaterThanOrEqual(24);
+
+    // For the keyboard it's a list by when they start, whatever lane they're in.
+    await onGrid(page, 'Terrace').getByRole('link').focus();
+    for (const next of [/^Service$/, /^Lunch$/, /^(One|Two|Three)$/]) {
+      await page.keyboard.press('Tab');
+      await expect(page.getByRole('link', { name: next })).toBeFocused();
+    }
+    // The other two at that time have no room beside it: they're a way to the day, which has them all.
+    await page.keyboard.press('Tab');
+    const more = page.getByRole('link', {
+      name: `2 more on ${written(wednesday)} · Double-booked`,
+    });
+    await expect(more).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(page).toHaveURL(`${home}?view=day&day=${wednesday}&who=all`);
+    await expect(
+      page.getByRole('heading', { level: 2, name: written(wednesday, 'numeric') }),
+    ).toBeVisible();
+    await expect(dayOnPage(page, wednesday).getByRole('listitem')).toHaveCount(3);
+    expect(await axeViolations(page)).toEqual([]);
+
+    // The switch works with the keyboard, keeps the day and whose it is, and Back undoes it.
+    const week = page.getByRole('button', { name: 'Week', exact: true });
+    await expect(week).toHaveAttribute('aria-pressed', 'false');
+    await week.focus();
+    await page.keyboard.press('Enter');
+    await expect(page).toHaveURL(`${home}?day=${wednesday}&who=all`);
+    await expect(week).toHaveAttribute('aria-pressed', 'true');
+    await page.goBack();
+    await expect(page).toHaveURL(`${home}?view=day&day=${wednesday}&who=all`);
+    await page.getByRole('link', { name: 'Next day' }).click();
+    await expect(page).toHaveURL(`${home}?view=day&day=${thursday}&who=all`);
+    await expect(dayOnPage(page, thursday).getByRole('listitem')).toHaveCount(1);
+    await page.getByRole('link', { name: 'Previous day' }).click();
+    await expect(page).toHaveURL(`${home}?view=day&day=${wednesday}&who=all`);
+    await page.getByRole('link', { name: 'Today' }).click();
+    await expect(page).toHaveURL(`${home}?view=day&who=all`);
+    await expect(dayOnPage(page, today)).toHaveCount(1);
+
+    // A mouse opens the form from an empty half hour, with its time, and an hour from there.
+    await page.goto(`${home}?day=${tuesday}&who=all`);
+    const empty = { x: 40, y: 8.6 * hourPx };
+    const column = dayOnPage(page, tuesday).locator('.hours-column');
+    await column.hover({ position: empty });
+    await expect(page.locator('.hours-slot')).toHaveText(/15:30/);
+    await column.click({ position: empty });
+    await expect(page).toHaveURL(`${home}/new?day=${tuesday}&time=15%3A30`);
+    await expect(page.getByLabel('Start day')).toHaveValue(tuesday);
+    await expect(page.getByLabel('Start time')).toHaveValue('15:30');
+    await expect(page.getByLabel('End time')).toHaveValue('16:30');
+    await page.getByRole('link', { name: 'Cancel' }).click();
+    await expect(page).toHaveURL(`${home}?day=${tuesday}&who=all`);
+
+    // A finger may only be scrolling, so there it's the button that does.
+    const context = await browser.newContext({
+      baseURL: baseURL ?? '',
+      viewport: { width: 1024, height: 900 },
+      hasTouch: true,
+      isMobile: true,
+    });
+    const tablet = await context.newPage();
+    await signIn(tablet, baseURL ?? '', me, company.slug);
+    await tablet.goto(`${home}?day=${tuesday}&who=all`);
+    await expect(onGrid(tablet, 'Terrace')).toBeVisible();
+    await dayOnPage(tablet, tuesday).locator('.hours-column').tap({ position: empty });
+    await expect(tablet.locator('.hours-slot')).toHaveCount(0);
+    await onGrid(tablet, 'Terrace').tap();
+    await expect(tablet.getByRole('heading', { level: 2, name: 'Terrace' })).toBeVisible();
+    await context.close();
+  });
+
+  test('a line shows the current time, by the clock at the company', async ({
+    browser,
+    baseURL,
+  }) => {
+    const company = await freshCompany();
+    // In New York it's still early morning then, and the line is where Stockholm's clock is.
+    const window = await windowOf(
+      browser,
+      baseURL,
+      company.owner.email,
+      company.slug,
+      'America/New_York',
+    );
+    const at = momentAt('Europe/Stockholm', `${today}T10:30`);
+    if (at === undefined) throw new Error('10:30 exists every day');
+    await window.clock.install({ time: at });
+    const home = `/c/${company.slug}/calendar`;
+    const line = window.locator('.hours-now');
+    for (const view of ['week', 'day']) {
+      await window.goto(`${home}?view=${view}`);
+      expect(await hoursInto(window, today, line)).toBe(3.5);
+    }
+    // It moves by itself.
+    await window.clock.fastForward('02:00:00');
+    await expect.poll(() => hoursInto(window, today, line)).toBe(5.5);
+    // Another day has none.
+    await window.getByRole('link', { name: 'Next day' }).click();
+    await expect(dayOnPage(window, addDays(today, 1))).toHaveCount(1);
+    await expect(line).toHaveCount(0);
+    await window.context().close();
   });
 
   test('the weeks work with the keyboard, the back button and the address', async ({
@@ -447,13 +632,13 @@ test.describe('the calendar', () => {
 });
 
 for (const language of ['en', 'ar'] as const) {
-  for (const width of [375, 1440]) {
+  for (const width of [375, 768, 1440]) {
     test(`the calendar’s pages fit ${width} px in ${language}`, async ({ page, baseURL }) => {
       await page.setViewportSize({ width, height: width < 1024 ? 812 : 900 });
       await withPreferences(page, {
         language,
         // Both themes, so the warning's colours are checked in each.
-        theme: (language === 'en') === (width === 375) ? 'dark' : 'light',
+        theme: (language === 'en') === width < 1024 ? 'dark' : 'light',
       });
       const company = await freshCompany();
       const name = 'Karl-Friedrich Wolfeschlegelsteinhausenbergerdorff';
@@ -481,6 +666,23 @@ for (const language of ['en', 'ar'] as const) {
       };
       await page.goto(`/c/${company.slug}/calendar?day=${tuesday}&who=all`);
       await expect(page.getByRole('link', { name: /^Donau/ })).toHaveCount(3);
+      await check();
+      if (width >= 768) {
+        // The days go the way the language reads, and so do two at the same time.
+        const [before, after] = await Promise.all(
+          [monday, tuesday].map((day) => boxOf(page.locator(`section[aria-labelledby$="${day}"]`))),
+        );
+        const [first, second] = await Promise.all(
+          [/^Donau/, 'Kort'].map((title) => boxOf(onGrid(page, title).first())),
+        );
+        if (!before || !after || !first || !second) throw new Error('two of each expected');
+        expect(after.x > before.x).toBe(language === 'en');
+        expect(second.x > first.x).toBe(language === 'en');
+        // Its times still read from left to right, whole.
+        await expect(onGrid(page, 'Kort').locator('.hours-time')).toHaveText(/10:00\W+10:05/);
+      }
+      await page.goto(`/c/${company.slug}/calendar?view=day&day=${tuesday}&who=all`);
+      await expect(onGrid(page, 'Kort')).toBeVisible();
       await check();
       await page
         .getByRole('link', { name: /^Donau/ })

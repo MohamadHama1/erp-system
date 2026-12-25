@@ -1741,3 +1741,21 @@ The 7 open questions in app.md §16:
 - **Tests:** 5,003 unit and database tests, 274 browser tests and the 4 website speed tests pass, with lint, formatting, the type check, knip, full coverage of `jurisdiction`, the bundle secrets check and the website budget clean. `pnpm audit --prod` finds no known vulnerabilities.
 - **Not tested:** a real phone, Safari and Firefox.
 - **Next:** a pull request with Auto-fix on, merged once its checks are green. After that T48, the day and week views, on the owner's word.
+
+### T48: day and week views (built 2026-12-25)
+- **Asked:** "Start T48", after T47's merge (PR #68).
+- **Built,** as [SPEC-calendar](spec/SPEC-calendar.md) §7 says:
+  - **Week** and **Day** on a grid of hours, from 07:00 to 19:00 and further when something is earlier or later. Below 768 px the week stays a list, and a day keeps its hours.
+  - Appointments at the same time sit side by side. Double-bookings and absences are marked with an icon and in words.
+  - Public holidays and who is absent are in the day's heading, and a line shows the current time at the company.
+  - With a mouse, clicking an empty half hour opens the form with that time.
+  - The address holds the view, the day and whose calendar it is. Links from before still open the same week.
+- **Decided while building,** where the spec left it open (SPEC-calendar §22):
+  - A week shows two appointments side by side, or three on a wide window. The others are counted, as "+5", which opens the day with all of them. The count shows it when one of them is double-booked or has someone absent.
+  - An appointment past midnight doesn't stretch the grid to the whole night. It shows an hour of it, with "From 22:00" or "Until 06:00".
+  - A tap on an empty slot does nothing on a touch screen, because it can be the start of scrolling.
+- **Speed:** with 20,000 appointments of 50 people, and as many in another company, every question about a week or a day stays within the 300 ms (p95). The server needed no change.
+- **No new packages, no database change, no change to the CSP and no GEN-2 item.**
+- **Tests:** 5,098 unit and database tests, 278 browser tests and the 4 website speed tests pass, with lint, formatting, the type check, knip, full coverage of `jurisdiction`, the bundle secrets check and the website budget clean. `pnpm audit --prod` finds no known vulnerabilities.
+- **Not tested:** a real phone or tablet, Safari and Firefox.
+- **Next:** a pull request with Auto-fix on, merged once its checks are green. After that T49, the staff view, on the owner's word.

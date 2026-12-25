@@ -1,6 +1,7 @@
-// The calendar (SPEC-calendar §7, §13, T47), at /c/<workspace>/calendar: a week as a list grouped by
-// day, one's own first, and one colleague's or everyone's behind the filter.
-// - The address holds the day and whose week it is, so a link works and Back steps through the weeks.
+// The calendar (SPEC-calendar §7, §13, T47 and T48), at /c/<workspace>/calendar: a week or a day on a
+// grid of hours, one's own first, and one colleague's or everyone's behind the filter. On a phone a
+// week is a list grouped by day.
+// - The address holds the view, the day and whose it is, so a link works and Back steps through them.
 // - Today is the day it is at the company, wherever this device is.
 import { ChevronLeft, ChevronRight, Plus } from 'lucide-react';
 import { useCallback, useEffect, useId, useState } from 'react';
@@ -20,20 +21,24 @@ import { DateField, SelectField } from '../../components/ui/fields.tsx';
 import { Blocked, useLoaded } from '../../components/useLoaded.tsx';
 import { api } from '../../lib/api.ts';
 import { usePreferences } from '../../lib/PreferencesProvider.tsx';
+import { useClock } from '../../lib/use-clock.ts';
+import { useMedia } from '../../lib/use-media.ts';
 import { useSession } from '../identity/session.tsx';
 import { Agenda } from './Agenda.tsx';
-import { daysText } from './calendar-format.ts';
+import { daysText, dayText } from './calendar-format.ts';
 import {
   agendaOf,
   byName,
   calendarDayOf,
+  daysBeside,
+  daysOf,
   queryOf,
   viewOf,
-  weekBeside,
-  weekOf,
+  views,
   type AgendaDay,
   type CalendarView,
 } from './calendar-view.ts';
+import { HourGrid } from './HourGrid.tsx';
 import {
   calendarHref,
   newAppointmentHref,
@@ -42,7 +47,9 @@ import {
 } from './paths.ts';
 import { ZoneNote } from './ZoneNote.tsx';
 
-interface FoundWeek {
+interface Found {
+  /** What it was found for: it stays on screen until the next one is there. */
+  view: CalendarView;
   found: CalendarDays;
   days: AgendaDay[];
 }
@@ -62,22 +69,26 @@ export default function CalendarPage() {
   const jurisdiction = getJurisdiction(session.workspace.country);
   const { timeZone } = jurisdiction;
   const view = viewOf(new URLSearchParams(search));
-  const today = dayIn(timeZone, new Date());
-  const day = view.day ?? today;
-  const { first, last } = weekOf(day);
-  const { who } = view;
+  const clock = useClock(timeZone);
+  const isPhone = useMedia('(max-width: 767px)');
+  const day = view.day ?? dayIn(timeZone, new Date());
+  const { view: kind, who } = view;
+  const { first, last } = daysOf(kind, day);
   const base = `/api/c/${encodeURIComponent(workspace)}/calendar`;
 
   const people = useLoaded<CalendarPeople>(`${base}/people`);
-  const loadWeek = useCallback(async (): Promise<FoundWeek> => {
+  const loadDays = useCallback(async (): Promise<Found> => {
     const found = await api.get<CalendarDays>(
       `${base}?${String(new URLSearchParams({ from: first, to: last, who }))}`,
     );
-    return { found, days: agendaOf({ first, last }, found) };
-  }, [base, first, last, who]);
-  // The week before stays there, faded, until the next one arrives.
-  const week = useLoaded(loadWeek, { keep: true });
+    return { view: { view: kind, who }, found, days: agendaOf({ first, last }, found) };
+  }, [base, kind, first, last, who]);
+  // The days before stay there, faded, until the next ones arrive.
+  const { data: shown, load, retry } = useLoaded(loadDays, { keep: true });
 
+  const week = t('calendar.week.title', {
+    number: new Intl.NumberFormat(language).format(weekNumber(day)),
+  });
   const title = t('platform.modules.calendar.title');
   useEffect(() => {
     document.title = `${title} · ${t('platform.app.name')}`;
@@ -93,7 +104,7 @@ export default function CalendarPage() {
   useEffect(() => setTypedDay(day), [day]);
 
   const show = (next: CalendarView) => queryOf(next);
-  const [before, after] = [weekBeside(day, -1), weekBeside(day, 1)];
+  const [before, after] = [daysBeside(kind, day, -1), daysBeside(kind, day, 1)];
   const others = byName(people.data?.people ?? [], language).filter(
     (person) => person.id !== people.data?.you,
   );
@@ -106,6 +117,14 @@ export default function CalendarPage() {
       label: active ? name : t('tasks.personOff', { name }),
     })),
   ];
+
+  const calendar = ({ days, found }: Found) => ({
+    workspace,
+    days,
+    today: found.today,
+    holidayLanguage: jurisdiction.language,
+    query: search,
+  });
 
   function goTo(text: string): void {
     setTypedDay(text);
@@ -122,25 +141,38 @@ export default function CalendarPage() {
       )}
       <div className="calendar-bar">
         <div className="calendar-steps">
-          <WeekLink
+          <StepLink
             query={before && show({ ...view, day: before })}
             back
-            label={t('calendar.week.previous')}
+            label={t(`calendar.${kind}.previous`)}
           />
-          <Link to={{ search: show({ who }) }} className="button-secondary">
+          <Link to={{ search: show({ view: kind, who }) }} className="button-secondary">
             {t('calendar.week.today')}
           </Link>
-          <WeekLink
+          <StepLink
             query={after && show({ ...view, day: after })}
-            label={t('calendar.week.next')}
+            label={t(`calendar.${kind}.next`)}
           />
         </div>
         <h2 className="calendar-week" aria-live="polite">
-          {t('calendar.week.title', {
-            number: new Intl.NumberFormat(language).format(weekNumber(day)),
-          })}
-          <span className="calendar-days">{daysText({ first, last }, language)}</span>
+          {kind === 'day' ? dayText(day, language, { year: true }) : week}
+          <span className="calendar-days">
+            {kind === 'day' ? week : daysText({ first, last }, language)}
+          </span>
         </h2>
+        <div className="segmented" role="group" aria-label={t('calendar.views.label')}>
+          {views.map((one) => (
+            <button
+              key={one}
+              type="button"
+              className="segment"
+              aria-pressed={one === kind}
+              onClick={() => void navigate({ search: show({ ...view, view: one }) })}
+            >
+              {t(`calendar.views.${one}`)}
+            </button>
+          ))}
+        </div>
         <Link
           to={newAppointmentHref(workspace, view.day)}
           state={{ list: search } satisfies AppointmentState}
@@ -171,7 +203,7 @@ export default function CalendarPage() {
       </div>
       <ZoneNote timeZone={timeZone} day={first} />
 
-      {week.load === 'gone' && (
+      {load === 'gone' && (
         <Blocked
           title={t('calendar.week.nobodyTitle')}
           text={t('calendar.week.nobody', { company: session.workspace.name })}
@@ -184,49 +216,51 @@ export default function CalendarPage() {
           </Link>
         </Blocked>
       )}
-      {week.load === 'failed' && (
+      {load === 'failed' && (
         <div className="form-alert" role="alert">
           <p>{t('calendar.week.failed')}</p>
-          <button type="button" className="button-secondary" onClick={week.retry}>
+          <button type="button" className="button-secondary" onClick={retry}>
             {t('identity.twoFactor.retry')}
           </button>
         </div>
       )}
-      {week.load === 'loading' && week.data === undefined && (
+      {load === 'loading' && shown === undefined && (
         <p className="page-loading" role="status">
           {t('calendar.week.loading')}
         </p>
       )}
-      {week.data !== undefined && (week.load === 'ready' || week.load === 'loading') && (
-        <div className="customers-results calendar-results" aria-busy={week.load === 'loading'}>
-          {week.data.found.appointments === null && (
+      {shown !== undefined && (load === 'ready' || load === 'loading') && (
+        <div className="customers-results calendar-results" aria-busy={load === 'loading'}>
+          {shown.found.appointments === null && (
             <div className="form-notice" role="status">
               <p className="calendar-too-many">{t('calendar.week.tooManyTitle')}</p>
               <p>
-                {t('calendar.week.tooMany', {
+                {t(`calendar.${shown.view.view}.tooMany`, {
                   max: new Intl.NumberFormat(language).format(maxShown),
                 })}
               </p>
             </div>
           )}
-          {week.data.found.appointments !== null && (
-            <Agenda
-              workspace={workspace}
-              days={week.data.days}
-              today={week.data.found.today}
-              wanted={view.day}
-              holidayLanguage={jurisdiction.language}
-              query={search}
-            />
-          )}
+          {shown.found.appointments !== null &&
+            (isPhone && shown.view.view === 'week' ? (
+              <Agenda {...calendar(shown)} wanted={view.day} />
+            ) : (
+              <HourGrid
+                {...calendar(shown)}
+                view={shown.view.view}
+                clock={clock}
+                forEveryone={shown.view.who === 'all'}
+                dayQuery={(one) => show({ view: 'day', day: one, who: shown.view.who })}
+              />
+            ))}
         </div>
       )}
     </div>
   );
 }
 
-/** One week back or on: a link, or nothing to press where the calendar ends. */
-function WeekLink({
+/** One step back or on: a link, or nothing to press where the calendar ends. */
+function StepLink({
   query,
   label,
   back = false,

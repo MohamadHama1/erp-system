@@ -11,6 +11,8 @@ import {
   daysText,
   lengthText,
   otherZone,
+  partText,
+  shortDay,
   whenText,
 } from './calendar-format.ts';
 
@@ -26,6 +28,22 @@ const plain = (text: string) => text.replace(/[\u2066-\u2069]/g, '');
 
 const visit = { from: '2027-01-12T09:00', to: '2027-01-12T10:30' };
 const night = { from: '2027-03-27T22:00', to: '2027-03-28T06:00' };
+
+describe('what a day has of an appointment', () => {
+  it('is its times, or how far it goes on that day', () => {
+    expect(plain(partText({ kind: 'times' }, visit, t.en))).toBe('09:00–10:30');
+    expect(plain(partText({ kind: 'from', time: '22:00' }, night, t.en))).toBe('From 22:00');
+    expect(plain(partText({ kind: 'until', time: '06:00' }, night, t.sv))).toBe('Till 06:00');
+    expect(partText({ kind: 'allDay' }, night, t.en)).toBe('All day');
+  });
+});
+
+describe('the head of a narrow column', () => {
+  it('is the weekday, short, and the day of the month', () => {
+    expect(shortDay('2027-01-12', 'en')).toEqual({ weekday: 'Tue', date: '12' });
+    expect(shortDay('2027-01-12', 'de')).toEqual({ weekday: 'Di', date: '12' });
+  });
+});
 
 describe('when an appointment is', () => {
   it('is a day and its times, by the 24-hour clock in every language', () => {

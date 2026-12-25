@@ -1,7 +1,7 @@
 # Spec: calendar — V1
 
 - **Module:** `calendar` (app.md §4). Tasks T47 to T49 in `tasks/todo.md`.
-- **Status:** approved by the owner on 2026-12-25 ("Approve both"), with the recommendations for the four open questions. This is the approval for the items in §12: the new personal data (GEN-2), colleagues seeing approved leave as "Absent", and the three new kinds of notification. T47 is built (§21). T48 and T49 aren't yet.
+- **Status:** approved by the owner on 2026-12-25 ("Approve both"), with the recommendations for the four open questions. This is the approval for the items in §12: the new personal data (GEN-2), colleagues seeing approved leave as "Absent", and the three new kinds of notification. T47 is built (§21), and so is T48 (§22). T49 isn't yet.
 - **Builds on:** SPEC-identity (members and roles), SPEC-customers (the customer of an appointment), SPEC-staff (who is away), SPEC-jurisdiction (time zone and public holidays), SPEC-company (the federal state), SPEC-notifications (the bell) and SPEC-privacy (export and deletion).
 
 ## 1. Objective
@@ -280,7 +280,7 @@ The owner approved the recommendation for each.
 - [x] Appointments have a title, start and end time, one or more staff, an optional customer, location and notes. (T47)
 - [ ] Day, week and staff views, built without paid calendar libraries. The staff view shows one column per employee. (T48, T49)
 - [x] The app warns when a staff member is double-booked or on approved leave. (T47)
-- [ ] Times are correct across daylight-saving changes (stored in UTC, shown in the company's time zone). (T47, T48)
+- [x] Times are correct across daylight-saving changes (stored in UTC, shown in the company's time zone). (T47, T48)
 - [ ] Approved leave shows in the calendar as "Absent", whatever its type (app.md §5, staff). (T49)
 - [x] An Employee changes only appointments where they're the only person. (T47)
 - [ ] The views answer within 300 ms (p95) with 20,000 appointments. (T48, T49)
@@ -312,3 +312,35 @@ What the spec left open, or what building it settled:
 - Refusals by §4's rule are in the security log with the reason `appointment-not-theirs`.
 
 **Checked:** every hour of the months the clocks change in, from 2026 to 2035, to UTC and back in both time zones; the same clock in Stockholm and Berlin from 2020 to 2039; every route in the tenancy sweep; axe-core on every page in English and Arabic at 375 and 1440 px; and the script strings of INP-2 in the week, the page, the form, the warning and the bell.
+
+## 22. As built in T48 (2026-12-25)
+
+What the spec left open, or what building it settled:
+
+**The address**
+- A week needs no `view`, so every link from before T48 still opens the same week. A day is `?view=day&day=2027-01-12&who=all`.
+- Switching between Day and Week keeps the day and whose calendar it is. Previous, Next and Today go by the view.
+- A new appointment from an empty slot is `/calendar/new?day=2027-01-12&time=09:30`. A time that isn't one is ignored.
+
+**The hours**
+- The hours are whole hours, the same for all seven days of a week. An appointment that goes on past midnight stretches them by an hour around its start or its end, not to the whole night. It runs to the edge of the grid with a dashed border, and says "From 22:00" or "Until 06:00".
+- What takes the whole day is above the hours, under the day's heading.
+- Anything shorter than half an hour is drawn as half an hour, so it can be read and pressed. Its real times are written on it.
+
+**Appointments at the same time**
+- A week shows two side by side, or three from a window of 1600 px. The others are counted, as "+5", and the count opens that day, which shows them all. If one of them is double-booked or has someone absent, the count has the same icons and colour.
+- A crowded day scrolls sideways inside its own box, with the hours staying in sight.
+- What doesn't fit on an appointment is left out line by line, never cut in half. It stays readable for a screen reader and in the tooltip. The times always show. The marks always show as icons, the words where there's room, and the words are under the grid as well.
+
+**Clicking an empty slot**
+- It means the half hour under the mouse, which shows before the click. The form starts there and ends an hour later.
+- Only a mouse does it. On a touch screen a tap can be the start of scrolling, so there it's the button.
+
+**Widths**
+- The grid is there from 768 px. Between 768 and 1199 px the columns are narrower, and a short appointment has its title under its times.
+- The days' headings stay in sight on the way down the hours.
+- In Arabic a Latin title that's too long is cut at its own end, so its beginning stays.
+
+**The current time** is a line at the company's clock, wherever the device is. It moves by itself, and only shows while it's within the hours of the grid.
+
+**Speed:** a week for everyone, a week for one person, a day and a week over the limit were each measured with 20,000 appointments of 50 people and as many in another company. The answers are compared with what was made, double-bookings included. Nothing on the server had to change.

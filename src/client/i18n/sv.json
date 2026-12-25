@@ -1973,6 +1973,11 @@
       "absent": "{{name}} är frånvarande {{days}}",
       "more": "Och fler: {{more}}"
     },
+    "views": {
+      "label": "Vy",
+      "day": "Dag",
+      "week": "Vecka"
+    },
     "week": {
       "title": "Vecka {{number}}",
       "previous": "Föregående vecka",
@@ -1993,6 +1998,14 @@
       "tooManyTitle": "För många bokningar att visa",
       "tooMany": "Veckan har fler än {{max}}. Välj vems kalender du vill se.",
       "deleted": "{{title}} har raderats."
+    },
+    "day": {
+      "previous": "Föregående dag",
+      "next": "Nästa dag",
+      "tooMany": "Dagen har fler än {{max}}. Välj vems kalender du vill se."
+    },
+    "grid": {
+      "more": "{{more}} till på {{day}}"
     },
     "detail": {
       "title": "Om bokningen",

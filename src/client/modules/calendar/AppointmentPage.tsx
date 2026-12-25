@@ -73,7 +73,10 @@ export default function AppointmentPage() {
   // Opened from a notification or a link, it goes back to the week the appointment is in.
   const backTo = calendarHref(
     workspace,
-    list ?? (appointment === undefined ? '' : queryOf({ day: dayOf(appointment.from), who: 'me' })),
+    list ??
+      (appointment === undefined
+        ? ''
+        : queryOf({ view: 'week', day: dayOf(appointment.from), who: 'me' })),
   );
   const back = (
     <Link to={backTo} className="text-link privacy-back">
