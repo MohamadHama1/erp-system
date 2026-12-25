@@ -7,7 +7,7 @@ import type { IsoDate } from '../../../shared/jurisdiction/types.ts';
 import { clockIn, momentAt } from '../../../shared/time-zone.ts';
 import { apart, asWritten } from '../../lib/apart.ts';
 import { spanText } from '../staff/leave-format.ts';
-import type { AwayOn } from './calendar-view.ts';
+import type { AwayOn, DayPart } from './calendar-view.ts';
 
 const utc = (day: IsoDate) => new Date(`${day}T00:00:00.000Z`);
 
@@ -20,6 +20,13 @@ export function dayText(day: IsoDate, language: string, { year = false } = {}): 
     ...(year ? { year: 'numeric' } : {}),
     timeZone: 'UTC',
   }).format(utc(day));
+}
+
+/** "Tue" and "12", for the head of a narrow column. */
+export function shortDay(day: IsoDate, language: string): { weekday: string; date: string } {
+  const part = (options: Intl.DateTimeFormatOptions) =>
+    new Intl.DateTimeFormat(language, { ...options, timeZone: 'UTC' }).format(utc(day));
+  return { weekday: part({ weekday: 'short' }), date: part({ day: 'numeric' }) };
 }
 
 /** "January 11 – 17, 2027". */
@@ -35,6 +42,13 @@ export function daysText(
 
 /** "09:00–10:30". */
 export const timesText = ({ from, to }: ClockPeriod) => apart(`${timeOf(from)}–${timeOf(to)}`);
+
+/** What a day has of an appointment: "09:00–10:30", "From 22:00", "Until 06:00" or "All day". */
+export function partText(part: DayPart, appointment: ClockPeriod, t: TFunction): string {
+  if (part.kind === 'times') return timesText(appointment);
+  if (part.kind === 'allDay') return t('calendar.when.allDay');
+  return t(`calendar.when.${part.kind}`, { time: apart(part.time) });
+}
 
 const isOneDay = (period: ClockPeriod) => {
   const { firstDay, lastDay } = halfDaysOf(period);

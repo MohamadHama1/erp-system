@@ -1,5 +1,5 @@
-// What the calendar shows (SPEC-calendar §7, §8, §13, T47): whose week it is, from the address, and
-// the week as a list grouped by day. The address holds days, codes and IDs only (LOG-2).
+// What the calendar shows (SPEC-calendar §7, §8, §13, T47 and T48): a week or a day, and whose it is,
+// from the address, and what's on each of its days. The address holds days, codes and IDs only (LOG-2).
 import { z } from 'zod';
 import {
   daysShown,
@@ -14,14 +14,21 @@ import { daysFrom, mondayOf } from '../../../shared/calendar/week.ts';
 import { addDays } from '../../../shared/days.ts';
 import type { IsoDate } from '../../../shared/jurisdiction/types.ts';
 
+/** The views, in the order they're offered. */
+export const views = ['day', 'week'] as const;
+export type ViewKind = (typeof views)[number];
+
 export interface CalendarView {
-  /** Any day of the week to show. Left out for the week it is now. */
+  view: ViewKind;
+  /** The day to show, or any day of the week to show. Left out for the one it is now. */
   day?: IsoDate;
   /** Oneself, everyone, or one person by their membership's ID. */
   who: string;
 }
 
+const viewShape = z.enum(views);
 const whoShape = z.union([z.enum(whoFilters), z.uuid()]);
+const timeShape = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/);
 
 /** A day the calendar can show, or undefined. */
 export function calendarDayOf(text: string | null): IsoDate | undefined {
@@ -29,29 +36,41 @@ export function calendarDayOf(text: string | null): IsoDate | undefined {
   return text >= firstCalendarDay && text <= lastCalendarDay ? (text as IsoDate) : undefined;
 }
 
-/** What an address asks for. Anything it can't mean is left out, as if it weren't there. */
-export function viewOf(query: URLSearchParams): CalendarView {
-  const day = calendarDayOf(query.get('day'));
-  const who = whoShape.safeParse(query.get('who'));
-  return { ...(day === undefined ? {} : { day }), who: who.success ? who.data : 'me' };
+/** When a new appointment starts, `09:30`, or undefined. */
+export function startTimeOf(text: string | null): string | undefined {
+  const time = timeShape.safeParse(text);
+  return time.success ? time.data : undefined;
 }
 
-/** The address for a view: `?day=2027-01-12&who=all`, or nothing for one's own week now. */
-export function queryOf({ day, who }: CalendarView): string {
+/** What an address asks for. Anything it can't mean is left out, as if it weren't there. */
+export function viewOf(query: URLSearchParams): CalendarView {
+  const view = viewShape.safeParse(query.get('view'));
+  const day = calendarDayOf(query.get('day'));
+  const who = whoShape.safeParse(query.get('who'));
+  return {
+    view: view.success ? view.data : 'week',
+    ...(day === undefined ? {} : { day }),
+    who: who.success ? who.data : 'me',
+  };
+}
+
+/** The address for a view: `?view=day&day=2027-01-12&who=all`, or nothing for one's own week now. */
+export function queryOf({ view, day, who }: CalendarView): string {
   const query = new URLSearchParams();
+  if (view !== 'week') query.set('view', view);
   if (day !== undefined) query.set('day', day);
   if (who !== 'me') query.set('who', who);
   const text = query.toString();
   return text === '' ? '' : `?${text}`;
 }
 
-export interface Week {
+export interface ShownDays {
   readonly first: IsoDate;
   readonly last: IsoDate;
 }
 
 /** The week a day is in, as far as the calendar goes. */
-export function weekOf(day: IsoDate): Week {
+export function weekOf(day: IsoDate): ShownDays {
   const monday = mondayOf(day);
   const sunday = addDays(monday, 6);
   return {
@@ -60,10 +79,15 @@ export function weekOf(day: IsoDate): Week {
   };
 }
 
-/** The first day of the week before or after, or undefined where the calendar ends. */
-export function weekBeside(day: IsoDate, step: -1 | 1): IsoDate | undefined {
-  const monday = addDays(mondayOf(day), step * 7);
-  const { first, last } = weekOf(monday);
+/** The days a view shows. */
+export function daysOf(view: ViewKind, day: IsoDate): ShownDays {
+  return view === 'day' ? { first: day, last: day } : weekOf(day);
+}
+
+/** The first day of the week, or the day, before or after. Undefined where the calendar ends. */
+export function daysBeside(view: ViewKind, day: IsoDate, step: -1 | 1): IsoDate | undefined {
+  if (view === 'day') return calendarDayOf(addDays(day, step));
+  const { first, last } = weekOf(addDays(mondayOf(day), step * 7));
   return first <= last ? first : undefined;
 }
 
@@ -95,9 +119,9 @@ export interface AgendaDay {
   readonly appointments: readonly { appointment: CalendarAppointment; part: DayPart }[];
 }
 
-/** The days of a week, each with what's on it. An appointment over several days is on each. */
-export function agendaOf(week: Week, found: CalendarDays): AgendaDay[] {
-  const days = daysFrom(week.first, week.last).map((day) => ({
+/** The days shown, each with what's on it. An appointment over several days is on each. */
+export function agendaOf(shown: ShownDays, found: CalendarDays): AgendaDay[] {
+  const days = daysFrom(shown.first, shown.last).map((day) => ({
     day,
     holidays: found.holidays.filter(({ date }) => date === day).map(({ name }) => name),
     away: [] as AwayOn[],
@@ -105,7 +129,7 @@ export function agendaOf(week: Week, found: CalendarDays): AgendaDay[] {
   }));
   const byDay = new Map(days.map((one) => [one.day, one]));
   for (const { person, ...span } of found.absences) {
-    for (const day of daysShown(week, span)) {
+    for (const day of daysShown(shown, span)) {
       const isAfternoon = day === span.firstDay && span.firstPart === 'afternoon';
       const isMorning = day === span.lastDay && span.lastPart === 'morning';
       const part = isAfternoon ? 'afternoon' : isMorning ? 'morning' : 'day';
@@ -113,7 +137,7 @@ export function agendaOf(week: Week, found: CalendarDays): AgendaDay[] {
     }
   }
   for (const appointment of found.appointments ?? []) {
-    for (const day of daysShown(week, halfDaysOf(appointment))) {
+    for (const day of daysShown(shown, halfDaysOf(appointment))) {
       byDay.get(day)?.appointments.push({ appointment, part: partOn(day, appointment) });
     }
   }

@@ -27,9 +27,9 @@ export interface AppointmentDraft {
   notes: string;
 }
 
-/** A new one: an hour in the morning, for whoever makes it. */
-export function newAppointment(day: IsoDate, you: string): AppointmentDraft {
-  return {
+/** A new one: an hour from this time, or in the morning, for whoever makes it. */
+export function newAppointment(day: IsoDate, you: string, fromTime?: string): AppointmentDraft {
+  const morning: AppointmentDraft = {
     title: '',
     fromDay: day,
     fromTime: '09:00',
@@ -41,6 +41,7 @@ export function newAppointment(day: IsoDate, you: string): AppointmentDraft {
     place: '',
     notes: '',
   };
+  return fromTime === undefined ? morning : withStart(morning, { fromTime });
 }
 
 export function draftOfAppointment(appointment: Appointment): AppointmentDraft {

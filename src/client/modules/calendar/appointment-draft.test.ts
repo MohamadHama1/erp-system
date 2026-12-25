@@ -100,6 +100,14 @@ describe('another start', () => {
     expect(at(withStart(visit, { fromTime: '23:30' }))).toBe('2027-01-12 23:30 – 2027-01-13 00:30');
   });
 
+  it('is the one a new one was asked for with, for an hour, or in the morning', () => {
+    const day = '2027-01-12';
+    expect(at(newAppointment(day, anna))).toBe('2027-01-12 09:00 – 2027-01-12 10:00');
+    expect(at(newAppointment(day, anna, '15:30'))).toBe('2027-01-12 15:30 – 2027-01-12 16:30');
+    // The last empty half hour of a day that shows until midnight.
+    expect(at(newAppointment(day, anna, '23:30'))).toBe('2027-01-12 23:30 – 2027-01-13 00:30');
+  });
+
   it('leaves the end alone while the start isn’t complete, and then only moves one before it', () => {
     const without = withStart(visit, { fromTime: '' });
     expect(at(without)).toBe('2027-01-12  – 2027-01-12 10:00');

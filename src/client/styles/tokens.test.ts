@@ -115,6 +115,11 @@ const pairs: [foreground: string, background: string, minimum: number][] = [
   ['danger', 'danger-soft', text],
   ['info', 'info-soft', text],
   ['status-open', 'status-open-soft', text],
+  // The calendar's hour grid (T48): what's written on an appointment, and on one with a warning.
+  ['card-foreground', 'info-soft', text],
+  ['card-foreground', 'warning-soft', text],
+  ['info', 'card', graphic],
+  ['warning', 'card', graphic],
   ['success', 'card', text],
   ['danger', 'card', text],
   ['danger', 'background', text],

@@ -1973,6 +1973,11 @@
       "absent": "{{name}} is absent on {{days}}",
       "more": "And more: {{more}}"
     },
+    "views": {
+      "label": "View",
+      "day": "Day",
+      "week": "Week"
+    },
     "week": {
       "title": "Week {{number}}",
       "previous": "Previous week",
@@ -1993,6 +1998,14 @@
       "tooManyTitle": "Too many appointments to show",
       "tooMany": "This week has more than {{max}}. Choose whose calendar to see.",
       "deleted": "{{title}} was deleted."
+    },
+    "day": {
+      "previous": "Previous day",
+      "next": "Next day",
+      "tooMany": "This day has more than {{max}}. Choose whose calendar to see."
+    },
+    "grid": {
+      "more": "{{more}} more on {{day}}"
     },
     "detail": {
       "title": "About the appointment",

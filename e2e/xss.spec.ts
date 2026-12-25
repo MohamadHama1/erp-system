@@ -778,12 +778,22 @@ test('script text in an appointment shows as plain text wherever it does (INP-2)
   await expect(page.getByRole('heading', { name: `Delete ${title}?` })).toBeVisible();
   await expectNothingInjected(page);
 
-  // The week, with the marks that name people, and the filter.
-  await page.goto(`/c/${company.slug}/calendar?day=${day}&who=all`);
-  await expect(page.getByRole('link', { name: title })).toHaveCount(2);
-  await expect(page.getByText(place).first()).toBeVisible();
-  await expect(page.getByText(customer).first()).toBeVisible();
-  await expect(page.locator('.staff-tag').first()).toContainText(person);
+  // The week and the day on their hours, and the week as a phone's list, with the marks that name
+  // people, and the filter.
+  const calendar = `/c/${company.slug}/calendar?day=${day}&who=all`;
+  for (const [address, width, marks] of [
+    [calendar, 1280, '.hours-words'],
+    [`${calendar}&view=day`, 1280, '.hours-words'],
+    [calendar, 375, '.staff-tag'],
+  ] as const) {
+    await page.setViewportSize({ width, height: 800 });
+    await page.goto(address);
+    await expect(page.getByRole('link', { name: title })).toHaveCount(2);
+    await expect(page.getByText(place).first()).toBeAttached();
+    await expect(page.getByText(customer).first()).toBeAttached();
+    await expect(page.locator(marks).first()).toContainText(person);
+    await expectNothingInjected(page);
+  }
   await expect(page.getByLabel('Whose calendar').getByRole('option', { name: person })).toHaveCount(
     1,
   );

@@ -56,7 +56,7 @@ import {
   type FormCodes,
   type FormField,
 } from './appointment-draft.ts';
-import { calendarDayOf } from './calendar-view.ts';
+import { calendarDayOf, startTimeOf } from './calendar-view.ts';
 import { Clashes } from './Clashes.tsx';
 import { appointmentHref, calendarHref, type AppointmentState } from './paths.ts';
 import { ZoneNote } from './ZoneNote.tsx';
@@ -181,8 +181,10 @@ function AppointmentForm({ workspace, people, choices, existing }: AppointmentFo
     if (appointment !== undefined) {
       return { draft: draftOfAppointment(appointment), updatedAt: appointment.updatedAt };
     }
-    const day = calendarDayOf(new URLSearchParams(location.search).get('day')) ?? today;
-    return { draft: newAppointment(day, choices.you), updatedAt: '' };
+    const query = new URLSearchParams(location.search);
+    const day = calendarDayOf(query.get('day')) ?? today;
+    const time = startTimeOf(query.get('time'));
+    return { draft: newAppointment(day, choices.you, time), updatedAt: '' };
   });
   const [draft, setDraft] = useState(original.draft);
   const [errors, setErrors] = useState<FormCodes>({});

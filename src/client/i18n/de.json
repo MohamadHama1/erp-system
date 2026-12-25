@@ -1973,6 +1973,11 @@
       "absent": "{{name}} ist abwesend: {{days}}",
       "more": "Und weitere: {{more}}"
     },
+    "views": {
+      "label": "Ansicht",
+      "day": "Tag",
+      "week": "Woche"
+    },
     "week": {
       "title": "Woche {{number}}",
       "previous": "Vorherige Woche",
@@ -1993,6 +1998,14 @@
       "tooManyTitle": "Zu viele Termine zum Anzeigen",
       "tooMany": "Diese Woche hat mehr als {{max}}. Wählen Sie, wessen Kalender Sie sehen möchten.",
       "deleted": "{{title}} wurde gelöscht."
+    },
+    "day": {
+      "previous": "Vorheriger Tag",
+      "next": "Nächster Tag",
+      "tooMany": "Dieser Tag hat mehr als {{max}}. Wählen Sie, wessen Kalender Sie sehen möchten."
+    },
+    "grid": {
+      "more": "{{more}} weitere am {{day}}"
     },
     "detail": {
       "title": "Über den Termin",

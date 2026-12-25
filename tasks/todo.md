@@ -650,7 +650,7 @@ Phase 2 can run alongside Phase 1, and it only touches `src/shared/jurisdiction/
   - A week as a list grouped by day, at every width. The three notifications.
   - Exports, deleting a person or a customer, the two-year deletion, and a section in the staff notice.
   - The impact assessment for leave is looked at again (COMPLIANCE.md §6).
-- [ ] **T48 · Day and week views** (SPEC-calendar §7), responsive and correct in RTL.
+- [x] **T48 · Day and week views** (SPEC-calendar §7), responsive and correct in RTL. Built 2026-12-25.
   - The hour grid, with overlaps side by side, public holidays and the mark for double-booking.
   - Lists on phones. A week within 300 ms (p95) with 20,000 appointments.
 - [ ] **T49 · Staff view** (SPEC-calendar §7 and §8).
