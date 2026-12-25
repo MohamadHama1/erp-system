@@ -91,7 +91,8 @@ test.describe('the journey from the website', () => {
         level: 1,
         name: "One place to run a Swedish or German company's week.",
       }),
-    ).toBeVisible();
+      // The page can't react while its 3D world starts, which CI draws in software.
+    ).toBeVisible({ timeout: 30_000 });
     await page.locator('.block--hero').getByRole('link', { name: 'Create your company' }).click();
     await expect(page).toHaveURL('/signup');
     await expect(

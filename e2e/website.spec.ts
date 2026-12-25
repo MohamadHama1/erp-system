@@ -7,7 +7,7 @@ import type { Page } from '@playwright/test';
 import { builtModules, countRules } from '../src/client/website/build-facts.ts';
 import { stopsBeingBuilt } from '../src/client/website/modules.ts';
 import { stopIds, type StopId } from '../src/client/website/timeline.ts';
-import { expect, test } from './fixtures.ts';
+import { expect as baseExpect, test } from './fixtures.ts';
 
 const desktop = { width: 1440, height: 900 };
 const phone = { width: 390, height: 844 };
@@ -16,8 +16,11 @@ const beingBuilt = stopsBeingBuilt(builtModules(readFileSync('app.md', 'utf8')))
 const html = (page: Page) => page.locator('html');
 
 // CI draws WebGL in software, a few frames a second, so the camera takes seconds where a GPU takes
-// a fraction of one. Every test here gets more than Playwright's default 30 seconds.
+// a fraction of one, and the page can't react while the world starts. Every test here gets more than
+// Playwright's default 30 seconds, and every wait more than its 5. How fast the page is has tests of
+// its own (website-performance.spec.ts).
 test.describe.configure({ timeout: 90_000 });
+const expect = baseExpect.configure({ timeout: 30_000 });
 const floors = (page: Page) => page.getByRole('navigation', { name: 'Floors' });
 
 /** Opens the header's menu, which it has up to 832 pixels wide, unless it's open already. */
@@ -25,7 +28,7 @@ async function openMenu(page: Page): Promise<void> {
   if ((page.viewportSize()?.width ?? 0) > 832) return;
   const menu = page.getByRole('button', { name: 'Menu' });
   // The header stays hidden until its fonts arrive: wait for it, rather than skip the menu.
-  await expect(menu).toBeVisible({ timeout: 30_000 });
+  await expect(menu).toBeVisible();
   if ((await menu.getAttribute('aria-expanded')) !== 'true') await menu.click();
 }
 
@@ -76,20 +79,20 @@ async function settled(page: Page): Promise<void> {
 /** The facts are filled in, so the page's script and its content have loaded. */
 async function factsReady(page: Page): Promise<void> {
   // Loading takes seconds on a busy CI runner, as in the performance tests.
-  await expect(page.locator('[data-facts] dd')).toHaveCount(7, { timeout: 30_000 });
+  await expect(page.locator('[data-facts] dd')).toHaveCount(7);
 }
 
 /** The world is drawn and the facts are filled in. */
 async function worldReady(page: Page): Promise<void> {
   // three.js loads after the first paint and compiles its shaders in software on CI.
-  await expect(page.locator('[data-world]')).toHaveClass(/is-ready/, { timeout: 30_000 });
+  await expect(page.locator('[data-world]')).toHaveClass(/is-ready/);
   await factsReady(page);
 }
 
 /** Takes the camera to a stop through the address, as a deep link does. */
 async function goToStop(page: Page, id: StopId): Promise<void> {
   await page.evaluate((stop) => (window.location.hash = stop), id);
-  await expect(html(page)).toHaveAttribute('data-stop', id, { timeout: 15_000 });
+  await expect(html(page)).toHaveAttribute('data-stop', id);
   await settled(page);
 }
 
@@ -544,7 +547,7 @@ test.describe('the website at 1440 × 900', () => {
       page.getByRole('heading', { name: 'A calendar that knows who is free.' }),
     ).toBeFocused();
     // The camera passes every floor on the way, which takes seconds when drawn in software.
-    await expect(html(page)).toHaveAttribute('data-stop', 'calendar', { timeout: 15_000 });
+    await expect(html(page)).toHaveAttribute('data-stop', 'calendar');
     await expect(page).toHaveURL('/#calendar');
     // By keyboard too.
     await floors(page).getByRole('link', { name: 'Security' }).focus();
@@ -603,11 +606,10 @@ test.describe('the website at 1440 × 900', () => {
         await expect(page.locator(`section[data-stop="${focused.block}"]`)).toHaveCSS(
           'opacity',
           '1',
-          { timeout: 15_000 },
         );
       }
       if (focused.footer) {
-        await expect(page.locator('[data-foot]')).toHaveCSS('opacity', '1', { timeout: 15_000 });
+        await expect(page.locator('[data-foot]')).toHaveCSS('opacity', '1');
       }
       if (focused.name === 'Source code') break;
     }
