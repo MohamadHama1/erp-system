@@ -514,6 +514,12 @@ No vulnerability was found. Four gaps were missing proofs, and their checks pass
 
 **Before the next deploy (pass 2):** set `OPS_ALERT_EMAIL` in hPanel; decide DB-1's production exception, and check that Hostinger allows the security log's triggers; then run `probe-live.sh` against the deployed site.
 
+### Between passes
+
+| Date | Rule | Gap | Fix |
+|---|---|---|---|
+| 2026-12-25, Checkpoint F | LOG-2 | **When a query failed, the log got the values it held.** Drizzle puts them in its error's message, and the app logged that message. Better Auth, the sign-in library, printed the same to the console: a failed session lookup showed the session ID. Pass 1's log scans missed it, because no query failed during them and they don't read the console. Nothing was exposed: no version with a database has been deployed. | Errors are logged without their values, in one place that covers every error the app logs, and Better Auth's lines go through it. Tests make real queries fail and look for the values (`logger.test.ts`, `db.db.test.ts`, `auth.db.test.ts`). They failed before the fix. |
+
 ### Earlier checks
 
 **Notes from the first look at the live placeholder site (2026-11-28).** These are not test results. Fix them in the first deploy:

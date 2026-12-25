@@ -46,7 +46,9 @@ export function createDatabase(config: DatabaseConfig): DatabaseHandle {
     password: config.password,
     database: config.name,
     connectionLimit: 5, // shared hosting: keep it small
-    queueLimit: 50, // fail fast instead of queueing forever under load
+    // Questions that wait for a connection. One page or save asks up to about five, so this is many
+    // people in the same moment, answered within a second. Past it, fail instead of queueing forever.
+    queueLimit: 500,
     connectTimeout: 5_000,
     timezone: 'Z', // all DATETIME values are UTC
     charset: 'utf8mb4',

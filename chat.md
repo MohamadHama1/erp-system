@@ -1668,3 +1668,24 @@ The 7 open questions in app.md §16:
 - **For a local copy:** `pnpm db:migrate` adds the new columns. `pnpm db:seed` gives paid and cancelled invoices only to a demo company that has no invoices yet.
 - **Next:** Checkpoint F, on your word.
 - **Security pass 2** still runs before the first deploy. The owner decides when that is.
+
+### Checkpoint F: tasks and sales (approved 2026-12-25)
+- **Asked:** "Start Checkpoint F", after T45's merge (PR #65).
+- **What it covers:** the T37 specs and T38 to T45, merged as PRs #57 to #65: projects, tasks with their board and comments, quotes, invoices, their PDFs, payments and cancellation invoices.
+- **How it was checked:** each security rule and threat-model row phase 6 touches was matched to the test that proves it, and the server code of both modules was read again as a whole. Then 21 pages were walked through in the running app, for a Swedish and a German company, in four languages, at 1440 and 375 px, light and dark: 336 views. None had an accessibility violation, cut-off text, a missing translation or a console error.
+- **Found and fixed: two bugs, both older than phase 6.**
+  - **When a database query failed, the log got the values it held** (LOG-2, a Critical rule): a session ID, an email address or what someone had typed. It could happen anywhere in the app. The sign-in library also printed such errors to the console, past the rules for the log. Errors are now logged without their values, in one place, and the library's lines go through it. Nothing was exposed: no version with a database has been deployed. security_Rules.md's Report has it.
+  - **A save could answer with an error after it had already saved,** so the person would save it twice. It took about 20 saves in the same moment: more than 50 queries were then waiting for one of the 5 database connections, and the next one was refused. 500 can wait now, and they're answered within a second.
+- **CI on `main` was red once in this phase,** after T41's merge (1 of 4,028 tests). It was the second bug, not the test. `main` is green again at `c8d3b68`, but only because the bug needs a busy moment.
+- **Two missing proofs are now written:** a paid and cancelled invoice comes back from a backup exactly as it was, and script text shows as plain text on a cancellation.
+- **Two browser tests could fail by chance:** they took the newest email before the one they wanted had arrived. The app sends emails after its answer on purpose (AUTH-5). The tests now wait for the right one. With the emails slowed down by a second, both failed before the change and pass after it.
+- **A third failed on the pull request,** in one of its two CI runs: the website's language switch. The page can't react while its 3D world starts, and CI draws that in software, so the switch took longer than the 5 seconds the test waited. Drawn the same way here on a crowded processor, 3 of 8 runs failed. Every wait in the website's tests is 30 seconds now, and 16 of 16 pass. The language always switched, and no website code changed.
+- **Ticked in app.md:** deleting a customer or an employee, open since T28. The first records the law says to keep now exist, and stay unchanged until their last day. The line said they'd be "anonymised", which an issued invoice can't be, so it now says what happens.
+- **Also checked:** `pnpm audit` finds no known vulnerabilities, GitHub has no open dependency or secret alerts, and gitleaks finds no secrets in the 150 commits it scanned.
+- **No new packages, no database change and no GEN-2 item.**
+- **Tests:** 4,715 unit and database tests and 263 browser tests pass, with lint, formatting, the type check, knip, full coverage of `jurisdiction`, the bundle secrets check and the website budget clean. The tests for both bugs failed before their fix.
+- **The website speed tests failed twice while other programs kept the computer busy** (3.7 and 2.7 s, limit 2.5 s). No website code changed. The last 20 runs, measured next to the processor's load, all passed: 1.1 to 1.4 s when it was under 60% busy, and up to 1.8 s above that. CI runs them again on the PR.
+- **Not tested:** a real phone or tablet, Safari and Firefox.
+- **Still open, by design:** what waits for later modules (tasks/todo.md, Checkpoint F), and what waits for the first deploy: security pass 2, the nightly job on Hostinger, the first restore test (DB-4) and measuring a PDF there.
+- **Approved by the owner** ("Approve Checkpoint F"). The approval covers phase 6 as built, not a deploy: the owner still decides when the first one happens.
+- **Next:** a pull request with Auto-fix on, merged once its checks are green. After that T46, the specs for calendar and finance, on the owner's word. The owner approves them before anything is built.

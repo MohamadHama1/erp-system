@@ -8,7 +8,7 @@
 import { buildApp } from './app.ts';
 import { ConfigError, loadConfig } from './config/env.ts';
 import { createDatabase } from './db/client.ts';
-import { loggerOptions } from './logger.ts';
+import { loggedError, loggerOptions } from './logger.ts';
 import { smtpMailer } from './mail/mailer.ts';
 import { databaseStore } from './security/rate-limit.ts';
 
@@ -51,7 +51,7 @@ main().catch((error: unknown) => {
   if (error instanceof ConfigError) {
     console.error(`Server not started. ${error.message}`);
   } else {
-    console.error('Server failed to start', error);
+    console.error('Server failed to start', loggedError(error));
   }
   process.exit(1);
 });

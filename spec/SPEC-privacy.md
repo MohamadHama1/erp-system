@@ -381,7 +381,7 @@ All three were decided on 2026-12-20, with the recommendations.
 
 - [x] **Legal pages:** ERP System's privacy notice, imprint and terms, in four languages, linked from the website's footer. Each company's staff notice, in its country's language and English, filled from its profile. (T29)
 - [x] The Owner can export all data about one customer, one employee, or the whole company as a ZIP of JSON and CSV files (GDPR Art. 15 and 20). (T28; a customer's with T32)
-- [ ] The Owner can delete a customer or employee after re-authenticating. Personal data is erased, and records that must be kept are anonymised and kept for the country's retention period (DB-5).
+- [x] The Owner can delete a customer or employee after re-authenticating. Personal data is erased, and records that must be kept are anonymised and kept for the country's retention period (DB-5). (T28; a customer's with T32. The first records the law says to keep came with T42 and T43: they stay unchanged, as §4 says.)
 - [x] The Owner can delete the company after the export step and re-authenticating. Every member is told, and its address is reserved for 90 days. (T28)
 - [ ] A nightly database dump and a copy of uploaded files are kept for 30 days outside the web folder, alongside Hostinger's own backups. One restore has been tested (DB-4). (Built in T30; open until a real nightly backup from Hostinger has been restored.)
 - [x] A daily job deletes data past its retention period, for example security logs after 90 days (LOG-4). (T30)

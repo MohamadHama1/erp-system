@@ -206,6 +206,41 @@ async function seed(): Promise<void> {
       updatedAt: now,
     })
     .where(eq(invoices.id, invoiceId));
+  // It was paid, and cancelled by another one (T45). The cancellation's ID comes first, so it comes
+  // back before the invoice it points to.
+  await db.update(invoices).set({ paidOn: '2027-01-04' }).where(eq(invoices.id, invoiceId));
+  const [issued] = await db.select().from(invoices).where(eq(invoices.id, invoiceId));
+  if (issued === undefined) throw new Error('the seed has no invoice');
+  const cancellationId = '00000000-0000-4000-8000-000000000001';
+  await db.insert(invoices).values({
+    ...issued,
+    id: cancellationId,
+    kind: 'cancellation',
+    number: null,
+    keepUntil: null,
+    cancelsInvoiceId: invoiceId,
+    cancelsNumber: 'F-2026-0001',
+    cancelsDatedOn: '2026-12-21',
+    paidOn: null,
+    repaidOn: '2027-01-08',
+  });
+  await db.insert(invoiceLines).values({
+    id: randomUUID(),
+    companyId: company.id,
+    invoiceId: cancellationId,
+    position: 0,
+    description: 'Räksmörgås ليلى 👋',
+    quantity: 7500,
+    unit: 'hour',
+    unitPrice: 5000,
+    vatRate: 'standard',
+    basisPoints: 2500,
+    net: 37_500,
+  });
+  await db
+    .update(invoices)
+    .set({ number: 'F-2026-0002', keepUntil: '2035-12-31' })
+    .where(eq(invoices.id, cancellationId));
   await db.insert(jobRuns).values({
     id: randomUUID(),
     name: 'daily',

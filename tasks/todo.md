@@ -632,6 +632,14 @@ Phase 2 can run alongside Phase 1, and it only touches `src/shared/jurisdiction/
   - "To repay" when the invoice was already paid.
 
 ### Checkpoint F
+- [x] Type check, lint, tests and build pass on `test/checkpoint-f`. CI on `main` was red once in this phase, after T41's merge: a real bug, fixed on this branch.
+- [x] Phase 6's acceptance criteria (app.md §5) are met. So is deleting a customer who has invoices, open since T28. What waits for something else:
+  - income from paid invoices, by month: T51 (its data is built and tested)
+  - a customer's history tab: T55
+  - measuring a PDF on Hostinger: after the first deploy
+- [x] The security rules phase 6 touches meet their Done when lines. LOG-2 didn't, in the whole app: a failed query's values were logged. Fixed, with tests (security_Rules.md, Report). Two missing proofs are now written: restoring a cancelled invoice from a backup, and script text in a cancellation.
+- [x] The owner reviews (approved 2026-12-25)
+- **Security pass 2** still runs before the first deploy. The owner decides when that is.
 
 ## Phase 7: calendar, finance
 - [ ] **T46 · Specs:** `SPEC-calendar` (free libraries only) and `SPEC-finance`, approved by the owner.

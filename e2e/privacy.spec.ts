@@ -164,7 +164,9 @@ test.describe('export and deletion', () => {
     await expect(page).toHaveURL('/login');
     await expect(page.getByRole('status')).toHaveText('Ditt företag har raderats.');
     expect(await axeViolations(page)).toEqual([]);
-    expect(await latestEmailTo(page.request, company.owner.email)).toContain(
+    await latestEmailTo(
+      page.request,
+      company.owner.email,
       `deleted ${company.name} from ERP System`,
     );
     expect((await page.request.get(`/api/c/${company.slug}`)).status()).toBe(404);

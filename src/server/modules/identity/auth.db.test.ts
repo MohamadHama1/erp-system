@@ -4,11 +4,12 @@
 import { randomUUID } from 'node:crypto';
 import { isAPIError } from 'better-auth/api';
 import { eq } from 'drizzle-orm';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { testAppLogin, testMigrateLogin, truncateAllTables } from '../../../../tests/setup/db.ts';
 import { loadConfig } from '../../config/env.ts';
 import { createDatabase, type DatabaseHandle } from '../../db/client.ts';
 import { accounts, companies, memberships, sessions, users } from '../../db/schema/index.ts';
+import { loggedError } from '../../logger.ts';
 import {
   createAuth,
   inWorkspace,
@@ -27,6 +28,8 @@ let auth: Auth;
 let companyA: string;
 let companyB: string;
 let member: string;
+/** What Better Auth logs: it goes to the app's log, never straight to the console. */
+const log = { error: vi.fn<(details: object, message: string) => void>() };
 
 async function addCompany(slug: string): Promise<string> {
   const id = randomUUID();
@@ -84,7 +87,7 @@ async function signIn(companyId: string, email: string, secret = password) {
 
 beforeAll(() => {
   handle = createDatabase(testAppLogin());
-  auth = createAuth({ config, db: handle.db, now: () => clock });
+  auth = createAuth({ config, db: handle.db, now: () => clock, log });
 });
 
 beforeEach(async () => {
@@ -142,7 +145,12 @@ describe('signing in', () => {
   it('uses __Host- and Secure in production', () => {
     const production = { ...config, nodeEnv: 'production' as const };
     expect(sessionCookieName(production)).toBe('__Host-erp_session');
-    const options = createAuth({ config: production, db: handle.db, now: () => clock }).options;
+    const options = createAuth({
+      config: production,
+      db: handle.db,
+      now: () => clock,
+      log,
+    }).options;
     expect(options.advanced?.cookies?.session_token).toEqual({
       name: '__Host-erp_session',
       attributes: { secure: true, httpOnly: true, sameSite: 'strict', path: '/' },
@@ -173,6 +181,32 @@ describe('signing in', () => {
     const rows = await handle.db.select({ id: sessions.id, token: sessions.token }).from(sessions);
     expect(new Set(rows.map((row) => row.id)).size).toBe(2);
     expect(new Set(rows.map((row) => row.token)).size).toBe(2);
+  });
+});
+
+describe('Better Auth’s own log lines (LOG-2)', () => {
+  it('go to the app’s log, which keeps the session ID out when a lookup fails', async () => {
+    const outcome = await signIn(companyA, 'member@example.com');
+    if (!outcome.ok) throw new Error('sign-in failed');
+    const cookie = outcome.result.headers.getSetCookie()[0]?.split(';')[0] ?? '';
+    const [session] = await handle.db.select({ token: sessions.token }).from(sessions);
+    const token = session?.token ?? 'none';
+    expect(decodeURIComponent(cookie)).toContain(token);
+
+    const gone = createDatabase(testAppLogin());
+    await gone.close(); // every query fails from here on
+    const printed = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    log.error.mockClear();
+    const failing = createAuth({ config, db: gone.db, now: () => clock, log });
+    await expect(failing.api.getSession({ headers: headers({ cookie }) })).rejects.toThrow();
+    expect(printed).not.toHaveBeenCalled();
+    printed.mockRestore();
+
+    const [details, message] = log.error.mock.calls[0] ?? [];
+    expect(message).toBe('Better Auth: INTERNAL_SERVER_ERROR');
+    const { err } = details as { err: Error };
+    expect(err.message).toContain(token); // what the console would have shown
+    expect(JSON.stringify(loggedError(err))).not.toContain(token);
   });
 });
 

@@ -11,6 +11,7 @@ import {
 } from '../../../tests/setup/db.ts';
 import { buildApp } from '../app.ts';
 import { loadConfig, type DatabaseConfig } from '../config/env.ts';
+import { loggedError } from '../logger.ts';
 import { createDatabase, type DatabaseHandle } from './client.ts';
 import { rateLimitCounters } from './schema/index.ts';
 
@@ -163,6 +164,38 @@ describe('parameterized queries (INP-3)', () => {
   it('refuses multiple statements in one query', async () => {
     const result = await asAppUser('SELECT 1; SELECT 2');
     expect(result).toBe('ER_PARSE_ERROR');
+  });
+});
+
+describe('a failed query in the logs (LOG-2)', () => {
+  it('is named without the values it held, as MariaDB’s own words would repeat them', async () => {
+    const bucket = 'ip:secret-203.0.113.7';
+    await handle.db.insert(rateLimitCounters).values(row(bucket));
+    const error: unknown = await handle.db
+      .insert(rateLimitCounters)
+      .values(row(bucket))
+      .then(
+        () => undefined,
+        (reason: unknown) => reason,
+      );
+    // Both hold it, which is why neither may be logged as it is.
+    expect((error as Error).message).toContain(bucket);
+    expect(((error as Error).cause as Error).message).toContain(bucket);
+    const line = JSON.stringify(loggedError(error));
+    expect(line).not.toContain('secret');
+    expect(line).toContain('insert into `rate_limit_counters`');
+    expect(line).toContain('ER_DUP_ENTRY');
+  });
+});
+
+describe('many questions at once', () => {
+  // Twenty people saving in the same moment ask about 60, and a save that can't read back what it
+  // just stored answers with an error, so the person saves it twice (found at Checkpoint F).
+  it('waits for a free connection instead of refusing', async () => {
+    const answers = await Promise.all(
+      Array.from({ length: 200 }, () => handle.db.$count(rateLimitCounters)),
+    );
+    expect(answers).toEqual(answers.map(() => 0));
   });
 });
 
