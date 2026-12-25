@@ -3885,7 +3885,8 @@
     display: none;
   }
 
-  /* ---------- The hour grid (T48): a day, or a week with a column for each ---------- */
+  /* ---------- The hour grid (T48, T49): a day, a week with a column for each, or a day with a column
+     for each person ---------- */
 
   /* What the hours are drawn with: how high one is, and what's left free beside the appointments, so
      a mouse can always find the empty half hour under them. */
@@ -3897,7 +3898,7 @@
     display: grid;
     padding: 0;
     padding-block-end: 16px;
-    grid-template-columns: 3.25rem repeat(var(--days), minmax(0, 1fr));
+    grid-template-columns: 3.25rem repeat(var(--columns), minmax(0, 1fr));
     grid-template-rows: 3rem auto auto;
     transition: opacity 150ms ease;
   }
@@ -3907,6 +3908,22 @@
     grid-template-columns: 3.25rem minmax(calc(var(--widest) * 8rem), 1fr);
     grid-template-rows: auto auto auto;
     overflow-x: auto;
+  }
+
+  /* Everyone who works there has a column, so they scroll in a box of their own: the names stay at its
+     top, and the hours at its side. With what's under it, it's never higher than the window, so the
+     names are in sight at the end of the page as well. */
+  .hours[data-view='staff'] {
+    overflow: auto;
+    grid-template-columns: 3.25rem repeat(var(--columns), minmax(10rem, 1fr));
+    max-block-size: max(24rem, calc(100dvh - 10rem));
+    scroll-padding-block: 3.75rem 1rem;
+    scroll-padding-inline: 3.75rem 1rem;
+  }
+
+  .hours[data-view='staff']:focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
   }
 
   .hours-scale {
@@ -3927,9 +3944,28 @@
     transform: translateY(-0.5rem);
   }
 
-  .hours[data-view='day'] .hours-scale {
+  .hours:is([data-view='day'], [data-view='staff']) .hours-scale {
     position: sticky;
     background: var(--card);
+    inset-inline-start: 0;
+  }
+
+  /* From the names down, with the hours at its end, so nothing shows through above them. */
+  .hours[data-view='staff'] .hours-scale {
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    grid-row: 2 / span 2;
+  }
+
+  .hours-corner {
+    position: sticky;
+    z-index: 4;
+    align-self: start;
+    background: var(--card);
+    block-size: 3rem;
+    grid-area: 1 / 1 / -1;
+    inset-block-start: 0;
     inset-inline-start: 0;
   }
 
@@ -3959,7 +3995,7 @@
   }
 
   /* Which day it is stays in sight on the way down the hours: it goes along with the whole column. */
-  .hours[data-view='week'] .hours-title {
+  .hours:is([data-view='week'], [data-view='staff']) .hours-title {
     position: sticky;
     z-index: 3;
     align-self: start;
@@ -3972,6 +4008,29 @@
 
   .hours-day:last-child .hours-title {
     border-start-end-radius: var(--corner-card);
+  }
+
+  /* Someone's name, and under it whether they're absent. */
+  .hours[data-view='staff'] .hours-title {
+    display: grid;
+    min-inline-size: 0;
+    align-content: center;
+    border-block-end: 1px solid var(--border);
+    line-height: 1.3;
+  }
+
+  .hours[data-view='staff'] .hours-title > h3 {
+    font-size: 0.875rem;
+    font-weight: 600;
+  }
+
+  .hours[data-view='staff'] .hours-title > .agenda-note {
+    margin-block-start: 0;
+    font-size: 0.75rem;
+  }
+
+  .hours[data-view='staff'] .hours-notes {
+    padding-block: 8px;
   }
 
   .hours[data-view='day'] .hours-title:not([aria-current]) {
@@ -4026,6 +4085,19 @@
       var(--border) 0 1px,
       transparent 1px var(--hour)
     );
+  }
+
+  /* The part of the day someone is absent. */
+  .hours-away {
+    position: absolute;
+    background: repeating-linear-gradient(
+      135deg,
+      var(--muted) 0 6px,
+      color-mix(in srgb, var(--muted-foreground) 24%, var(--muted)) 6px 8px
+    );
+    block-size: calc(var(--length) / 60 * var(--hour));
+    inset-block-start: calc(var(--from) / 60 * var(--hour));
+    inset-inline: 0;
   }
 
   .hours-list {
@@ -4225,6 +4297,11 @@
     inset-inline-start: -4px;
   }
 
+  /* One line across everyone's columns, with its dot where it starts. */
+  .hours-day:not(:nth-child(1 of .hours-day)) .hours-now::before {
+    content: none;
+  }
+
   /* The empty half hour under the mouse: a click opens the form with it. */
   .hours-slot {
     position: absolute;
@@ -4278,6 +4355,19 @@
     }
   }
 
+  /* What's true of the day for everyone on it: that it's today, and its public holidays. */
+  .staff-day {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    margin-block-end: 12px;
+    gap: 4px 16px;
+  }
+
+  .staff-day .agenda-note {
+    margin-block-start: 0;
+  }
+
   .hours-key {
     display: flex;
     flex-wrap: wrap;
@@ -4294,7 +4384,7 @@
   }
 
   @media (hover: hover) and (pointer: fine) {
-    .hours-column {
+    .hours-column[data-adds] {
       cursor: pointer;
     }
 

@@ -1,5 +1,6 @@
-// What the calendar shows (SPEC-calendar §7, §8, §13, T47 and T48): a week or a day, and whose it is,
-// from the address, and what's on each of its days. The address holds days, codes and IDs only (LOG-2).
+// What the calendar shows (SPEC-calendar §7, §8, §13, T47 to T49): a week, a day or a day of the staff,
+// and whose it is, from the address, and what's on each of its days. The address holds days, codes and
+// IDs only (LOG-2).
 import { z } from 'zod';
 import {
   daysShown,
@@ -15,14 +16,17 @@ import { addDays } from '../../../shared/days.ts';
 import type { IsoDate } from '../../../shared/jurisdiction/types.ts';
 
 /** The views, in the order they're offered. */
-export const views = ['day', 'week'] as const;
+export const views = ['day', 'week', 'staff'] as const;
 export type ViewKind = (typeof views)[number];
 
 export interface CalendarView {
   view: ViewKind;
   /** The day to show, or any day of the week to show. Left out for the one it is now. */
   day?: IsoDate;
-  /** Oneself, everyone, or one person by their membership's ID. */
+  /**
+   * Oneself, everyone, or one person by their membership's ID. The staff view is always everyone's: it
+   * only keeps this for the way back to a day or a week.
+   */
   who: string;
 }
 
@@ -81,12 +85,12 @@ export function weekOf(day: IsoDate): ShownDays {
 
 /** The days a view shows. */
 export function daysOf(view: ViewKind, day: IsoDate): ShownDays {
-  return view === 'day' ? { first: day, last: day } : weekOf(day);
+  return view === 'week' ? weekOf(day) : { first: day, last: day };
 }
 
 /** The first day of the week, or the day, before or after. Undefined where the calendar ends. */
 export function daysBeside(view: ViewKind, day: IsoDate, step: -1 | 1): IsoDate | undefined {
-  if (view === 'day') return calendarDayOf(addDays(day, step));
+  if (view !== 'week') return calendarDayOf(addDays(day, step));
   const { first, last } = weekOf(addDays(mondayOf(day), step * 7));
   return first <= last ? first : undefined;
 }

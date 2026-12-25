@@ -1,6 +1,7 @@
-// The calendar (SPEC-calendar §7, §13, T47 and T48), at /c/<workspace>/calendar: a week or a day on a
-// grid of hours, one's own first, and one colleague's or everyone's behind the filter. On a phone a
-// week is a list grouped by day.
+// The calendar (SPEC-calendar §7, §13, T47 to T49), at /c/<workspace>/calendar: a week or a day on a
+// grid of hours, one's own first, and one colleague's or everyone's behind the filter, or one day of
+// the staff with a column per person. On a phone a week is a list grouped by day, and the staff a list
+// grouped by person.
 // - The address holds the view, the day and whose it is, so a link works and Back steps through them.
 // - Today is the day it is at the company, wherever this device is.
 import { ChevronLeft, ChevronRight, Plus } from 'lucide-react';
@@ -16,6 +17,7 @@ import {
 } from '../../../shared/calendar/appointment.ts';
 import { weekNumber } from '../../../shared/calendar/week.ts';
 import { dayIn } from '../../../shared/days.ts';
+import { reachOf } from '../../../shared/identity/permissions.ts';
 import { getJurisdiction } from '../../../shared/jurisdiction/index.ts';
 import { DateField, SelectField } from '../../components/ui/fields.tsx';
 import { Blocked, useLoaded } from '../../components/useLoaded.tsx';
@@ -45,6 +47,7 @@ import {
   type AppointmentState,
   type CalendarState,
 } from './paths.ts';
+import { StaffView } from './StaffView.tsx';
 import { ZoneNote } from './ZoneNote.tsx';
 
 interface Found {
@@ -52,6 +55,8 @@ interface Found {
   view: CalendarView;
   found: CalendarDays;
   days: AgendaDay[];
+  /** Who there's a column for, in the staff view. */
+  staff?: CalendarPeople;
 }
 
 export default function CalendarPage() {
@@ -78,14 +83,25 @@ export default function CalendarPage() {
 
   const people = useLoaded<CalendarPeople>(`${base}/people`);
   const loadDays = useCallback(async (): Promise<Found> => {
-    const found = await api.get<CalendarDays>(
-      `${base}?${String(new URLSearchParams({ from: first, to: last, who }))}`,
-    );
-    return { view: { view: kind, who }, found, days: agendaOf({ first, last }, found) };
+    const isStaff = kind === 'staff';
+    const asked = new URLSearchParams({ from: first, to: last, who: isStaff ? 'all' : who });
+    const [found, staff] = await Promise.all([
+      api.get<CalendarDays>(`${base}?${String(asked)}`),
+      // Its columns are for whoever is there now, as fresh as what's in them.
+      isStaff ? api.get<CalendarPeople>(`${base}/people`) : undefined,
+    ]);
+    return {
+      view: { view: kind, who },
+      found,
+      days: agendaOf({ first, last }, found),
+      ...(staff === undefined ? {} : { staff }),
+    };
   }, [base, kind, first, last, who]);
   // The days before stay there, faded, until the next ones arrive.
   const { data: shown, load, retry } = useLoaded(loadDays, { keep: true });
 
+  /** A day is a day, of one's own or of the staff. */
+  const step = kind === 'week' ? 'week' : 'day';
   const week = t('calendar.week.title', {
     number: new Intl.NumberFormat(language).format(weekNumber(day)),
   });
@@ -118,13 +134,45 @@ export default function CalendarPage() {
     })),
   ];
 
-  const calendar = ({ days, found }: Found) => ({
-    workspace,
-    days,
-    today: found.today,
-    holidayLanguage: jurisdiction.language,
-    query: search,
-  });
+  /** The days as they were asked for: on hours, or as a list where there's no room for those. */
+  function pictureOf({ view: asked, days, found, staff }: Found) {
+    const common = {
+      workspace,
+      today: found.today,
+      holidayLanguage: jurisdiction.language,
+      query: search,
+    };
+    const [only] = days;
+    if (asked.view === 'staff') {
+      if (only === undefined || staff === undefined) return null;
+      return (
+        <StaffView
+          {...common}
+          day={only}
+          people={staff}
+          booksOthers={reachOf(session.role, 'calendar:write') === 'all'}
+          clock={clock}
+          personQuery={(personId) =>
+            show({ view: 'day', day: only.day, who: personId === staff.you ? 'me' : personId })
+          }
+          headingId={`${id}-days`}
+        />
+      );
+    }
+    if (isPhone && asked.view === 'week') {
+      return <Agenda {...common} days={days} wanted={view.day} />;
+    }
+    return (
+      <HourGrid
+        {...common}
+        view={asked.view}
+        days={days}
+        clock={clock}
+        forEveryone={asked.who === 'all'}
+        dayQuery={(one) => show({ view: 'day', day: one, who: asked.who })}
+      />
+    );
+  }
 
   function goTo(text: string): void {
     setTypedDay(text);
@@ -144,20 +192,20 @@ export default function CalendarPage() {
           <StepLink
             query={before && show({ ...view, day: before })}
             back
-            label={t(`calendar.${kind}.previous`)}
+            label={t(`calendar.${step}.previous`)}
           />
           <Link to={{ search: show({ view: kind, who }) }} className="button-secondary">
             {t('calendar.week.today')}
           </Link>
           <StepLink
             query={after && show({ ...view, day: after })}
-            label={t(`calendar.${kind}.next`)}
+            label={t(`calendar.${step}.next`)}
           />
         </div>
-        <h2 className="calendar-week" aria-live="polite">
-          {kind === 'day' ? dayText(day, language, { year: true }) : week}
+        <h2 id={`${id}-days`} className="calendar-week" aria-live="polite">
+          {step === 'day' ? dayText(day, language, { year: true }) : week}
           <span className="calendar-days">
-            {kind === 'day' ? week : daysText({ first, last }, language)}
+            {step === 'day' ? week : daysText({ first, last }, language)}
           </span>
         </h2>
         <div className="segmented" role="group" aria-label={t('calendar.views.label')}>
@@ -183,15 +231,17 @@ export default function CalendarPage() {
         </Link>
       </div>
       <div className="customers-filters" data-filters="2">
-        <SelectField<string>
-          id={`${id}-who`}
-          label={t('calendar.week.who')}
-          value={isOwn ? 'me' : who}
-          options={whose}
-          onChange={(next) =>
-            void navigate({ search: show({ ...view, who: next === '' ? 'me' : next }) })
-          }
-        />
+        {kind !== 'staff' && (
+          <SelectField<string>
+            id={`${id}-who`}
+            label={t('calendar.week.who')}
+            value={isOwn ? 'me' : who}
+            options={whose}
+            onChange={(next) =>
+              void navigate({ search: show({ ...view, who: next === '' ? 'me' : next }) })
+            }
+          />
+        )}
         <DateField
           id={`${id}-day`}
           label={t('calendar.week.day')}
@@ -241,18 +291,7 @@ export default function CalendarPage() {
               </p>
             </div>
           )}
-          {shown.found.appointments !== null &&
-            (isPhone && shown.view.view === 'week' ? (
-              <Agenda {...calendar(shown)} wanted={view.day} />
-            ) : (
-              <HourGrid
-                {...calendar(shown)}
-                view={shown.view.view}
-                clock={clock}
-                forEveryone={shown.view.who === 'all'}
-                dayQuery={(one) => show({ view: 'day', day: one, who: shown.view.who })}
-              />
-            ))}
+          {shown.found.appointments !== null && pictureOf(shown)}
         </div>
       )}
     </div>

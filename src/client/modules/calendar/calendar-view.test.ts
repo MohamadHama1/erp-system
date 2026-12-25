@@ -23,6 +23,9 @@ describe('the address (SPEC-calendar §7)', () => {
     [`?who=${anna}`, { view: 'week', who: anna }],
     ['?view=day', { view: 'day', who: 'me' }],
     [`?view=day&day=2027-01-12&who=${anna}`, { view: 'day', day: '2027-01-12', who: anna }],
+    ['?view=staff&day=2027-01-12', { view: 'staff', day: '2027-01-12', who: 'me' }],
+    // Whose it was stays for the way back to a week or a day.
+    ['?view=staff&who=all', { view: 'staff', who: 'all' }],
   ])('“%s” is a view, and back', (query, view) => {
     expect(viewOf(new URLSearchParams(query))).toEqual(view);
     expect(queryOf(viewOf(new URLSearchParams(query)))).toBe(query);
@@ -185,6 +188,12 @@ describe('the week as a list', () => {
     expect(none).toHaveLength(7);
     expect(none.flatMap(({ appointments }) => appointments)).toEqual([]);
   });
+});
+
+it('shows one day of the staff, and steps by days', () => {
+  expect(daysOf('staff', '2027-01-12')).toEqual({ first: '2027-01-12', last: '2027-01-12' });
+  expect(daysBeside('staff', '2027-01-31', 1)).toBe('2027-02-01');
+  expect(daysBeside('staff', '2027-01-01', -1)).toBe('2026-12-31');
 });
 
 it('sorts people as the reader’s language sorts names', () => {

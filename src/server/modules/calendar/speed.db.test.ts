@@ -1,8 +1,8 @@
-// The calendar with 20,000 appointments (SPEC-calendar §7 and §15, T48): 50 people over 50 weeks, and
+// The calendar with 20,000 appointments (SPEC-calendar §7 and §15, T48 and T49): 50 people over 50 weeks, and
 // as many in another company, so the time includes keeping them apart. A week for everyone and for one
 // person answers within 300 ms, 95 times out of 100, through the real routes, for an Owner and for an
-// Employee. So do a day, a week with more than the calendar shows, and asking whether three people are
-// free. What comes back is checked against what was made. All made up.
+// Employee. So do a day, a day of the staff, a week with more than the calendar shows, and asking
+// whether three people are free. What comes back is checked against what was made. All made up.
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
@@ -231,6 +231,33 @@ describe.each(['owner', 'employee'] as const)('the calendar for an %s', (role) =
 
     const time = await p95(ask);
     expect(time, `${name}: ${Math.round(time)} ms`).toBeLessThan(budgetMs);
+  });
+
+  it('a day of the staff, which asks for the day and for who has a column, within 300 ms (p95)', async () => {
+    const ask = () =>
+      Promise.all([
+        get(`?from=${wednesday}&to=${wednesday}&who=all`, sessions[role]),
+        get('/people', sessions[role]),
+      ]);
+    const [day, who] = await ask();
+    const { appointments: found, absences } = day.json<CalendarDays>();
+    const { people } = who.json<CalendarPeople>();
+    expect(people).toHaveLength(peopleCount);
+    // Everything on that day has a column to be in, and so does everyone who's absent.
+    const ids = new Set(people.map(({ id }) => id));
+    expect(found).toHaveLength(within(wednesday, wednesday).length);
+    for (const { people: on } of found ?? []) {
+      expect(on.length).toBeGreaterThan(0);
+      expect(on.every(({ id }) => ids.has(id))).toBe(true);
+    }
+    expect(absences.length).toBeGreaterThan(0);
+    expect(absences.every(({ person }) => ids.has(person.id))).toBe(true);
+
+    const time = await p95(async () => {
+      const [first, second] = await ask();
+      return { statusCode: Math.max(first.statusCode, second.statusCode) };
+    });
+    expect(time, `${Math.round(time)} ms`).toBeLessThan(budgetMs);
   });
 
   it('a week with more than it shows, within 300 ms (p95)', async () => {

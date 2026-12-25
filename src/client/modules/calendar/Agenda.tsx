@@ -6,11 +6,12 @@ import { Link } from 'react-router';
 import type { CalendarAppointment } from '../../../shared/calendar/appointment.ts';
 import type { IsoDate } from '../../../shared/jurisdiction/types.ts';
 import { usePreferences } from '../../lib/PreferencesProvider.tsx';
-import { dayText, partText } from './calendar-format.ts';
+import { dayText, namesText, partText } from './calendar-format.ts';
 import { byName, type AgendaDay, type DayPart } from './calendar-view.ts';
 import { CalendarTags } from './CalendarTags.tsx';
 import { DayNotes } from './DayNotes.tsx';
 import { appointmentHref, type AppointmentState } from './paths.ts';
+import { seenFrom } from './staff-view.ts';
 
 interface AgendaProps {
   workspace: string;
@@ -65,10 +66,10 @@ export function Agenda({ workspace, days, today, wanted, holidayLanguage, query 
               {appointments.map(({ appointment, part }) => (
                 <AgendaRow
                   key={appointment.id}
+                  workspace={workspace}
+                  query={query}
                   appointment={appointment}
                   part={part}
-                  to={appointmentHref(workspace, appointment.id)}
-                  state={{ list: query }}
                 />
               ))}
             </ul>
@@ -80,41 +81,61 @@ export function Agenda({ workspace, days, today, wanted, holidayLanguage, query 
 }
 
 interface AgendaRowProps {
+  workspace: string;
+  /** The calendar's own query, for the way back. */
+  query: string;
   appointment: CalendarAppointment;
   part: DayPart;
-  to: string;
-  state: AppointmentState;
+  /** Whose list it's in, on a day of the staff. */
+  personId?: string;
 }
 
-function AgendaRow({ appointment, part, to, state }: AgendaRowProps) {
+export function AgendaRow({ workspace, query, appointment, part, personId }: AgendaRowProps) {
   const { t } = useTranslation();
   const { language } = usePreferences();
   const { title, customer, place } = appointment;
-  const people = byName(appointment.people, language);
-  const isMarked = people.some(({ doubleBooked, absent }) => doubleBooked || absent);
+  const seen = seenFrom(appointment, personId);
+  const [marked, named] = [byName(seen.marked, language), byName(seen.named, language)];
   return (
     <li className="agenda-row">
       <p className="agenda-time">{partText(part, appointment, t)}</p>
       <div className="agenda-what">
-        <Link to={to} state={state} className="customers-link">
+        <Link
+          to={appointmentHref(workspace, appointment.id)}
+          state={{ list: query } satisfies AppointmentState}
+          className="customers-link"
+        >
           <bdi>{title}</bdi>
         </Link>
-        <p className="customers-sub">
-          {people.map(({ id, name }) => (
-            <span key={id} className="projects-person">
-              <bdi>{name}</bdi>
-            </span>
-          ))}
-        </p>
+        {personId === undefined ? (
+          <p className="customers-sub">
+            {named.map(({ id, name }) => (
+              <span key={id} className="projects-person">
+                <bdi>{name}</bdi>
+              </span>
+            ))}
+          </p>
+        ) : (
+          named.length > 0 && (
+            <p className="customers-sub">
+              {t('calendar.staff.with', {
+                names: namesText(
+                  named.map(({ name }) => name),
+                  language,
+                ),
+              })}
+            </p>
+          )
+        )}
         {(customer !== null || place !== null) && (
           <p className="customers-sub agenda-where">
             {customer !== null && <bdi>{customer.name}</bdi>}
             {place !== null && <bdi>{place}</bdi>}
           </p>
         )}
-        {isMarked && (
+        {marked.some(({ doubleBooked, absent }) => doubleBooked || absent) && (
           <p className="agenda-marks">
-            <CalendarTags people={people} />
+            <CalendarTags people={marked} />
           </p>
         )}
       </div>

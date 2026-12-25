@@ -51,6 +51,7 @@ import {
   newAppointment,
   peopleChoices,
   sameAppointment,
+  whoFor,
   withStart,
   type AppointmentDraft,
   type FormCodes,
@@ -184,7 +185,8 @@ function AppointmentForm({ workspace, people, choices, existing }: AppointmentFo
     const query = new URLSearchParams(location.search);
     const day = calendarDayOf(query.get('day')) ?? today;
     const time = startTimeOf(query.get('time'));
-    return { draft: newAppointment(day, choices.you, time), updatedAt: '' };
+    const who = booksOthers ? whoFor(choices, query.get('person')) : choices.you;
+    return { draft: newAppointment(day, who, time), updatedAt: '' };
   });
   const [draft, setDraft] = useState(original.draft);
   const [errors, setErrors] = useState<FormCodes>({});

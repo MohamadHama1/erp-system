@@ -799,6 +799,17 @@ test('script text in an appointment shows as plain text wherever it does (INP-2)
   );
   await expectNothingInjected(page);
 
+  // The staff view: both are in the column, and on a phone in the list, of each of the two people.
+  for (const width of [1280, 375]) {
+    await page.setViewportSize({ width, height: 800 });
+    await page.goto(`/c/${company.slug}/calendar?day=${day}&view=staff`);
+    await expect(page.getByRole('heading', { level: 3, name: person })).toBeVisible();
+    await expect(page.getByRole('link', { name: title })).toHaveCount(4);
+    await expect(page.getByText(place).first()).toBeAttached();
+    await expect(page.getByText(`With \u2068${person}\u2069`).first()).toBeAttached();
+    await expectNothingInjected(page);
+  }
+
   // The bell of whoever is on it.
   const context = await browser.newContext({ baseURL: baseURL ?? '' });
   const their = await context.newPage();

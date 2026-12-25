@@ -1,4 +1,4 @@
-// The calendar in a real browser (SPEC-calendar §13 and §18, T47 and T48):
+// The calendar in a real browser (SPEC-calendar §13 and §18, T47 to T49):
 // - a Manager books two people who aren't free, is told who and why, saves it anyway and sees the
 //   marks, and they hear of it in the bell;
 // - an Employee on a phone finds their visit and moves it, and can only read one with others on it;
@@ -6,6 +6,8 @@
 // - the weeks and days work with the keyboard, the back button and the address;
 // - on the hour grid, appointments are where their times are and side by side when they overlap, what
 //   doesn't fit is counted, an empty half hour opens the form, and a line shows the current time;
+// - the staff view has a column per person, with the absent part of their day shaded, and is a list
+//   grouped by person on a phone; with many people the names and hours stay in sight;
 // - nobody's change is overwritten, and a form with changes asks before it's left;
 // - a device in another time zone is told whose times these are;
 // - the pages fit a phone, in English and Arabic.
@@ -26,6 +28,7 @@ import {
   giveCustomers,
   giveLeave,
   signIn,
+  switchOff,
 } from './accounts.ts';
 import { expect, test, withPreferences } from './fixtures.ts';
 
@@ -90,6 +93,12 @@ async function hoursInto(page: Page, day: IsoDate, locator: Locator): Promise<nu
 
 const onGrid = (page: Page, title: string | RegExp) =>
   page.locator('.hours-item').filter({ has: page.getByRole('link', { name: title }) });
+
+/** One person's column, or their part of the list. */
+const personOnPage = (page: Page, name: string) => page.getByRole('region', { name, exact: true });
+
+/** "With Layla Haddad", whose name has marks around it that keep it in its own direction. */
+const withPerson = (name: string) => new RegExp(`With \\W${name}\\W`);
 
 /** Without the marks that keep a time or a name in its own direction. */
 const plain = async (texts: Promise<string[]>) =>
@@ -505,6 +514,11 @@ test.describe('the calendar', () => {
       await window.goto(`${home}?view=${view}`);
       expect(await hoursInto(window, today, line)).toBe(3.5);
     }
+    // In the staff view it goes across everyone's columns.
+    await window.goto(`${home}?view=staff`);
+    const [column, inIt] = await Promise.all([boxOf(window.locator('.hours-column')), boxOf(line)]);
+    expect(Math.round(inIt.y + 1 - column.y)).toBe(3.5 * hourPx);
+    await window.goto(`${home}?view=day`);
     // It moves by itself.
     await window.clock.fastForward('02:00:00');
     await expect.poll(() => hoursInto(window, today, line)).toBe(5.5);
@@ -513,6 +527,242 @@ test.describe('the calendar', () => {
     await expect(dayOnPage(window, addDays(today, 1))).toHaveCount(1);
     await expect(line).toHaveCount(0);
     await window.context().close();
+  });
+
+  test('a Manager sees the team’s day side by side, and books someone who’s free', async ({
+    page,
+    baseURL,
+  }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    const company = await freshCompany();
+    const workspace = company.slug;
+    const johan = await freshPerson({
+      workspace,
+      name: 'Johan Ek',
+      role: 'manager',
+      twoFactor: true,
+    });
+    const layla = await freshPerson({ workspace, name: 'Layla Haddad' });
+    const noah = await freshPerson({ workspace, name: 'Noah Berg' });
+    const max = await freshPerson({ workspace, name: 'Max Falk' });
+    await switchOff(max.email);
+    await giveLeave(workspace, johan.email, { firstDay: wednesday, lastDay: wednesday });
+    await giveLeave(workspace, noah.email, {
+      firstDay: tuesday,
+      firstPart: 'afternoon',
+      lastDay: tuesday,
+    });
+    await giveAppointments(workspace, [
+      {
+        title: 'Terrace',
+        from: `${tuesday}T09:00`,
+        to: `${tuesday}T11:00`,
+        people: [layla.email, johan.email],
+        place: 'Lund',
+      },
+      { title: 'Service', from: `${tuesday}T10:30`, to: `${tuesday}T12:00`, people: [layla.email] },
+      { title: 'Order', from: `${tuesday}T10:45`, to: `${tuesday}T11:30`, people: [layla.email] },
+      {
+        title: 'Handover',
+        from: `${thursday}T08:00`,
+        to: `${thursday}T09:00`,
+        people: [max.email],
+      },
+    ]);
+    await signIn(page, baseURL ?? '', johan.email, workspace);
+    const home = `/c/${workspace}/calendar`;
+    await page.goto(`${home}?day=${tuesday}&who=all`);
+    await page.getByRole('button', { name: 'Staff', exact: true }).click();
+    await expect(page).toHaveURL(`${home}?view=staff&day=${tuesday}&who=all`);
+
+    // A column for everyone who works there, by name. It's always everyone's, so there's no filter.
+    const names = page.locator('.hours').getByRole('heading', { level: 3 });
+    const everyone = [company.owner.name, 'Johan Ek', 'Layla Haddad', 'Noah Berg'];
+    await expect(names).toHaveText(everyone.sort());
+    await expect(page.getByLabel('Whose calendar')).toHaveCount(0);
+    const johans = personOnPage(page, 'Johan Ek');
+    const laylas = personOnPage(page, 'Layla Haddad');
+    const noahs = personOnPage(page, 'Noah Berg');
+
+    // One with two people is in both columns, at the same time, and marked only for whom it's too much.
+    await expect(page.getByRole('link', { name: 'Terrace' })).toHaveCount(2);
+    const [forJohan, forLayla] = await Promise.all([
+      boxOf(johans.getByRole('listitem').first()),
+      boxOf(laylas.getByRole('listitem').first()),
+    ]);
+    expect(forJohan.y).toBe(forLayla.y);
+    expect(forJohan.end).toBeLessThan(forLayla.x);
+    await expect(johans).toContainText(withPerson('Layla Haddad'));
+    await expect(johans).not.toContainText('Double-booked');
+    await expect(laylas).toContainText(withPerson('Johan Ek'));
+    await expect(laylas).toContainText('Double-booked');
+    await expect(johans.getByText('Nothing booked')).toHaveCount(0);
+
+    // Noah is absent from midday, which is five hours down.
+    await expect(noahs.getByText('Absent (afternoon)')).toBeVisible();
+    const [hoursThere, away] = await Promise.all([
+      boxOf(noahs.locator('.hours-column')),
+      boxOf(noahs.locator('.hours-away')),
+    ]);
+    expect(Math.round(away.y - hoursThere.y)).toBe(5 * hourPx);
+    expect(Math.round(away.height)).toBe(7 * hourPx);
+    await expect(page.locator('.hours-away')).toHaveCount(1);
+    expect(await fitsTheScreen(page)).toBe(true);
+    expect(await axeViolations(page)).toEqual([]);
+
+    // The keyboard scrolls the grid, and goes from column to column.
+    const box = page.getByRole('group', { name: new RegExp(written(tuesday)) });
+    await box.focus();
+    for (const [column, name] of [
+      [johans, 'Terrace'],
+      [laylas, 'Terrace'],
+      [laylas, /^2 more for \WLayla Haddad\W · Double-booked$/],
+    ] as const) {
+      await page.keyboard.press('Tab');
+      await expect(column.getByRole('link', { name })).toBeFocused();
+    }
+    // What has no room is on Layla's own day, and Back leads here again.
+    await page.keyboard.press('Enter');
+    await expect(page).toHaveURL(new RegExp(`view=day&day=${tuesday}&who=[0-9a-f-]{36}$`));
+    await expect(dayOnPage(page, tuesday).getByRole('listitem')).toHaveCount(3);
+    await page.goBack();
+    await expect(page).toHaveURL(`${home}?view=staff&day=${tuesday}&who=all`);
+
+    // An empty half hour in Noah's column is for Noah alone, at that time.
+    const empty = { x: 40, y: 1.6 * hourPx };
+    await noahs.locator('.hours-column').click({ position: empty });
+    await expect(page).toHaveURL(/\/new\?day=[\d-]+&time=08%3A30&person=[0-9a-f-]{36}$/);
+    await expect(page.getByLabel('Start time')).toHaveValue('08:30');
+    await expect(page.getByRole('checkbox', { checked: true })).toHaveCount(1);
+    await expect(page.getByRole('checkbox', { name: 'Noah Berg' })).toBeChecked();
+    await page.getByLabel('Title').fill('Paint the hall');
+    await page.getByRole('button', { name: 'Add appointment' }).click();
+    await expect(page.getByRole('heading', { level: 2, name: 'Paint the hall' })).toBeVisible();
+    await page.getByRole('main').getByRole('link', { name: 'Calendar' }).click();
+    await expect(page).toHaveURL(`${home}?view=staff&day=${tuesday}&who=all`);
+    await expect(noahs.getByRole('link', { name: 'Paint the hall' })).toBeVisible();
+
+    // The next day Johan is absent all day.
+    await page.getByRole('link', { name: 'Next day' }).click();
+    await expect(page).toHaveURL(`${home}?view=staff&day=${wednesday}&who=all`);
+    await expect(johans.getByText('Absent', { exact: true })).toBeVisible();
+    expect((await boxOf(johans.locator('.hours-away'))).height).toBe(12 * hourPx);
+    // Max was switched off, and has a column only while something is still left there.
+    await expect(personOnPage(page, 'Max Falk')).toHaveCount(0);
+    await page.getByRole('link', { name: 'Next day' }).click();
+    const left = personOnPage(page, 'Max Falk');
+    await expect(left.getByRole('link', { name: 'Handover' })).toBeVisible();
+    await expect(left.getByText('Switched off')).toBeVisible();
+    await left.locator('.hours-column').click({ position: { x: 40, y: 5 * hourPx } });
+    await expect(page).toHaveURL(`${home}?view=staff&day=${thursday}&who=all`);
+
+    // Back to a week it's still everyone's.
+    await page.getByRole('button', { name: 'Week', exact: true }).click();
+    await expect(page).toHaveURL(`${home}?day=${thursday}&who=all`);
+  });
+
+  test('an Employee sees who is absent from this week on, and books only their own time', async ({
+    page,
+    baseURL,
+  }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    const company = await freshCompany();
+    const workspace = company.slug;
+    const layla = await freshPerson({ workspace, name: 'Layla Haddad', twoFactor: true });
+    const noah = await freshPerson({ workspace, name: 'Noah Berg' });
+    const lastWeek = addDays(mondayOf(today), -7);
+    for (const day of [lastWeek, tuesday]) {
+      await giveLeave(workspace, noah.email, { firstDay: day, lastDay: day });
+    }
+    await giveLeave(workspace, layla.email, { firstDay: lastWeek, lastDay: lastWeek });
+    await giveAppointments(workspace, [
+      {
+        title: 'Site visit',
+        from: `${tuesday}T09:00`,
+        to: `${tuesday}T10:00`,
+        people: [layla.email, noah.email],
+        place: 'Storgatan 4, Lund',
+      },
+    ]);
+    await signIn(page, baseURL ?? '', layla.email, workspace);
+    const home = `/c/${workspace}/calendar`;
+    const hers = personOnPage(page, 'Layla Haddad');
+    const noahs = personOnPage(page, 'Noah Berg');
+
+    // Of last week she only sees her own leave (§8).
+    await page.goto(`${home}?view=staff&day=${lastWeek}`);
+    await expect(hers.getByText('Absent', { exact: true })).toBeVisible();
+    await expect(noahs).toBeVisible();
+    await expect(noahs.getByText('Absent')).toHaveCount(0);
+    await expect(page.locator('.hours-away')).toHaveCount(1);
+
+    await page.goto(`${home}?view=staff&day=${tuesday}`);
+    await expect(noahs.getByText('Absent', { exact: true }).first()).toBeVisible();
+    // Noah's time isn't hers to give away.
+    const empty = { x: 40, y: 8.6 * hourPx };
+    await noahs.locator('.hours-column').click({ position: empty });
+    await expect(page.locator('.hours-slot')).toHaveCount(0);
+    await expect(page).toHaveURL(`${home}?view=staff&day=${tuesday}`);
+    await hers.locator('.hours-column').click({ position: empty });
+    await expect(page.getByLabel('Start time')).toHaveValue('15:30');
+    await expect(page.getByText(/^It’s for you alone\./)).toBeVisible();
+
+    // On a phone it's a list, grouped by person.
+    await page.setViewportSize({ width: 375, height: 812 });
+    await page.goto(`${home}?view=staff&day=${tuesday}`);
+    await expect(page.locator('.hours')).toHaveCount(0);
+    await expect(page.locator('.agenda').getByRole('heading', { level: 3 })).toHaveCount(3);
+    await expect(personOnPage(page, company.owner.name)).toContainText('Nothing booked');
+    await expect(hers.getByRole('listitem')).toContainText(withPerson('Noah Berg'));
+    await expect(hers.getByText('Absent')).toHaveCount(0);
+    await expect(noahs.locator('.agenda-note')).toHaveText('Absent');
+    await expect(noahs.getByRole('listitem').locator('.staff-tag')).toHaveText('Absent');
+    expect(await fitsTheScreen(page)).toBe(true);
+    expect(await axeViolations(page)).toEqual([]);
+    await noahs.getByRole('link', { name: 'Site visit' }).click();
+    await page.getByRole('main').getByRole('link', { name: 'Calendar' }).click();
+    await expect(page).toHaveURL(`${home}?view=staff&day=${tuesday}`);
+  });
+
+  test('with many people, the names and the hours stay in sight', async ({ page, baseURL }) => {
+    await page.setViewportSize({ width: 1024, height: 700 });
+    const company = await freshCompany();
+    const last = await freshPerson({ workspace: company.slug, name: 'Zoe Ek' });
+    for (const name of ['Anna', 'Bo', 'Cem', 'Dana', 'Eva', 'Finn', 'Gun']) {
+      await freshPerson({ workspace: company.slug, name: `${name} Berg` });
+    }
+    await giveAppointments(company.slug, [
+      {
+        title: 'Late visit',
+        from: `${tuesday}T17:00`,
+        to: `${tuesday}T18:00`,
+        people: [last.email],
+      },
+    ]);
+    await signIn(page, baseURL ?? '', company.owner.email, company.slug);
+    await page.goto(`/c/${company.slug}/calendar?view=staff&day=${tuesday}`);
+    const link = personOnPage(page, 'Zoe Ek').getByRole('link', { name: 'Late visit' });
+    await expect(link).toBeAttached();
+    expect(await fitsTheScreen(page)).toBe(true);
+    await expect(page.getByRole('heading', { name: 'Zoe Ek' })).not.toBeInViewport();
+
+    // The keyboard brings it into sight, with whose it is and when beside it.
+    await page.getByRole('group', { name: new RegExp(written(tuesday)) }).focus();
+    await page.keyboard.press('Tab');
+    await expect(link).toBeFocused();
+    await expect(link).toBeInViewport({ ratio: 1 });
+    await expect(page.getByRole('heading', { name: 'Zoe Ek' })).toBeInViewport({ ratio: 1 });
+    const [heading, hour, visit, corner] = await Promise.all([
+      boxOf(page.getByRole('heading', { name: 'Zoe Ek' })),
+      boxOf(page.locator('.hours-label').filter({ hasText: '17:00' })),
+      boxOf(onGrid(page, 'Late visit')),
+      boxOf(page.locator('.hours-corner')),
+    ]);
+    // Its hour is at its line, beside it, and neither the names nor the hours cover it.
+    expect(Math.abs(hour.y + 8 - visit.y)).toBeLessThanOrEqual(2);
+    expect(visit.x).toBeGreaterThanOrEqual(corner.end);
+    expect(visit.y).toBeGreaterThanOrEqual(heading.bottom);
+    expect(await axeViolations(page)).toEqual([]);
   });
 
   test('the weeks work with the keyboard, the back button and the address', async ({
@@ -683,6 +933,9 @@ for (const language of ['en', 'ar'] as const) {
       }
       await page.goto(`/c/${company.slug}/calendar?view=day&day=${tuesday}&who=all`);
       await expect(onGrid(page, 'Kort')).toBeVisible();
+      await check();
+      await page.goto(`/c/${company.slug}/calendar?view=staff&day=${tuesday}`);
+      await expect(page.getByRole('link', { name: /^Donau/ })).toHaveCount(2);
       await check();
       await page
         .getByRole('link', { name: /^Donau/ })

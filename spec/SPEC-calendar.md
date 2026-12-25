@@ -1,7 +1,7 @@
 # Spec: calendar — V1
 
 - **Module:** `calendar` (app.md §4). Tasks T47 to T49 in `tasks/todo.md`.
-- **Status:** approved by the owner on 2026-12-25 ("Approve both"), with the recommendations for the four open questions. This is the approval for the items in §12: the new personal data (GEN-2), colleagues seeing approved leave as "Absent", and the three new kinds of notification. T47 is built (§21), and so is T48 (§22). T49 isn't yet.
+- **Status:** approved by the owner on 2026-12-25 ("Approve both"), with the recommendations for the four open questions. This is the approval for the items in §12: the new personal data (GEN-2), colleagues seeing approved leave as "Absent", and the three new kinds of notification. All three tasks are built: T47 (§21), T48 (§22) and T49 (§23).
 - **Builds on:** SPEC-identity (members and roles), SPEC-customers (the customer of an appointment), SPEC-staff (who is away), SPEC-jurisdiction (time zone and public holidays), SPEC-company (the federal state), SPEC-notifications (the bell) and SPEC-privacy (export and deletion).
 
 ## 1. Objective
@@ -278,12 +278,12 @@ The owner approved the recommendation for each.
 ## 20. Acceptance criteria (app.md §5, calendar)
 
 - [x] Appointments have a title, start and end time, one or more staff, an optional customer, location and notes. (T47)
-- [ ] Day, week and staff views, built without paid calendar libraries. The staff view shows one column per employee. (T48, T49)
+- [x] Day, week and staff views, built without paid calendar libraries. The staff view shows one column per employee. (T48, T49)
 - [x] The app warns when a staff member is double-booked or on approved leave. (T47)
 - [x] Times are correct across daylight-saving changes (stored in UTC, shown in the company's time zone). (T47, T48)
-- [ ] Approved leave shows in the calendar as "Absent", whatever its type (app.md §5, staff). (T49)
+- [x] Approved leave shows in the calendar as "Absent", whatever its type (app.md §5, staff). (T49)
 - [x] An Employee changes only appointments where they're the only person. (T47)
-- [ ] The views answer within 300 ms (p95) with 20,000 appointments. (T48, T49)
+- [x] The views answer within 300 ms (p95) with 20,000 appointments. (T48, T49)
 
 ## 21. As built in T47 (2026-12-25)
 
@@ -344,3 +344,31 @@ What the spec left open, or what building it settled:
 **The current time** is a line at the company's clock, wherever the device is. It moves by itself, and only shows while it's within the hours of the grid.
 
 **Speed:** a week for everyone, a week for one person, a day and a week over the limit were each measured with 20,000 appointments of 50 people and as many in another company. The answers are compared with what was made, double-bookings included. Nothing on the server had to change.
+
+## 23. As built in T49 (2026-12-25)
+
+What the spec left open, or what building it settled:
+
+**The address**
+- `?view=staff&day=2027-01-12`. The staff view is always everyone's, so the filter isn't there. If the address has a `who`, it stays for the way back to a day or a week.
+- A new appointment from someone's column also has the person, by their membership's ID: `/calendar/new?day=…&time=09:30&person=…`. Someone who can't be chosen is ignored, and an Employee's is always their own.
+
+**The columns**
+- Everyone who's active has one, by name, also with nothing booked.
+- Someone who was switched off has one on the days they still have something, marked **Switched off**. Otherwise a Manager wouldn't see that those appointments need someone else.
+- An appointment with several people is in each of their columns. A column names who else is there ("With Layla Haddad") and marks only its own person, so it's clear who is double-booked.
+- Two at the same time sit side by side, or three from a window of 1600 px, as in a week. "+2" opens that person's day, which shows them all.
+
+**Absences**
+- The shaded part is the whole column, or the half before or after 12:00, where leave is split. The words are under the name: "Absent", "Absent (morning)" or "Absent (afternoon)". So it's never said by the shading alone.
+- Who sees which absences is decided on the server, as in every view (§8).
+
+**The day** itself is above the columns: that it's today, and its public holidays.
+
+**An empty half hour** can be clicked in everyone's column by an Owner or a Manager, and by an Employee in their own. Nobody books someone who was switched off.
+
+**Widths**
+- A column is at least 10rem wide. When they don't all fit, the grid scrolls in its own box, with the names at its top and the hours at its side always in sight. The keyboard can scroll it too.
+- Below 768 px it's a list grouped by person.
+
+**Speed:** the page asks for the day and for who has a column at the same time. Both together are measured in the speed test, with 20,000 appointments of 50 people. Nothing on the server had to change.

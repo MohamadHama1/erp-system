@@ -1976,7 +1976,8 @@
     "views": {
       "label": "View",
       "day": "Day",
-      "week": "Week"
+      "week": "Week",
+      "staff": "Staff"
     },
     "week": {
       "title": "Week {{number}}",
@@ -2006,6 +2007,15 @@
     },
     "grid": {
       "more": "{{more}} more on {{day}}"
+    },
+    "staff": {
+      "with": "With {{names}}",
+      "more": "{{more}} more for {{name}}",
+      "away": {
+        "morning": "Absent (morning)",
+        "afternoon": "Absent (afternoon)"
+      },
+      "tooMany": "This day has more than {{max}}. Go to Day, and choose whose calendar to see."
     },
     "detail": {
       "title": "About the appointment",

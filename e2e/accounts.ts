@@ -37,10 +37,10 @@ import { createFieldCipher } from '../src/server/security/field-crypto.ts';
 import { detailsBody } from '../src/shared/company/profile.ts';
 import { addDays } from '../src/shared/days.ts';
 import { getJurisdiction } from '../src/shared/jurisdiction/index.ts';
-import type { IsoDate } from '../src/shared/jurisdiction/types.ts';
 import { momentAt } from '../src/shared/time-zone.ts';
 import { invoiceBody } from '../src/shared/sales/invoice.ts';
 import { quoteBody } from '../src/shared/sales/quote.ts';
+import type { LeaveSpan } from '../src/shared/staff/day-count.ts';
 import { leaveDeletedOn } from '../src/shared/staff/leave.ts';
 import { testAppLogin } from '../tests/setup/db.ts';
 import { totpCode } from '../tests/setup/totp.ts';
@@ -422,7 +422,7 @@ export async function giveComments(workspace: string, title: string, count: numb
 export async function giveLeave(
   workspace: string,
   email: string,
-  days: { firstDay: IsoDate; lastDay: IsoDate },
+  days: Pick<LeaveSpan, 'firstDay' | 'lastDay'> & Partial<LeaveSpan>,
 ): Promise<void> {
   const dataKey = process.env.E2E_DATA_KEY;
   if (dataKey === undefined) throw new Error('E2E_DATA_KEY isn’t set');
@@ -444,9 +444,9 @@ export async function giveLeave(
         id,
         userId: found.userId,
         type: fields.sealType({ id, companyId: found.companyId }, 'vacation'),
-        ...days,
         firstPart: 'morning',
         lastPart: 'afternoon',
+        ...days,
         status: 'approved',
         deleteOn: leaveDeletedOn(days.lastDay, found.country),
         createdAt: at,

@@ -372,4 +372,4 @@ All six were decided on 2026-12-22, with the recommendations.
 - [x] An employee requests leave by type (vacation, special, unpaid), with dates (half days allowed) and an optional comment. The request is pending, then approved, rejected or cancelled. Sick leave is reported with dates only and recorded at once. (T35)
 - [x] The manager approves their team's requests, and the Owner approves managers' requests. Both sides get notified. (T35)
 - [x] Leave balance counts working days only: weekends and the company's public holidays don't count. (T36)
-- [ ] Approved leave shows in the calendar as "Absent", whatever its type. (The data in T35, the calendar in T47 to T49)
+- [x] Approved leave shows in the calendar as "Absent", whatever its type. (The data in T35, the calendar in T47 to T49)
