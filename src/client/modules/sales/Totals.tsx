@@ -6,7 +6,7 @@ import type { VatContext } from '../../../shared/sales/lines.ts';
 import { maxTotal } from '../../../shared/sales/lines.ts';
 import { formatAmount, formatMoney, formatRate } from '../../../shared/sales/amounts.ts';
 import { usePreferences } from '../../lib/PreferencesProvider.tsx';
-import { apart } from './apart.ts';
+import { apart } from '../../lib/apart.ts';
 import { Money } from './Money.tsx';
 
 interface TotalsProps {

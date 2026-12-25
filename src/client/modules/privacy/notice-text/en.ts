@@ -34,8 +34,9 @@ const leaveWhat =
   'The leave you ask for and the sick leave you report: its type, its days, your comment, whether ' +
   'it was approved, the note if it wasn’t, and who last changed it. That you’re on sick leave is ' +
   'health data. The app never asks what’s wrong, and you don’t need to say. You, your manager and ' +
-  'the company’s Owners can see your leave, and nobody else. Its type, your comment and the note ' +
-  'are stored encrypted.';
+  'the company’s Owners can see your leave. Your colleagues see in the calendar that you’re ' +
+  'absent on days with approved leave, from the current week on, and never why. Its type, your ' +
+  'comment and the note are stored encrypted.';
 const leaveWhy =
   'To decide on your leave, plan the work, and give you the leave and the sick pay the law gives you.';
 
@@ -199,6 +200,21 @@ const en: NoticeText = {
         kept:
           'As long as the quote or the invoice. If you’re deleted from the app, your name goes ' +
           'and they stay.',
+      },
+      'calendar.appointments': {
+        title: 'Your appointments',
+        what:
+          'Which appointments you’re on, with their title, time, place, notes and customer, and ' +
+          'which you made or changed last. Everyone in the company can see all of it. The people ' +
+          'on an appointment are told when it’s made, moved or deleted, and by whom.',
+        why:
+          'So everyone knows who is where and when, and nobody is booked twice. The app makes no ' +
+          'statistics about people from it.',
+        basis: 'The company’s legitimate interest in organising its work (GDPR Article 6(1)(f)).',
+        kept:
+          'Two years after the appointment ended, unless someone deletes it before. If you’re ' +
+          'deleted from the app, you’re taken off your appointments, the ones that were only ' +
+          'yours are deleted, and the ones you made for others stay without your name.',
       },
       'company.details': companyDetails,
     },

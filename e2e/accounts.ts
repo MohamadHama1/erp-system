@@ -7,9 +7,12 @@ import { and, eq } from 'drizzle-orm';
 import { createDatabase, type Database } from '../src/server/db/client.ts';
 import {
   accounts,
+  appointmentPeople,
+  appointments,
   companies,
   customerNotes,
   customers,
+  leaveRequests,
   memberships,
   projects,
   staffProfiles,
@@ -29,11 +32,16 @@ import { demoCompanies, seedDemoCompanies } from '../src/server/modules/identity
 import { createInvoices } from '../src/server/modules/sales/invoices.ts';
 import { notifyOverdueInvoices } from '../src/server/modules/sales/overdue.ts';
 import { createQuotes } from '../src/server/modules/sales/quotes.ts';
+import { leaveFields } from '../src/server/modules/staff/leave-fields.ts';
 import { createFieldCipher } from '../src/server/security/field-crypto.ts';
 import { detailsBody } from '../src/shared/company/profile.ts';
 import { addDays } from '../src/shared/days.ts';
+import { getJurisdiction } from '../src/shared/jurisdiction/index.ts';
+import type { IsoDate } from '../src/shared/jurisdiction/types.ts';
+import { momentAt } from '../src/shared/time-zone.ts';
 import { invoiceBody } from '../src/shared/sales/invoice.ts';
 import { quoteBody } from '../src/shared/sales/quote.ts';
+import { leaveDeletedOn } from '../src/shared/staff/leave.ts';
 import { testAppLogin } from '../tests/setup/db.ts';
 import { totpCode } from '../tests/setup/totp.ts';
 import { giveTwoFactor } from '../tests/setup/two-factor.ts';
@@ -405,6 +413,107 @@ export async function giveComments(workspace: string, title: string, count: numb
           createdAt: new Date(now - (count - i) * 60_000),
         })),
       );
+  } finally {
+    await handle.close();
+  }
+}
+
+/** Gives someone approved holiday from the first day to the last, whoever would have to approve it. */
+export async function giveLeave(
+  workspace: string,
+  email: string,
+  days: { firstDay: IsoDate; lastDay: IsoDate },
+): Promise<void> {
+  const dataKey = process.env.E2E_DATA_KEY;
+  if (dataKey === undefined) throw new Error('E2E_DATA_KEY isn’t set');
+  const handle = createDatabase(testAppLogin());
+  try {
+    const [found] = await handle.db
+      .select({ companyId: companies.id, country: companies.country, userId: users.id })
+      .from(memberships)
+      .innerJoin(companies, eq(companies.id, memberships.companyId))
+      .innerJoin(users, eq(users.id, memberships.userId))
+      .where(and(eq(companies.slug, workspace), eq(users.email, email)));
+    if (found === undefined) throw new Error(`${workspace} has no ${email}`);
+    const at = new Date();
+    const id = randomUUID();
+    const fields = leaveFields(createFieldCipher(dataKey));
+    await forCompany(handle.db, found.companyId)
+      .insert(leaveRequests)
+      .values({
+        id,
+        userId: found.userId,
+        type: fields.sealType({ id, companyId: found.companyId }, 'vacation'),
+        ...days,
+        firstPart: 'morning',
+        lastPart: 'afternoon',
+        status: 'approved',
+        deleteOn: leaveDeletedOn(days.lastDay, found.country),
+        createdAt: at,
+        updatedAt: at,
+      });
+  } finally {
+    await handle.close();
+  }
+}
+
+interface GivenAppointment {
+  title: string;
+  /** On the clock at the company: `2027-01-12T09:00`. */
+  from: string;
+  to: string;
+  /** Who's on it, by email. */
+  people: readonly string[];
+  /** One of the company's customers, by name. */
+  customer?: string;
+  place?: string;
+}
+
+/** Puts appointments in a company's calendar, whoever is busy then, without telling anyone. */
+export async function giveAppointments(
+  workspace: string,
+  given: readonly GivenAppointment[],
+): Promise<void> {
+  const handle = createDatabase(testAppLogin());
+  try {
+    const [company] = await handle.db
+      .select({ id: companies.id, country: companies.country })
+      .from(companies)
+      .where(eq(companies.slug, workspace));
+    if (company === undefined) throw new Error(`there's no workspace ${workspace}`);
+    const scope = forCompany(handle.db, company.id);
+    const { timeZone } = getJurisdiction(company.country);
+    const people = await handle.db
+      .select({ id: users.id, email: users.email })
+      .from(users)
+      .innerJoin(memberships, eq(memberships.userId, users.id))
+      .where(eq(memberships.companyId, company.id));
+    const names = await scope.select({ id: customers.id, name: customers.name }).from(customers);
+    const at = new Date();
+    for (const { title, from, to, people: emails, customer, place } of given) {
+      const id = randomUUID();
+      const [startsAt, endsAt] = [momentAt(timeZone, from), momentAt(timeZone, to)];
+      if (startsAt === undefined || endsAt === undefined) throw new Error(`${title} has no time`);
+      const customerId = names.find((one) => one.name === customer)?.id ?? null;
+      if (customer !== undefined && customerId === null) throw new Error(`no ${customer}`);
+      await scope.insert(appointments).values({
+        id,
+        title,
+        startsAt,
+        endsAt,
+        customerId,
+        place: place ?? null,
+        createdAt: at,
+        updatedAt: at,
+      });
+      await scope.insert(appointmentPeople).values(
+        emails.map((email) => {
+          const userId = people.find((one) => one.email === email)?.id;
+          if (userId === undefined) throw new Error(`${workspace} has no ${email}`);
+          return { id: randomUUID(), appointmentId: id, userId };
+        }),
+      );
+    }
   } finally {
     await handle.close();
   }

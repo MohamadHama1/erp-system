@@ -557,6 +557,13 @@
       },
       "invoice": {
         "overdue": "{{number}} har förfallit"
+      },
+      "appointment": {
+        "added": "{{name}} bokade in dig: {{title}}",
+        "changed": "{{name}} ändrade en bokning: {{title}}",
+        "removed_deleted": "{{name}} raderade en bokning den {{day}}",
+        "removed_taken_off": "{{name}} tog bort dig från en bokning den {{day}}",
+        "removed_more": "Bokningar den {{day}} är borta ur din kalender, senast genom {{name}}"
       }
     }
   },
@@ -764,6 +771,8 @@
       "task_comments": "Kommentarer till uppgifter",
       "quotes": "Offerter: vad de erbjuder, och vem som skapade och skickade dem",
       "invoices": "Fakturor: vad som såldes till vem, och vem som skapade och utfärdade dem",
+      "appointments": "Bokningar: titel, tider, plats, anteckningar, och vem som skapade eller senast ändrade dem",
+      "appointment_people": "Personer på bokningar",
       "security_events": "Händelser i säkerhetsloggen"
     },
     "member": {
@@ -1933,6 +1942,110 @@
         "certificate": "att ett läkarintyg täcker dem. Appen sparar inte intyget. Finns det inget avbokar den som godkänner sjukfrånvaron, eller ändrar sista dagen.",
         "seenOwn": "Bara du, din chef och ägarna av {{company}} kan se det här.",
         "seen": "Bara {{name}}, personens chef och ägarna av {{company}} kan se det här."
+      }
+    }
+  },
+  "calendar": {
+    "back": "Kalender",
+    "loading": "Hämtar bokningen…",
+    "goneTitle": "Bokningen hittades inte",
+    "gone": "Bokningen har raderats, eller så är adressen fel.",
+    "failedTitle": "Bokningen kunde inte hämtas",
+    "failed": "Något gick fel på vägen. Försök igen.",
+    "zone": "Den här enheten är inställd på en annan tidszon. Tiderna här är företagets: {{zone}}.",
+    "absent": "Frånvarande",
+    "absentWho": "Frånvarande: {{names}}",
+    "doubleBooked": "Dubbelbokad",
+    "doubleBookedWho": "Dubbelbokad: {{names}}",
+    "away": {
+      "morning": "{{name}} (förmiddag)",
+      "afternoon": "{{name}} (eftermiddag)"
+    },
+    "when": {
+      "day": "{{day}}, {{times}}",
+      "days": "{{from}} – {{to}}",
+      "from": "Från {{time}}",
+      "until": "Till {{time}}",
+      "allDay": "Hela dagen"
+    },
+    "clashes": {
+      "appointment": "{{name}} har {{title}}, {{when}}",
+      "absent": "{{name}} är frånvarande {{days}}",
+      "more": "Och fler: {{more}}"
+    },
+    "week": {
+      "title": "Vecka {{number}}",
+      "previous": "Föregående vecka",
+      "next": "Nästa vecka",
+      "today": "I dag",
+      "who": "Vems kalender",
+      "mine": "Min",
+      "everyone": "Allas",
+      "day": "Gå till en dag",
+      "add": "Ny bokning",
+      "loading": "Hämtar kalendern…",
+      "failed": "Kalendern kunde inte hämtas. Försök igen.",
+      "nobodyTitle": "Personen finns inte här",
+      "nobody": "Personen har raderats från {{company}}, eller så är adressen fel.",
+      "showMine": "Visa min kalender",
+      "nothing": "Inget bokat",
+      "holiday": "Helgdag",
+      "tooManyTitle": "För många bokningar att visa",
+      "tooMany": "Veckan har fler än {{max}}. Välj vems kalender du vill se.",
+      "deleted": "{{title}} har raderats."
+    },
+    "detail": {
+      "title": "Om bokningen",
+      "when": "När",
+      "length": "Hur länge",
+      "people": "Vem",
+      "customer": "Kund",
+      "place": "Plats",
+      "notes": "Anteckningar",
+      "noCustomer": "Ingen",
+      "noPlace": "Inte angiven",
+      "noNotes": "Inga anteckningar.",
+      "more": "Fler åtgärder för {{title}}",
+      "clashesTitle": "Det som krockar",
+      "readOnly": "Andra är med på bokningen, så bara ägare och chefer kan ändra den.",
+      "wasAdded": "{{title}} finns nu i kalendern.",
+      "deleteBody": "Den raderas för alla, och det går inte att ångra. De som är med på den får veta det, om den inte redan är över.",
+      "deleteConfirm": "Radera bokningen"
+    },
+    "form": {
+      "title": "Titel",
+      "fromDay": "Startdag",
+      "fromTime": "Starttid",
+      "toDay": "Slutdag",
+      "toTime": "Sluttid",
+      "people": "Vem",
+      "peopleHint": "De får veta det i klockan. Alla på företaget ser alla bokningar.",
+      "onlyYou": "Den är bara för dig. Be en ägare eller chef att boka andra.",
+      "customer": "Kund (valfritt)",
+      "place": "Plats (valfritt)",
+      "notes": "Anteckningar (valfritt)",
+      "notesHint": "Alla på företaget kan läsa det här. Ta inte med hälsa eller andra privata uppgifter.",
+      "saveNew": "Lägg till bokning",
+      "noAccessTitle": "Du kan inte ändra den här bokningen",
+      "openAppointment": "Öppna bokningen",
+      "conflict": "Någon annan ändrade bokningen medan du redigerade, så dina ändringar sparades inte.",
+      "clashTitle": "Alla är inte lediga då",
+      "clashBody": "Inget är sparat än. Du kan spara ändå, eller välja en annan tid.",
+      "saveAnyway": "Spara ändå",
+      "changeTime": "Ändra tiden",
+      "errors": {
+        "title": "Ange en titel.",
+        "day": "Välj en dag.",
+        "time": "Ange en tid.",
+        "skipped": "Klockan ställs fram då, så {{time}} finns inte den dagen. Välj en annan tid.",
+        "too_short": "Den måste sluta minst 5 minuter efter att den börjar.",
+        "too_long": "En bokning varar högst 14 dagar.",
+        "too_early": "Appen sparar bokningar i två år. Välj {{day}} eller senare.",
+        "too_late": "Det går att boka fem år framåt. Välj {{day}} eller tidigare.",
+        "nobody": "Välj minst en person.",
+        "tooMany": "En bokning rymmer högst {{max}} personer.",
+        "people": "Någon du har kryssat i kan inte bokas längre. Listan är uppdaterad nu: kontrollera den och spara igen.",
+        "notes": "Anteckningarna rymmer {{max}} tecken och de här har {{length}}. Korta dem."
       }
     }
   }

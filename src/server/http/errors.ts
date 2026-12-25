@@ -49,6 +49,7 @@ const messageByCode: Readonly<Record<string, string>> = {
   ALREADY_ISSUED: 'It was already sent and can no longer change',
   CUSTOMER_DELETED: 'This customer was deleted',
   NOT_READY: 'Some details are still missing',
+  CONFLICTS: 'Someone isn’t free then',
   PDF_DAMAGED: 'This PDF’s file was changed or is missing',
   PAYLOAD_TOO_LARGE: 'Request too large',
   VALIDATION_FAILED: 'Some fields are invalid',
@@ -67,7 +68,14 @@ const csrfErrorCodes: ReadonlySet<string> = new Set([
 ]);
 
 export interface ErrorBody {
-  error: { code: string; message: string; requestId: string; fields?: Record<string, string> };
+  error: {
+    code: string;
+    message: string;
+    requestId: string;
+    fields?: Record<string, string>;
+    /** What the page needs to say why, where a code isn't enough: whom an appointment clashes for. */
+    details?: object;
+  };
 }
 
 /** Sends the standard error body. Unknown 4xx statuses use `BAD_REQUEST`, anything else `INTERNAL`. */
@@ -75,18 +83,19 @@ export function sendError(
   request: FastifyRequest,
   reply: FastifyReply,
   status: number,
-  extra: { fields?: Record<string, string>; code?: string } = {},
+  extra: { fields?: Record<string, string>; code?: string; details?: object } = {},
 ): FastifyReply {
   const safeStatus = status >= 400 && status < 600 ? status : 500;
   const code =
     extra.code ?? codeByStatus[safeStatus] ?? (safeStatus < 500 ? 'BAD_REQUEST' : 'INTERNAL');
-  const fields = extra.fields;
+  const { fields, details } = extra;
   const body: ErrorBody = {
     error: {
       code,
       message: messageByCode[code] ?? 'Error',
       requestId: request.id,
       ...(fields ? { fields } : {}),
+      ...(details ? { details } : {}),
     },
   };
   return reply.code(safeStatus).type('application/json; charset=utf-8').send(body);

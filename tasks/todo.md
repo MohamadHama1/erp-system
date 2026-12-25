@@ -643,11 +643,11 @@ Phase 2 can run alongside Phase 1, and it only touches `src/shared/jurisdiction/
 
 ## Phase 7: calendar, finance
 - [x] **T46 · Specs:** `SPEC-calendar` (free libraries only) and `SPEC-finance`, approved by the owner on 2026-12-25 ("Approve both"), with the recommendations for all 9 open questions. This covers the GEN-2 items in SPEC-calendar §12 and SPEC-finance §13 (chat.md). Neither needs a new package.
-- [ ] **T47 · Appointments** (SPEC-calendar §3 to §6, §8 to §11).
+- [x] **T47 · Appointments** (SPEC-calendar §3 to §6, §8 to §11). Built 2026-12-25.
   - Create, edit and delete. An Employee only where they're the only person.
   - Stored in UTC, shown in the company's time zone, with both clock changes tested.
   - Warnings for double-booking and approved leave, with **Save anyway**.
-  - A list at every width. The three notifications.
+  - A week as a list grouped by day, at every width. The three notifications.
   - Exports, deleting a person or a customer, the two-year deletion, and a section in the staff notice.
   - The impact assessment for leave is looked at again (COMPLIANCE.md §6).
 - [ ] **T48 · Day and week views** (SPEC-calendar §7), responsive and correct in RTL.

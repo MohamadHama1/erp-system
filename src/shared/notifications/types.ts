@@ -40,6 +40,19 @@ export const notificationTypes = {
   'task.commented': { subject: 'task', icon: 'message-square', params: nothing },
   /** An invoice wasn't paid in time (sales, T45). Its number is the item's label. */
   'invoice.overdue': { subject: 'invoice', icon: 'clock-alert', params: nothing },
+  /** You were put on an appointment (calendar, T47). Its title is the item's label. */
+  'appointment.added': { subject: 'appointment', icon: 'calendar', params: nothing },
+  /** The time or the place of one you're on, or made, changed. */
+  'appointment.changed': { subject: 'appointment', icon: 'calendar', params: nothing },
+  /**
+   * One you were on is off, or goes on without you. A deleted one has no title left to look up, so
+   * this is about the day it was on (SPEC-calendar §9), and leads there.
+   */
+  'appointment.removed': {
+    subject: 'day',
+    icon: 'calendar-x',
+    params: z.object({ how: z.enum(['deleted', 'taken_off']) }).strict(),
+  },
 } as const satisfies Record<
   string,
   { subject: string; icon: string; params: z.ZodType<Record<string, string | number>> }

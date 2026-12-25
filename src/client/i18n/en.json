@@ -557,6 +557,13 @@
       },
       "invoice": {
         "overdue": "{{number}} is overdue"
+      },
+      "appointment": {
+        "added": "{{name}} put you on an appointment: {{title}}",
+        "changed": "{{name}} changed an appointment: {{title}}",
+        "removed_deleted": "{{name}} deleted an appointment on {{day}}",
+        "removed_taken_off": "{{name}} took you off an appointment on {{day}}",
+        "removed_more": "Appointments on {{day}} are off your calendar, the latest because of {{name}}"
       }
     }
   },
@@ -764,6 +771,8 @@
       "task_comments": "Comments on tasks",
       "quotes": "Quotes: what they offer, and who created and sent them",
       "invoices": "Invoices: what was sold to whom, and who created and issued them",
+      "appointments": "Appointments: title, times, place, notes, and who made or last changed them",
+      "appointment_people": "People on appointments",
       "security_events": "Security log entries"
     },
     "member": {
@@ -1933,6 +1942,110 @@
         "certificate": "a doctor’s certificate covers them. The app doesn’t keep it. If there isn’t one, the approver cancels this sick leave or changes its last day.",
         "seenOwn": "Only you, your manager and the Owners of {{company}} can see this.",
         "seen": "Only {{name}}, their manager and the Owners of {{company}} can see this."
+      }
+    }
+  },
+  "calendar": {
+    "back": "Calendar",
+    "loading": "Loading the appointment…",
+    "goneTitle": "Appointment not found",
+    "gone": "This appointment has been deleted, or the address is wrong.",
+    "failedTitle": "The appointment didn’t load",
+    "failed": "Something went wrong on the way. Try again.",
+    "zone": "This device is set to another time zone. The times here are the company’s: {{zone}}.",
+    "absent": "Absent",
+    "absentWho": "Absent: {{names}}",
+    "doubleBooked": "Double-booked",
+    "doubleBookedWho": "Double-booked: {{names}}",
+    "away": {
+      "morning": "{{name}} (morning)",
+      "afternoon": "{{name}} (afternoon)"
+    },
+    "when": {
+      "day": "{{day}}, {{times}}",
+      "days": "{{from}} – {{to}}",
+      "from": "From {{time}}",
+      "until": "Until {{time}}",
+      "allDay": "All day"
+    },
+    "clashes": {
+      "appointment": "{{name}} has {{title}}, {{when}}",
+      "absent": "{{name}} is absent on {{days}}",
+      "more": "And more: {{more}}"
+    },
+    "week": {
+      "title": "Week {{number}}",
+      "previous": "Previous week",
+      "next": "Next week",
+      "today": "Today",
+      "who": "Whose calendar",
+      "mine": "Mine",
+      "everyone": "Everyone’s",
+      "day": "Go to a day",
+      "add": "New appointment",
+      "loading": "Loading the calendar…",
+      "failed": "The calendar didn’t load. Try again.",
+      "nobodyTitle": "That person isn’t there",
+      "nobody": "They’ve been deleted from {{company}}, or the address is wrong.",
+      "showMine": "Show my calendar",
+      "nothing": "Nothing booked",
+      "holiday": "Public holiday",
+      "tooManyTitle": "Too many appointments to show",
+      "tooMany": "This week has more than {{max}}. Choose whose calendar to see.",
+      "deleted": "{{title}} was deleted."
+    },
+    "detail": {
+      "title": "About the appointment",
+      "when": "When",
+      "length": "How long",
+      "people": "Who",
+      "customer": "Customer",
+      "place": "Place",
+      "notes": "Notes",
+      "noCustomer": "None",
+      "noPlace": "Not given",
+      "noNotes": "No notes.",
+      "more": "More actions for {{title}}",
+      "clashesTitle": "What’s in the way",
+      "readOnly": "Others are on this appointment, so only Owners and Managers can change it.",
+      "wasAdded": "{{title}} is in the calendar.",
+      "deleteBody": "It’s deleted for everyone, and that can’t be undone. The people on it are told, unless it’s over.",
+      "deleteConfirm": "Delete appointment"
+    },
+    "form": {
+      "title": "Title",
+      "fromDay": "Start day",
+      "fromTime": "Start time",
+      "toDay": "End day",
+      "toTime": "End time",
+      "people": "Who",
+      "peopleHint": "They’re told in the bell. Everyone in the company sees every appointment.",
+      "onlyYou": "It’s for you alone. Ask an Owner or a Manager to book others.",
+      "customer": "Customer (optional)",
+      "place": "Place (optional)",
+      "notes": "Notes (optional)",
+      "notesHint": "Everyone in the company can read this. Leave out health and other private details.",
+      "saveNew": "Add appointment",
+      "noAccessTitle": "You can’t change this appointment",
+      "openAppointment": "Open the appointment",
+      "conflict": "Someone else changed this appointment while you were editing, so your changes weren’t saved.",
+      "clashTitle": "Not everyone is free then",
+      "clashBody": "Nothing is saved yet. You can save it as it is, or choose another time.",
+      "saveAnyway": "Save anyway",
+      "changeTime": "Change the time",
+      "errors": {
+        "title": "Enter a title.",
+        "day": "Choose a day.",
+        "time": "Enter a time.",
+        "skipped": "The clocks go forward then, so {{time}} doesn’t exist on that day. Choose another time.",
+        "too_short": "It has to end at least 5 minutes after it starts.",
+        "too_long": "An appointment lasts 14 days at most.",
+        "too_early": "The app keeps appointments for two years. Choose {{day}} or later.",
+        "too_late": "Appointments go five years ahead. Choose {{day}} or earlier.",
+        "nobody": "Choose at least one person.",
+        "tooMany": "An appointment holds {{max}} people at most.",
+        "people": "Someone you ticked can’t be booked any more. The list is up to date now: check it and save again.",
+        "notes": "The notes hold {{max}} characters, and these have {{length}}. Shorten them."
       }
     }
   }

@@ -44,6 +44,9 @@ const ProjectFormPage = lazy(() => import('./modules/tasks/ProjectFormPage.tsx')
 const TasksPage = lazy(() => import('./modules/tasks/TasksPage.tsx'));
 const TaskPage = lazy(() => import('./modules/tasks/TaskPage.tsx'));
 const TaskFormPage = lazy(() => import('./modules/tasks/TaskFormPage.tsx'));
+const CalendarPage = lazy(() => import('./modules/calendar/CalendarPage.tsx'));
+const AppointmentPage = lazy(() => import('./modules/calendar/AppointmentPage.tsx'));
+const AppointmentFormPage = lazy(() => import('./modules/calendar/AppointmentFormPage.tsx'));
 const QuotesPage = lazy(() => import('./modules/sales/QuotesPage.tsx'));
 const QuotePage = lazy(() => import('./modules/sales/QuotePage.tsx'));
 const QuoteFormPage = lazy(() => import('./modules/sales/QuoteFormPage.tsx'));
@@ -59,7 +62,15 @@ const PasswordResetRequestPage = lazy(
 const PasswordResetPage = lazy(() => import('./modules/identity/PasswordResetPage.tsx'));
 
 /** The pages whose module isn't built yet. */
-const built: readonly string[] = ['customers', 'invoices', 'projects', 'quotes', 'staff', 'tasks'];
+const built: readonly string[] = [
+  'calendar',
+  'customers',
+  'invoices',
+  'projects',
+  'quotes',
+  'staff',
+  'tasks',
+];
 const placeholders = navItems.filter((item) => !built.includes(item.key));
 
 /** A fresh gate for each workspace, so nothing of one workspace's session carries into another. */
@@ -142,6 +153,10 @@ export function App() {
         <Route path="tasks/new" element={<TaskFormPage key="new" />} />
         <Route path="tasks/:id" element={<TaskPage />} />
         <Route path="tasks/:id/edit" element={<TaskFormPage />} />
+        <Route path="calendar" element={<CalendarPage />} />
+        <Route path="calendar/new" element={<AppointmentFormPage key="new" />} />
+        <Route path="calendar/:id" element={<AppointmentPage />} />
+        <Route path="calendar/:id/edit" element={<AppointmentFormPage />} />
         <Route path="quotes" element={<ModuleGate page="quotes" />}>
           <Route index element={<QuotesPage />} />
           <Route path="new" element={<QuoteFormPage key="new" />} />

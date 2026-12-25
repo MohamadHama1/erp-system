@@ -28,6 +28,10 @@ beforeAll(async () => {
   }
 });
 
+type Language = keyof typeof languages;
+const say = (item: NotificationItem, language: Language) =>
+  notificationText(item, translators[language], language);
+
 const item = (type: NotificationType, params: Record<string, string>): NotificationItem => ({
   id: '4f6c2a7e-1b0d-4c55-9a3e-2d8f7b6e5c41',
   type,
@@ -37,6 +41,11 @@ const item = (type: NotificationType, params: Record<string, string>): Notificat
   subject: { label: 'Oskar Nyberg', path: '/settings/members' },
   at: '2026-12-21T08:00:00.000Z',
   read: false,
+});
+
+const booked = (type: 'appointment.added' | 'appointment.changed'): NotificationItem => ({
+  ...item(type, {}),
+  subject: { label: 'Service visit', path: '/calendar/1' },
 });
 
 /** One example of each type, for every value its params can take that changes the text. */
@@ -61,6 +70,17 @@ const examples: Record<NotificationType, NotificationItem[]> = {
       subject: { label: 'F-2027-0047', path: '/invoices/1' },
     },
   ],
+  'appointment.added': [booked('appointment.added')],
+  'appointment.changed': [booked('appointment.changed')],
+  'appointment.removed': [
+    { how: 'deleted', count: 1 },
+    { how: 'taken_off', count: 1 },
+    { how: 'deleted', count: 2 },
+  ].map(({ how, count }) => ({
+    ...item('appointment.removed', { how }),
+    count,
+    subject: { label: '2027-01-12', path: '/calendar?day=2027-01-12' },
+  })),
 };
 /** About the reader's own leave, or from the app itself, so there's no one to name. */
 const withoutAName = [
@@ -78,9 +98,8 @@ describe('notificationText', () => {
   it.each(Object.keys(languages))(
     'says every type in %s, with the label and no key left',
     (language) => {
-      const t = translators[language as keyof typeof languages];
       const all = Object.values(examples).flat();
-      const texts = all.map((example) => notificationText(example, t));
+      const texts = all.map((example) => say(example, language as Language));
       for (const [index, text] of texts.entries()) {
         const example = all[index];
         const named = example !== undefined && !withoutAName.includes(example);
@@ -92,8 +111,22 @@ describe('notificationText', () => {
     },
   );
 
+  it('says which day an appointment is gone from, as each language writes days', () => {
+    const [deleted, takenOff, several] = examples['appointment.removed'];
+    if (deleted === undefined || takenOff === undefined || several === undefined) throw new Error();
+    expect(say(deleted, 'en')).toBe('Oskar Nyberg deleted an appointment on January 12, 2027');
+    expect(say(takenOff, 'sv')).toBe(
+      'Oskar Nyberg tog bort dig från en bokning den 12 januari 2027',
+    );
+    expect(say(deleted, 'de')).toBe('Oskar Nyberg hat einen Termin am 12. Januar 2027 gelöscht');
+    // Several can be of both kinds, so it says neither.
+    expect(say(several, 'en')).toBe(
+      'Appointments on January 12, 2027 are off your calendar, the latest because of Oskar Nyberg',
+    );
+  });
+
   it('reads as English expects', () => {
-    expect(notificationText(item('member.joined', { role: 'employee' }), translators.en)).toBe(
+    expect(say(item('member.joined', { role: 'employee' }), 'en')).toBe(
       'Oskar Nyberg joined as Employee',
     );
   });
@@ -103,25 +136,23 @@ describe('notificationText', () => {
       ...item('task.assigned', {}),
       subject: { label: 'Fix the boiler', path: '/tasks/1' },
     };
-    expect(notificationText(given, translators.en)).toBe(
-      'Oskar Nyberg gave you a task: Fix the boiler',
-    );
+    expect(say(given, 'en')).toBe('Oskar Nyberg gave you a task: Fix the boiler');
     for (const [language, text] of [
       ['en', 'A former member gave you a task: Fix the boiler'],
       ['sv', 'En tidigare medlem gav dig en uppgift: Fix the boiler'],
       ['de', 'Ein ehemaliges Mitglied hat Ihnen eine Aufgabe gegeben: Fix the boiler'],
     ] as const) {
       const byNobody = { ...given, actor: { name: null } };
-      expect(notificationText(byNobody, translators[language])).toBe(text);
+      expect(say(byNobody, language)).toBe(text);
     }
   });
 
   it('names an overdue invoice by its number (SPEC-sales §12)', () => {
     const [overdue] = examples['invoice.overdue'];
     if (overdue === undefined) throw new Error('no example');
-    expect(notificationText(overdue, translators.en)).toBe('F-2027-0047 is overdue');
-    for (const t of Object.values(translators)) {
-      expect(notificationText(overdue, t)).toContain('F-2027-0047');
+    expect(say(overdue, 'en')).toBe('F-2027-0047 is overdue');
+    for (const language of Object.keys(languages)) {
+      expect(say(overdue, language as Language)).toContain('F-2027-0047');
     }
   });
 
@@ -145,27 +176,27 @@ describe('notificationText', () => {
         'Neue Kommentare zu Fix the boiler, zuletzt von Oskar Nyberg',
       ],
     ] as const) {
-      expect(notificationText(one, translators[language])).toBe(single);
-      expect(notificationText(several, translators[language])).toBe(many);
-      expect(notificationText({ ...several, count: 10 }, translators[language])).toBe(many);
+      expect(say(one, language)).toBe(single);
+      expect(say(several, language)).toBe(many);
+      expect(say({ ...several, count: 10 }, language)).toBe(many);
     }
     // Ten from one person isn't “and 9 others”, and a deleted one still has a name to go by.
-    expect(notificationText({ ...one, actor: { name: null } }, translators.en)).toBe(
+    expect(say({ ...one, actor: { name: null } }, 'en')).toBe(
       'A former member commented on Fix the boiler',
     );
   });
 
   it('says only “no longer available” for an item that’s gone', () => {
     const gone: NotificationItem = { ...item('member.joined', {}), subject: 'gone', actor: null };
-    expect(notificationText(gone, translators.en)).toBe('This item is no longer available');
-    expect(notificationText(gone, translators.ar)).toBe('هذا العنصر لم يعد متاحًا');
+    expect(say(gone, 'en')).toBe('This item is no longer available');
+    expect(say(gone, 'ar')).toBe('هذا العنصر لم يعد متاحًا');
   });
 
   it('keeps a label with markup as plain text (INP-2)', () => {
     const label = '<img src=x onerror=alert(1)>';
-    const text = notificationText(
+    const text = say(
       { ...item('member.joined', { role: 'owner' }), subject: { label, path: '/' } },
-      translators.en,
+      'en',
     );
     expect(text).toBe(`${label} joined as Owner`);
   });

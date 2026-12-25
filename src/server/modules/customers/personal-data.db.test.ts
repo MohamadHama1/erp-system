@@ -133,6 +133,7 @@ describe('exporting a customer', () => {
       'tasks/projects.json',
       'sales/invoices.json',
       'sales/quotes.json',
+      'calendar/appointments.json',
       'README.txt',
       'manifest.json',
     ]);

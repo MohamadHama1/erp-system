@@ -249,14 +249,14 @@ These are the headline criteria. Each module's own spec adds detail before it's 
 - [x] **Kept as long as the law says:** invoices for 8 years after the year of issue, and accepted quotes for 8 (SE) or 6 (DE), even when the customer is deleted. Quotes that came to nothing go 2 years after their valid-until date. (T43)
 
 ### calendar
-- [ ] Appointments have a title, start and end time, one or more staff, an optional customer, location and notes.
+- [x] Appointments have a title, start and end time, one or more staff, an optional customer, location and notes.
 - [ ] Day, week and staff views, built without paid calendar libraries. The staff view shows one column per employee.
-- [ ] The app warns when a staff member is double-booked or on approved leave.
+- [x] The app warns when a staff member is double-booked or on approved leave.
 - [ ] Times are correct across daylight-saving changes (stored in UTC, shown in the company's time zone).
-- [ ] An Employee changes only appointments where they're the only person. Owners and Managers change all of them.
-- [ ] People are told when they're put on an appointment, when its time or place changes, and when it's gone.
+- [x] An Employee changes only appointments where they're the only person. Owners and Managers change all of them.
+- [x] People are told when they're put on an appointment, when its time or place changes, and when it's gone.
 - [ ] Every view marks double-bookings and absences. Colleagues see absences from the current week on.
-- [ ] Appointments are deleted two years after they end, and with their customer.
+- [x] Appointments are deleted two years after they end, and with their customer.
 
 ### finance
 - [ ] An expense records date, supplier, gross amount, VAT rate, description and who paid, with a receipt photo or PDF upload (INP-5).

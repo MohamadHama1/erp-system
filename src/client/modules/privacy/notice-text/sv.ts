@@ -89,7 +89,9 @@ const sv: NoticeText = {
           'den har godkänts, anteckningen om den fick avslag och vem som ändrade den senast. Att ' +
           'du är sjukskriven är en uppgift om hälsa. Appen frågar aldrig vad du har för sjukdom, ' +
           'och du behöver inte berätta det. Du, din chef och företagets ägare kan se din ' +
-          'ledighet, och ingen annan. Typen, din kommentar och anteckningen lagras krypterade.',
+          'ledighet. Dina kollegor ser i kalendern att du är frånvarande de dagar du har godkänd ' +
+          'ledighet, från och med den aktuella veckan, och aldrig varför. Typen, din kommentar ' +
+          'och anteckningen lagras krypterade.',
         why:
           'För att besluta om din ledighet, planera arbetet och ge dig den ledighet och den ' +
           'sjuklön du har rätt till enligt lag.',
@@ -157,6 +159,21 @@ const sv: NoticeText = {
         kept:
           'Lika länge som offerten eller fakturan. Om du raderas ur appen försvinner ditt namn, ' +
           'men de finns kvar.',
+      },
+      'calendar.appointments': {
+        title: 'Dina bokningar',
+        what:
+          'Vilka bokningar du är med på, med titel, tid, plats, anteckningar och kund, och vilka ' +
+          'du har skapat eller senast ändrat. Alla på företaget kan se allt det. De som är med på ' +
+          'en bokning får veta när den skapas, flyttas eller raderas, och av vem.',
+        why:
+          'För att alla ska veta vem som är var och när, och för att ingen ska bli dubbelbokad. ' +
+          'Appen gör ingen statistik om personer av det.',
+        basis: 'Företagets berättigade intresse av att organisera arbetet (GDPR artikel 6.1 f).',
+        kept:
+          'Två år efter att bokningen tog slut, om ingen raderar den tidigare. Om du raderas ur ' +
+          'appen tas du bort från dina bokningar, de som bara var dina raderas, och de du har ' +
+          'skapat åt andra finns kvar utan ditt namn.',
       },
       'company.details': {
         title: 'Företagsuppgifterna',

@@ -557,6 +557,13 @@
       },
       "invoice": {
         "overdue": "{{number}} ist überfällig"
+      },
+      "appointment": {
+        "added": "{{name}} hat Sie eingeplant: {{title}}",
+        "changed": "{{name}} hat einen Termin geändert: {{title}}",
+        "removed_deleted": "{{name}} hat einen Termin am {{day}} gelöscht",
+        "removed_taken_off": "{{name}} hat Sie aus einem Termin am {{day}} genommen",
+        "removed_more": "Termine am {{day}} stehen nicht mehr in Ihrem Kalender, zuletzt durch {{name}}"
       }
     }
   },
@@ -764,6 +771,8 @@
       "task_comments": "Kommentare zu Aufgaben",
       "quotes": "Angebote: was sie anbieten, und wer sie angelegt und versendet hat",
       "invoices": "Rechnungen: was an wen verkauft wurde, und wer sie angelegt und ausgestellt hat",
+      "appointments": "Termine: Titel, Zeiten, Ort, Notizen, und wer sie angelegt oder zuletzt geändert hat",
+      "appointment_people": "Personen bei Terminen",
       "security_events": "Einträge im Sicherheitsprotokoll"
     },
     "member": {
@@ -1933,6 +1942,110 @@
         "certificate": "Ein ärztliches Zeugnis deckt sie ab. Die App speichert es nicht. Gibt es keines, wird die Krankmeldung storniert oder ihr letzter Tag geändert.",
         "seenOwn": "Nur Sie, die Ihnen vorgesetzte Person und die Inhaber von {{company}} können das sehen.",
         "seen": "Nur {{name}}, die vorgesetzte Person und die Inhaber von {{company}} können das sehen."
+      }
+    }
+  },
+  "calendar": {
+    "back": "Kalender",
+    "loading": "Termin wird geladen…",
+    "goneTitle": "Termin nicht gefunden",
+    "gone": "Dieser Termin wurde gelöscht, oder die Adresse stimmt nicht.",
+    "failedTitle": "Der Termin wurde nicht geladen",
+    "failed": "Unterwegs ist etwas schiefgelaufen. Versuchen Sie es erneut.",
+    "zone": "Dieses Gerät ist auf eine andere Zeitzone eingestellt. Die Zeiten hier sind die der Firma: {{zone}}.",
+    "absent": "Abwesend",
+    "absentWho": "Abwesend: {{names}}",
+    "doubleBooked": "Doppelt gebucht",
+    "doubleBookedWho": "Doppelt gebucht: {{names}}",
+    "away": {
+      "morning": "{{name}} (vormittags)",
+      "afternoon": "{{name}} (nachmittags)"
+    },
+    "when": {
+      "day": "{{day}}, {{times}}",
+      "days": "{{from}} – {{to}}",
+      "from": "Ab {{time}}",
+      "until": "Bis {{time}}",
+      "allDay": "Ganztägig"
+    },
+    "clashes": {
+      "appointment": "{{name}} hat {{title}}, {{when}}",
+      "absent": "{{name}} ist abwesend: {{days}}",
+      "more": "Und weitere: {{more}}"
+    },
+    "week": {
+      "title": "Woche {{number}}",
+      "previous": "Vorherige Woche",
+      "next": "Nächste Woche",
+      "today": "Heute",
+      "who": "Wessen Kalender",
+      "mine": "Meiner",
+      "everyone": "Der von allen",
+      "day": "Zu einem Tag",
+      "add": "Neuer Termin",
+      "loading": "Kalender wird geladen…",
+      "failed": "Der Kalender wurde nicht geladen. Versuchen Sie es erneut.",
+      "nobodyTitle": "Diese Person gibt es hier nicht",
+      "nobody": "Sie wurde aus {{company}} gelöscht, oder die Adresse stimmt nicht.",
+      "showMine": "Meinen Kalender zeigen",
+      "nothing": "Nichts gebucht",
+      "holiday": "Feiertag",
+      "tooManyTitle": "Zu viele Termine zum Anzeigen",
+      "tooMany": "Diese Woche hat mehr als {{max}}. Wählen Sie, wessen Kalender Sie sehen möchten.",
+      "deleted": "{{title}} wurde gelöscht."
+    },
+    "detail": {
+      "title": "Über den Termin",
+      "when": "Wann",
+      "length": "Wie lange",
+      "people": "Wer",
+      "customer": "Kunde",
+      "place": "Ort",
+      "notes": "Notizen",
+      "noCustomer": "Keiner",
+      "noPlace": "Nicht angegeben",
+      "noNotes": "Keine Notizen.",
+      "more": "Weitere Aktionen für {{title}}",
+      "clashesTitle": "Was dem im Weg steht",
+      "readOnly": "Bei diesem Termin sind andere dabei, deshalb können ihn nur Inhaber und Manager ändern.",
+      "wasAdded": "{{title}} steht im Kalender.",
+      "deleteBody": "Er wird für alle gelöscht, und das lässt sich nicht rückgängig machen. Wer dabei ist, erfährt es, außer der Termin ist schon vorbei.",
+      "deleteConfirm": "Termin löschen"
+    },
+    "form": {
+      "title": "Titel",
+      "fromDay": "Beginn, Tag",
+      "fromTime": "Beginn, Uhrzeit",
+      "toDay": "Ende, Tag",
+      "toTime": "Ende, Uhrzeit",
+      "people": "Wer",
+      "peopleHint": "Sie erfahren es in der Glocke. Alle in der Firma sehen alle Termine.",
+      "onlyYou": "Er ist nur für Sie. Bitten Sie einen Inhaber oder Manager, andere einzuplanen.",
+      "customer": "Kunde (optional)",
+      "place": "Ort (optional)",
+      "notes": "Notizen (optional)",
+      "notesHint": "Alle in der Firma können das lesen. Lassen Sie Gesundheit und andere private Angaben weg.",
+      "saveNew": "Termin anlegen",
+      "noAccessTitle": "Sie können diesen Termin nicht ändern",
+      "openAppointment": "Termin öffnen",
+      "conflict": "Jemand anderes hat diesen Termin geändert, während Sie ihn bearbeitet haben. Ihre Änderungen wurden nicht gespeichert.",
+      "clashTitle": "Dann haben nicht alle Zeit",
+      "clashBody": "Es ist noch nichts gespeichert. Sie können trotzdem speichern oder eine andere Zeit wählen.",
+      "saveAnyway": "Trotzdem speichern",
+      "changeTime": "Zeit ändern",
+      "errors": {
+        "title": "Geben Sie einen Titel ein.",
+        "day": "Wählen Sie einen Tag.",
+        "time": "Geben Sie eine Uhrzeit ein.",
+        "skipped": "Dann werden die Uhren vorgestellt, deshalb gibt es {{time}} an diesem Tag nicht. Wählen Sie eine andere Zeit.",
+        "too_short": "Der Termin muss mindestens 5 Minuten nach dem Beginn enden.",
+        "too_long": "Ein Termin dauert höchstens 14 Tage.",
+        "too_early": "Die App bewahrt Termine zwei Jahre auf. Wählen Sie den {{day}} oder später.",
+        "too_late": "Termine gehen bis fünf Jahre im Voraus. Wählen Sie den {{day}} oder früher.",
+        "nobody": "Wählen Sie mindestens eine Person.",
+        "tooMany": "Ein Termin fasst höchstens {{max}} Personen.",
+        "people": "Eine der angekreuzten Personen kann nicht mehr eingeplant werden. Die Liste ist jetzt aktuell: Prüfen Sie sie und speichern Sie erneut.",
+        "notes": "Die Notizen fassen {{max}} Zeichen, und diese haben {{length}}. Kürzen Sie sie."
       }
     }
   }

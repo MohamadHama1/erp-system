@@ -115,6 +115,7 @@ describe('the daily job', () => {
       'rate-limit-counters',
       'notifications',
       'leave',
+      'appointments',
       'quotes-and-invoices',
       'reserved-addresses',
       'orphan-uploads',
@@ -308,7 +309,7 @@ describe('POST /api/jobs/daily', () => {
     expect(res.headers['cache-control']).toBe('no-store');
     const body = res.json<{ outcome: string; steps: { step: string; ok: boolean }[] }>();
     expect(body.outcome).toBe('succeeded');
-    expect(body.steps).toHaveLength(18);
+    expect(body.steps).toHaveLength(19);
     expect(await runs()).toHaveLength(1);
     expect(t.mailer.sent).toEqual([]);
     expect(t.logText()).not.toContain(jobsToken);

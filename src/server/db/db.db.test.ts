@@ -78,6 +78,8 @@ describe('migrations', () => {
     expect(rows.map((r) => String(r.name)).sort()).toEqual([
       '__drizzle_migrations',
       'accounts',
+      'appointment_people',
+      'appointments',
       'companies',
       'company_profiles',
       'customer_notes',

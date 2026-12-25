@@ -140,6 +140,41 @@ export function DateField({
   );
 }
 
+interface TimeFieldProps extends Described {
+  /** HH:MM, or empty. */
+  value: string;
+  onChange: (value: string) => void;
+}
+
+/** A time of day, to the minute, written as the reader's browser writes times. */
+export function TimeField({
+  id,
+  label,
+  hint,
+  error,
+  wide = false,
+  value,
+  onChange,
+}: TimeFieldProps) {
+  return (
+    <div className={wide ? 'field field-wide' : 'field'}>
+      <label className="field-label" htmlFor={id}>
+        {label}
+      </label>
+      <input
+        id={id}
+        className="input"
+        type="time"
+        value={value}
+        aria-invalid={error !== undefined}
+        aria-describedby={describedBy(id, hint !== undefined, error !== undefined)}
+        onChange={(event) => onChange(event.target.value)}
+      />
+      <Messages id={id} hint={hint} error={error} />
+    </div>
+  );
+}
+
 interface SelectFieldProps<T extends string> extends Described {
   value: T | '';
   options: readonly { value: T; label: string }[];

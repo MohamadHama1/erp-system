@@ -100,8 +100,9 @@ const de: NoticeText = {
           'wer sie zuletzt geändert hat. Dass Sie krankgemeldet sind, ist eine Angabe zu Ihrer ' +
           'Gesundheit. Die App fragt nie, was Ihnen fehlt, und Sie müssen es nicht sagen. Sehen ' +
           'können Ihre Abwesenheiten die Ihnen vorgesetzte Person, die Inhaber der Firma und Sie ' +
-          'selbst, sonst niemand. Die Art, Ihr Kommentar und die Notiz werden verschlüsselt ' +
-          'gespeichert.',
+          'selbst. Ihre Kolleginnen und Kollegen sehen im Kalender ab der laufenden Woche, dass ' +
+          'Sie an Tagen mit genehmigter Abwesenheit nicht da sind, aber nie, warum. Die Art, Ihr ' +
+          'Kommentar und die Notiz werden verschlüsselt gespeichert.',
         why:
           'Um über Ihren Urlaub zu entscheiden, die Arbeit zu planen und Ihnen den Urlaub und ' +
           'die Entgeltfortzahlung zu geben, die Ihnen gesetzlich zustehen.',
@@ -175,6 +176,24 @@ const de: NoticeText = {
         kept:
           'So lange wie das Angebot oder die Rechnung. Werden Sie aus der App gelöscht, ' +
           'verschwindet Ihr Name, die Dokumente bleiben.',
+      },
+      'calendar.appointments': {
+        title: 'Ihre Termine',
+        what:
+          'Bei welchen Terminen Sie dabei sind, mit Titel, Zeit, Ort, Notizen und Kunde, und ' +
+          'welche Sie angelegt oder zuletzt geändert haben. Alle in der Firma können all das ' +
+          'sehen. Wer bei einem Termin dabei ist, erfährt, wenn er angelegt, verschoben oder ' +
+          'gelöscht wird, und von wem.',
+        why:
+          'Damit alle wissen, wer wann wo ist, und niemand doppelt verplant wird. Die App ' +
+          'erstellt daraus keine Statistiken über Personen.',
+        basis:
+          'Das berechtigte Interesse der Firma, ihre Arbeit zu organisieren (Art. 6 Abs. 1 lit. f ' +
+          'DSGVO).',
+        kept:
+          'Zwei Jahre nach dem Ende des Termins, wenn ihn niemand vorher löscht. Werden Sie aus ' +
+          'der App gelöscht, werden Sie aus Ihren Terminen genommen, die nur Ihre waren, werden ' +
+          'gelöscht, und die Sie für andere angelegt haben, bleiben ohne Ihren Namen.',
       },
       'company.details': {
         title: 'Die Firmendaten',

@@ -11,12 +11,15 @@ export class ApiError extends Error {
   /** Field codes for a 422: `{ "body.password": "breached" }`. */
   readonly fields: Readonly<Record<string, string>>;
   readonly retryAfterSeconds: number | undefined;
+  /** What a refusal is about, for the few codes that say more, such as `CONFLICTS` (T47). */
+  readonly details: unknown;
 
   constructor(
     status: number,
     code: string,
     fields: Readonly<Record<string, string>> = {},
     retryAfterSeconds?: number,
+    details?: unknown,
   ) {
     super(`API error ${status} ${code}`);
     this.name = 'ApiError';
@@ -24,13 +27,14 @@ export class ApiError extends Error {
     this.code = code;
     this.fields = fields;
     this.retryAfterSeconds = retryAfterSeconds;
+    this.details = details;
   }
 }
 
 type FetchLike = (url: string, init?: RequestInit) => Promise<Response>;
 
 interface ErrorBody {
-  error?: { code?: unknown; fields?: unknown };
+  error?: { code?: unknown; fields?: unknown; details?: unknown };
 }
 
 async function toApiError(response: Response): Promise<ApiError> {
@@ -51,6 +55,7 @@ async function toApiError(response: Response): Promise<ApiError> {
     code,
     fields,
     Number.isFinite(retryAfter) && retryAfter > 0 ? retryAfter : undefined,
+    body.error?.details,
   );
 }
 

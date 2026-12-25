@@ -20,6 +20,8 @@
 // a script fails it too.
 import { randomBytes } from 'node:crypto';
 import type { Page } from '@playwright/test';
+import { todayAt } from '../src/server/modules/company/today.ts';
+import { addDays } from '../src/shared/days.ts';
 import { totpCode } from '../tests/setup/totp.ts';
 import {
   e2eCode,
@@ -720,6 +722,83 @@ test('script text in a task shows as plain text wherever it does (INP-2)', async
     .click();
   await expect(written.last()).toContainText(person);
   await expectNothingInjected(page);
+
+  expect(problems).toEqual([]);
+});
+
+test('script text in an appointment shows as plain text wherever it does (INP-2)', async ({
+  page,
+  browser,
+  baseURL,
+}) => {
+  watch(page);
+  const person = `<img src=x onerror=alert(1)> Berg`;
+  const customer = `"><script>alert(2)</script> Kafé`;
+  const title = `<img src=x onerror=alert(3)> Platsbesök`;
+  const place = `"><svg onload=alert(4)> Storgatan 4`;
+  const notes = `<script>alert(5)</script>\n<img src=x onerror=alert(6)> javascript:alert(7)`;
+  const company = await freshCompany();
+  const theirs = await freshPerson({ workspace: company.slug, name: person, twoFactor: true });
+  await signIn(page, baseURL ?? '', company.owner.email, company.slug);
+  await page.goto(`/c/${company.slug}/customers/new`);
+  await page.getByLabel('Name').fill(customer);
+  await page.getByRole('button', { name: 'Add customer' }).click();
+  await expect(page.getByRole('heading', { level: 2, name: customer })).toBeVisible();
+
+  // The form, and what stands in the way of a second one at the same time.
+  // It's a week from now: nobody is told of an appointment that's over.
+  const day = addDays(todayAt('SE', new Date()), 7);
+  for (const again of [false, true]) {
+    await page.goto(`/c/${company.slug}/calendar/new?day=${day}`);
+    await page.getByLabel('Title').fill(title);
+    await page.getByRole('checkbox', { name: person }).check();
+    await page.getByRole('combobox', { name: 'Customer (optional)' }).fill('Kaf');
+    await page.getByRole('option').click();
+    await page.getByLabel('Place (optional)').fill(place);
+    await page.getByLabel('Notes (optional)').fill(notes);
+    await expectNothingInjected(page);
+    await page.getByRole('button', { name: 'Add appointment' }).click();
+    if (again) {
+      const warning = page.getByRole('region', { name: 'Not everyone is free then' });
+      await expect(warning.getByText(title).first()).toBeVisible();
+      await expect(warning.getByText(person)).toBeVisible();
+      await expectNothingInjected(page);
+      await warning.getByRole('button', { name: 'Save anyway' }).click();
+    }
+    await expect(page.getByRole('heading', { level: 2, name: title })).toBeVisible();
+  }
+
+  // Its page, with the question about deleting it.
+  await expect(page.getByText('onerror=alert(6)')).toHaveText(notes, { useInnerText: true });
+  await expect(page.getByRole('definition').filter({ hasText: person })).toBeVisible();
+  await expect(page.getByRole('definition').filter({ hasText: place })).toBeVisible();
+  await expect(page.getByRole('link', { name: customer })).toBeVisible();
+  await page.getByRole('button', { name: `More actions for ${title}` }).click();
+  await page.getByRole('menuitem', { name: 'Delete' }).click();
+  await expect(page.getByRole('heading', { name: `Delete ${title}?` })).toBeVisible();
+  await expectNothingInjected(page);
+
+  // The week, with the marks that name people, and the filter.
+  await page.goto(`/c/${company.slug}/calendar?day=${day}&who=all`);
+  await expect(page.getByRole('link', { name: title })).toHaveCount(2);
+  await expect(page.getByText(place).first()).toBeVisible();
+  await expect(page.getByText(customer).first()).toBeVisible();
+  await expect(page.locator('.staff-tag').first()).toContainText(person);
+  await expect(page.getByLabel('Whose calendar').getByRole('option', { name: person })).toHaveCount(
+    1,
+  );
+  await expectNothingInjected(page);
+
+  // The bell of whoever is on it.
+  const context = await browser.newContext({ baseURL: baseURL ?? '' });
+  const their = await context.newPage();
+  watch(their);
+  await signIn(their, baseURL ?? '', theirs.email, company.slug);
+  await their.goto(`/c/${company.slug}`);
+  await their.getByRole('button', { name: /^Notifications/ }).click();
+  await expect(their.getByText(title).first()).toBeVisible();
+  await expectNothingInjected(their);
+  await context.close();
 
   expect(problems).toEqual([]);
 });

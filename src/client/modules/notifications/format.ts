@@ -8,6 +8,7 @@ import type {
   NotificationParams,
   NotificationType,
 } from '../../../shared/notifications/types.ts';
+import { formatDay } from '../../lib/dates.ts';
 
 /** What a sentence is filled with: the item's label, who did it, and the type's own params. */
 interface Line<T extends NotificationType> {
@@ -15,6 +16,7 @@ interface Line<T extends NotificationType> {
   actor: string;
   params: NotificationParams<T>;
   count: number;
+  language: string;
 }
 
 /** Each type's sentence. A module adds its own when it adds a type. */
@@ -38,13 +40,25 @@ const sentences: { [T in NotificationType]: (line: Line<T>, t: TFunction) => str
       title: label,
     }),
   'invoice.overdue': ({ label }, t) => t('notifications.types.invoice.overdue', { number: label }),
+  'appointment.added': ({ label, actor }, t) =>
+    t('notifications.types.appointment.added', { name: actor, title: label }),
+  'appointment.changed': ({ label, actor }, t) =>
+    t('notifications.types.appointment.changed', { name: actor, title: label }),
+  // The appointment is gone, or none of theirs any more, so it's about its day (SPEC-calendar §9).
+  // Several on one day make one line, and they can be of both kinds.
+  'appointment.removed': ({ label, actor, params, count, language }, t) =>
+    t('notifications.types.appointment.removed', {
+      context: count > 1 ? 'more' : params.how,
+      name: actor,
+      day: formatDay(label, language),
+    }),
 };
 
 const sentenceOf = <T extends NotificationType>(type: T, line: Line<T>, t: TFunction) =>
   sentences[type](line, t);
 
 /** The line's text for the person looking. */
-export function notificationText(item: NotificationItem, t: TFunction): string {
+export function notificationText(item: NotificationItem, t: TFunction, language: string): string {
   if (item.subject === 'gone') return t('notifications.gone');
   // The server checked the params against the type's schema when they were stored (notify.ts).
   const line = {
@@ -52,6 +66,7 @@ export function notificationText(item: NotificationItem, t: TFunction): string {
     actor: item.actor?.name ?? t('notifications.formerMember'),
     params: item.params,
     count: item.count,
+    language,
   };
   return sentenceOf(item.type, line as Line<typeof item.type>, t);
 }
