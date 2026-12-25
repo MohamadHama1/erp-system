@@ -53,6 +53,7 @@ resolve(scope, viewer, subjectIds) → Map<id, { label: string; path: string } |
 - **Names and titles are always current,** so a renamed task shows its new name, and a deleted person shows as "A former member" (SPEC-privacy §6).
 - **Nothing personal is copied** into the notification, so deleting a person or a record needs no clean-up here beyond §7.
 - **Labels are plain text** (INP-2).
+- **A subject doesn't have to be a record** (added 2026-12-25). A deleted appointment has nothing left to look up, so that notification is about its day (SPEC-calendar §9, T47). Expenses waiting for approval are about the person who sent them, so 20 receipts make one line (SPEC-finance §10, T50).
 
 ## 5. Data
 

@@ -1,0 +1,286 @@
+# Spec: calendar — V1
+
+- **Module:** `calendar` (app.md §4). Tasks T47 to T49 in `tasks/todo.md`.
+- **Status:** approved by the owner on 2026-12-25 ("Approve both"), with the recommendations for the four open questions. This is the approval for the items in §12: the new personal data (GEN-2), colleagues seeing approved leave as "Absent", and the three new kinds of notification. Nothing is built yet.
+- **Builds on:** SPEC-identity (members and roles), SPEC-customers (the customer of an appointment), SPEC-staff (who is away), SPEC-jurisdiction (time zone and public holidays), SPEC-company (the federal state), SPEC-notifications (the bell) and SPEC-privacy (export and deletion).
+
+## 1. Objective
+
+The company sees who is where and when. People open their own week, and a Manager plans the team's day with one column per person. Whoever books someone who is busy or away is told before it's saved.
+
+**What success looks like:** a Manager books two people for a customer visit, is warned that one of them is on leave that day, picks someone else, and both find it in their calendar and in the bell.
+
+**User stories:**
+- **An Employee:** "I open the calendar on my phone and see my week: when, where and for whom."
+- **A Manager:** "I see the whole team's day side by side, and I can't double-book anyone by accident."
+- **An Owner in Bayern:** "The calendar shows my federal state's public holidays, so I don't plan visits on them."
+
+## 2. Decisions this spec builds on
+
+- **app.md §5, calendar:** the fields of an appointment, the day, week and staff views, the two warnings, and correct times across clock changes.
+- **app.md §6:** the views are our own, unless this spec finds something better that's free (§7).
+- **The permission matrix:** everyone sees the whole calendar (`calendar:read`). Owners and Managers change all of it, Employees their own appointments (`calendar:write`). Both are already in the code.
+- **SPEC-staff §6:** colleagues see "Absent" for every type of leave. The calendar gets it from one function that never reads the type (T35).
+- **app.md §13:** a booking page, email reminders and Google Calendar come later.
+
+## 3. An appointment (T47)
+
+| Field | Rules |
+|---|---|
+| Title | 1–200 characters |
+| From, to | A day and a time each. At least 5 minutes and at most 14 days apart |
+| People | 1–20 active members of the company |
+| Customer | Optional. One that isn't archived |
+| Place | Up to 200 characters. Optional |
+| Notes | Up to 2,000 characters of plain text. Optional |
+
+- **It can run past midnight or over several days,** such as a trade fair. Each day then shows its part.
+- **How far back and ahead:** from two years ago, the oldest the app keeps (§9), to five years ahead.
+- **A hint under the notes:** "Everyone in the company can read this. Leave out health and other private details."
+- **It's deleted, not cancelled.** An appointment has no legal meaning, unlike an invoice. The page asks first, and the people on it are told (§9).
+- **What it already has can stay when it's saved:** a customer who was archived since, or someone who was switched off.
+- **Two people at once:** a save names the version it started from. If someone else saved in between, the answer is 409 `CHANGED_MEANWHILE`, as everywhere in the app.
+
+## 4. Who sees and changes what
+
+| | Owner, Manager | Employee |
+|---|---|---|
+| See appointments | All | All |
+| Add one | For anyone | For themselves alone |
+| Change or delete one | All | Those where they're the only person, whoever made them |
+
+- **The rule behind it:** only a Manager or an Owner changes someone else's day. An Employee moves their own visits freely, and asks when a colleague is on it too (Open question 1).
+- **Everyone sees names only:** no email, phone or role.
+- **Someone switched off** keeps their past appointments and can't be given new ones.
+
+## 5. Times (T47)
+
+- **Stored in UTC, shown and entered in the company's time zone** from `jurisdiction`: Europe/Stockholm or Europe/Berlin. A phone set to another time zone still shows the company's time, and the page then says so.
+- **Only the server converts.** The browser sends and gets the clock time at the company, such as `2027-03-28T09:00`. A browser with outdated time zone data can't shift anything.
+- **When the clocks change** (next on 28 March and 31 October 2027):
+
+  | Case | What happens |
+  |---|---|
+  | A time that doesn't exist, such as 02:30 on 28 March | Refused, and the form says that the clocks skip that hour |
+  | A time that comes twice, such as 02:30 on 31 October | The first one, still summer time |
+  | A night from 22:00 to 06:00 | 7 hours in March, 9 in October. The page says how long it is |
+  | An appointment at 09:00 in June, saved in January | Still 09:00 in June |
+
+- **Moving to the other country moves nothing.** Both time zones had the same time in every hour from 2020 to 2039, checked with the time zone data in Node (2026e). A test keeps it that way.
+- **No package.** JavaScript's new `Temporal` would do this, but Node 24 doesn't have it, and neither does Safari on iPhones ([caniuse](https://caniuse.com/temporal), read 2026-12-25). `Intl` knows the time zones, so one small tested function is enough.
+- **If the law ever ends the clock changes,** future summer or winter appointments would be an hour off, because UTC is what's stored. That would take one database migration, and the freshness check in SPEC-jurisdiction §9 is where someone would notice.
+
+## 6. Warnings (T47)
+
+Saving answers 409 `CONFLICTS` with the reasons when, for anyone on it:
+- **they have another appointment at that time.** One that starts when the other ends is fine.
+- **they're on approved leave.** Half days go by 12:00 at the company.
+
+The form lists them, such as "Kim Lind has Service visit, 14:00–15:00" or "Kim Lind is absent on 12 January". Then it offers **Save anyway** and **Change the time**.
+
+- **It's a warning, never a refusal.** Sometimes two things at once is right.
+- **Leave shows as "absent",** never its type. Pending leave isn't mentioned: it's nobody's business until it's approved.
+- **It only warns when the time or the people changed,** so correcting a typo in a known clash doesn't ask again.
+- **Two people saving at the same moment** could both miss the warning. The views mark every overlap (§7), so it's still seen.
+- **Leave approved after the appointment was made** isn't announced, but the views mark that too.
+- **Only this company's people and appointments count** (TEN-1). An account belongs to one company since T23a, so nobody can be busy at two.
+
+## 7. The views
+
+**The address holds the view, the day and the person** (`/calendar?view=week&day=2027-01-12&who=me`), as codes and IDs only, so a shared link works and names stay out of it (LOG-2).
+
+| View | Shows | Task |
+|---|---|---|
+| **Week** | Seven days, Monday first, with the week number. For me, one colleague or everyone. It's what opens first, with one's own week | T48 |
+| **Day** | One day, for me, one colleague or everyone | T48 |
+| **Staff** | One day with a column per active person, by name | T49 |
+
+- **The hours** run from 07:00 to 19:00, and stretch when something is earlier or later. They go by the clock, so on the days the clocks change nothing jumps. The exact times are written on every appointment.
+- **Appointments at the same time** sit side by side. If they share a person, both are marked **Double-booked**, with an icon and the words, never by colour alone.
+- **Today** is marked, with a line at the current time.
+- **Public holidays** are in the day's heading, from `jurisdiction` and the company's federal state.
+- **More than 500 appointments** in the days asked for: the page asks to pick a person instead of cutting the list off without a word.
+- **New appointment** is always a button. With a mouse, clicking an empty slot opens the same form with that time filled in. There's no dragging in V1 (§17).
+- **On phones** (below 768 px) Week and Staff are lists, grouped by day and by person. Seven columns on a phone would be unreadable. Day keeps its hours.
+- **For screen readers and the keyboard** every day or person is a section with a heading and a list of links in the order of time. Being placed on a grid is only how it looks.
+- **In Arabic** the days run from right to left, and times stay left to right.
+- **T47 brings the list** at every width, so appointments can be used before the hour grid arrives with T48.
+
+**Why our own views,** checked on 2026-12-25:
+
+| | Licence | Why not |
+|---|---|---|
+| FullCalendar | The core is MIT. Its [view with a column per person is Premium](https://fullcalendar.io/docs/vertical-resource-view), from [$480](https://fullcalendar.io/premium) | Not free, and that's the view we need most |
+| react-big-calendar 1.20.0 | MIT | Free, with a view per person. It brings 16 packages, among them Moment, Luxon and Day.js for the same job, and we'd still rebuild the phone lists, the marks and the absences |
+| Event Calendar 5.24.2 | MIT | Free. It's written in Svelte, a second framework next to React |
+
+The hour grid is CSS and one function that places overlapping appointments. It adds no package, needs no change to the CSP, and mirrors for Arabic like every other page.
+
+## 8. Absences (T47, T49)
+
+- **Approved leave shows as "Absent"** for the whole day, the morning or the afternoon: in the staff view as a shaded part of the column, elsewhere as a line in the day's heading. app.md's last open line under `staff` is met with this.
+- **Colleagues see absences from the current week on.** For earlier weeks, only people who may open that leave anyway see them: the person, their manager and the Owners. Planning needs the coming days. Being able to look up how often someone was away in the last two years isn't planning (GDPR Art. 5(1)(c)).
+- **The server sends only the days asked for,** cut to the week or day on screen, never the leave's own first and last day.
+- **The impact assessment** (COMPLIANCE.md §6) is looked at again in T47, as it says itself, because this is when colleagues start to see absences.
+- **The staff notice** says it in the section about leave.
+
+## 9. Notifications, export and deletion
+
+**Notifications** (Open question 2)
+
+| Type | To | Text |
+|---|---|---|
+| `appointment.added` | Whoever is put on one | "Anna put you on an appointment: Service visit" |
+| `appointment.changed` | Everyone on it, and whoever made it, when its time or place changes | "Anna changed an appointment: Service visit" |
+| `appointment.removed` | The same people when it's deleted, and anyone taken off it | "Anna deleted an appointment on 12 January", or "Anna took you off an appointment on 12 January" |
+
+- **Nobody hears about their own action,** and appointments that are already over tell nobody.
+- **The params hold no text.** The title is looked up each time. A deleted appointment has none left, so `appointment.removed` is about the day, and leads to it. Its only param says which of the two sentences it is.
+- **Several on one day make one line,** as SPEC-notifications §3 groups them.
+
+**Kept for two years** after they end, then deleted by the nightly job (Open question 4). Planning needs nothing older, and a list of where someone was for years is a record of a person's movements.
+
+**Deleting a customer** deletes the appointments with them (Open question 3). The deletion page says how many.
+
+**Deleting a person** takes them off their appointments. One that was only theirs is deleted. Where they made or changed one, it shows "A former member".
+
+**Exports**
+- **A customer's:** the appointments with them: title, times, place and notes, without the names of staff.
+- **A person's:** the appointments they're on or made: title, times and place. Not the notes, which can be about someone else.
+- **The company's:** everything.
+
+**The staff notice** gains a section, **your appointments:** what's stored, why, that everyone in the company sees it, and for how long.
+
+## 10. Data (T47)
+
+**`appointments`**
+
+| Column | Notes |
+|---|---|
+| `id`, `company_id` | A random UUID, and the company (TEN-1) |
+| `title`, `place`, `notes` | §3 |
+| `starts_at`, `ends_at` | UTC |
+| `customer_id` | Empty without a customer |
+| `created_by`, `updated_by` | Emptied when that person is deleted |
+| `created_at`, `updated_at` | |
+
+**`appointment_people`**: `id`, `company_id`, `appointment_id`, `user_id`. Unique per appointment and person.
+
+- **Finding what's on in a week** goes by `starts_at`, from 14 days before the week. That's why an appointment has a longest length: the index then reads three weeks, not two years.
+- **Not encrypted:** titles, places and notes are internal, like tasks and customer notes. The hint tells people to leave health and private details out.
+- **COMPLIANCE.md** gains a row for every column (DB-6).
+
+## 11. Routes
+
+| Route | Who | Does |
+|---|---|---|
+| `GET /api/c/:ws/calendar?from=&to=&who=` | `calendar:read` | 1 to 7 days: appointments with who is double-booked or absent, absences and public holidays |
+| `GET /api/c/:ws/calendar/people` | `calendar:read` | The people: an ID, a name, whether they're active, and which one the asker is |
+| `GET /api/c/:ws/appointments/:id` | `calendar:read` | One appointment, and whether the asker may change it |
+| `POST /api/c/:ws/appointments`, `PUT …/:id` | `calendar:write`, §4 | Adds or saves one. With conflicts it's 409 until the body says `despiteConflicts` |
+| `DELETE /api/c/:ws/appointments/:id` | `calendar:write`, §4 | Deletes one |
+
+- **Someone else's appointment, changed by an Employee,** is 403, not 404: they can see it, so there's nothing to hide.
+- **People are named by their membership's ID,** as on the staff pages.
+- **No new rate limits.** The general limits apply (RATE-1).
+
+## 12. What the approval covers (approved 2026-12-25)
+
+1. **New personal data (GEN-2):** who is where, when and with which customer, and free text that can name customers and staff.
+2. **Colleagues see each other's approved leave** as "Absent", from the current week on. SPEC-staff §6 announced it.
+3. **Three new kinds of notification** (Open question 2).
+4. **No new packages, no new third-party service, and no new right.**
+
+## 13. Pages
+
+- **`/calendar`:** the three views, with **Today**, one step back and forward, a date field and **New appointment**.
+- **`/calendar/:id`:** the appointment, with its people, its customer and what clashes. **`/calendar/new`** and **`/calendar/:id/edit`** share one form.
+- **Every page** has loading, empty and error states, all four languages, Arabic mirrored, and follows DESIGN.md. Leaving a changed form asks first. Titles and notes set their own text direction.
+
+## 14. Threat model (GEN-1)
+
+**Where untrusted data enters:** the text fields, the times, the days and the person in the address, and the IDs of appointments, people and customers.
+
+**What's worth stealing or breaking:** where people are and when, which customers the company visits, who is away, and the plan for the day.
+
+| STRIDE | Abuse | Defence | Test |
+|---|---|---|---|
+| Spoofing | Moving or deleting an appointment from another site | The CSRF token on every change (SES-3) | A request without it is 403 |
+| Spoofing | Making one in someone else's name | Who made it comes from the session | A body naming them is 422 |
+| Tampering | An Employee fills a colleague's day, or moves a visit they share | §4's rule on the server, for the appointment as it is and as it would become | 403 for each way, and nothing changed |
+| Tampering | An Employee takes over a visit by removing the colleague from it | The same check, on the people it has now | 403 |
+| Tampering | A customer or person of another company in the body | Looked up through the company scope (TEN-1) | 422, the same as for an unknown ID |
+| Tampering | Two people save the same appointment at once | The version it started from | One works, the other is 409 |
+| Tampering | A time in the skipped hour, an end before the start, or 40 years ahead | The server checks and converts every time | 422 for each |
+| Repudiation | "I never deleted that visit" | The people on it are told who did. Refusals are `access_denied` in the security log | The notification names them, and the refusal is logged |
+| Information disclosure | A colleague learns the type of an absence, or that it's pending | The one function that reads neither (T35), used by the views and the warnings | No answer of any route has a type, for every type and role |
+| Information disclosure | A colleague looks up how often someone was away | Absences from the current week on, except for those who may open the leave | Last week's is missing for a colleague and there for their manager |
+| Information disclosure | The conflict check is used to find out when someone at another company is busy | The person is looked up through the company scope before anything is compared | Another company's person is 422, with no conflict in the answer |
+| Information disclosure | Another company's calendar | The scoped data layer (TEN-1) | The tenancy sweep over the new tables and routes |
+| Information disclosure | Titles or places in logs, addresses or error messages | LOG-2; the address holds IDs, codes and days only | The log scan after each change finds no text |
+| Information disclosure | Script or a formula in a title, place or notes | React escapes text; links aren't clickable; the CSV export defuses formulas (INP-2) | The INP-2 strings show as typed in every view, in the warning and in the bell |
+| Denial of service | Asking for years at once, or thousands of appointments in a week | At most 7 days and 500 appointments an answer | 8 days are 422. A week stays under 300 ms (p95) with 20,000 appointments |
+| Denial of service | Moving an appointment back and forth to flood the bell | Repeats are grouped, and the list is capped (SPEC-notifications §3 and §5) | Twenty moves make one line |
+| Elevation of privilege | A former Manager still plans the team | The role is read on every request | After a demotion, 403 |
+
+## 15. Tests
+
+- **Unit:** clock time to UTC and back, for both time zones, on ordinary days and on both clock changes of several years; that Stockholm and Berlin agree; the schemas; who may change what, for every pair of roles; overlaps, with touching ends and half days; placing overlapping appointments side by side; an appointment over midnight, cut into days.
+- **API with a real database:** the matrix for every route and role; the tenancy sweep; both warnings, separately and together; saving anyway; what colleagues see of leave, for every type and state, this week and last; notifications and who gets them; the two-year deletion; a customer's and a person's export and deletion against the real rows.
+- **Speed:** 20,000 appointments of 50 people, with as many in another company: a week for everyone, a week for one person and the staff view within 300 ms (p95).
+- **Browser:** a Manager books two people, is warned, saves anyway and sees the mark; an Employee finds the visit on a phone, moves their own, and has no button for a shared one; a day with a clock change; the three views by keyboard. In English and Arabic at 1440 and 375 px, with axe-core.
+- **Data:** the seed gains fictional appointments in both demo companies, with one clash and one absence.
+
+## 16. Boundaries
+
+- **Always:** convert times on the server, with the company's time zone; check §4's rule on what an appointment is and what it becomes; get absences from `staff`'s one function.
+- **Ask first:** showing colleagues more about an absence; letting anyone outside the company see the calendar; reminders by email.
+- **Never:** store or show the type of leave here; count or compare how people spend their time.
+
+**Project structure**
+
+```
+src/shared/time-zone.ts            clock time to UTC and back
+src/shared/calendar/               the schemas, who may change what, overlaps, days and weeks
+src/server/db/schema/calendar.ts
+src/server/modules/calendar/       appointments.ts, conflicts.ts, range.ts, routes.ts, personal-data.ts, retention.ts, seed.ts
+src/client/modules/calendar/       the views, the list, one appointment, the form
+```
+
+## 17. Not in V1
+
+- Repeating appointments, and appointments for a whole day without times.
+- Dragging an appointment to another time or person.
+- Private appointments, and appointments outside the company's time zone.
+- Working hours per person, and suggesting a free time.
+- A month view, printing, and searching appointments.
+- Rooms, vehicles and other things to book.
+- Reminders, a booking page and Google Calendar (app.md §13).
+- Telling an approver which appointments are in the way of a leave request.
+
+## 18. Open questions (answered 2026-12-25)
+
+The owner approved the recommendation for each.
+
+1. **What an Employee can change** (§4). Recommended: **appointments where they're the only person.** Nobody's day then changes without a Manager. The alternative is every appointment they're on, which is quicker on the road, but moves colleagues' visits too.
+2. **Telling people about their appointments** (§9). Recommended: **yes, in the bell,** when they're put on one, when it moves and when it's gone. Otherwise someone drives to a visit that was cancelled. app.md's list of notifications doesn't have these yet. The alternative is leaving them out, and people check the calendar.
+3. **What happens to appointments when their customer is deleted** (§9). Recommended: **they're deleted too.** The place is often the customer's home, and the notes are about them, so an appointment without the link would still say who it was. The alternative is keeping them without the link, as projects do.
+4. **How long appointments are kept** (§9). Recommended: **two years after they end,** as for leave. The alternative is keeping them until someone deletes them, which gives a longer customer history (T55) and a longer record of where people were.
+
+## 19. Changes to app.md and the other specs (made on approval, 2026-12-25)
+
+- **app.md §5, calendar:** who changes what, the marks in the views, the three new kinds of notification, and the two years. The notifications are listed there and not under `notifications`: the website calls a module "Being built" while it has an open line, and the bell is built. **Permission matrix:** "own appointments" gets its meaning. **§6:** our own views, decided. **§13:** what §17 adds.
+- **SPEC-staff §6:** colleagues see absences from the current week on.
+- **SPEC-notifications §3 and §4:** a notification can be about a day.
+- **SPEC-privacy §10:** appointments in the retention table.
+- **`tasks/todo.md`:** T47 to T49 match this spec.
+
+## 20. Acceptance criteria (app.md §5, calendar)
+
+- [ ] Appointments have a title, start and end time, one or more staff, an optional customer, location and notes. (T47)
+- [ ] Day, week and staff views, built without paid calendar libraries. The staff view shows one column per employee. (T48, T49)
+- [ ] The app warns when a staff member is double-booked or on approved leave. (T47)
+- [ ] Times are correct across daylight-saving changes (stored in UTC, shown in the company's time zone). (T47, T48)
+- [ ] Approved leave shows in the calendar as "Absent", whatever its type (app.md §5, staff). (T49)
+- [ ] An Employee changes only appointments where they're the only person. (T47)
+- [ ] The views answer within 300 ms (p95) with 20,000 appointments. (T48, T49)
