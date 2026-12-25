@@ -5,6 +5,7 @@ import {
   appointmentBody,
   type Appointment,
   type AppointmentInput,
+  type CalendarPeople,
   type CalendarPerson,
 } from '../../../shared/calendar/appointment.ts';
 import { dayOf, timeOf } from '../../../shared/calendar/period.ts';
@@ -27,15 +28,24 @@ export interface AppointmentDraft {
   notes: string;
 }
 
-/** A new one: an hour from this time, or in the morning, for whoever makes it. */
-export function newAppointment(day: IsoDate, you: string, fromTime?: string): AppointmentDraft {
+/** Who a new one is for: the person it was asked for, if they can be chosen, or whoever makes it. */
+export function whoFor({ people, you }: CalendarPeople, asked: string | null): string {
+  return people.find(({ id, active }) => active && id === asked)?.id ?? you;
+}
+
+/** A new one for this person: an hour from this time, or in the morning. */
+export function newAppointment(
+  day: IsoDate,
+  personId: string,
+  fromTime?: string,
+): AppointmentDraft {
   const morning: AppointmentDraft = {
     title: '',
     fromDay: day,
     fromTime: '09:00',
     toDay: day,
     toTime: '10:00',
-    personIds: [you],
+    personIds: [personId],
     customer: null,
     typedCustomer: '',
     place: '',

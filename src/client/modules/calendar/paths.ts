@@ -1,4 +1,4 @@
-// Where the calendar's pages live (SPEC-calendar §13, T47), and what they tell each other when moving.
+// Where the calendar's pages live (SPEC-calendar §13, T47 to T49), and what they tell each other when moving.
 import type { IsoDate } from '../../../shared/jurisdiction/types.ts';
 import { workspaceHref } from '../identity/paths.ts';
 
@@ -7,11 +7,17 @@ export function calendarHref(workspace: string, query = ''): string {
   return `${workspaceHref(workspace, '/calendar')}${query}`;
 }
 
-/** The form for a new appointment, on this day and from this time if they're given. */
-export function newAppointmentHref(workspace: string, day?: IsoDate, time?: string): string {
+/** The form for a new appointment, with the day, the time and the person that are known already. */
+export function newAppointmentHref(
+  workspace: string,
+  day?: IsoDate,
+  time?: string,
+  personId?: string,
+): string {
   const query = new URLSearchParams();
   if (day !== undefined) query.set('day', day);
   if (time !== undefined) query.set('time', time);
+  if (personId !== undefined) query.set('person', personId);
   const text = query.toString();
   return `${calendarHref(workspace)}/new${text === '' ? '' : `?${text}`}`;
 }

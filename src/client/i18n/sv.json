@@ -1976,7 +1976,8 @@
     "views": {
       "label": "Vy",
       "day": "Dag",
-      "week": "Vecka"
+      "week": "Vecka",
+      "staff": "Personal"
     },
     "week": {
       "title": "Vecka {{number}}",
@@ -2006,6 +2007,15 @@
     },
     "grid": {
       "more": "{{more}} till på {{day}}"
+    },
+    "staff": {
+      "with": "Med {{names}}",
+      "more": "{{more}} till för {{name}}",
+      "away": {
+        "morning": "Frånvarande (förmiddag)",
+        "afternoon": "Frånvarande (eftermiddag)"
+      },
+      "tooMany": "Dagen har fler än {{max}}. Gå till Dag och välj vems kalender du vill se."
     },
     "detail": {
       "title": "Om bokningen",

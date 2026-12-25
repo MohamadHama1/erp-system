@@ -1,10 +1,13 @@
-// Where appointments go on the hour grid (SPEC-calendar §7, T48). Everything goes by the clock at the
+// Where appointments go on the hour grid (SPEC-calendar §7, T48 and T49). Everything goes by the clock at the
 // company, in minutes after midnight, so on the days the clocks change nothing jumps. This is only
 // how it looks: each day stays a list of links in the order of time.
 import type { CalendarAppointment } from '../../../shared/calendar/appointment.ts';
 import { dayOf, timeOf } from '../../../shared/calendar/period.ts';
 import type { IsoDate } from '../../../shared/jurisdiction/types.ts';
-import type { AgendaDay, DayPart } from './calendar-view.ts';
+import type { AgendaDay, AwayOn, DayPart } from './calendar-view.ts';
+
+/** What's in one column: a day of a week, or one person's day. */
+type Column = Pick<AgendaDay, 'day' | 'appointments'>;
 
 /** From one whole hour to another, 0 to 24. */
 export interface Hours {
@@ -15,6 +18,7 @@ export interface Hours {
 /** What the grid shows when nothing is earlier or later. */
 export const usualHours: Hours = { first: 7, last: 19 };
 
+const midday = 12;
 const dayMinutes = 24 * 60;
 /** Anything shorter is drawn this high, or it couldn't be read or pressed. */
 const leastMinutes = 30;
@@ -51,10 +55,10 @@ function mustShow({ kind }: DayPart, { from, to }: Span): Span {
   return { from, to };
 }
 
-/** The hours for these days: the usual ones, stretched by what starts earlier or ends later. */
-export function hoursOf(days: readonly AgendaDay[]): Hours {
+/** The hours for these columns: the usual ones, stretched by what starts earlier or ends later. */
+export function hoursOf(columns: readonly Column[]): Hours {
   let { first, last } = usualHours;
-  for (const { day, appointments } of days) {
+  for (const { day, appointments } of columns) {
     for (const { appointment, part } of appointments) {
       if (part.kind === 'allDay') continue;
       const { from, to } = mustShow(part, spanOn(day, appointment));
@@ -106,10 +110,10 @@ function touching<T extends Span>(sorted: readonly T[]): T[][] {
 }
 
 /**
- * One day on the grid. Appointments at the same time sit side by side, each in the first lane that's
+ * One column of the grid. Appointments at the same time sit side by side, each in the first lane that's
  * free. At most `most` lanes fit: beyond that, the last one says how many more there are.
  */
-export function gridOf({ day, appointments }: AgendaDay, hours: Hours, most: number): DayGrid {
+export function gridOf({ day, appointments }: Column, hours: Hours, most: number): DayGrid {
   const [top, bottom] = [hours.first * 60, hours.last * 60];
   const allDay = appointments.filter(({ part }) => part.kind === 'allDay');
   const timed = appointments
@@ -182,6 +186,16 @@ export function gridOf({ day, appointments }: AgendaDay, hours: Hours, most: num
 export function minutesInto({ first, last }: Hours, time: string): number | undefined {
   const minutes = minutesOf(time) - first * 60;
   return minutes >= 0 && minutes < (last - first) * 60 ? minutes : undefined;
+}
+
+/** The part of the grid that an absence takes. Midday divides the day, as leave is counted. */
+export function awaySpan(
+  { first, last }: Hours,
+  part: AwayOn['part'],
+): Pick<Place, 'from' | 'length'> {
+  const from = part === 'afternoon' ? midday : first;
+  const to = part === 'morning' ? midday : last;
+  return { from: (from - first) * 60, length: (to - from) * 60 };
 }
 
 /** The half hour that's a share of the way down the grid, 0 at its top and 1 at its bottom. */

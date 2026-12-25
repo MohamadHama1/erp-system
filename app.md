@@ -226,7 +226,7 @@ These are the headline criteria. Each module's own spec adds detail before it's 
 - [x] An employee requests leave by type (vacation, special, unpaid), with dates (half days allowed) and an optional comment. The request is pending, then approved, rejected or cancelled. Sick leave is reported with dates only and recorded at once. (T35)
 - [x] The manager approves their team's requests, and the Owner approves managers' requests. An Owner's own leave is approved at once. Both sides get notified. (T35)
 - [x] Leave balance counts working days only: weekends and the company's public holidays don't count. (T36)
-- [ ] Approved leave shows in the calendar as "Absent", whatever its type (see §3).
+- [x] Approved leave shows in the calendar as "Absent", whatever its type (see §3). (T47, T49)
 
 ### tasks
 - [x] Projects have a name, description, optional customer, members, and a status (active, done or archived). Owners and Managers create and manage them. (T38, T39)
@@ -250,12 +250,12 @@ These are the headline criteria. Each module's own spec adds detail before it's 
 
 ### calendar
 - [x] Appointments have a title, start and end time, one or more staff, an optional customer, location and notes.
-- [ ] Day, week and staff views, built without paid calendar libraries. The staff view shows one column per employee.
+- [x] Day, week and staff views, built without paid calendar libraries. The staff view shows one column per employee.
 - [x] The app warns when a staff member is double-booked or on approved leave.
 - [x] Times are correct across daylight-saving changes (stored in UTC, shown in the company's time zone).
 - [x] An Employee changes only appointments where they're the only person. Owners and Managers change all of them.
 - [x] People are told when they're put on an appointment, when its time or place changes, and when it's gone.
-- [ ] Every view marks double-bookings and absences. Colleagues see absences from the current week on.
+- [x] Every view marks double-bookings and absences. Colleagues see absences from the current week on.
 - [x] Appointments are deleted two years after they end, and with their customer.
 
 ### finance

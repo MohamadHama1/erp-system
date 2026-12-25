@@ -1759,3 +1759,23 @@ The 7 open questions in app.md §16:
 - **Tests:** 5,098 unit and database tests, 278 browser tests and the 4 website speed tests pass, with lint, formatting, the type check, knip, full coverage of `jurisdiction`, the bundle secrets check and the website budget clean. `pnpm audit --prod` finds no known vulnerabilities.
 - **Not tested:** a real phone or tablet, Safari and Firefox.
 - **Next:** a pull request with Auto-fix on, merged once its checks are green. After that T49, the staff view, on the owner's word.
+
+### T49: the staff view (built 2026-12-25)
+- **Asked:** "Start T49", after T48's merge (PR #69).
+- **Built,** as [SPEC-calendar](spec/SPEC-calendar.md) §7 and §8 say:
+  - **Staff** is the third view: one day, with a column for everyone who's active, by name. Below 768 px it's a list grouped by person.
+  - Approved leave shades the whole column, or the half before or after 12:00. The word "Absent" is under the name, never the type of leave.
+  - Colleagues see absences from the current week on. The server decides that, as in the other views.
+  - With many people the grid scrolls in its own box, and the names and the hours stay in sight.
+- **Decided while building,** where the spec left it open (SPEC-calendar §23):
+  - An appointment with several people is in each of their columns. Each column marks only its own person, so it's clear who is double-booked.
+  - Someone who was switched off has a column on the days they still have something, marked "Switched off". Otherwise nobody would see that those appointments need someone else.
+  - Clicking an empty half hour in someone's column opens the form with that person and time. An Employee can only do that in their own column.
+- **With this the calendar and staff parts of app.md §5 are complete,** so the public website no longer says "Being built" for them.
+- **No new packages, no database change, no change to the server or the CSP, and no GEN-2 item.**
+- **Tests:** 5,113 unit and database tests, 281 browser tests and the 4 website speed tests, with lint, formatting, the type check, knip, full coverage of `jurisdiction`, the bundle secrets check and the website budget clean. `pnpm audit --prod` finds no known vulnerabilities.
+- **Speed tests that failed once,** on this computer, in parts T49 doesn't change:
+  - In the full database run, 3 speed tests for 10,000 invoices went over their time while other checks ran beside it. Alone, that file passes.
+  - One of the 4 website speed tests failed in its first run and passed in the next four. What it measured that first time wasn't kept.
+- **Not tested:** a real phone or tablet, Safari and Firefox.
+- **Next:** a pull request with Auto-fix on, merged once its checks are green. After that T50, expenses, on the owner's word.

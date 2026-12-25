@@ -8,6 +8,7 @@ import {
   newAppointment,
   peopleChoices,
   sameAppointment,
+  whoFor,
   withStart,
 } from './appointment-draft.ts';
 
@@ -98,6 +99,14 @@ describe('another start', () => {
       '2027-02-01 09:00 – 2027-02-01 10:00',
     );
     expect(at(withStart(visit, { fromTime: '23:30' }))).toBe('2027-01-12 23:30 – 2027-01-13 00:30');
+  });
+
+  it('is for the person it was asked for, when they can be chosen, or for oneself', () => {
+    const active = { id: 'p-kim', name: 'Kim Berg', active: true };
+    const off = { id: 'p-max', name: 'Max Falk', active: false };
+    const choices = { people: [active, off], you: anna };
+    expect(whoFor(choices, active.id)).toBe(active.id);
+    for (const other of [off.id, 'p-nobody', '', null]) expect(whoFor(choices, other)).toBe(anna);
   });
 
   it('is the one a new one was asked for with, for an hour, or in the morning', () => {

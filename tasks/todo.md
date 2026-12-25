@@ -577,7 +577,7 @@ Phase 2 can run alongside Phase 1, and it only touches `src/shared/jurisdiction/
 ### Checkpoint E
 - [x] Type check, lint, tests and build pass on `test/checkpoint-e`. CI on `main` is red at `c49e3de` (T36's merge) because of one test that failed at random; this branch fixes it.
 - [x] Phase 5's acceptance criteria (app.md §5) are met, except the ones that wait for something else:
-  - approved leave in the calendar as "Absent": T47 to T49 (its data is built and tested)
+  - approved leave in the calendar as "Absent": T47 to T49 (its data is built and tested). Done with T49, 2026-12-25.
   - what an invoice needs from a customer, and its own copy of the buyer's details: T43
   - a customer's history tab: T55
 - [x] The security rules phase 5 touches meet their Done when lines. One missing proof is now written: days added to someone's leave while they're being deleted.
@@ -653,7 +653,7 @@ Phase 2 can run alongside Phase 1, and it only touches `src/shared/jurisdiction/
 - [x] **T48 · Day and week views** (SPEC-calendar §7), responsive and correct in RTL. Built 2026-12-25.
   - The hour grid, with overlaps side by side, public holidays and the mark for double-booking.
   - Lists on phones. A week within 300 ms (p95) with 20,000 appointments.
-- [ ] **T49 · Staff view** (SPEC-calendar §7 and §8).
+- [x] **T49 · Staff view** (SPEC-calendar §7 and §8). Built 2026-12-25.
   - One column per employee.
   - Approved leave shown as "Absent", for colleagues from the current week on.
 - [ ] **T50 · Expenses** (SPEC-finance §3 to §7, §9 to §12).

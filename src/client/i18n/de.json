@@ -1976,7 +1976,8 @@
     "views": {
       "label": "Ansicht",
       "day": "Tag",
-      "week": "Woche"
+      "week": "Woche",
+      "staff": "Personal"
     },
     "week": {
       "title": "Woche {{number}}",
@@ -2006,6 +2007,15 @@
     },
     "grid": {
       "more": "{{more}} weitere am {{day}}"
+    },
+    "staff": {
+      "with": "Mit {{names}}",
+      "more": "{{more}} weitere für {{name}}",
+      "away": {
+        "morning": "Abwesend (vormittags)",
+        "afternoon": "Abwesend (nachmittags)"
+      },
+      "tooMany": "Dieser Tag hat mehr als {{max}}. Gehen Sie zu „Tag“ und wählen Sie, wessen Kalender Sie sehen möchten."
     },
     "detail": {
       "title": "Über den Termin",

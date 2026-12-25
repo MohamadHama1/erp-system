@@ -1,7 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import type { CalendarAppointment } from '../../../shared/calendar/appointment.ts';
 import { agendaOf } from './calendar-view.ts';
-import { gridOf, hoursOf, minutesInto, slotAt, usualHours, type Hours } from './hour-grid.ts';
+import {
+  awaySpan,
+  gridOf,
+  hoursOf,
+  minutesInto,
+  slotAt,
+  usualHours,
+  type Hours,
+} from './hour-grid.ts';
 
 const day = '2027-01-12';
 const appointment = (id: string, from: string, to: string): CalendarAppointment => ({
@@ -239,5 +247,18 @@ describe('an empty slot', () => {
 
   it('is within the day at its very end', () => {
     expect(slotAt({ first: 7, last: 24 }, 1)).toBe('23:30');
+  });
+});
+
+describe('the part of the day someone is absent', () => {
+  it('is split at midday, as leave is counted', () => {
+    expect(awaySpan(usualHours, 'morning')).toEqual({ from: 0, length: 5 * 60 });
+    expect(awaySpan(usualHours, 'afternoon')).toEqual({ from: 5 * 60, length: 7 * 60 });
+  });
+
+  it('goes to the ends of the grid, however far it stretches', () => {
+    expect(awaySpan(usualHours, 'day')).toEqual({ from: 0, length: 12 * 60 });
+    expect(awaySpan({ first: 5, last: 22 }, 'day')).toEqual({ from: 0, length: 17 * 60 });
+    expect(awaySpan({ first: 5, last: 22 }, 'afternoon')).toEqual({ from: 420, length: 600 });
   });
 });
