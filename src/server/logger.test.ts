@@ -1,5 +1,6 @@
 // LOG-2: log lines Hostinger can read, with secrets redacted, no query strings, no bodies.
 import { Writable } from 'node:stream';
+import { DrizzleQueryError } from 'drizzle-orm/errors';
 import type { FastifyInstance } from 'fastify';
 import { describe, expect, it } from 'vitest';
 import { csrfHeaders } from '../../tests/setup/csrf.ts';
@@ -86,6 +87,125 @@ describe('redaction (LOG-2)', () => {
     expect(all).not.toContain(sentinel);
     expect(all).toContain('GET /api/health 200');
     expect(all).toContain('POST /api/test/echo 200');
+  });
+});
+
+// Drizzle puts a failed query's values in its error, and the database repeats them in its own
+// words, so an error is logged by what went wrong and where, never by what someone typed.
+describe('errors (LOG-2)', () => {
+  /** What logging `write` leaves in the log, as text and as the last line's fields. */
+  async function logged(write: (log: FastifyInstance['log']) => void) {
+    const { app, lines } = await appWithCapturedLogs();
+    lines.length = 0;
+    write(app.log);
+    const text = lines.join('');
+    await app.close();
+    return {
+      text,
+      entry: JSON.parse(lines[0] ?? '{}') as { message: string; err: Record<string, unknown> },
+    };
+  }
+
+  function failedInsert(): DrizzleQueryError {
+    const duplicate = Object.assign(
+      new Error(`Duplicate entry '${sentinel}@example.se' for key 'users_email'`),
+      {
+        code: 'ER_DUP_ENTRY',
+        errno: 1062,
+        sqlState: '23000',
+        sqlMessage: `Duplicate entry '${sentinel}@example.se' for key 'users_email'`,
+        sql: `insert into users (email) values ('${sentinel}@example.se')`,
+      },
+    );
+    return new DrizzleQueryError(
+      'insert into `users` (`email`) values (?)',
+      [`${sentinel}@example.se`],
+      duplicate,
+    );
+  }
+
+  it('says which query failed, why and where, but none of its values', async () => {
+    const { text, entry } = await logged((log) => {
+      log.error({ err: failedInsert() }, 'request failed');
+    });
+    expect(text).not.toContain(sentinel);
+    expect(entry.message).toBe('request failed');
+    expect(entry.err).toMatchObject({
+      type: 'DrizzleQueryError',
+      message: 'Failed query: insert into `users` (`email`) values (?)',
+      cause: { code: 'ER_DUP_ENTRY' },
+    });
+    expect(entry.err.stack).toMatch(/^\s+at .*logger\.test\.ts/m);
+  });
+
+  it.each([
+    ['given alone', (log: FastifyInstance['log']) => log.error(failedInsert())],
+    ['without a message', (log: FastifyInstance['log']) => log.error({ err: failedInsert() })],
+    [
+      'with its own message',
+      (log: FastifyInstance['log']) => {
+        const err = failedInsert();
+        log.error({ err }, err.message);
+      },
+    ],
+  ])('keeps the values out of the line’s message too: an error %s', async (_how, write) => {
+    const { text, entry } = await logged(write);
+    expect(text).not.toContain(sentinel);
+    expect(entry.message).toBe('Failed query: insert into `users` (`email`) values (?)');
+  });
+
+  it('keeps an ordinary error’s message and code, with any email address masked', async () => {
+    const { text, entry } = await logged((log) => {
+      const err = Object.assign(new Error(`550 no mailbox <${sentinel}@example.se>`), {
+        code: 'EENVELOPE',
+        rejected: [`${sentinel}@example.se`],
+      });
+      log.error({ err }, 'mail failed');
+    });
+    expect(text).not.toContain(sentinel);
+    expect(entry.err).toMatchObject({
+      type: 'Error',
+      message: '550 no mailbox <S***@example.se>',
+      code: 'EENVELOPE',
+    });
+    expect(entry.err).not.toHaveProperty('rejected');
+  });
+
+  it('isn’t fooled by text that looks like a line of a stack', async () => {
+    const { text } = await logged((log) => {
+      const err = new DrizzleQueryError('insert into `task_comments` (`body`) values (?)', [
+        `Hej\n    at ${sentinel} (file.ts:1:1)`,
+      ]);
+      log.error({ err }, 'request failed');
+    });
+    expect(text).not.toContain(sentinel);
+  });
+
+  it('leaves out the text a parser quotes', async () => {
+    const { text, entry } = await logged((log) => {
+      try {
+        JSON.parse(`${sentinel}`);
+      } catch (err) {
+        log.error({ err }, 'could not read it');
+      }
+    });
+    expect(text).not.toContain(sentinel);
+    expect(entry.err).toMatchObject({ type: 'SyntaxError', message: 'SyntaxError' });
+  });
+
+  it('stops at an error that names itself as its cause, and logs what isn’t an error by its type', async () => {
+    const circular = new Error('round and round');
+    circular.cause = circular;
+    const { entry } = await logged((log) => {
+      log.error({ err: circular }, 'circular');
+    });
+    expect(entry.err).toMatchObject({ message: 'round and round' });
+
+    const thrown = await logged((log) => {
+      log.error({ err: sentinel }, 'something else was thrown');
+    });
+    expect(thrown.text).not.toContain(sentinel);
+    expect(thrown.entry.err).toEqual({ type: 'string', message: 'not an error', stack: '' });
   });
 });
 

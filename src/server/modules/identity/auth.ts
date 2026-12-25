@@ -129,9 +129,11 @@ export interface AuthOptions {
   config: AppConfig;
   db: Database;
   now: () => Date;
+  /** The app's log, where Better Auth's own lines go. */
+  log: { error(details: object, message: string): void };
 }
 
-export function createAuth({ config, db, now }: AuthOptions) {
+export function createAuth({ config, db, now, log }: AuthOptions) {
   const production = config.nodeEnv === 'production';
   const cookieAttributes = {
     secure: production,
@@ -228,7 +230,18 @@ export function createAuth({ config, db, now }: AuthOptions) {
     ],
     rateLimit: { enabled: false }, // our database limiter covers every route (§13)
     telemetry: { enabled: false },
-    logger: { level: 'error' },
+    logger: {
+      level: 'error',
+      // On its own it prints to the console, whole errors included, so a failed session lookup
+      // would show the session ID. The app's log leaves the values out (LOG-2).
+      log(_level, message: unknown, ...details: unknown[]) {
+        const err = [message, ...details].find((detail) => detail instanceof Error);
+        log.error(
+          err === undefined ? {} : { err },
+          `Better Auth: ${typeof message === 'string' ? message : 'error'}`,
+        );
+      },
+    },
     advanced: {
       // Its secure prefix is __Secure-, so it's off and the cookie is named and flagged here (SES-1).
       useSecureCookies: false,

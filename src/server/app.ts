@@ -155,7 +155,7 @@ export async function buildApp(
   await registerCsrf(app, config); // Origin check + CSRF token on write requests
   // Without identity (API tests with no database), every non-public route answers 401.
   const identity =
-    options.identity === undefined ? undefined : createIdentity(config, options.identity);
+    options.identity === undefined ? undefined : createIdentity(config, options.identity, app.log);
   registerAccessGuard(app, identity?.authenticate, identity?.authorize);
   registerRequestLogging(app);
 

@@ -11,7 +11,7 @@ import type { Authenticate, Authorize } from '../../http/access.ts';
 import type { Mailer } from '../../mail/mailer.ts';
 import { loadCountryLookup, type CountryLookup } from '../../security/geo.ts';
 import { deriveKey } from '../../security/keys.ts';
-import { authSecret, createAuth } from './auth.ts';
+import { authSecret, createAuth, type AuthOptions } from './auth.ts';
 import { createBackupCodeCipher } from './backup-codes.ts';
 import { createAfterAnswer, createDelivery } from './delivery.ts';
 import { createAlerts, type Alerts } from './alerts.ts';
@@ -68,13 +68,17 @@ export interface Identity {
   register(app: FastifyInstance): void;
 }
 
-export function createIdentity(config: AppConfig, options: IdentityOptions): Identity {
+export function createIdentity(
+  config: AppConfig,
+  options: IdentityOptions,
+  log: AuthOptions['log'],
+): Identity {
   // Read now, so a missing or unreadable list stops the app at startup, not at the first sign-up.
   loadBreachedPasswords();
   const countryOf = options.countryOf ?? loadCountryLookup();
   const { db, mailer } = options;
   const now = options.now ?? (() => new Date());
-  const auth = createAuth({ config, db, now });
+  const auth = createAuth({ config, db, now, log });
   // Emails handed over but not yet sent; closing the app waits for them.
   const pending = new Set<Promise<void>>();
   const delivererFor = createDelivery(mailer, pending);

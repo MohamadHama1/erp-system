@@ -8,8 +8,16 @@ interface Summary {
   ID: string;
 }
 
-/** The plain text of the newest email to an address, waiting up to 10 seconds for it to arrive. */
-export async function latestEmailTo(request: APIRequestContext, address: string): Promise<string> {
+/**
+ * The plain text of the newest email to an address, waiting up to 10 seconds for it to arrive.
+ * Someone who already has one needs `saying`, words only the new one has: emails go out after the
+ * page has its answer (AUTH-5), so the newest can still be the one before.
+ */
+export async function latestEmailTo(
+  request: APIRequestContext,
+  address: string,
+  saying = '',
+): Promise<string> {
   const base = `http://127.0.0.1:${mailpit.http}/api/v1`;
   for (let attempt = 0; attempt < 40; attempt += 1) {
     const search = await request.get(`${base}/search`, {
@@ -19,9 +27,11 @@ export async function latestEmailTo(request: APIRequestContext, address: string)
     const [newest] = messages;
     if (newest !== undefined) {
       const message = await request.get(`${base}/message/${newest.ID}`);
-      return ((await message.json()) as { Text: string }).Text;
+      const { Text: text } = (await message.json()) as { Text: string };
+      if (text.includes(saying)) return text;
     }
     await new Promise((resolve) => setTimeout(resolve, 250));
   }
-  throw new Error(`no email to ${address} within 10 seconds`);
+  const wanted = saying === '' ? '' : ` saying "${saying}"`;
+  throw new Error(`no email to ${address}${wanted} within 10 seconds`);
 }

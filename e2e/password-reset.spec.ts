@@ -64,7 +64,7 @@ test('someone resets a forgotten password, every session ends, and they sign in 
   await expect(
     page.getByRole('heading', { level: 1, name: 'Your password is changed' }),
   ).toBeFocused();
-  expect(await latestEmailTo(page.request, person.email)).toContain('was just changed');
+  await latestEmailTo(page.request, person.email, 'was just changed');
 
   // Their other browser's session has ended.
   await theirPage.reload();

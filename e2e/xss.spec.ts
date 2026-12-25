@@ -14,13 +14,21 @@
 // - T42 (2026-12-24): a quote's lines, reasons, reference and text, in the form, in the document
 //   and in the list, with the customer's name and address and the company's own. T43: the same in
 //   the invoice made from it, on the page before it's issued, and in its locked copy.
+// - Checkpoint F (2026-12-25): the cancellation of that invoice (T45), which copies it.
 // Emails, ID numbers and bank details can't hold these: they must be valid ones. The fixtures fail
 // the test on any page error, console error or CSP violation; here a dialog, an injected element or
 // a script fails it too.
 import { randomBytes } from 'node:crypto';
 import type { Page } from '@playwright/test';
 import { totpCode } from '../tests/setup/totp.ts';
-import { e2ePassword, freshCompany, freshPerson, giveDetails, signIn } from './accounts.ts';
+import {
+  e2eCode,
+  e2ePassword,
+  freshCompany,
+  freshPerson,
+  giveDetails,
+  signIn,
+} from './accounts.ts';
 import { expect, test } from './fixtures.ts';
 import { latestEmailTo } from './mailpit.ts';
 
@@ -385,14 +393,15 @@ test('script text in a quote and its invoice shows as plain text everywhere (INP
 
   // The document, as a draft and once it's sent, when it shows its own copy.
   let document = page.getByRole('region', { name: 'The quote as the customer sees it' });
-  const everythingIsText = async () => {
+  const everythingIsText = async ({ cancellation = false } = {}) => {
     for (const text of [typed.customer, typed.street, typed.reason, typed.reference]) {
       await expect(document.getByText(text, { exact: true })).toBeVisible();
     }
     await expect(document.locator('.document-description')).toHaveText(typed.description, {
       useInnerText: true,
     });
-    await expect(document.locator('.document-text')).toHaveText(typed.text, {
+    // A cancellation leaves out what was written under the lines.
+    await expect(document.locator('.document-text')).toHaveText(cancellation ? [] : [typed.text], {
       useInnerText: true,
     });
     await expectNothingInjected(page);
@@ -423,6 +432,7 @@ test('script text in a quote and its invoice shows as plain text everywhere (INP
   await page.getByRole('button', { name: 'Issue the invoice' }).click();
   await expect(page.getByText(/^It’s invoice F-\d{4}-0001 now/)).toBeVisible();
   await everythingIsText();
+  const invoice = page.url();
   await page.goto(`/c/${company.slug}/invoices`);
   await expect(page.getByRole('cell').getByText(typed.customer)).toBeVisible();
   await expect(page.getByRole('cell').getByText(typed.reference)).toBeVisible();
@@ -441,6 +451,19 @@ test('script text in a quote and its invoice shows as plain text everywhere (INP
   await page.goto(`/c/${company.slug}/quotes?customer=${encodeURIComponent(typed.customer)}`);
   await expect(page.getByRole('cell').getByText(typed.reference)).toBeVisible();
   await expectNothingInjected(page);
+
+  // The invoice that cancels it, which copies what the first one said (T45).
+  await page.goto(invoice);
+  await page.getByRole('button', { name: 'More actions for this invoice' }).click();
+  await page.getByRole('menuitem', { name: 'Cancel invoice' }).click();
+  await page.getByRole('button', { name: 'Cancel the invoice' }).click();
+  await page.getByLabel('Code from your authenticator app').fill(e2eCode());
+  await page.getByRole('button', { name: 'Confirm' }).click();
+  await expect(page.getByText(/^Invoice F-\d{4}-0001 is cancelled,/)).toBeVisible();
+  document = page.getByRole('region', {
+    name: 'The cancellation invoice as the customer sees it',
+  });
+  await everythingIsText({ cancellation: true });
 
   expect(problems).toEqual([]);
 });
