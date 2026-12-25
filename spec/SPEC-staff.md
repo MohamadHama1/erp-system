@@ -123,7 +123,7 @@ Sick leave may overlap approved vacation, and those days go back to the balance.
 |---|---|---|---|---|
 | Phone, position, start date | yes | yes | yes | no |
 | Balance | yes | yes | yes | no |
-| Leave dates | yes | yes | yes | approved leave only (from T47) |
+| Leave dates | yes | yes | yes | approved leave only, from the current week on (from T47, SPEC-calendar §8) |
 | Type of leave, comment, decision note | yes | yes | yes | **no: "Absent"** |
 
 **Colleagues see "Absent" for every type of leave, not only for sick leave.** If a holiday said "Vacation" and only illness said "Absent", then "Absent" would mean "ill" to anyone who noticed. The calendar (T47) gets its data from one function that returns dates and "absent", and never the type, so it can't show more by mistake.

@@ -227,6 +227,9 @@ One daily job, after the backup. Each step deletes in batches, logs how many row
 | Expired sessions, sign-up requests, reset links, used or expired invitations, throttles | As SPEC-identity says. Moved here from the in-process timer |
 | Notifications | 90 days after their last update (SPEC-notifications §5) |
 | Leave, of every type | Two years after the end of the leave year it ended in (SPEC-staff §10, T35) |
+| Appointments | Two years after they end (SPEC-calendar §9, from T47) |
+| Approved and cancelled expenses, with their receipts | At the end of the 8th year after the expense, from `jurisdiction` (SPEC-finance §10, from T50) |
+| Rejected expenses, with their receipts | One year after the decision (SPEC-finance §10, from T50) |
 | Reserved workspace addresses | 90 days after the company was deleted (§7) |
 | Records kept for the law | When `jurisdiction`'s date has passed: invoices at the end of the 8th year after their year of issue, accepted quotes after 8 years (SE) or 6 (DE) (SPEC-sales §11, T43) |
 | Quotes that came to nothing | Two years after their valid-until date (SPEC-sales §11, T43) |

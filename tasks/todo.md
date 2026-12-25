@@ -642,21 +642,31 @@ Phase 2 can run alongside Phase 1, and it only touches `src/shared/jurisdiction/
 - **Security pass 2** still runs before the first deploy. The owner decides when that is.
 
 ## Phase 7: calendar, finance
-- [ ] **T46 · Specs:** `SPEC-calendar` (free libraries only) and `SPEC-finance`, approved by the owner.
-- [ ] **T47 · Appointments.**
-  - Create and edit.
-  - Warnings for double-booking and leave.
-  - Stored in UTC, shown in the company's time zone.
-- [ ] **T48 · Day and week views,** responsive and correct in RTL.
-- [ ] **T49 · Staff view.**
+- [x] **T46 · Specs:** `SPEC-calendar` (free libraries only) and `SPEC-finance`, approved by the owner on 2026-12-25 ("Approve both"), with the recommendations for all 9 open questions. This covers the GEN-2 items in SPEC-calendar §12 and SPEC-finance §13 (chat.md). Neither needs a new package.
+- [ ] **T47 · Appointments** (SPEC-calendar §3 to §6, §8 to §11).
+  - Create, edit and delete. An Employee only where they're the only person.
+  - Stored in UTC, shown in the company's time zone, with both clock changes tested.
+  - Warnings for double-booking and approved leave, with **Save anyway**.
+  - A list at every width. The three notifications.
+  - Exports, deleting a person or a customer, the two-year deletion, and a section in the staff notice.
+  - The impact assessment for leave is looked at again (COMPLIANCE.md §6).
+- [ ] **T48 · Day and week views** (SPEC-calendar §7), responsive and correct in RTL.
+  - The hour grid, with overlaps side by side, public holidays and the mark for double-booking.
+  - Lists on phones. A week within 300 ms (p95) with 20,000 appointments.
+- [ ] **T49 · Staff view** (SPEC-calendar §7 and §8).
   - One column per employee.
-  - Approved leave shown.
-- [ ] **T50 · Expenses.**
-  - Receipt upload with the full INP-5 checks: file content, size limits, image metadata stripped, private storage.
-  - Employees submit their own expenses.
-- [ ] **T51 · Monthly overview.**
-  - Income from paid invoices against expenses, with profit per month.
-  - Chart and table.
+  - Approved leave shown as "Absent", for colleagues from the current week on.
+- [ ] **T50 · Expenses** (SPEC-finance §3 to §7, §9 to §12).
+  - Receipt upload with the full INP-5 checks: file content, size limits, image metadata stripped, private storage, encrypted. PDFs only as a download.
+  - Employees submit their own expenses. Owners and Managers approve, reject, cancel and mark as paid back (`expenses:approve`).
+  - The VAT inside an amount and the limits for small receipts, in `jurisdiction`.
+  - An expense locks the company's country. The two notifications.
+  - Exports, deleting a person, how long expenses are kept, and a section in the staff notice.
+  - A photo from a real iPhone, which only the owner can check.
+- [ ] **T51 · Monthly overview** (SPEC-finance §8).
+  - Income from paid invoices against approved expenses, with profit per month, without VAT.
+  - Our own SVG chart, and a table with the same numbers.
+- [ ] **At the first deploy: upload a 5 MB receipt on Hostinger** (SPEC-finance §20).
 
 ### Checkpoint G and security pass 3
 - [ ] Every INP rule passes (money, PDFs and uploads), and the result goes in the Report

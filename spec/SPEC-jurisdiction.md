@@ -116,6 +116,16 @@ This matches what both laws require the invoice to show: the taxable amount and 
 | Rounding | 1 × 0.50 at 25% | 0.50 | 0.13 (from 0.125, half away from zero) | 0.63 |
 | Cancellation | the SE example, negated | −8,250.00; −398.00 | −2,062.50; −23.88 | **SEK −10,734.38** |
 
+**The VAT inside an amount** (added 2026-12-25, built in T50 for expenses): amount × rate ÷ (100% + rate), rounded once, half away from zero. The rest is the amount without VAT, so the two always add up to what was paid.
+
+| Country | Paid | VAT inside | Without VAT |
+|---|---|---|---|
+| SE | 1,250.00 at 25% | 250.00 | 1,000.00 |
+| SE | 199.00 at 6% | 11.26 (from 11.264) | 187.74 |
+| DE | 24.90 at 7% | 1.63 (from 1.629) | 23.27 |
+
+**Small receipts** (added 2026-12-25, built in T50 with their sources): up to SEK 4,000 (ML 17 kap. 26 §) or €250 (§ 33 UStDV), VAT included, a receipt doesn't have to name the buyer for its VAT to be deducted. `finance` shows a hint above that (SPEC-finance §6).
+
 **Which rate (corrected 2026-12-23, T37):** the one in force on the last day of supply. This spec used to say the invoice date, but both laws go by the supply (SPEC-sales §2, with the sources). `vat.rate(id, on)` takes any date, so T43 only corrected the code's comments. `vat.rateChange(id, from, to)` (T43) finds the first day a rate changes within a period, because such a period needs one invoice for each rate.
 
 **Small-business exemption:** a company setting that the Owner declares; the app can't know the company's whole turnover.

@@ -1689,3 +1689,34 @@ The 7 open questions in app.md §16:
 - **Still open, by design:** what waits for later modules (tasks/todo.md, Checkpoint F), and what waits for the first deploy: security pass 2, the nightly job on Hostinger, the first restore test (DB-4) and measuring a PDF there.
 - **Approved by the owner** ("Approve Checkpoint F"). The approval covers phase 6 as built, not a deploy: the owner still decides when the first one happens.
 - **Next:** a pull request with Auto-fix on, merged once its checks are green. After that T46, the specs for calendar and finance, on the owner's word. The owner approves them before anything is built.
+
+### T46: the specs for calendar and finance (approved 2026-12-25)
+- **Asked:** "Start T46", after Checkpoint F's merge (PR #66).
+- **Written:** [SPEC-calendar](spec/SPEC-calendar.md) (T47 to T49) and [SPEC-finance](spec/SPEC-finance.md) (T50 and T51). No code yet, and nothing was installed.
+- **Approved:** "Approve both", with the recommendation for each of the nine open questions.
+- **Decided for the calendar:**
+  - An Employee changes appointments where they're the only person. Owners and Managers change all of them.
+  - People are told in the bell when they're put on an appointment, when it moves and when it's gone.
+  - Deleting a customer deletes the appointments with them.
+  - Appointments are kept for two years after they end.
+- **Decided for finance:**
+  - An Employee's expense needs an Owner's or a Manager's approval. A Manager can't approve what they paid themselves.
+  - The app tracks paying people back, with one date per expense.
+  - The monthly figures are without VAT.
+  - The chart is our own SVG, not Recharts.
+  - Approvers hear about a sent expense, and the sender about a rejected one.
+- **No new packages in either.** FullCalendar's view with a column per person costs from $480. The free libraries bring many packages or a second framework, so the calendar is our own. Recharts, which app.md named for the chart, brings ten.
+- **What the approval covers (GEN-2 and rules):**
+  - calendar: who is where, when and with which customer, and colleagues seeing approved leave as "Absent"
+  - finance: who bought what and what they're owed, photos and PDFs of receipts (encrypted, up to 5 MB each and 2 GB per company), and the right `expenses:approve` for Owners and Managers
+  - the country lock by a company's first expense
+  - five new kinds of notification
+- **Found while writing:**
+  - An expense has to lock the company's country, like a quote or an invoice does. Otherwise its amounts would change currency. T50 adds it.
+  - Both countries want a receipt that came as a file kept in the format it came in. So PDFs are stored untouched, and the form asks people to keep the original of everything else.
+  - A PDF can't be checked for scripts reliably with anything free. The server never opens one, and the app only offers it as a download.
+  - Without a limit, colleagues could look up two years of someone's absences in the calendar. They'd see them from the current week on.
+- **Sources:** the Swedish and German laws, the German tax ministry's rules for digital records in the 2026 edition, Skatteverket, caniuse, WebKit's bug tracker, FullCalendar's price page and the npm registry, read on 2026-12-25 and linked in the specs. That both countries' clocks agree was checked with Node, for every hour from 2020 to 2039.
+- **Changed on approval:** app.md (§2, §5, §6 and §13), SPEC-company, SPEC-identity, SPEC-jurisdiction, SPEC-notifications, SPEC-privacy, SPEC-staff, and T47 to T51 in tasks/todo.md.
+- **Corrected on approval:** the calendar spec said what happens when someone also works for another company. An account has belonged to one company since T23a, so that rule had nothing to protect. Nothing the owner decided depends on it.
+- **Next:** T47, appointments.

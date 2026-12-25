@@ -43,7 +43,7 @@ All of this works in any of the four languages, on a phone or a laptop.
    - Each company signs up for its own workspace, and every table carries a `company_id` that the server enforces (TEN-1).
    - Companies pay for their accounts and get their own subdomain after V1 (`billing`), with payments in Stripe's test mode.
 2. **Only staff log in.** Customers appear in the app as records, not as users.
-3. **Country is a company setting: Sweden (SE) or Germany (DE).** It's chosen in the setup wizard and can only change until the company's first quote or invoice is created, drafts included (changed 2026-12-20, SPEC-company §7). The country decides:
+3. **Country is a company setting: Sweden (SE) or Germany (DE).** It's chosen in the setup wizard and can only change until the company has its first quote, invoice or expense, drafts included (changed 2026-12-20 and 2026-12-25, SPEC-company §7). The country decides:
 
 | | Sweden | Germany |
 |---|---|---|
@@ -172,9 +172,9 @@ These are the headline criteria. Each module's own spec adds detail before it's 
 | Projects and tasks | all | all | see and change own tasks and those in projects they belong to. They don't create or change projects |
 | Quotes and invoices | full | create, send, mark paid | none |
 | Cancel an issued invoice | yes | no | no |
-| Expenses | all | all | submit and view own |
+| Expenses | all, approve all | all, approve all except what they paid themselves | submit and view own |
 | Finance overview and reports | yes | yes | no |
-| Calendar | full | full | view all, edit own appointments |
+| Calendar | full | full | view all, edit appointments where they're the only person |
 | Employee profiles | view and edit all | view their team, edit own phone number | view own, edit own phone number |
 | Leave | approve anyone | approve their team | request own |
 | Security log, data export, deletion | yes | no | no |
@@ -253,11 +253,19 @@ These are the headline criteria. Each module's own spec adds detail before it's 
 - [ ] Day, week and staff views, built without paid calendar libraries. The staff view shows one column per employee.
 - [ ] The app warns when a staff member is double-booked or on approved leave.
 - [ ] Times are correct across daylight-saving changes (stored in UTC, shown in the company's time zone).
+- [ ] An Employee changes only appointments where they're the only person. Owners and Managers change all of them.
+- [ ] People are told when they're put on an appointment, when its time or place changes, and when it's gone.
+- [ ] Every view marks double-bookings and absences. Colleagues see absences from the current week on.
+- [ ] Appointments are deleted two years after they end, and with their customer.
 
 ### finance
 - [ ] An expense records date, supplier, gross amount, VAT rate, description and who paid, with a receipt photo or PDF upload (INP-5).
+- [ ] An Employee's expense counts once an Owner or Manager approves it. An approved expense can't be changed, only cancelled with a reason.
+- [ ] What a person paid shows "To pay back" until the day it was paid back is entered.
+- [ ] Approvers are told when an expense is sent, and the sender when it's rejected.
+- [ ] Approved and cancelled expenses are kept to the end of the 8th year after the expense, with the receipt, even when the person is deleted.
 - [ ] Income comes from paid invoices, by payment date.
-- [ ] A monthly overview shows income, expenses and profit for the current year, as a chart and a table, in the company's currency.
+- [ ] A monthly overview shows income, expenses and profit for the current year, as a chart and a table, in the company's currency and without VAT.
 
 ### insights
 - [ ] **Dashboard:**
@@ -290,8 +298,8 @@ All of these are free and open source, with no paid tier needed. Each new depend
 | Frontend | React 19 + Vite, React Router, TanStack Query | Single-page app behind a login |
 | UI | Tailwind CSS 4 + shadcn/ui (Radix), Sonner | Accessible building blocks, designed with Impeccable and Emil Kowalski's skills |
 | i18n | i18next | EN/SV/DE/AR, with RTL handled by `dir` and logical CSS properties |
-| Charts / kanban | Recharts / dnd-kit (`@dnd-kit/core`) | Free and accessible |
-| Calendar | Own day, week and staff views | FullCalendar's staff view is paid. The final choice is made in `spec/SPEC-calendar.md`, free only. |
+| Charts / kanban | Our own SVG chart (`spec/SPEC-finance.md` §8) / dnd-kit (`@dnd-kit/core`) | Free and accessible. Recharts was planned. It's free too, but brings ten packages for one small chart |
+| Calendar | Own day, week and staff views (`spec/SPEC-calendar.md` §7) | FullCalendar's staff view is paid. The free libraries bring many packages or a second framework |
 | PDF | PDFKit (chosen in `spec/SPEC-sales.md` §9) | Pure JavaScript, because shared hosting can't run a headless browser. It makes PDF/A-3, which German e-invoices need later (checked with veraPDF in T44). |
 | Email | Nodemailer over SMTP with a Hostinger mailbox | Included in the existing plan |
 | Background jobs | Hostinger cron running job scripts | Respects the 120 s request limit |
@@ -536,6 +544,21 @@ From the original list unless noted. Each line gets its own delta spec when it's
   - ROT and RUT deductions (SE), Skonto (DE), and rounding to whole kronor
   - late fees, payment QR codes and other currencies
   - tagged PDFs for screen readers
+- **Added by the T46 specs (2026-12-25):**
+  - repeating appointments, and appointments for a whole day without times
+  - dragging an appointment to another time or person
+  - private appointments
+  - working hours per person, and suggesting a free time
+  - a month view, printing the calendar, and searching appointments
+  - booking rooms, vehicles and other things
+  - telling an approver which appointments are in the way of a leave request
+  - several VAT rates or receipts on one expense, and money back from a supplier
+  - reading the amount from a photo of the receipt
+  - receipts as XML e-invoices, such as XRechnung
+  - mileage, daily allowances, budgets and limits per person
+  - expenses that repeat, and billing an expense on to a customer or project
+  - a list of suppliers
+  - income that isn't an invoice in the app, and financial years that differ from the calendar year
 - **Added by SPEC-website (2026-12-14):**
   - a switch on the website for its calm version (the system's reduced-motion setting decides in V1)
   - prerendering the website's facts and screens for visitors without JavaScript

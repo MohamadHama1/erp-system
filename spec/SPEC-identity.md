@@ -886,6 +886,7 @@ Written 2026-12-11, before any T22 code, against the code T18–T21 built.
 | Quotes and invoices | `sales:read`, `sales:write` (create, send, mark paid) | all | all | |
 | Cancel an issued invoice | `invoices:cancel` | all | | |
 | Expenses | `expenses:read`, `expenses:write` | all | all | own |
+| | `expenses:approve` (approve, reject, cancel and mark as paid back, T50). A Manager can't for what they paid themselves | all | all | |
 | Finance overview and reports | `finance:read` | all | all | |
 | Calendar | `calendar:read` | all | all | all |
 | | `calendar:write` | all | all | own |
