@@ -41,7 +41,6 @@ afterAll(async () => {
 beforeEach(async () => {
   await rm(join(storageDir, 'uploads'), { recursive: true, force: true });
   await t.reset();
-  t.clock.now = Date.parse('2026-12-26T10:00:00.000Z');
   companyId = await t.addCompany(workspace, 'Nordvik & Lund AB');
   for (const [key, name, role] of [
     ['astrid', 'Astrid Lindqvist', 'owner'],
@@ -52,6 +51,7 @@ beforeEach(async () => {
     memberId[key] = await t.addMember(companyId, people[key].id, role);
     session[key] = await t.signIn(workspace, people[key]);
   }
+  await t.clockTo(Date.parse('2026-12-26T10:00:00.000Z'));
   await t.reauthenticate(workspace, session.astrid, people.astrid);
 });
 

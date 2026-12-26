@@ -2280,6 +2280,30 @@
         "notOffered": "Den satsen gäller inte den dagen. Välj en annan.",
         "person": "Personen kan inte väljas längre. Välj någon annan."
       }
+    },
+    "overview": {
+      "tab": "Översikt",
+      "tabs": "Sidor för utgifter",
+      "year": "År",
+      "loading": "Hämtar översikten…",
+      "failed": "Översikten kunde inte hämtas. Försök igen.",
+      "soFar": "{{period}} hittills",
+      "income": "Intäkter",
+      "expenses": "Utgifter",
+      "profit": "Resultat",
+      "basis": "Utan moms, efter dagen då pengarna kom in eller gick ut.",
+      "chart": "Diagram över varje månad {{year}}. Tillsammans: intäkter {{income}}, utgifter {{expenses}}, resultat {{profit}}. Siffrorna står i tabellen nedanför.",
+      "table": "Intäkter, utgifter och resultat för varje månad {{year}}",
+      "month": "Månad",
+      "total": "Totalt",
+      "expensesOf": "Utgifter i {{month}}: {{amount}}",
+      "emptyTitle": "Inga siffror för {{year}}",
+      "empty": "Intäkter syns här när en faktura har markerats som betald, och utgifter när de har godkänts.",
+      "missingTitle": "Det här är inte med i siffrorna",
+      "waiting": "Utgifter från {{year}} som väntar på godkännande: {{total}}.",
+      "waitingLink": "Se vad som väntar",
+      "notEntered": "Löner, skatter och annat som inte har lagts in här.",
+      "noTaxReturn": "Det här är en översikt, inte en deklaration."
     }
   }
 }

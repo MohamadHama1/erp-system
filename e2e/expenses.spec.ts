@@ -348,6 +348,8 @@ test.describe('expenses', () => {
     expect(page.url()).not.toMatch(/rmar/i);
     expect(await axeViolations(page)).toEqual([]);
     await suppliers.first().click();
+    // The list has a tab with the same name as the way back, so the expense has to be open first.
+    await expect(page.getByRole('heading', { name: 'Kontorsvaruhuset' })).toBeVisible();
     await page.getByRole('main').getByRole('link', { name: 'Expenses' }).click();
     await expect(page.getByLabel('Search')).toHaveValue('pärmar');
     await expect(suppliers).toHaveText(['Kontorsvaruhuset']);

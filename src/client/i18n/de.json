@@ -2280,6 +2280,30 @@
         "notOffered": "Dieser Satz gilt an diesem Tag nicht. Wählen Sie einen anderen.",
         "person": "Diese Person kann nicht mehr gewählt werden. Wählen Sie eine andere."
       }
+    },
+    "overview": {
+      "tab": "Monatsübersicht",
+      "tabs": "Seiten der Ausgaben",
+      "year": "Jahr",
+      "loading": "Monatsübersicht wird geladen…",
+      "failed": "Die Monatsübersicht wurde nicht geladen. Versuchen Sie es erneut.",
+      "soFar": "{{period}} bisher",
+      "income": "Einnahmen",
+      "expenses": "Ausgaben",
+      "profit": "Gewinn",
+      "basis": "Ohne Steuer, nach dem Tag, an dem das Geld ein- oder ausging.",
+      "chart": "Diagramm für jeden Monat {{year}}. Zusammen: Einnahmen {{income}}, Ausgaben {{expenses}}, Gewinn {{profit}}. Die Zahlen stehen in der Tabelle darunter.",
+      "table": "Einnahmen, Ausgaben und Gewinn für jeden Monat {{year}}",
+      "month": "Monat",
+      "total": "Gesamt",
+      "expensesOf": "Ausgaben im {{month}}: {{amount}}",
+      "emptyTitle": "Keine Zahlen für {{year}}",
+      "empty": "Einnahmen erscheinen hier, sobald eine Rechnung als bezahlt markiert ist, und Ausgaben, sobald sie genehmigt sind.",
+      "missingTitle": "Was in diesen Zahlen fehlt",
+      "waiting": "Ausgaben aus {{year}}, die noch auf Genehmigung warten: {{total}}.",
+      "waitingLink": "Wartende Ausgaben ansehen",
+      "notEntered": "Löhne, Steuern und alles andere, was hier nicht eingetragen ist.",
+      "noTaxReturn": "Das ist eine Übersicht, keine Steuererklärung."
     }
   }
 }

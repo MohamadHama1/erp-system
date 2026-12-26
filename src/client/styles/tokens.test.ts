@@ -65,6 +65,42 @@ function contrast(a: string, b: string): number {
   return ((hi ?? 0) + 0.05) / ((lo ?? 0) + 0.05);
 }
 
+// How different two colours look, in OKLab × 100: also to someone who sees no red or no green, by the
+// matrices of Machado, Oliveira and Fernandes (2009).
+const seenBy = {
+  everyone: [1, 0, 0, 0, 1, 0, 0, 0, 1],
+  'no red': [
+    0.152286, 1.052583, -0.204868, 0.114503, 0.786281, 0.099216, -0.003882, -0.048116, 1.051998,
+  ],
+  'no green': [
+    0.367322, 0.860646, -0.227968, 0.280085, 0.672501, 0.047413, -0.01182, 0.04294, 0.968881,
+  ],
+};
+
+function apartFor(eyes: number[], first: string, second: string): number {
+  const times = (m: number[], [x = 0, y = 0, z = 0]: number[]) =>
+    [0, 3, 6].map((row) => (m[row] ?? 0) * x + (m[row + 1] ?? 0) * y + (m[row + 2] ?? 0) * z);
+  const [a, b] = [first, second].map((hex) => {
+    const light = [1, 3, 5].map((i) => channel(parseInt(hex.slice(i, i + 2), 16)));
+    const seen = times(eyes, light).map((value) => Math.min(1, Math.max(0, value)));
+    const cones = times(
+      [
+        0.41222147, 0.53633254, 0.05144599, 0.2119035, 0.68069955, 0.10739696, 0.08830246,
+        0.28171884, 0.6299787,
+      ],
+      seen,
+    ).map(Math.cbrt);
+    return times(
+      [
+        0.21045426, 0.79361779, -0.00407205, 1.9779985, -2.42859221, 0.45059371, 0.02590404,
+        0.78277177, -0.80867577,
+      ],
+      cones,
+    );
+  });
+  return 100 * Math.hypot(...[0, 1, 2].map((i) => (a?.[i] ?? 0) - (b?.[i] ?? 0)));
+}
+
 // What a transparent surface actually sits on.
 const sitsOn: Record<string, string> = {
   'card-border': 'card',
@@ -154,6 +190,20 @@ function chipPairs(tokens: Tokens): [string, string, number][] {
 }
 
 describe('design tokens', () => {
+  it('has income and expenses in colours far enough apart, also without red or green vision (T51)', () => {
+    for (const design of designs) {
+      for (const mode of ['light', 'dark'] as const) {
+        const { 'chart-1': income = '', 'chart-2': expenses = '' } = resolved(design, mode);
+        for (const [who, eyes] of Object.entries(seenBy)) {
+          const least = who === 'everyone' ? 15 : 8;
+          expect(apartFor(eyes, income, expenses), `${design} ${mode}, ${who}`).toBeGreaterThan(
+            least,
+          );
+        }
+      }
+    }
+  });
+
   it('writes red text in --danger: --destructive is a button’s own red, too dark to read in dark mode', () => {
     for (const file of readdirSync(stylesDir).filter((name) => name.endsWith('.css'))) {
       const css = readFileSync(new URL(file, stylesDir), 'utf8');

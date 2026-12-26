@@ -663,9 +663,11 @@ Phase 2 can run alongside Phase 1, and it only touches `src/shared/jurisdiction/
   - An expense locks the company's country. The two notifications.
   - Exports, deleting a person, how long expenses are kept, and a section in the staff notice.
   - Still open: a photo from a real iPhone, which only the owner can check.
-- [ ] **T51 · Monthly overview** (SPEC-finance §8).
+- [x] **T51 · Monthly overview** (SPEC-finance §8). Built 2026-12-26.
   - Income from paid invoices against approved expenses, with profit per month, without VAT.
   - Our own SVG chart, and a table with the same numbers.
+  - GitHub's checks run in three parts at once, since one job had come close to its time limit (SPEC-platform §9).
+  - Tests set on a fixed day no longer fail once that day has passed.
 - [ ] **At the first deploy: upload a 5 MB receipt on Hostinger** (SPEC-finance §20).
 
 ### Checkpoint G and security pass 3

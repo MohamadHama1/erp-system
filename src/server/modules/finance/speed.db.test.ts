@@ -1,4 +1,5 @@
-// The list of expenses with 10,000 of them (SPEC-finance §16, T50): over the eight years they're kept,
+// The list of expenses with 10,000 of them (SPEC-finance §16, T50), and the monthly overview with as
+// many invoices next to them (T51): over the eight years they're kept,
 // from 20 people, and as many in another company, so the time includes keeping them apart. The list, a
 // filter, a page far back and a search answer within 300 ms, 95 times out of 100, through the real
 // route, for an Owner and for an Employee. So do the form's choices. What comes back is checked
@@ -19,10 +20,12 @@ import {
   type ExpensePage,
   type ExpenseSearch,
 } from '../../../shared/finance/expense.ts';
-import { expenses } from '../../db/schema/index.ts';
+import type { Overview } from '../../../shared/finance/overview.ts';
+import { expenses, invoices } from '../../db/schema/index.ts';
 import { todayAt } from '../company/today.ts';
 
 type Row = typeof expenses.$inferInsert;
+type InvoiceRow = typeof invoices.$inferInsert;
 
 const perCompany = 10_000;
 const peopleCount = 20;
@@ -32,6 +35,7 @@ const today = todayAt('SE', new Date());
 
 let t: IdentityApp;
 let made: Row[];
+let madeInvoices: InvoiceRow[];
 let employeeId: string;
 let sessions: Record<'owner' | 'employee', string>;
 
@@ -73,6 +77,45 @@ async function fill(companyId: string, people: readonly Person[]): Promise<Row[]
   return rows;
 }
 
+/**
+ * As many invoices over the same years. Three of four were paid, ten days after they were written. One
+ * of those in 50 was cancelled, and its money has gone back.
+ */
+async function fillInvoices(companyId: string, by: string | null): Promise<InvoiceRow[]> {
+  const at = new Date();
+  const rows: InvoiceRow[] = [];
+  for (let i = 0; i < perCompany; i += 1) {
+    const datedOn = addDays(today, -10 - Math.floor((i * 2900) / perCompany));
+    const wrong = i % 50 === 1 ? rows[i - 1] : undefined;
+    const net = (wrong === undefined ? 1 : -1) * (100 + ((i * 6007) % 900_000));
+    const paidOn = addDays(datedOn, 10);
+    rows.push({
+      id: randomUUID(),
+      companyId,
+      kind: wrong === undefined ? 'invoice' : 'cancellation',
+      cancelsInvoiceId: wrong?.id ?? null,
+      number: `F-${i}`,
+      datedOn,
+      supplyFrom: datedOn,
+      supplyTo: datedOn,
+      paidOn: wrong === undefined && (i % 4 !== 3 || i % 50 === 0) ? paidOn : null,
+      repaidOn: wrong === undefined ? null : paidOn,
+      paymentTermsDays: 30,
+      language: 'sv',
+      net,
+      vat: Math.round(net / 4),
+      total: net + Math.round(net / 4),
+      createdBy: by,
+      createdAt: at,
+      updatedAt: at,
+    });
+  }
+  for (let start = 0; start < rows.length; start += 1000) {
+    await t.db.insert(invoices).values(rows.slice(start, start + 1000));
+  }
+  return rows;
+}
+
 beforeAll(async () => {
   t = await createIdentityApp();
   await t.reset();
@@ -88,7 +131,11 @@ beforeAll(async () => {
       await t.addMember(companyId, person.id, i === 0 ? 'owner' : 'employee');
       people.push(person);
     }
-    companies.push({ people, made: await fill(companyId, people) });
+    companies.push({
+      people,
+      made: await fill(companyId, people),
+      madeInvoices: await fillInvoices(companyId, people[0]?.id ?? null),
+    });
   }
   const [first] = companies;
   const owner = first?.people[0];
@@ -96,13 +143,13 @@ beforeAll(async () => {
   if (first === undefined || owner === undefined || employee === undefined) {
     throw new Error('no company was made');
   }
-  made = first.made;
+  ({ made, madeInvoices } = first);
   employeeId = employee.id;
   sessions = {
     owner: await t.signIn('nordvik-lund', owner),
     employee: await t.signIn('nordvik-lund', employee),
   };
-}, 90_000);
+}, 120_000);
 
 afterAll(async () => {
   await t.close();
@@ -169,5 +216,39 @@ describe.each(['owner', 'employee'] as const)('the expenses for an %s', (role) =
     expect(people).toHaveLength(role === 'owner' ? peopleCount : 1);
     const time = await p95(ask);
     expect(time, `${Math.round(time)} ms`).toBeLessThan(budgetMs);
+  });
+});
+
+describe('the monthly overview', () => {
+  const thisYear = Number(today.slice(0, 4));
+
+  it.each([
+    ['this year', ''],
+    ['three years ago', `?year=${thisYear - 3}`],
+  ])('of %s within 300 ms (p95)', async (name, query) => {
+    const ask = () =>
+      t.request('GET', `/api/c/nordvik-lund/finance/overview${query}`, {
+        cookies: [sessions.owner],
+      });
+    const { year, months, total, waiting } = (await ask()).json<Overview>();
+    const inIt = (day: string | null | undefined) => day?.startsWith(`${year}-`) === true;
+    const add = (amounts: (number | null | undefined)[]) =>
+      amounts.reduce<number>((sum, amount) => sum + (amount ?? 0), 0);
+    const income = add(
+      madeInvoices.filter((row) => inIt(row.paidOn) || inIt(row.repaidOn)).map(({ net }) => net),
+    );
+    const theirs = made.filter((row) => inIt(row.spentOn));
+    const spent = add(
+      theirs
+        .filter(({ status }) => status === 'approved')
+        .map(({ amount, vatAmount }) => amount - (vatAmount ?? 0)),
+    );
+    expect(income).toBeGreaterThan(0);
+    expect(total).toEqual({ income, expenses: spent, profit: income - spent });
+    expect(waiting).toBe(theirs.filter(({ status }) => status === 'waiting').length);
+    expect(months).toHaveLength(year === thisYear ? Number(today.slice(5, 7)) : 12);
+
+    const time = await p95(ask);
+    expect(time, `${name}: ${Math.round(time)} ms`).toBeLessThan(budgetMs);
   });
 });
