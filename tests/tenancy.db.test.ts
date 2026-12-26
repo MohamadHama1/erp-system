@@ -1611,6 +1611,26 @@ describe('routes', () => {
     'HEAD /api/c/:workspace/expenses/basis': expenseRoute('HEAD', () => '/expenses/basis', {
       own: 200,
     }),
+    // The overview (T51): the years together are A's own approved expenses, and nothing of B's.
+    'GET /api/c/:workspace/finance/overview': async (t) => {
+      await expenseRoute('GET', () => '/finance/overview', { own: 200 })(t);
+      const read = async (query = '') => {
+        const res = await t.request('GET', `/api/c/${t.a.slug}/finance/overview${query}`, {
+          cookie: await t.ownerOfA(),
+        });
+        return res.json<{ years: number[]; total: { expenses: number } }>();
+      };
+      let shown = 0;
+      for (const year of (await read()).years) {
+        shown += (await read(`?year=${year}`)).total.expenses;
+      }
+      const own = (await t.expensesOf(t.a.id)).filter(({ status }) => status === 'approved');
+      expect(own.length).toBeGreaterThan(0);
+      expect(shown).toBe(own.reduce((sum, one) => sum + one.amount - (one.vatAmount ?? 0), 0));
+    },
+    'HEAD /api/c/:workspace/finance/overview': expenseRoute('HEAD', () => '/finance/overview', {
+      own: 200,
+    }),
     'GET /api/c/:workspace/expenses/:id': expenseRoute('GET', (id) => `/expenses/${id}`, {
       own: 404,
     }),

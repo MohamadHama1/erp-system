@@ -1,4 +1,4 @@
-// The expenses' routes (SPEC-finance §12, T50).
+// The routes of finance (SPEC-finance §12): the expenses (T50), and the monthly overview (T51).
 // - Reading needs `expenses:read` and changing `expenses:write`, which an Employee has for their own;
 //   deciding needs `expenses:approve` (ADM-1). What the asker may do with one expense is checked in
 //   the module: 404 for one out of their reach, 403 for what isn't theirs to do, which goes in the
@@ -8,6 +8,7 @@
 // - A photo is shown and a PDF only downloaded, both with a policy that allows nothing in them.
 // - Addresses hold IDs, codes and times only. The search is a POST (LOG-2). The security log says who
 //   decided about which expense, by its ID, with no amount and no name.
+// - The overview needs `finance:read`, which an Employee doesn't have. It answers with sums alone.
 // Everything goes through the company scope (TEN-1), and the global CSRF and Origin checks cover the
 // writes (SES-3).
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
@@ -25,6 +26,7 @@ import {
   type ExpenseBasis,
   type ExpensePage,
 } from '../../../shared/finance/expense.ts';
+import { overviewQuery, type Overview } from '../../../shared/finance/overview.ts';
 import { workspaceParams } from '../../../shared/identity/session.ts';
 import { documentParams } from '../../../shared/sales/document.ts';
 import type { SecurityEvent } from '../../../shared/security-events.ts';
@@ -45,6 +47,7 @@ import {
   type ExpenseSources,
 } from './expenses.ts';
 import { createExpenseList } from './list.ts';
+import { readOverview } from './overview.ts';
 import { checkReceipt, createReceipts } from './receipts.ts';
 
 /** Receipt uploads per person and hour (§7). */
@@ -300,6 +303,21 @@ export function registerExpenseRoutes(app: FastifyInstance, options: ExpenseRout
         reply,
         await expenses.setReceipt(me.companyId, request.params.id, null, change),
       );
+    },
+  );
+
+  routes.get(
+    '/api/c/:workspace/finance/overview',
+    {
+      config: { access: 'finance:read' },
+      schema: { params: workspaceParams, querystring: overviewQuery },
+    },
+    async (request, reply) => {
+      const me = signedIn(request);
+      const { year } = request.query;
+      void reply.header('cache-control', 'no-store');
+      const today = todayAt(me.country, now());
+      return (await readOverview(me.company, { year, today })) satisfies Overview;
     },
   );
 

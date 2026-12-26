@@ -1,4 +1,4 @@
-// Where the pages of expenses live (SPEC-finance §14, T50), and what they tell each other when moving.
+// Where the pages of expenses live (SPEC-finance §14), and what they tell each other when moving.
 // That goes in the history's own state, never in the address: what's searched for is often a name
 // (LOG-2).
 import { workspaceHref } from '../identity/paths.ts';
@@ -6,6 +6,11 @@ import { workspaceHref } from '../identity/paths.ts';
 /** The list, with the query it was left with. */
 export function expensesHref(workspace: string, query = ''): string {
   return `${workspaceHref(workspace, '/expenses')}${query}`;
+}
+
+/** The monthly overview (T51). */
+export function overviewHref(workspace: string): string {
+  return `${expensesHref(workspace)}/overview`;
 }
 
 /** The form for a new one. It can start as the copy of a cancelled one. */

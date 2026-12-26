@@ -48,6 +48,7 @@ const CalendarPage = lazy(() => import('./modules/calendar/CalendarPage.tsx'));
 const AppointmentPage = lazy(() => import('./modules/calendar/AppointmentPage.tsx'));
 const AppointmentFormPage = lazy(() => import('./modules/calendar/AppointmentFormPage.tsx'));
 const ExpensesPage = lazy(() => import('./modules/finance/ExpensesPage.tsx'));
+const OverviewPage = lazy(() => import('./modules/finance/OverviewPage.tsx'));
 const ExpensePage = lazy(() => import('./modules/finance/ExpensePage.tsx'));
 const ExpenseFormPage = lazy(() => import('./modules/finance/ExpenseFormPage.tsx'));
 const QuotesPage = lazy(() => import('./modules/sales/QuotesPage.tsx'));
@@ -163,6 +164,7 @@ export function App() {
         <Route path="calendar/:id/edit" element={<AppointmentFormPage />} />
         <Route path="expenses" element={<ExpensesPage />} />
         <Route path="expenses/new" element={<ExpenseFormPage key="new" />} />
+        <Route path="expenses/overview" element={<OverviewPage />} />
         <Route path="expenses/:id" element={<ExpensePage />} />
         <Route path="expenses/:id/edit" element={<ExpenseFormPage />} />
         <Route path="quotes" element={<ModuleGate page="quotes" />}>

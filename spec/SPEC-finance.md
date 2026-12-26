@@ -1,7 +1,7 @@
 # Spec: finance — V1
 
 - **Module:** `finance` (app.md §4). Tasks T50 and T51 in `tasks/todo.md`.
-- **Status:** approved by the owner on 2026-12-25 ("Approve both"), with the recommendations for the five open questions. This is the approval for the items in §13: the new personal and financial data and the new kind of upload (GEN-2), the right `expenses:approve`, the country lock, and the two new kinds of notification. T50 is built (2026-12-26, §22), and T51 isn't yet.
+- **Status:** approved by the owner on 2026-12-25 ("Approve both"), with the recommendations for the five open questions. This is the approval for the items in §13: the new personal and financial data and the new kind of upload (GEN-2), the right `expenses:approve`, the country lock, and the two new kinds of notification. T50 and T51 are built (2026-12-26, §22 and §23).
 - **Builds on:** SPEC-company (the VAT exemption, the checks for uploaded images), SPEC-sales (paid and repaid invoices, encrypted files), SPEC-jurisdiction (VAT rates, money, how long records are kept), SPEC-identity (members and roles), SPEC-notifications and SPEC-privacy.
 
 ## 1. Objective
@@ -324,9 +324,9 @@ The owner approved the recommendation for each.
 - [x] An Employee's expense counts once an Owner or Manager approves it. An approved expense can't be changed, only cancelled. (T50)
 - [x] What a person paid shows "To pay back" until the day it was paid back is entered. (T50)
 - [x] An Employee sees only expenses they entered or paid, and their receipts. (T50)
-- [ ] Income comes from paid invoices, by payment date. (T51)
-- [ ] A monthly overview shows income, expenses and profit for the current year, as a chart and a table, in the company's currency. (T51)
-- [ ] The list and the overview answer within 300 ms (p95) with 10,000 expenses and 10,000 invoices. (T50, T51)
+- [x] Income comes from paid invoices, by payment date. (T51)
+- [x] A monthly overview shows income, expenses and profit for the current year, as a chart and a table, in the company's currency. (T51)
+- [x] The list and the overview answer within 300 ms (p95) with 10,000 expenses and 10,000 invoices. (T50, T51)
 
 ## 22. As built in T50 (2026-12-26)
 
@@ -354,3 +354,27 @@ What the spec left open, or what building it settled:
 **Deleting a person:** the page lists how many of their expenses still wait and how many are still to be paid back, with a link to them. It doesn't stop the deletion.
 
 **The demo companies** have expenses in every status. Their receipts are drawn for this project (`data/README.md`).
+
+## 23. As built in T51 (2026-12-26)
+
+What the spec left open, or what building it settled:
+
+**The page**
+- It's the second tab of Expenses, at `/expenses/overview`, for Owners and Managers. An Employee has no tabs, and is taken to the expenses.
+- The years to choose from are this one and every earlier one with figures. The year is in the address only when it isn't this one.
+- **The figures above the chart are its legend.** Pointing at a month, or tapping it, shows that month's figures there instead of the year's.
+- A month's expenses lead to the list, with that month and "Approved" chosen.
+- In a year without figures the page says so, and shows neither chart nor table.
+
+**The figures**
+- **An invoice that was paid and cancelled later** still counts in the month it was paid, because the money did come in. What was paid back counts against the month it went out.
+- **An expense without VAT to deduct** counts with its whole amount. That includes every expense of a company with the VAT exemption (§6).
+- The database adds up every year each time, so the page always knows which years have figures. With 10,000 invoices and 10,000 expenses it still answers within 300 ms (p95).
+- The day an invoice was paid is a day at the company, so midnight and New Year follow its own time zone.
+
+**The chart**
+- Income is a filled bar, expenses an outlined one, and profit a line with dots. DESIGN.md has the rules for the next charts.
+- **Some chart colours changed.** In Sky the two bar colours were too alike, and in the other four designs some were too bright on a dark card. A test now measures how far apart the two are in every design, also as someone without red or green vision sees them. For the few who can't tell blue from green, the filled and the outlined bar make the difference.
+- In Arabic the amounts are on the right, and the table's figures line up on the right too, since they're still read from left to right.
+
+**The demo companies** have a year of paid invoices and expenses, so the overview has something to show. The seed only fills companies that have no invoices or expenses yet.

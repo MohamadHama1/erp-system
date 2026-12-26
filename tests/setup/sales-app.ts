@@ -13,7 +13,6 @@ import {
   documentCounters,
   invoices,
   quotes,
-  sessions,
 } from '../../src/server/db/schema/index.ts';
 import { createProfileStore } from '../../src/server/modules/company/store.ts';
 import { companyTransaction } from '../../src/server/modules/identity/company-record.ts';
@@ -148,14 +147,7 @@ export async function createSalesApp(): Promise<SalesApp> {
     people,
     session,
 
-    async setClock(at) {
-      t.clock.now = at;
-      await t.db.update(sessions).set({
-        createdAt: new Date(at - 60_000),
-        lastSeenAt: new Date(at - 60_000),
-        expiresAt: new Date(at + 8 * 60 * 60_000),
-      });
-    },
+    setClock: (at) => t.clockTo(at),
 
     request: (method, path, who, payload) =>
       t.request(method, `/api/c/${cast[who][2]}${path}`, {

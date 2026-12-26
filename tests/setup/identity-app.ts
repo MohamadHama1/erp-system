@@ -19,6 +19,7 @@ import {
   accounts,
   companies,
   memberships,
+  sessions,
   securityEvents,
   users,
   type Role,
@@ -73,6 +74,8 @@ export interface IdentityApp {
   mailer: ReturnType<typeof memoryMailer>;
   /** The time the app sees. Tests may move it. */
   clock: { now: number };
+  /** Moves the clock, and every session with it, so nobody is signed out for being idle. */
+  clockTo(at: number): Promise<void>;
   /** Empties every table, the logs and the sent emails. */
   reset(): Promise<void>;
   close(): Promise<void>;
@@ -203,6 +206,16 @@ export async function createIdentityApp(options: IdentityAppOptions = {}): Promi
     config,
     mailer,
     clock,
+    async clockTo(at) {
+      clock.now = at;
+      await handle.db.update(sessions).set({
+        createdAt: new Date(at - 60_000),
+        lastSeenAt: new Date(at - 60_000),
+        // Better Auth goes by the computer's own clock and our checks by this one, so it's ahead of
+        // both. Otherwise a test set on a day would fail once that day has passed.
+        expiresAt: new Date(Math.max(at, Date.now()) + 8 * 60 * 60_000),
+      });
+    },
     async reset() {
       await truncateAllTables(testMigrateLogin());
       clock.now = Date.now();

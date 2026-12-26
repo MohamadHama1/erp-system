@@ -4619,4 +4619,338 @@
       transition: none;
     }
   }
+
+  /* ---------- The monthly overview (T51): the figures and their chart, and the table ---------- */
+  .overview-year {
+    max-inline-size: 200px;
+  }
+
+  .overview-year .field {
+    margin-block-end: 0;
+  }
+
+  .overview-results {
+    gap: var(--space-gap);
+  }
+
+  .overview-card,
+  .overview-table,
+  .overview-missing {
+    transition: opacity 150ms ease;
+  }
+
+  .overview-results[aria-busy='true'] > * {
+    opacity: 0.6;
+  }
+
+  .overview-card {
+    display: grid;
+    min-inline-size: 0;
+    gap: 16px;
+  }
+
+  .overview-period {
+    display: block;
+  }
+
+  /* The year's figures, or a month's while it's pointed at. Each has its mark from the chart. */
+  .overview-figures {
+    display: grid;
+    gap: 8px;
+  }
+
+  .overview-figures > div {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 16px;
+  }
+
+  .overview-figures dt {
+    display: inline-flex;
+    align-items: center;
+    color: var(--muted-foreground);
+    font-size: 0.875rem;
+    gap: 8px;
+  }
+
+  .overview-figures dd {
+    font-size: 1.125rem;
+    font-weight: 600;
+  }
+
+  .overview-key {
+    flex: none;
+    block-size: 14px;
+    inline-size: 20px;
+  }
+
+  @media (min-width: 768px) {
+    /* Wide enough for most amounts, so the figures stay put from one month to the next. */
+    .overview-figures {
+      grid-template-columns: repeat(3, minmax(max-content, 13rem));
+      gap: 8px 24px;
+    }
+
+    .overview-figures > div {
+      display: grid;
+      justify-content: start;
+      gap: 2px;
+    }
+
+    .overview-figures dd {
+      font-size: 1.375rem;
+    }
+  }
+
+  /* Its height is known before it's drawn, so nothing moves. */
+  .overview-chart {
+    min-inline-size: 0;
+    block-size: 240px;
+  }
+
+  .overview-chart > svg {
+    display: block;
+    direction: ltr;
+    touch-action: pan-y;
+  }
+
+  @media (min-width: 768px) {
+    .overview-chart {
+      block-size: 300px;
+    }
+  }
+
+  .overview-income {
+    fill: var(--chart-1);
+  }
+
+  .overview-expenses {
+    fill: color-mix(in srgb, var(--chart-2) 18%, var(--card));
+    stroke: var(--chart-2);
+  }
+
+  .overview-profit,
+  .overview-profit-gap {
+    fill: none;
+    stroke: var(--card-foreground);
+    stroke-linejoin: round;
+    stroke-width: 2;
+  }
+
+  /* Lifts the line off the bars it crosses. */
+  .overview-profit-gap {
+    stroke: var(--card);
+    stroke-width: 6;
+  }
+
+  .overview-dot {
+    fill: var(--card-foreground);
+    stroke: var(--card);
+    stroke-width: 2;
+  }
+
+  .overview-grid,
+  .overview-zero {
+    fill: none;
+    stroke: var(--chart-grid);
+  }
+
+  .overview-zero {
+    stroke: var(--chart-axis);
+  }
+
+  .overview-axis {
+    fill: var(--chart-axis);
+    font-size: 0.75rem;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .overview-axis[data-now='true'] {
+    fill: var(--card-foreground);
+    font-weight: 600;
+  }
+
+  .overview-strip {
+    fill: var(--muted);
+  }
+
+  .overview-touch {
+    fill: transparent;
+  }
+
+  /* With the system's own colours, the marks still differ in shape. */
+  @media (forced-colors: active) {
+    .overview-income,
+    .overview-dot {
+      fill: CanvasText;
+    }
+
+    .overview-expenses {
+      fill: Canvas;
+      stroke: CanvasText;
+    }
+
+    .overview-profit,
+    .overview-zero {
+      stroke: CanvasText;
+    }
+
+    .overview-profit-gap,
+    .overview-dot {
+      stroke: Canvas;
+    }
+
+    .overview-grid {
+      stroke: GrayText;
+    }
+
+    .overview-axis,
+    .overview-axis[data-now='true'] {
+      fill: CanvasText;
+    }
+
+    .overview-strip {
+      fill: Canvas;
+      stroke: Highlight;
+    }
+  }
+
+  .overview-table {
+    display: grid;
+    overflow: hidden;
+    min-inline-size: 0;
+    border: 1px solid var(--card-border);
+    border-radius: var(--corner-card);
+    background: var(--card);
+    box-shadow: var(--elevation-card);
+    color: var(--card-foreground);
+  }
+
+  .overview-row {
+    display: grid;
+    align-items: baseline;
+    padding: 12px var(--space-card);
+  }
+
+  .overview-row > * {
+    min-inline-size: 0;
+    font-weight: inherit;
+    text-align: start;
+  }
+
+  .overview-table > tbody > .overview-row,
+  .overview-table > tfoot > .overview-row {
+    border-block-start: 1px solid var(--border);
+  }
+
+  .overview-table > tbody > .overview-row > th,
+  .overview-table > tfoot > .overview-row {
+    font-weight: 600;
+  }
+
+  /* Swedish writes a month in lower case, but not at the start. */
+  .overview-row > th::first-letter,
+  .overview-period::first-letter {
+    text-transform: uppercase;
+  }
+
+  .overview-table > tbody > .overview-row[data-later='true'] > th {
+    color: var(--muted-foreground);
+    font-weight: 400;
+  }
+
+  .overview-table > thead {
+    color: var(--muted-foreground);
+    font-size: 0.8125rem;
+    font-weight: 600;
+  }
+
+  .overview-link {
+    color: var(--link);
+    font-weight: 600;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+
+  @media (max-width: 767px) {
+    .overview-table > thead {
+      position: absolute;
+      overflow: hidden;
+      block-size: 1px;
+      clip-path: inset(50%);
+      inline-size: 1px;
+      white-space: nowrap;
+    }
+
+    .overview-table > tbody > .overview-row:first-child {
+      border-block-start: 0;
+    }
+
+    .overview-row {
+      gap: 4px;
+    }
+
+    .overview-row > td {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 16px;
+    }
+
+    .overview-row > td:empty {
+      display: none;
+    }
+
+    .overview-label {
+      color: var(--muted-foreground);
+      font-size: 0.875rem;
+      font-weight: 400;
+    }
+
+    .overview-row > td[data-figure='profit'] {
+      font-weight: 600;
+    }
+  }
+
+  @media (min-width: 768px) {
+    .overview-row {
+      grid-template-columns: minmax(0, 1.2fr) repeat(3, minmax(0, 1fr));
+      column-gap: 20px;
+    }
+
+    .overview-row > [data-figure] {
+      text-align: end;
+    }
+
+    /* Amounts read from left to right in Arabic too, so there they line up at the start. */
+    [dir='rtl'] .overview-row > [data-figure] {
+      text-align: start;
+    }
+
+    .overview-label {
+      display: none;
+    }
+  }
+
+  .overview-missing {
+    display: grid;
+    max-inline-size: 70ch;
+    gap: 8px;
+  }
+
+  .overview-missing ul {
+    display: grid;
+    padding-inline-start: 1.25rem;
+    gap: 6px;
+    list-style: disc;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .overview-card,
+    .overview-table,
+    .overview-missing {
+      transition: none;
+    }
+  }
 }

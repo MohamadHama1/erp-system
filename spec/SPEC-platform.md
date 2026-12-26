@@ -554,6 +554,8 @@ GitHub Actions runs on every push and pull request.
 ### As built in T11
 - **Repository:** https://github.com/MohamadHama1/erp-system, public, with no licence (owner's choice). It was created with the GitHub CLI, which the owner installed and signed in to.
 - **Workflow** (`.github/workflows/ci.yml`): one job, **CI**, running the steps above.
+  - **In parts since T51 (2026-12-26),** because one job had come to 26 of its 30 minutes. Three run at once, each on a machine and a database of its own: **Code** (types, lint, the secret scan, the audit, and the unit and database tests), and **Browser 1** and **Browser 2** (the build with its checks, and half of the browser tests each).
+  - **CI** is now a job of its own that passes only when all three have. It runs even when one fails, because GitHub counts a skipped check as passed. What branch protection asks for hasn't changed.
   - **Pinned actions:** `actions/checkout` v7.0.1, `pnpm/action-setup` v6.1.1, `actions/setup-node` v7.1.0 and `actions/upload-artifact` v7.0.2, all to full commit SHAs.
   - **gitleaks:** 8.30.1, checked against its SHA-256.
   - **MariaDB:** 11.8, pinned by digest. It runs on the runner's network, bound to `127.0.0.1`. Through Docker's port mapping, logins arrived from `172.17.0.1` and the least-privilege users, created for localhost only, were refused, which CI caught on its first run.

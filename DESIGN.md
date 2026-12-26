@@ -182,6 +182,14 @@ The corner language goes from round to crisp. Soft is the roundest: 24px cards, 
 - **Shadow Strategy:** see Elevation & Depth.
 - **Internal Padding:** `--space-card`.
 
+### Charts
+The monthly overview (T51) sets the pattern. Charts are our own SVG, drawn in real pixels.
+- **Shape before colour:** income is a filled bar (`--chart-1`), expenses an outlined bar with a light fill (`--chart-2`), and profit a 2 px line with dots in the card's text colour. `tokens.test.ts` checks that the two bar colours differ enough, also without red or green vision.
+- **The figures above the chart are its legend.** Each has the chart's own mark beside its name. Pointing at a month, or tapping it, shows that month's figures there. Nothing floats over the chart.
+- **Quiet frame:** hairline grid (`--chart-grid`), a darker zero line, and short round amounts (`--chart-axis`, 12 px). Bars are at most 24 px wide and rounded only at the end that says how much.
+- **A table under it has every number,** and for a screen reader the chart is one sentence.
+- **In Arabic** the months run from right to left, and the amounts are on the right.
+
 ### Status bar
 Classic only: a hairline-topped strip under the page, showing the demo-data notice and the version.
 

@@ -50,6 +50,34 @@ const lukas = 'lukas.weber@bergmann-haustechnik.example';
 const mehmet = 'mehmet.yilmaz@bergmann-haustechnik.example';
 const sabine = 'sabine.krueger@krueger-steuerberatung.example';
 
+/**
+ * The past year, so the monthly overview has months to show (T51): the rent every 30 days, and
+ * material. All of it paid by the company, and entered by someone who may approve it.
+ */
+const pastYear = (
+  by: string,
+  rent: readonly [supplier: string, description: string, amount: number],
+  material: readonly (readonly [
+    daysAgo: number,
+    supplier: string,
+    description: string,
+    amount: number,
+  ])[],
+): DemoExpense[] =>
+  [...Array.from({ length: 13 }, (_, i) => [22 + i * 30, ...rent] as const), ...material].map(
+    ([daysAgo, supplier, description, amount]) => ({
+      daysAgo,
+      supplier,
+      description,
+      amount,
+      vatRate: 'standard',
+      enteredBy: by,
+      status: 'approved',
+      decidedBy: by,
+      receipt: 'pdf',
+    }),
+  );
+
 /** By workspace address (`demoCompanies`). */
 export const demoExpenses: Readonly<Record<string, readonly DemoExpense[]>> = {
   'nordvik-lund': [
@@ -168,6 +196,24 @@ export const demoExpenses: Readonly<Record<string, readonly DemoExpense[]>> = {
       decidedBy: astrid,
       receipt: 'pdf',
     },
+    ...pastYear(
+      johan,
+      ['Hamnens Lokaler', 'Hyra för verkstaden', 1125000],
+      [
+        [61, 'Trävaror vid Hamnen', 'Ekplank till montrarna', 1780000],
+        [84, 'Trävaror vid Hamnen', 'Furu till förrådshyllorna', 1560000],
+        [112, 'Trävaror vid Hamnen', 'Lärk till bänkarna', 2237500],
+        [143, 'Maskinuthyrarna', 'Begagnad bandsåg', 3490000],
+        [171, 'Trävaror vid Hamnen', 'Björk till köksluckorna', 1990000],
+        [204, 'Kontorsvaror Direkt', 'Skrivare till kontoret', 894000],
+        [236, 'Trävaror vid Hamnen', 'Lärk till staketet', 1248000],
+        [263, 'Trävaror vid Hamnen', 'Ek till bardisken', 2350000],
+        [296, 'Trävaror vid Hamnen', 'Ek till trappstegen', 1490000],
+        [330, 'Trävaror vid Hamnen', 'Furu och beslag till dörrarna', 1625000],
+        [362, 'Trävaror vid Hamnen', 'Ask till bordsskivorna', 937500],
+        [395, 'Trävaror vid Hamnen', 'Björk till hyllplanen', 1275000],
+      ],
+    ),
   ],
   'bergmann-haustechnik': [
     {
@@ -285,6 +331,24 @@ export const demoExpenses: Readonly<Record<string, readonly DemoExpense[]>> = {
       decidedBy: katrin,
       receipt: 'pdf',
     },
+    ...pastYear(
+      lukas,
+      ['Gewerbehof am Kanal', 'Miete für die Werkstatt', 101150],
+      [
+        [61, 'Großhandel Rohr und Wärme', 'Heizkörper für Haus 4', 245000],
+        [84, 'Großhandel Rohr und Wärme', 'WC und Waschtisch', 128600],
+        [112, 'Großhandel Rohr und Wärme', 'Kupferrohre für den Keller', 261800],
+        [143, 'Werkzeugverleih Nord', 'Gebrauchte Rohrpresse', 214200],
+        [171, 'Großhandel Rohr und Wärme', 'Filter und Dichtungen', 61900],
+        [204, 'Großhandel Rohr und Wärme', 'Kühlleitungen und Dämmung', 98400],
+        [236, 'Großhandel Rohr und Wärme', 'Rohre für die Fußbodenheizung', 171300],
+        [263, 'Großhandel Rohr und Wärme', 'Dusche und Armaturen', 189500],
+        [296, 'Großhandel Rohr und Wärme', 'Rohre für die Steigleitungen', 283600],
+        [330, 'Großhandel Rohr und Wärme', 'Heizkörper für das Treppenhaus', 139200],
+        [362, 'Großhandel Rohr und Wärme', 'Durchlauferhitzer', 84900],
+        [395, 'Großhandel Rohr und Wärme', 'Gas-Brennwertkessel', 267700],
+      ],
+    ),
   ],
 };
 

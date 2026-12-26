@@ -30,7 +30,6 @@ import {
   notifications,
   projectMembers,
   projects,
-  sessions,
   tasks,
 } from '../../db/schema/index.ts';
 
@@ -58,15 +57,7 @@ const people = {} as Record<Who, Person>;
 const member = {} as Record<Who, string>;
 const session = {} as Record<Who, string>;
 
-/** Moves the clock, and every session with it, so nobody is signed out for being idle. */
-async function sessionsNow(at = now): Promise<void> {
-  t.clock.now = at;
-  await t.db.update(sessions).set({
-    createdAt: new Date(at - 60_000),
-    lastSeenAt: new Date(at - 60_000),
-    expiresAt: new Date(at + 8 * hour),
-  });
-}
+const clockTo = (at = now) => t.clockTo(at);
 
 beforeAll(async () => {
   t = await createIdentityApp();
@@ -85,7 +76,7 @@ afterAll(async () => {
 });
 
 beforeEach(async () => {
-  await sessionsNow();
+  await clockTo();
   await t.db.delete(notifications);
   await t.db.delete(tasks);
   await t.db.delete(projectMembers);
@@ -758,11 +749,11 @@ describe('two people at once (§4, §14)', () => {
 describe('when it was finished (§4, §10)', () => {
   it('is the last time it was set to done, and nothing once it’s reopened', async () => {
     const task = await add('Bord');
-    await sessionsNow(t.clock.now + hour);
+    await clockTo(t.clock.now + hour);
     const done = (await setStatus(task.id, 'todo', 'done')).json<Task>();
     expect(done.doneAt).toBe(new Date(now + hour).toISOString());
     // Saving something else leaves it, through the form.
-    await sessionsNow(t.clock.now + hour);
+    await clockTo(t.clock.now + hour);
     const saved = (await put(done.id, saveOf(done, { title: 'Runda bord' }))).json<Task>();
     expect(saved).toMatchObject({ doneAt: done.doneAt, status: 'done' });
     expect((await setStatus(task.id, 'done', 'todo')).json<Task>().doneAt).toBeNull();
@@ -818,7 +809,7 @@ describe('the list (§6)', () => {
       ['Third', '2027-03-01'],
     ] as const) {
       const { id } = await add(title, { dueOn, priority: 'urgent' });
-      await sessionsNow(t.clock.now + hour);
+      await clockTo(t.clock.now + hour);
       await setStatus(id, 'todo', 'done');
     }
     expect(await titles('?assignee=anyone&status=done')).toEqual(['Third', 'Second', 'First']);
@@ -900,9 +891,9 @@ describe('the list (§6)', () => {
       ];
     };
     // One minute before midnight in Stockholm, and one after. In UTC it's still the 13th.
-    await sessionsNow(Date.parse('2027-01-13T22:59:00.000Z'));
+    await clockTo(Date.parse('2027-01-13T22:59:00.000Z'));
     expect(await seen()).toEqual(['today', ['Due on the 13th'], []]);
-    await sessionsNow(Date.parse('2027-01-13T23:01:00.000Z'));
+    await clockTo(Date.parse('2027-01-13T23:01:00.000Z'));
     expect(await seen()).toEqual(['overdue', [], ['Due on the 13th']]);
   });
 

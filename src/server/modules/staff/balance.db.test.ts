@@ -23,7 +23,6 @@ import {
   leaveAdjustments,
   leaveRequests,
   memberships,
-  sessions,
   staffProfiles,
   users,
 } from '../../db/schema/index.ts';
@@ -31,7 +30,6 @@ import {
 const workspace = 'nordvik-lund';
 const api = `/api/c/${workspace}`;
 const now = Date.parse('2027-01-11T09:00:00.000Z');
-const hour = 60 * 60_000;
 
 /** Layla is Johan's team, Omar is Sara's. */
 const cast = {
@@ -68,12 +66,7 @@ afterAll(async () => {
 });
 
 beforeEach(async () => {
-  t.clock.now = now;
-  await t.db.update(sessions).set({
-    createdAt: new Date(now - 60_000),
-    lastSeenAt: new Date(now - 60_000),
-    expiresAt: new Date(now + 8 * hour),
-  });
+  await t.clockTo(now);
   for (const table of [leaveRequests, leaveAdjustments, staffProfiles, companyProfiles]) {
     await t.db.delete(table);
   }

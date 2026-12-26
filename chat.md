@@ -1803,3 +1803,25 @@ The 7 open questions in app.md §16:
   - Three timing tests failed once on this computer while other checks ran beside them, and passed when they ran without that: a sign-in's timing (AUTH-5), the list of waiting expenses, and one for the rate limiter.
 - **Not tested:** a photo from a real iPhone, a real phone or tablet, Safari and Firefox. Uploading 5 MB on Hostinger waits for the first deploy.
 - **Next:** a pull request with Auto-fix on, merged once its checks are green. Then a stop for the day. After that T51, the monthly overview, on the owner's word.
+
+### T51: the monthly overview (built 2026-12-26)
+- **Asked:** "continue", after T50's merge (PR #71), with T51 next and GitHub's checks close to their time limit.
+- **Built,** as [SPEC-finance](spec/SPEC-finance.md) §8 says:
+  - Expenses has a second tab for Owners and Managers: twelve months of a year with income, expenses and profit, as a chart and as a table with the same numbers.
+  - Income counts on the day an invoice was paid, and a repayment on the day it was paid back. Expenses are the approved ones, by their day. Everything is without VAT.
+  - A month's expenses lead to the list. The page says what isn't in the figures.
+- **Decided while building,** where the spec left it open (SPEC-finance §23):
+  - The figures above the chart are its legend. Pointing at a month, or tapping it, shows that month there.
+  - The chart sets the pattern for the ones in T53 and T54, and DESIGN.md describes it. Some chart colours changed: in Sky the two bars were too alike, and some others were too bright on a dark card.
+  - In Arabic the table's figures line up on the right too, since they're read from left to right.
+  - The demo companies got a year of paid invoices and expenses, so the overview has something to show.
+- **GitHub's checks** had come to 26 of the 30 minutes they may take. They now run in three parts at once, each with a database of its own, and **CI** passes only when all three do. Every check still runs.
+- **Tests that would have failed on their own:** some tests are set on a fixed day, and their sign-ins ended eight hours after it by the computer's own clock. The expense tests would have failed from the evening of 26 December, and those for invoices, staff, tasks and the calendar from January 2027. One speed test needed more invoices this year than there are in January. All are fixed, and were found by running the database tests with the clock set 400 days ahead. In that run only two others failed, which compare with the database's own clock, and that one wasn't moved.
+- **No GEN-2 item, no new packages, no database change, and no change to the CSP.** One new route, for Owners and Managers, answers with sums alone.
+- **Tests:** 5,379 unit and database tests, 299 browser tests and the 4 website speed tests, with lint, formatting, the type check, knip, full coverage of `jurisdiction`, the bundle secrets check and the website budget clean. `pnpm audit --prod` finds no known vulnerabilities.
+  - Breaking four rules of the overview on purpose, one at a time, made a test fail every time.
+  - In the full run one of them failed, a speed test for the invoice list, which T51 doesn't change: 378 ms, with a limit of 300. On its own that file failed once in eight runs, while other programs were using this computer too.
+  - With 10,000 invoices and 10,000 expenses in each of two companies, the overview answers within 300 ms (p95).
+- **With this the finance part of app.md §5 is complete,** so the public website no longer says "Being built" for it.
+- **Not tested:** a real phone or tablet, Safari and Firefox.
+- **Next:** a pull request with Auto-fix on, merged once its checks are green. After that Checkpoint G and security pass 3, on the owner's word.

@@ -2280,6 +2280,30 @@
         "notOffered": "That rate doesn’t apply on that day. Choose another.",
         "person": "This person can’t be chosen any more. Choose another."
       }
+    },
+    "overview": {
+      "tab": "Overview",
+      "tabs": "Pages of expenses",
+      "year": "Year",
+      "loading": "Loading the overview…",
+      "failed": "The overview didn’t load. Try again.",
+      "soFar": "{{period}} so far",
+      "income": "Income",
+      "expenses": "Expenses",
+      "profit": "Profit",
+      "basis": "Without VAT, by the day the money came in or went out.",
+      "chart": "Chart of each month of {{year}}. Altogether: income {{income}}, expenses {{expenses}}, profit {{profit}}. The table below has the numbers.",
+      "table": "Income, expenses and profit for each month of {{year}}",
+      "month": "Month",
+      "total": "Total",
+      "expensesOf": "Expenses in {{month}}: {{amount}}",
+      "emptyTitle": "No figures for {{year}}",
+      "empty": "Income shows up here once an invoice is marked as paid, and expenses once they’re approved.",
+      "missingTitle": "What isn’t in these figures",
+      "waiting": "Expenses from {{year}} that still wait for approval: {{total}}.",
+      "waitingLink": "See what’s waiting",
+      "notEntered": "Wages, taxes and anything else that isn’t entered here.",
+      "noTaxReturn": "It’s an overview, not a tax return."
     }
   }
 }

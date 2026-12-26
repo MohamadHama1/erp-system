@@ -37,7 +37,9 @@ const customerCount = 10_000;
 const linesEach = 3;
 const budgetMs = 300;
 const runs = 20;
-const today = todayAt('SE', new Date());
+/** A day in December, so the year has invoices enough for the limit, whenever this runs. */
+const now = Date.parse('2026-12-15T10:00:00.000Z');
+const today = todayAt('SE', new Date(now));
 
 type Row = typeof quotes.$inferInsert;
 type InvoiceRow = typeof invoices.$inferInsert;
@@ -209,6 +211,7 @@ beforeAll(async () => {
   madeInvoices = first.invoices;
   customerIds = first.ids;
   session = await t.signIn('nordvik-lund', first.owner);
+  await t.clockTo(now);
 }, 120_000);
 
 afterAll(async () => {

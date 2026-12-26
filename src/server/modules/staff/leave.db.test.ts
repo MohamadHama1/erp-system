@@ -30,7 +30,6 @@ import {
   leaveRequests,
   memberships,
   notifications,
-  sessions,
   staffProfiles,
   users,
 } from '../../db/schema/index.ts';
@@ -38,7 +37,6 @@ import {
 const workspace = 'nordvik-lund';
 const api = `/api/c/${workspace}`;
 const now = Date.parse('2027-01-11T09:00:00.000Z');
-const hour = 60 * 60_000;
 
 /** Two Owners, two Managers and three Employees: Layla and Elin are Johan's team, Omar is Sara's. */
 const cast = {
@@ -60,14 +58,7 @@ const people = {} as Record<Who, Person>;
 const member = {} as Record<Who, string>;
 const session = {} as Record<Who, string>;
 
-/** Moves every session to the day these tests are set on. */
-async function sessionsNow(at = now): Promise<void> {
-  await t.db.update(sessions).set({
-    createdAt: new Date(at - 60_000),
-    lastSeenAt: new Date(at - 60_000),
-    expiresAt: new Date(at + 8 * hour),
-  });
-}
+const clockTo = (at = now) => t.clockTo(at);
 
 beforeAll(async () => {
   t = await createIdentityApp();
@@ -86,8 +77,7 @@ afterAll(async () => {
 });
 
 beforeEach(async () => {
-  t.clock.now = now;
-  await sessionsNow();
+  await clockTo();
   await t.db.delete(notifications);
   await t.db.delete(leaveRequests);
   await t.db.delete(staffProfiles);
@@ -449,11 +439,9 @@ describe('deciding', () => {
     const elin = await send('elin', on('2027-02-10', '2027-02-17'));
     await changed(approve(elin.id, 'johan'));
     // Ill on the vacation: still one absence.
-    t.clock.now = Date.parse('2027-02-11T09:00:00.000Z');
-    await sessionsNow(t.clock.now);
+    await clockTo(Date.parse('2027-02-11T09:00:00.000Z'));
     await send('elin', sick('2027-02-11', '2027-02-18'));
-    t.clock.now = now;
-    await sessionsNow();
+    await clockTo();
     const omar = await send('omar', on('2027-02-12'));
     await changed(approve(omar.id, 'sara'));
     await send('astrid', { ...on('2027-02-08'), lastPart: 'morning' });
@@ -596,8 +584,7 @@ describe('being ill', () => {
   });
 
   it('goes by the day it is in Stockholm, not in UTC', async () => {
-    t.clock.now = Date.parse('2027-01-11T23:30:00.000Z'); // half past midnight on the 12th there
-    await sessionsNow(t.clock.now);
+    await clockTo(Date.parse('2027-01-11T23:30:00.000Z')); // half past midnight on the 12th there
     expect((await get('/new', 'layla')).json<LeaveFormContext>().today).toBe('2027-01-12');
     await send('layla', sick('2027-01-13', '2027-01-13'));
   });
@@ -657,8 +644,7 @@ describe('being ill', () => {
     expect((await rowOf(leave.id)).lastDay).toBe('2027-01-13');
 
     // Into the next time they were ill.
-    t.clock.now = Date.parse('2027-01-18T09:00:00.000Z');
-    await sessionsNow(t.clock.now);
+    await clockTo(Date.parse('2027-01-18T09:00:00.000Z'));
     await send('layla', sick('2027-01-18', '2027-01-19'));
     expect(await refused('layla', '2027-01-13', '2027-01-18')).toEqual([409, 'LEAVE_OVERLAPS']);
     await changed(moveLastDay(leave.id, 'layla', '2027-01-13', '2027-01-15'));
@@ -715,8 +701,7 @@ describe('two people at once', () => {
     // Signed in on the real clock, then moved to the tests' own day like everyone else.
     t.clock.now = Date.now();
     const cookie = await t.signIn(workspace, vera);
-    t.clock.now = now;
-    await sessionsNow();
+    await clockTo();
     const { running } = await t.db.transaction(async (tx) => {
       // As `privacy` deletes a person: the company's row first, then what's theirs.
       await tx.select().from(companies).where(eq(companies.id, companyId)).for('update');

@@ -43,7 +43,6 @@ import {
   memberships,
   notifications,
   rateLimitCounters,
-  sessions,
 } from '../../db/schema/index.ts';
 import { deleteOrphanUploads } from '../../jobs/retention.ts';
 import { maxCompanyReceiptBytes } from './expenses.ts';
@@ -102,15 +101,7 @@ const files = () => {
 };
 const pathOf = (file: string) => join(storageDir, 'uploads', 'finance', companyId, file);
 
-/** Moves the clock, and every session with it, so nobody is signed out for being idle. */
-async function clockTo(at: number): Promise<void> {
-  t.clock.now = at;
-  await t.db.update(sessions).set({
-    createdAt: new Date(at - 60_000),
-    lastSeenAt: new Date(at - 60_000),
-    expiresAt: new Date(at + 8 * hour),
-  });
-}
+const clockTo = (at: number) => t.clockTo(at);
 
 beforeEach(async () => {
   await clockTo(now);

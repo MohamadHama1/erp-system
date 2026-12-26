@@ -36,7 +36,6 @@ import {
   leaveRequests,
   memberships,
   notifications,
-  sessions,
   staffProfiles,
 } from '../../db/schema/index.ts';
 import { leaveFields } from '../staff/leave-fields.ts';
@@ -66,15 +65,7 @@ const people = {} as Record<Who, Person>;
 const member = {} as Record<Who, string>;
 const session = {} as Record<Who, string>;
 
-/** Moves the clock, and every session with it, so nobody is signed out for being idle. */
-async function sessionsNow(at = now): Promise<void> {
-  t.clock.now = at;
-  await t.db.update(sessions).set({
-    createdAt: new Date(at - 60_000),
-    lastSeenAt: new Date(at - 60_000),
-    expiresAt: new Date(at + 8 * hour),
-  });
-}
+const clockTo = (at = now) => t.clockTo(at);
 
 const setMember = (who: Who, change: { role?: SessionRole; status?: 'active' | 'disabled' }) =>
   t.db.update(memberships).set(change).where(eq(memberships.id, member[who]));
@@ -108,7 +99,7 @@ afterAll(async () => {
 });
 
 beforeEach(async () => {
-  await sessionsNow();
+  await clockTo();
   await t.db.delete(notifications);
   await t.db.delete(appointmentPeople);
   await t.db.delete(appointments);
@@ -402,7 +393,7 @@ describe('times (§5)', () => {
 
   it('still saves one from long ago whose time stays', async () => {
     const one = await add({ from: '2025-01-14T14:00', to: '2025-01-14T15:00' });
-    await sessionsNow(now + 30 * 24 * hour);
+    await clockTo(now + 30 * 24 * hour);
     expect(await save(one, { notes: 'Klart.' })).toMatchObject({ notes: 'Klart.' });
     const moved = await put(one.id, saveOf(await read(one.id), { from: '2025-01-14T13:00' }));
     expect(refusedField(moved)).toEqual([422, { 'body.from': 'too_early' }]);

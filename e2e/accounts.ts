@@ -34,6 +34,7 @@ import { forCompany, type CompanyScope } from '../src/server/modules/identity/sc
 import { demoCompanies, seedDemoCompanies } from '../src/server/modules/identity/seed.ts';
 import { createInvoices } from '../src/server/modules/sales/invoices.ts';
 import { notifyOverdueInvoices } from '../src/server/modules/sales/overdue.ts';
+import { createPayments } from '../src/server/modules/sales/payments.ts';
 import { createQuotes } from '../src/server/modules/sales/quotes.ts';
 import { leaveFields } from '../src/server/modules/staff/leave-fields.ts';
 import { createFieldCipher } from '../src/server/security/field-crypto.ts';
@@ -677,6 +678,8 @@ interface GivenInvoice extends Pick<GivenQuote, 'reference' | 'customer' | 'pric
   status: 'draft' | 'issued';
   /** 30 when left out. */
   paymentTermsDays?: number;
+  /** The day its payment arrived, for one that was paid: this many days ago. */
+  paidDaysAgo?: number;
 }
 
 /** Gives a company invoices for work done the day they were written, issued by the app's own rules. */
@@ -690,6 +693,7 @@ export function giveInvoices(workspace: string, given: readonly GivenInvoice[]):
       status,
       daysAgo = 0,
       paymentTermsDays = 30,
+      paidDaysAgo,
     } of given) {
       const at = daysBefore(daysAgo);
       const day = todayAt(seller.country, at);
@@ -710,6 +714,15 @@ export function giveInvoices(workspace: string, given: readonly GivenInvoice[]):
       const { invoice, printed, confirm: confirmed } = review;
       const basedOn = new Date(invoice.updatedAt);
       written(await store.issue(companyId, ownerId, id, { basedOn, printed, confirmed, now: at }));
+      if (paidDaysAgo === undefined) continue;
+      const issued = await store.one(scope, seller, id, at);
+      const now = new Date();
+      const payment = {
+        paidOn: todayAt(seller.country, daysBefore(paidDaysAgo)),
+        basedOn: new Date(issued?.updatedAt ?? now),
+        now,
+      };
+      written(await createPayments(sources).enter(companyId, ownerId, id, payment));
     }
   });
 }

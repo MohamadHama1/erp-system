@@ -41,6 +41,7 @@ import {
   monthsToChoose,
   type ExpenseView,
 } from './expense-view.ts';
+import { ExpenseTabs } from './ExpenseTabs.tsx';
 import { ExpenseTags } from './ExpenseTags.tsx';
 import { expenseHref, newExpenseHref, type ExpensesState, type ExpenseState } from './paths.ts';
 
@@ -213,6 +214,7 @@ export default function ExpensesPage() {
 
   return (
     <div className="customers-page">
+      <ExpenseTabs />
       {wasDeleted && (
         <p className="form-notice" role="status">
           {t('expenses.list.deleted')}
