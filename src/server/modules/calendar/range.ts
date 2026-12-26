@@ -18,10 +18,11 @@ import { clockIn, momentAt } from '../../../shared/time-zone.ts';
 import { appointmentPeople, appointments, customers, memberships } from '../../db/schema/index.ts';
 import { readHolidaySettings } from '../company/holiday-settings.ts';
 import { todayAt } from '../company/today.ts';
+import { readMembers, type Names } from '../identity/named-members.ts';
 import type { CompanyScope } from '../identity/scope.ts';
 import { cutTo, visibleAbsences } from './absences.ts';
 import { busyDuring, during, type Period } from './conflicts.ts';
-import { readMembers, type Names, type Viewer } from './members.ts';
+import type { Viewer } from './viewer.ts';
 
 /** The first moment of a day at the company. Both countries' clocks change later at night. */
 function midnight(timeZone: string, day: IsoDate): Date {

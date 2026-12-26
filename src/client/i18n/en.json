@@ -336,7 +336,7 @@
       "role": "Role",
       "roleHint": {
         "owner": "Owners can do everything, including inviting people, changing roles and switching accounts off.",
-        "manager": "Managers plan the team's work, write quotes and invoices, and approve leave.",
+        "manager": "Managers plan the team's work, write quotes and invoices, and approve leave and expenses.",
         "employee": "Employees work on their own tasks and appointments, submit expenses and ask for time off."
       },
       "send": "Send invitation",
@@ -432,7 +432,8 @@
         "signup": "Company sign-up",
         "alerts": "Alerts",
         "tasks": "Tasks",
-        "invoices": "Invoices"
+        "invoices": "Invoices",
+        "expenses": "Expenses"
       },
       "events": {
         "rate_limit_exceeded": "Request limit reached",
@@ -490,7 +491,13 @@
         "invoice_cancelled": "Invoice cancelled",
         "invoice_repaid": "Cancelled invoice marked as repaid",
         "invoice_repayment_undone": "Repayment of a cancelled invoice undone",
-        "document_file_refused": "A document’s PDF refused: its file was changed or is missing"
+        "document_file_refused": "A document’s PDF refused: its file was changed or is missing",
+        "expense_approved": "Expense approved",
+        "expense_rejected": "Expense rejected",
+        "expense_cancelled": "Expense cancelled",
+        "expense_repaid": "Expense marked as paid back",
+        "expense_repayment_undone": "“Paid back” undone on an expense",
+        "receipt_rejected": "Receipt refused"
       },
       "alerts": {
         "owner-change": "Owner change",
@@ -564,6 +571,11 @@
         "removed_deleted": "{{name}} deleted an appointment on {{day}}",
         "removed_taken_off": "{{name}} took you off an appointment on {{day}}",
         "removed_more": "Appointments on {{day}} are off your calendar, the latest because of {{name}}"
+      },
+      "expense": {
+        "sent_one": "{{name}} sent an expense",
+        "sent_more": "{{name}} sent {{total}} expenses",
+        "rejected": "{{name}} rejected an expense: {{supplier}}"
       }
     }
   },
@@ -734,7 +746,7 @@
     },
     "country": {
       "current": "{{company}} follows {{country}}'s rules for taxes, invoices and days off.",
-      "locked": "The country can't change any more: {{company}} has a quote or an invoice, drafts included.",
+      "locked": "The country can’t change any more: {{company}} has an expense, a quote or an invoice, drafts included.",
       "change": "Change country",
       "explain": "{{country}}'s rules then apply to taxes, invoices and days off. The tax and bank details are cleared, and the number patterns go back to {{country}}'s. The address and payment terms stay. Leave years follow {{country}}'s too, so leave days added or taken off have to be entered again.",
       "confirm": "Move to {{country}}",
@@ -773,6 +785,7 @@
       "invoices": "Invoices: what was sold to whom, and who created and issued them",
       "appointments": "Appointments: title, times, place, notes, and who made or last changed them",
       "appointment_people": "People on appointments",
+      "expenses": "Expenses: what was bought, the receipts, and who entered, paid and decided on them",
       "security_events": "Security log entries"
     },
     "member": {
@@ -799,11 +812,18 @@
       "why": {
         "security-log": "Until {{day}}. The security log keeps each entry for 90 days, to look into misuse, then deletes it.",
         "accepted-quotes": "Until {{day}} at the latest. The law asks the company to keep accepted quotes with its records. They stay as they were sent, with this customer’s name and address, and lose only their link to the customer.",
-        "issued-invoices": "Until {{day}} at the latest. The law asks the company to keep its invoices, unchanged. They stay as they were issued, with this customer’s name and address, and lose only their link to the customer."
+        "issued-invoices": "Until {{day}} at the latest. The law asks the company to keep its invoices, unchanged. They stay as they were issued, with this customer’s name and address, and lose only their link to the customer.",
+        "approved-expenses": "Until {{day}} at the latest. The law asks the company to keep approved and cancelled expenses with their receipts. They show “A former member” instead of the name, but a receipt can still have it on."
       },
       "exportTitle": "Export their data first",
       "exportIntro": "A ZIP file of what ERP System holds about {{name}}, to keep or to give to them.",
       "exportWhy": "Payroll may still need their work details and leave.",
+      "expenses": {
+        "title": "Settle their expenses first",
+        "waiting": "Waiting for an answer: {{total}}. These are deleted with {{name}}.",
+        "owed": "To pay back: {{total}}. These stay, but the app then no longer says who the money goes to.",
+        "show": "Show their expenses"
+      },
       "exportButton": "Export their data",
       "exportReauth": "Enter a code from your authenticator app to export {{name}}’s data.",
       "confirmTitle": "Delete permanently",
@@ -817,7 +837,7 @@
     },
     "company": {
       "exportTitle": "Your company’s data",
-      "exportIntro": "Download everything ERP System holds for {{company}} as a ZIP file: members, work details and leave, customers, projects and tasks, quotes and invoices, sessions, the security log, notifications, the company details with ID numbers and bank details, and the logo. Every Owner gets an email when it’s downloaded.",
+      "exportIntro": "Download everything ERP System holds for {{company}} as a ZIP file: members, work details and leave, customers, projects and tasks, quotes and invoices, appointments, expenses with their receipts, sessions, the security log, notifications, the company details with ID numbers and bank details, and the logo. Every Owner gets an email when it’s downloaded.",
       "exportButton": "Export all company data",
       "exportReauth": "Enter a code from your authenticator app to export all of {{company}}’s data.",
       "exportLimit": "That’s the most exports for one hour. Try again in {{time}}.",
@@ -2069,6 +2089,196 @@
         "tooMany": "An appointment holds {{max}} people at most.",
         "people": "Someone you ticked can’t be booked any more. The list is up to date now: check it and save again.",
         "notes": "The notes hold {{max}} characters, and these have {{length}}. Shorten them."
+      }
+    }
+  },
+  "expenses": {
+    "back": "Expenses",
+    "loading": "Loading the expense…",
+    "failedTitle": "The expense didn’t load",
+    "failed": "Something went wrong on the way. Try again.",
+    "goneTitle": "Expense not found",
+    "gone": "This expense has been deleted, isn’t yours to see, or the address is wrong.",
+    "company": "The company",
+    "paidBack": "Paid back",
+    "noReceipt": "No receipt",
+    "statuses": {
+      "waiting": "Waiting",
+      "approved": "Approved",
+      "rejected": "Rejected",
+      "cancelled": "Cancelled",
+      "to-pay-back": "To pay back"
+    },
+    "list": {
+      "label": "Expenses",
+      "loading": "Loading expenses…",
+      "failed": "The expenses didn’t load. Try again.",
+      "searchHint": "Supplier or what it was for",
+      "add": "New expense",
+      "month": "Month",
+      "everyMonth": "Every month",
+      "person": "Person",
+      "everyone": "Everyone",
+      "supplier": "Supplier",
+      "paidBy": "Paid by",
+      "date": "Date",
+      "status": "Status",
+      "amount": "Amount",
+      "enteredBy": "Entered by {{name}}",
+      "enteredByFormer": "Entered by a former member",
+      "total": "Expenses: {{total}}. Together: {{sum}}",
+      "waitingTitle": "Nothing is waiting",
+      "waiting": "Every expense that was handed in has an answer.",
+      "showAll": "Show all expenses",
+      "noMatchTitle": "No expenses match",
+      "noMatch": "Try another word, month or status.",
+      "emptyTitle": "No expenses yet",
+      "emptyAll": "Expenses that people at {{company}} hand in show up here, with their receipts.",
+      "emptyOwn": "Take a photo of the receipt, enter the amount, and {{company}} takes it from there.",
+      "addFirst": "Add an expense",
+      "deleted": "The expense was deleted."
+    },
+    "detail": {
+      "about": "What it was",
+      "net": "Without VAT",
+      "more": "More with this expense",
+      "approve": "Approve",
+      "reject": "Reject",
+      "cancel": "Cancel expense",
+      "correct": "Correct and send again",
+      "copy": "Copy to a new expense",
+      "deleteTitle": "Delete this expense?",
+      "deleteBody": "It’s deleted with its receipt, and that can’t be undone.",
+      "deleteConfirm": "Delete expense",
+      "wasSent": "Sent. An Owner or a Manager looks at it next.",
+      "wasAdded": "Saved and approved.",
+      "wasAddedWithoutReceipt": "The expense is saved, but its receipt didn’t get through. Try it again below.",
+      "wasSentAgain": "Sent again.",
+      "wasApproved": "Approved.",
+      "wasRejected": "Rejected. Whoever entered it can correct it and send it again.",
+      "wasCancelled": "Cancelled. It doesn’t count any more.",
+      "wasRepaid": "Marked as paid back.",
+      "wasUnrepaid": "It’s to be paid back again.",
+      "wasReceiptAdded": "The receipt was added.",
+      "meanwhile": "Someone changed this expense in the meantime, so nothing was done. This is how it looks now."
+    },
+    "reject": {
+      "title": "Reject this expense?",
+      "text": "Whoever entered it is told, and can correct it and send it again.",
+      "reason": "Why it was rejected",
+      "hint": "You can leave this empty. A line about what’s wrong saves a question.",
+      "confirm": "Reject"
+    },
+    "cancel": {
+      "title": "Cancel this expense?",
+      "text": "An approved expense can’t be changed or deleted. Cancelling keeps it, with your reason, and takes it out of the figures. That can’t be undone, but you can copy it to a new one.",
+      "reason": "Why it was cancelled",
+      "hint": "For example: entered twice, or the wrong amount.",
+      "confirm": "Cancel expense",
+      "missing": "Write why it’s cancelled."
+    },
+    "repay": {
+      "mark": "Mark as paid back",
+      "undo": "Undo “Paid back”",
+      "title": "When was it paid back?",
+      "text": "{{amount}} goes to {{name}}. Enter the day it left the company’s account.",
+      "textFormer": "{{amount}} goes to a former member. Enter the day it left the company’s account.",
+      "day": "Paid back on"
+    },
+    "standing": {
+      "forYou": "It’s waiting for your answer. Check it against the receipt first.",
+      "waiting": "It’s waiting for an Owner or a Manager.",
+      "waitingOther": "It’s waiting for an Owner or another Manager: nobody but an Owner approves money that goes to themselves.",
+      "toPayBack": "{{amount}} has to go back to {{name}}.",
+      "toPayBackFormer": "{{amount}} has to go back to a former member.",
+      "paidBack": "{{name}} got {{amount}} back on {{date}}.",
+      "paidBackFormer": "A former member got {{amount}} back on {{date}}.",
+      "comesBack": "{{name}} got {{amount}} back on {{date}}, before it was cancelled. That money still has to come back to the company.",
+      "comesBackFormer": "A former member got {{amount}} back on {{date}}, before it was cancelled. That money still has to come back to the company."
+    },
+    "history": {
+      "entered": "Entered by {{name}} on {{date}}",
+      "enteredFormer": "Entered by a former member on {{date}}",
+      "receipt": "Receipt added by {{name}} on {{date}}",
+      "receiptFormer": "Receipt added by a former member on {{date}}",
+      "approved": "Approved by {{name}} on {{date}}",
+      "approvedFormer": "Approved by a former member on {{date}}",
+      "rejected": "Rejected by {{name}} on {{date}}",
+      "rejectedFormer": "Rejected by a former member on {{date}}",
+      "cancelled": "Cancelled by {{name}} on {{date}}",
+      "cancelledFormer": "Cancelled by a former member on {{date}}",
+      "repaid": "Repayment entered by {{name}}",
+      "repaidFormer": "Repayment entered by a former member"
+    },
+    "receipt": {
+      "title": "Receipt",
+      "none": "This expense has no receipt.",
+      "noneYet": "This expense has no receipt yet.",
+      "noneApproved": "This expense was approved without a receipt. You can still add one, but not change it afterwards.",
+      "add": "Add a photo or PDF",
+      "replace": "Choose another",
+      "remove": "Remove",
+      "preparing": "Getting it ready…",
+      "send": "Save receipt",
+      "sending": "Saving…",
+      "hint": "A photo or a PDF, up to 5 MB. Keep the original too, on paper or as the file you got.",
+      "picked": "The receipt that will be saved",
+      "alt": "Receipt from {{supplier}}",
+      "open": "Open full size",
+      "pdf": "PDF, {{size}}",
+      "download": "Download PDF",
+      "damaged": "The receipt can’t be shown: its file was changed or is missing. The rest of this expense is unchanged.",
+      "errors": {
+        "type": "That file can’t be read here. Choose a JPEG, PNG or WebP photo, or a PDF.",
+        "size": "That file is over 5 MB.",
+        "dimensions": "That photo is too small or too large to use. Take a new one.",
+        "structure": "That file is damaged, or holds more than a photo or a PDF. Save it again and try once more.",
+        "full": "{{company}} has used all of its 2 GB for receipts, so no more can be saved.",
+        "limit": "That’s 20 receipts this hour. Try again in a while.",
+        "failed": "The receipt didn’t get through. Try again."
+      }
+    },
+    "form": {
+      "amount": "Amount",
+      "amountHint": "What was paid, VAT included. If it was in another currency: what left the account.",
+      "vat": "VAT",
+      "noVat": "No VAT to deduct",
+      "vatHint": "As it says on the receipt. A receipt with two VAT rates becomes two expenses.",
+      "exempt": "{{company}} is exempt from VAT as a small business, so there’s none to deduct.",
+      "noRates": "The app doesn’t know the VAT rates of that day, so only this can be chosen.",
+      "preview": "VAT {{vat}}, without VAT {{net}}.",
+      "fullInvoice": "To deduct the VAT at this amount, the receipt has to be a full invoice made out to {{company}}.",
+      "spentOn": "Paid on",
+      "supplier": "Supplier",
+      "description": "What it was for",
+      "descriptionHint": "Owners and Managers can read this. Leave out private details.",
+      "payerHint": "If someone used their own money, the company pays them back.",
+      "you": "{{name}} (you)",
+      "copyTitle": "Copy to a new expense",
+      "copyIntro": "It starts with what the cancelled one had, and with the same receipt. Correct what was wrong.",
+      "correctIntro": "Correct what was wrong. Saving sends it again.",
+      "noAccessTitle": "This expense can’t be changed",
+      "noAccess": "Only whoever entered an expense can change it, and only until it’s approved.",
+      "noCopy": "Only a cancelled expense can be copied.",
+      "open": "Open the expense",
+      "conflict": "Someone else changed this expense while you were editing, so your changes weren’t saved.",
+      "locked": "This expense got an answer while you were editing, so your changes weren’t saved.",
+      "save": "Save expense",
+      "send": "Send for approval",
+      "sendAgain": "Send again",
+      "approvedAtOnce": "It’s approved as soon as you save it, and can’t be changed after that.",
+      "waits": "An Owner or a Manager has to approve it. Until then you can change it.",
+      "errors": {
+        "day": "Enter the day it was paid.",
+        "future": "That day hasn’t been yet.",
+        "tooOld": "Enter a date from {{date}} on. Older expenses aren’t kept any more.",
+        "missing": "Fill this in.",
+        "tooLong": "That’s too long. At most {{max}} characters fit.",
+        "choose": "Choose one.",
+        "invalid": "This has characters that can’t be saved.",
+        "amount": "Enter an amount above zero, up to {{max}}.",
+        "notOffered": "That rate doesn’t apply on that day. Choose another.",
+        "person": "This person can’t be chosen any more. Choose another."
       }
     }
   }

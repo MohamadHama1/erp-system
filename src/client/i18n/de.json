@@ -336,7 +336,7 @@
       "role": "Rolle",
       "roleHint": {
         "owner": "Inhaber dürfen alles, auch Personen einladen, Rollen ändern und Konten deaktivieren.",
-        "manager": "Manager planen die Arbeit des Teams, schreiben Angebote und Rechnungen und genehmigen Urlaub.",
+        "manager": "Manager planen die Arbeit des Teams, schreiben Angebote und Rechnungen und genehmigen Urlaub und Ausgaben.",
         "employee": "Mitarbeiter bearbeiten ihre eigenen Aufgaben und Termine, reichen Auslagen ein und beantragen Urlaub."
       },
       "send": "Einladung senden",
@@ -432,7 +432,8 @@
         "signup": "Registrierung von Firmen",
         "alerts": "Hinweise",
         "tasks": "Aufgaben",
-        "invoices": "Rechnungen"
+        "invoices": "Rechnungen",
+        "expenses": "Ausgaben"
       },
       "events": {
         "rate_limit_exceeded": "Anfragelimit erreicht",
@@ -490,7 +491,13 @@
         "invoice_cancelled": "Rechnung storniert",
         "invoice_repaid": "Stornierte Rechnung als erstattet markiert",
         "invoice_repayment_undone": "Erstattung einer stornierten Rechnung zurückgenommen",
-        "document_file_refused": "PDF eines Dokuments abgelehnt: Die Datei wurde geändert oder fehlt"
+        "document_file_refused": "PDF eines Dokuments abgelehnt: Die Datei wurde geändert oder fehlt",
+        "expense_approved": "Ausgabe genehmigt",
+        "expense_rejected": "Ausgabe abgelehnt",
+        "expense_cancelled": "Ausgabe storniert",
+        "expense_repaid": "Ausgabe als erstattet markiert",
+        "expense_repayment_undone": "„Erstattet“ bei einer Ausgabe rückgängig gemacht",
+        "receipt_rejected": "Beleg abgewiesen"
       },
       "alerts": {
         "owner-change": "Änderung bei den Inhabern",
@@ -564,6 +571,11 @@
         "removed_deleted": "{{name}} hat einen Termin am {{day}} gelöscht",
         "removed_taken_off": "{{name}} hat Sie aus einem Termin am {{day}} genommen",
         "removed_more": "Termine am {{day}} stehen nicht mehr in Ihrem Kalender, zuletzt durch {{name}}"
+      },
+      "expense": {
+        "sent_one": "{{name}} hat eine Ausgabe eingereicht",
+        "sent_more": "{{name}} hat {{total}} Ausgaben eingereicht",
+        "rejected": "{{name}} hat eine Ausgabe abgelehnt: {{supplier}}"
       }
     }
   },
@@ -734,7 +746,7 @@
     },
     "country": {
       "current": "{{company}} arbeitet nach den Regeln von {{country}} für Steuern, Rechnungen und freie Tage.",
-      "locked": "Das Land kann nicht mehr geändert werden: {{company}} hat schon ein Angebot oder eine Rechnung, Entwürfe eingeschlossen.",
+      "locked": "Das Land kann nicht mehr geändert werden: {{company}} hat schon eine Ausgabe, ein Angebot oder eine Rechnung, Entwürfe eingeschlossen.",
       "change": "Land ändern",
       "explain": "Dann gelten die Regeln von {{country}} für Steuern, Rechnungen und freie Tage. Steuer- und Bankangaben werden geleert, und die Nummernformate gehen auf die von {{country}} zurück. Anschrift und Zahlungsziel bleiben. Auch das Urlaubsjahr folgt den Regeln von {{country}}, deshalb müssen gutgeschriebene oder abgezogene Urlaubstage neu eingetragen werden.",
       "confirm": "Nach {{country}} wechseln",
@@ -773,6 +785,7 @@
       "invoices": "Rechnungen: was an wen verkauft wurde, und wer sie angelegt und ausgestellt hat",
       "appointments": "Termine: Titel, Zeiten, Ort, Notizen, und wer sie angelegt oder zuletzt geändert hat",
       "appointment_people": "Personen bei Terminen",
+      "expenses": "Ausgaben: was gekauft wurde, die Belege, und wer sie eingetragen, bezahlt und darüber entschieden hat",
       "security_events": "Einträge im Sicherheitsprotokoll"
     },
     "member": {
@@ -799,11 +812,18 @@
       "why": {
         "security-log": "Bis zum {{day}}. Das Sicherheitsprotokoll bewahrt jeden Eintrag 90 Tage auf, um Missbrauch aufklären zu können, und löscht ihn dann.",
         "accepted-quotes": "Spätestens bis zum {{day}}. Das Gesetz verlangt, dass die Firma angenommene Angebote mit ihren Unterlagen aufbewahrt. Sie bleiben, wie sie versendet wurden, mit Name und Anschrift des Kunden, und verlieren nur die Verknüpfung mit ihm.",
-        "issued-invoices": "Spätestens bis zum {{day}}. Das Gesetz verlangt, dass die Firma ihre Rechnungen unverändert aufbewahrt. Sie bleiben, wie sie ausgestellt wurden, mit Name und Anschrift des Kunden, und verlieren nur die Verknüpfung mit ihm."
+        "issued-invoices": "Spätestens bis zum {{day}}. Das Gesetz verlangt, dass die Firma ihre Rechnungen unverändert aufbewahrt. Sie bleiben, wie sie ausgestellt wurden, mit Name und Anschrift des Kunden, und verlieren nur die Verknüpfung mit ihm.",
+        "approved-expenses": "Spätestens bis zum {{day}}. Das Gesetz verlangt, dass die Firma genehmigte und stornierte Ausgaben mit ihren Belegen aufbewahrt. Sie zeigen „Ein ehemaliges Mitglied“ statt des Namens, aber auf einem Beleg kann er noch stehen."
       },
       "exportTitle": "Zuerst die Daten exportieren",
       "exportIntro": "Eine ZIP-Datei mit allem, was ERP System über {{name}} speichert, zum Aufbewahren oder Weitergeben.",
       "exportWhy": "Die Lohnabrechnung braucht die Arbeitsdaten und Abwesenheiten vielleicht noch.",
+      "expenses": {
+        "title": "Zuerst die Ausgaben klären",
+        "waiting": "Warten auf Antwort: {{total}}. Sie werden mit {{name}} gelöscht.",
+        "owed": "Zu erstatten: {{total}}. Sie bleiben, aber die App sagt dann nicht mehr, wer das Geld bekommt.",
+        "show": "Ausgaben der Person anzeigen"
+      },
       "exportButton": "Daten exportieren",
       "exportReauth": "Geben Sie einen Code aus Ihrer Authenticator-App ein, um die Daten von {{name}} zu exportieren.",
       "confirmTitle": "Endgültig löschen",
@@ -817,7 +837,7 @@
     },
     "company": {
       "exportTitle": "Daten Ihrer Firma",
-      "exportIntro": "Laden Sie alles, was ERP System für {{company}} speichert, als ZIP-Datei herunter: Mitglieder, Arbeitsdaten und Abwesenheiten, Kunden, Projekte und Aufgaben, Angebote und Rechnungen, Sitzungen, das Sicherheitsprotokoll, Benachrichtigungen, die Firmendaten mit Steuernummern und Bankverbindung, und das Logo. Jeder Inhaber erhält eine E-Mail, wenn sie heruntergeladen wird.",
+      "exportIntro": "Laden Sie alles, was ERP System für {{company}} speichert, als ZIP-Datei herunter: Mitglieder, Arbeitsdaten und Abwesenheiten, Kunden, Projekte und Aufgaben, Angebote und Rechnungen, Termine, Ausgaben mit ihren Belegen, Sitzungen, das Sicherheitsprotokoll, Benachrichtigungen, die Firmendaten mit Steuernummern und Bankverbindung, und das Logo. Jeder Inhaber erhält eine E-Mail, wenn sie heruntergeladen wird.",
       "exportButton": "Alle Firmendaten exportieren",
       "exportReauth": "Geben Sie einen Code aus Ihrer Authenticator-App ein, um alle Daten von {{company}} zu exportieren.",
       "exportLimit": "Das sind die meisten Exporte für eine Stunde. Versuchen Sie es in {{time}} erneut.",
@@ -2069,6 +2089,196 @@
         "tooMany": "Ein Termin fasst höchstens {{max}} Personen.",
         "people": "Eine der angekreuzten Personen kann nicht mehr eingeplant werden. Die Liste ist jetzt aktuell: Prüfen Sie sie und speichern Sie erneut.",
         "notes": "Die Notizen fassen {{max}} Zeichen, und diese haben {{length}}. Kürzen Sie sie."
+      }
+    }
+  },
+  "expenses": {
+    "back": "Ausgaben",
+    "loading": "Ausgabe wird geladen…",
+    "failedTitle": "Die Ausgabe wurde nicht geladen",
+    "failed": "Unterwegs ist etwas schiefgelaufen. Versuchen Sie es erneut.",
+    "goneTitle": "Ausgabe nicht gefunden",
+    "gone": "Diese Ausgabe wurde gelöscht, ist nicht für Sie bestimmt, oder die Adresse stimmt nicht.",
+    "company": "Die Firma",
+    "paidBack": "Erstattet",
+    "noReceipt": "Kein Beleg",
+    "statuses": {
+      "waiting": "Wartet",
+      "approved": "Genehmigt",
+      "rejected": "Abgelehnt",
+      "cancelled": "Storniert",
+      "to-pay-back": "Zu erstatten"
+    },
+    "list": {
+      "label": "Ausgaben",
+      "loading": "Ausgaben werden geladen…",
+      "failed": "Die Ausgaben wurden nicht geladen. Versuchen Sie es erneut.",
+      "searchHint": "Lieferant oder Zweck",
+      "add": "Neue Ausgabe",
+      "month": "Monat",
+      "everyMonth": "Alle Monate",
+      "person": "Person",
+      "everyone": "Alle",
+      "supplier": "Lieferant",
+      "paidBy": "Bezahlt von",
+      "date": "Datum",
+      "status": "Status",
+      "amount": "Betrag",
+      "enteredBy": "Eingetragen von {{name}}",
+      "enteredByFormer": "Eingetragen von einem ehemaligen Mitglied",
+      "total": "Ausgaben: {{total}}. Zusammen: {{sum}}",
+      "waitingTitle": "Nichts wartet",
+      "waiting": "Alle eingereichten Ausgaben haben eine Antwort.",
+      "showAll": "Alle Ausgaben anzeigen",
+      "noMatchTitle": "Keine Ausgaben gefunden",
+      "noMatch": "Versuchen Sie ein anderes Wort, einen anderen Monat oder Status.",
+      "emptyTitle": "Noch keine Ausgaben",
+      "emptyAll": "Hier erscheinen die Ausgaben, die jemand bei {{company}} einreicht, mit ihren Belegen.",
+      "emptyOwn": "Fotografieren Sie den Beleg und geben Sie den Betrag ein. Um den Rest kümmert sich {{company}}.",
+      "addFirst": "Ausgabe hinzufügen",
+      "deleted": "Die Ausgabe wurde gelöscht."
+    },
+    "detail": {
+      "about": "Worum es geht",
+      "net": "Ohne Steuer",
+      "more": "Mehr zu dieser Ausgabe",
+      "approve": "Genehmigen",
+      "reject": "Ablehnen",
+      "cancel": "Ausgabe stornieren",
+      "correct": "Korrigieren und erneut senden",
+      "copy": "In neue Ausgabe kopieren",
+      "deleteTitle": "Diese Ausgabe löschen?",
+      "deleteBody": "Sie wird mit ihrem Beleg gelöscht, und das lässt sich nicht rückgängig machen.",
+      "deleteConfirm": "Ausgabe löschen",
+      "wasSent": "Gesendet. Als Nächstes sieht sie sich ein Inhaber oder Manager an.",
+      "wasAdded": "Gespeichert und genehmigt.",
+      "wasAddedWithoutReceipt": "Die Ausgabe ist gespeichert, aber der Beleg kam nicht an. Versuchen Sie es unten erneut.",
+      "wasSentAgain": "Erneut gesendet.",
+      "wasApproved": "Genehmigt.",
+      "wasRejected": "Abgelehnt. Wer sie eingetragen hat, kann sie korrigieren und erneut senden.",
+      "wasCancelled": "Storniert. Sie zählt nicht mehr.",
+      "wasRepaid": "Als erstattet markiert.",
+      "wasUnrepaid": "Sie ist wieder zu erstatten.",
+      "wasReceiptAdded": "Der Beleg wurde hinzugefügt.",
+      "meanwhile": "Jemand hat diese Ausgabe inzwischen geändert, deshalb wurde nichts getan. So sieht sie jetzt aus."
+    },
+    "reject": {
+      "title": "Diese Ausgabe ablehnen?",
+      "text": "Wer sie eingetragen hat, erfährt es und kann sie korrigieren und erneut senden.",
+      "reason": "Warum sie abgelehnt wurde",
+      "hint": "Sie können das leer lassen. Eine Zeile dazu, was nicht stimmt, erspart eine Rückfrage.",
+      "confirm": "Ablehnen"
+    },
+    "cancel": {
+      "title": "Diese Ausgabe stornieren?",
+      "text": "Eine genehmigte Ausgabe kann nicht geändert oder gelöscht werden. Beim Stornieren bleibt sie mit Ihrer Begründung erhalten und zählt nicht mehr mit. Das lässt sich nicht rückgängig machen, aber Sie können sie in eine neue kopieren.",
+      "reason": "Warum sie storniert wurde",
+      "hint": "Zum Beispiel: doppelt eingetragen oder falscher Betrag.",
+      "confirm": "Ausgabe stornieren",
+      "missing": "Schreiben Sie, warum sie storniert wird."
+    },
+    "repay": {
+      "mark": "Als erstattet markieren",
+      "undo": "„Erstattet“ rückgängig machen",
+      "title": "Wann wurde sie erstattet?",
+      "text": "{{amount}} gehen an {{name}}. Geben Sie den Tag ein, an dem das Geld vom Konto der Firma abging.",
+      "textFormer": "{{amount}} gehen an ein ehemaliges Mitglied. Geben Sie den Tag ein, an dem das Geld vom Konto der Firma abging.",
+      "day": "Erstattet am"
+    },
+    "standing": {
+      "forYou": "Sie wartet auf Ihre Antwort. Vergleichen Sie sie zuerst mit dem Beleg.",
+      "waiting": "Sie wartet auf einen Inhaber oder Manager.",
+      "waitingOther": "Sie wartet auf einen Inhaber oder einen anderen Manager: Nur ein Inhaber genehmigt Geld an sich selbst.",
+      "toPayBack": "{{amount}} sind {{name}} zu erstatten.",
+      "toPayBackFormer": "{{amount}} sind einem ehemaligen Mitglied zu erstatten.",
+      "paidBack": "{{name}} hat am {{date}} {{amount}} zurückbekommen.",
+      "paidBackFormer": "Ein ehemaliges Mitglied hat am {{date}} {{amount}} zurückbekommen.",
+      "comesBack": "{{name}} hat am {{date}} {{amount}} zurückbekommen, bevor die Ausgabe storniert wurde. Dieses Geld muss noch an die Firma zurück.",
+      "comesBackFormer": "Ein ehemaliges Mitglied hat am {{date}} {{amount}} zurückbekommen, bevor die Ausgabe storniert wurde. Dieses Geld muss noch an die Firma zurück."
+    },
+    "history": {
+      "entered": "Eingetragen von {{name}} am {{date}}",
+      "enteredFormer": "Eingetragen von einem ehemaligen Mitglied am {{date}}",
+      "receipt": "Beleg hinzugefügt von {{name}} am {{date}}",
+      "receiptFormer": "Beleg hinzugefügt von einem ehemaligen Mitglied am {{date}}",
+      "approved": "Genehmigt von {{name}} am {{date}}",
+      "approvedFormer": "Genehmigt von einem ehemaligen Mitglied am {{date}}",
+      "rejected": "Abgelehnt von {{name}} am {{date}}",
+      "rejectedFormer": "Abgelehnt von einem ehemaligen Mitglied am {{date}}",
+      "cancelled": "Storniert von {{name}} am {{date}}",
+      "cancelledFormer": "Storniert von einem ehemaligen Mitglied am {{date}}",
+      "repaid": "Erstattung eingetragen von {{name}}",
+      "repaidFormer": "Erstattung eingetragen von einem ehemaligen Mitglied"
+    },
+    "receipt": {
+      "title": "Beleg",
+      "none": "Diese Ausgabe hat keinen Beleg.",
+      "noneYet": "Diese Ausgabe hat noch keinen Beleg.",
+      "noneApproved": "Diese Ausgabe wurde ohne Beleg genehmigt. Sie können noch einen hinzufügen, ihn danach aber nicht mehr ändern.",
+      "add": "Foto oder PDF hinzufügen",
+      "replace": "Anderen auswählen",
+      "remove": "Entfernen",
+      "preparing": "Wird vorbereitet…",
+      "send": "Beleg speichern",
+      "sending": "Wird gespeichert…",
+      "hint": "Ein Foto oder ein PDF, höchstens 5 MB. Bewahren Sie auch das Original auf, auf Papier oder als die Datei, die Sie erhalten haben.",
+      "picked": "Der Beleg, der gespeichert wird",
+      "alt": "Beleg von {{supplier}}",
+      "open": "In voller Größe öffnen",
+      "pdf": "PDF, {{size}}",
+      "download": "PDF herunterladen",
+      "damaged": "Der Beleg kann nicht angezeigt werden: Die Datei wurde geändert oder fehlt. Der Rest dieser Ausgabe ist unverändert.",
+      "errors": {
+        "type": "Diese Datei kann hier nicht gelesen werden. Wählen Sie ein Foto als JPEG, PNG oder WebP oder ein PDF.",
+        "size": "Die Datei ist größer als 5 MB.",
+        "dimensions": "Das Foto ist zu klein oder zu groß. Nehmen Sie ein neues auf.",
+        "structure": "Die Datei ist beschädigt oder enthält mehr als ein Foto oder PDF. Speichern Sie sie erneut und versuchen Sie es noch einmal.",
+        "full": "{{company}} hat alle 2 GB für Belege verbraucht, daher können keine weiteren gespeichert werden.",
+        "limit": "Das waren 20 Belege in dieser Stunde. Versuchen Sie es in einer Weile erneut.",
+        "failed": "Der Beleg kam nicht an. Versuchen Sie es erneut."
+      }
+    },
+    "form": {
+      "amount": "Betrag",
+      "amountHint": "Was bezahlt wurde, mit Umsatzsteuer. Bei einer anderen Währung: was vom Konto abging.",
+      "vat": "Umsatzsteuer",
+      "noVat": "Keine Steuer abziehbar",
+      "vatHint": "Wie auf dem Beleg. Aus einem Beleg mit zwei Steuersätzen werden zwei Ausgaben.",
+      "exempt": "{{company}} ist als Kleinunternehmer von der Umsatzsteuer befreit, also gibt es keine abzuziehen.",
+      "noRates": "Die App kennt die Steuersätze dieses Tages nicht, deshalb ist nur das wählbar.",
+      "preview": "Umsatzsteuer {{vat}}, ohne Steuer {{net}}.",
+      "fullInvoice": "Um die Steuer bei diesem Betrag abzuziehen, muss der Beleg eine vollständige Rechnung an {{company}} sein.",
+      "spentOn": "Bezahlt am",
+      "supplier": "Lieferant",
+      "description": "Wofür es war",
+      "descriptionHint": "Inhaber und Manager können das lesen. Lassen Sie private Angaben weg.",
+      "payerHint": "Hat jemand eigenes Geld ausgegeben, erstattet es die Firma.",
+      "you": "{{name}} (Sie)",
+      "copyTitle": "In neue Ausgabe kopieren",
+      "copyIntro": "Sie beginnt mit den Angaben der stornierten Ausgabe und demselben Beleg. Korrigieren Sie, was falsch war.",
+      "correctIntro": "Korrigieren Sie, was falsch war. Beim Speichern wird sie erneut gesendet.",
+      "noAccessTitle": "Diese Ausgabe kann nicht geändert werden",
+      "noAccess": "Nur wer eine Ausgabe eingetragen hat, kann sie ändern, und nur bis sie genehmigt ist.",
+      "noCopy": "Nur eine stornierte Ausgabe kann kopiert werden.",
+      "open": "Ausgabe öffnen",
+      "conflict": "Jemand anderes hat diese Ausgabe geändert, während Sie sie bearbeitet haben. Ihre Änderungen wurden nicht gespeichert.",
+      "locked": "Über diese Ausgabe wurde entschieden, während Sie sie bearbeitet haben. Ihre Änderungen wurden nicht gespeichert.",
+      "save": "Ausgabe speichern",
+      "send": "Zur Genehmigung senden",
+      "sendAgain": "Erneut senden",
+      "approvedAtOnce": "Sie ist genehmigt, sobald Sie speichern, und kann danach nicht mehr geändert werden.",
+      "waits": "Ein Inhaber oder Manager muss sie genehmigen. Bis dahin können Sie sie ändern.",
+      "errors": {
+        "day": "Geben Sie den Tag der Zahlung ein.",
+        "future": "Dieser Tag liegt in der Zukunft.",
+        "tooOld": "Geben Sie ein Datum ab dem {{date}} ein. Ältere Ausgaben werden nicht mehr aufbewahrt.",
+        "missing": "Füllen Sie das aus.",
+        "tooLong": "Das ist zu lang. Höchstens {{max}} Zeichen passen hinein.",
+        "choose": "Wählen Sie etwas aus.",
+        "invalid": "Das enthält Zeichen, die nicht gespeichert werden können.",
+        "amount": "Geben Sie einen Betrag über null ein, höchstens {{max}}.",
+        "notOffered": "Dieser Satz gilt an diesem Tag nicht. Wählen Sie einen anderen.",
+        "person": "Diese Person kann nicht mehr gewählt werden. Wählen Sie eine andere."
       }
     }
   }

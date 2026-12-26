@@ -21,6 +21,7 @@ function datedValues(code: CountryCode): { key: string; entry: Dated<unknown> }[
   return [
     ...vat.rateTable.map((entry) => ({ key: `VAT rate "${entry.value.id}"`, entry })),
     ...vat.smallBusinessExemption.map((entry) => ({ key: 'small-business exemption', entry })),
+    ...vat.simplifiedInvoiceLimits.map((entry) => ({ key: 'simplified invoice limit', entry })),
   ];
 }
 

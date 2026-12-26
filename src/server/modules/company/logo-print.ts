@@ -1,5 +1,5 @@
 // The company's logo on its way into a PDF (SPEC-company §6, SPEC-sales §9, T44). It was checked when
-// it was uploaded, but only its structure (logo-image.ts): its pixels are first read here.
+// it was uploaded, but only its structure (files/images.ts): its pixels are first read here.
 // - A PNG is read and written again at the size it's printed. PDFKit would take a second and 340 MB
 //   for the largest one allowed, unpacks a crafted one without a limit, and draws small palettes with
 //   a see-through colour wrong (0.21.0).

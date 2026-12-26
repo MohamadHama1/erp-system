@@ -24,6 +24,7 @@ import { useTranslation } from 'react-i18next';
 import { Link, useNavigate, useParams } from 'react-router';
 import type { Invoice } from '../../../shared/sales/invoice.ts';
 import type { Quote, QuoteAnswer, QuoteSend } from '../../../shared/sales/quote.ts';
+import { ActionButton, BackLink, PageMessage, Question } from '../../components/PageParts.tsx';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -37,14 +38,7 @@ import { api } from '../../lib/api.ts';
 import { formatDay } from '../../lib/dates.ts';
 import { usePreferences } from '../../lib/PreferencesProvider.tsx';
 import { useSession } from '../identity/session.tsx';
-import {
-  ActionButton,
-  BackLink,
-  DocumentFor,
-  Missing,
-  PageMessage,
-  Question,
-} from './DocumentParts.tsx';
+import { DocumentFor, Missing } from './DocumentParts.tsx';
 import { documentHref, editDocumentHref, type DocumentState } from './paths.ts';
 import { QuoteDocument } from './SaleDocument.tsx';
 import { QuoteStatusTag } from './StatusTag.tsx';

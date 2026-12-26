@@ -52,6 +52,15 @@ const sentences: { [T in NotificationType]: (line: Line<T>, t: TFunction) => str
       name: actor,
       day: formatDay(label, language),
     }),
+  // One line for each sender, and their name is the label (SPEC-finance §10). Never an amount.
+  'expense.sent': ({ label, count, language }, t) =>
+    t('notifications.types.expense.sent', {
+      context: count > 1 ? 'more' : 'one',
+      name: label,
+      total: new Intl.NumberFormat(language).format(count),
+    }),
+  'expense.rejected': ({ label, actor }, t) =>
+    t('notifications.types.expense.rejected', { name: actor, supplier: label }),
 };
 
 const sentenceOf = <T extends NotificationType>(type: T, line: Line<T>, t: TFunction) =>

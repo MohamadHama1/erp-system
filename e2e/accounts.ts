@@ -25,6 +25,9 @@ import { demoAccounts, demoDetails } from '../src/server/modules/company/seed.ts
 import { createProfileStore } from '../src/server/modules/company/store.ts';
 import { todayAt } from '../src/server/modules/company/today.ts';
 import { seedDemoCustomers, seedDemoNotes } from '../src/server/modules/customers/seed.ts';
+import { createDecisions, type Decision } from '../src/server/modules/finance/decide.ts';
+import { createExpenses, isRefused } from '../src/server/modules/finance/expenses.ts';
+import { createReceipts } from '../src/server/modules/finance/receipts.ts';
 import { companyTransaction } from '../src/server/modules/identity/company-record.ts';
 import { hashPassword } from '../src/server/modules/identity/passwords.ts';
 import { forCompany, type CompanyScope } from '../src/server/modules/identity/scope.ts';
@@ -36,6 +39,7 @@ import { leaveFields } from '../src/server/modules/staff/leave-fields.ts';
 import { createFieldCipher } from '../src/server/security/field-crypto.ts';
 import { detailsBody } from '../src/shared/company/profile.ts';
 import { addDays } from '../src/shared/days.ts';
+import { expenseBody, type ExpenseInput } from '../src/shared/finance/expense.ts';
 import { getJurisdiction } from '../src/shared/jurisdiction/index.ts';
 import { momentAt } from '../src/shared/time-zone.ts';
 import { invoiceBody } from '../src/shared/sales/invoice.ts';
@@ -708,6 +712,80 @@ export function giveInvoices(workspace: string, given: readonly GivenInvoice[]):
       written(await store.issue(companyId, ownerId, id, { basedOn, printed, confirmed, now: at }));
     }
   });
+}
+
+interface GivenExpense extends Partial<Pick<ExpenseInput, 'description' | 'vatRate'>> {
+  supplier: string;
+  /** In whole kronor or euros, VAT included. */
+  amount: number;
+  /** By email, as is whoever paid it: the company when left out. */
+  enteredBy: string;
+  paidBy?: string;
+  daysAgo?: number;
+  /** What was decided about it since, and by whom. */
+  then?: readonly { by: string; decision: Decision }[];
+}
+
+/** Gives a company expenses without a receipt, entered and decided through the app's own rules. */
+export async function giveExpenses(
+  workspace: string,
+  given: readonly GivenExpense[],
+): Promise<void> {
+  const dataKey = process.env.E2E_DATA_KEY;
+  if (dataKey === undefined) throw new Error('E2E_DATA_KEY isn’t set');
+  const handle = createDatabase(testAppLogin());
+  try {
+    const members = await handle.db
+      .select({
+        companyId: companies.id,
+        country: companies.country,
+        id: memberships.id,
+        role: memberships.role,
+        userId: users.id,
+        email: users.email,
+      })
+      .from(companies)
+      .innerJoin(memberships, eq(memberships.companyId, companies.id))
+      .innerJoin(users, eq(users.id, memberships.userId))
+      .where(eq(companies.slug, workspace));
+    const member = (email: string) => {
+      const found = members.find((one) => one.email === email);
+      if (found === undefined) throw new Error(`${workspace} has no ${email}`);
+      return found;
+    };
+    const expenses = createExpenses({
+      transaction: companyTransaction(handle.db),
+      names: () => Promise.resolve(new Map()),
+      // None of them has a receipt, so nothing is ever stored there.
+      receipts: createReceipts({ cipher: createFieldCipher(dataKey), storageDir: '' }),
+    });
+    const decisions = createDecisions(expenses);
+    for (const { supplier, amount, enteredBy, paidBy, daysAgo = 0, then = [], ...rest } of given) {
+      const by = member(enteredBy);
+      const now = daysBefore(daysAgo);
+      const details = expenseBody.parse({
+        spentOn: todayAt(by.country, now),
+        supplier,
+        amount: amount * 100,
+        vatRate: 'standard',
+        description: 'Material',
+        paidBy: paidBy === undefined ? null : member(paidBy).id,
+        receiptFrom: null,
+        ...rest,
+      } satisfies ExpenseInput);
+      const scope = forCompany(handle.db, by.companyId);
+      let result = await expenses.create(scope, details, { by, now });
+      for (const { by: email, decision } of then) {
+        if (isRefused(result)) break;
+        const { id, updatedAt: basedOn } = result.row;
+        const change = { by: member(email), basedOn, now: new Date() };
+        result = await decisions.decide(by.companyId, id, decision, change);
+      }
+      if (isRefused(result)) throw new Error(`${supplier} was refused: ${JSON.stringify(result)}`);
+    }
+  } finally {
+    await handle.close();
+  }
 }
 
 /** The nightly step that tells people of overdue invoices (T45), in every company. */

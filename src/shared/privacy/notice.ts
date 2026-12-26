@@ -18,6 +18,7 @@ export const noticeSectionIds = [
   'tasks.work',
   'sales.documents',
   'calendar.appointments',
+  'finance.expenses',
   'company.details',
 ] as const;
 export type NoticeSectionId = (typeof noticeSectionIds)[number];

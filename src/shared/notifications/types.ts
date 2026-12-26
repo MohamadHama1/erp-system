@@ -53,6 +53,13 @@ export const notificationTypes = {
     icon: 'calendar-x',
     params: z.object({ how: z.enum(['deleted', 'taken_off']) }).strict(),
   },
+  /**
+   * Someone sent an expense you can approve (finance, T50). It's about the person, so that 20 receipts
+   * make one line, and it leads to what they have waiting (SPEC-finance §10). Never an amount.
+   */
+  'expense.sent': { subject: 'sender', icon: 'receipt', params: nothing },
+  /** Yours was rejected. Its supplier is the item's label. */
+  'expense.rejected': { subject: 'expense', icon: 'circle-x', params: nothing },
 } as const satisfies Record<
   string,
   { subject: string; icon: string; params: z.ZodType<Record<string, string | number>> }

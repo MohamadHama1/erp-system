@@ -19,7 +19,7 @@ export interface CompanyFiles<Extension extends string> {
 }
 
 /** The folders under `uploads`, each with files of one kind. */
-export type UploadFolder = 'company' | 'sales';
+export type UploadFolder = 'company' | 'sales' | 'finance';
 
 export function companyFiles<Extension extends string>(
   storageDir: string,

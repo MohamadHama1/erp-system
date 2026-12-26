@@ -1779,3 +1779,27 @@ The 7 open questions in app.md §16:
   - One of the 4 website speed tests failed in its first run and passed in the next four. What it measured that first time wasn't kept.
 - **Not tested:** a real phone or tablet, Safari and Firefox.
 - **Next:** a pull request with Auto-fix on, merged once its checks are green. After that T50, expenses, on the owner's word.
+
+### T50: expenses (built 2026-12-26)
+- **Asked:** "Start T50", after T49's merge (PR #70). While it was being built: "after this PR finishes stop for the day". So T51 waits for the owner's word.
+- **Built,** as [SPEC-finance](spec/SPEC-finance.md) §3 to §7 and §9 to §12 say:
+  - An Employee takes a photo of a receipt or chooses a PDF, fills in the amount and what it was for, and sends it. An Owner or a Manager finds it in the bell and approves or rejects it.
+  - Nobody except an Owner approves money to themselves. An approved expense is only ever cancelled, with a reason, and copied to a corrected one.
+  - What a person paid shows "To pay back" until someone enters the day they got it.
+  - The list opens on what waits, with filters for status, month and person, a search, and the sum of what matches.
+  - The VAT inside an amount, and the amounts above which a receipt has to be a full invoice, are in `jurisdiction`.
+  - An expense locks the company's country. Exports hold the receipts, deleting a person shows what's still open with them, the nightly job deletes what's past its date, and the staff notice has a section about it.
+- **Decided while building,** where the spec left it open (SPEC-finance §22):
+  - A receipt that doesn't get through stays on the expense's page, to be sent again. It's only in that tab's memory.
+  - Whoever entered a rejected expense can also change its receipt, because the receipt can be what was wrong.
+  - Someone correcting an expense that was approved in the meantime is told so, and isn't asked about changes that can't be saved any more.
+  - For days before the VAT rates the app knows (2023-07-01 in Sweden, 2021-01-01 in Germany), only "No VAT to deduct" can be chosen.
+- **GEN-2:** only what the owner approved with the spec: the new personal and financial data, JPEG and PDF uploads of up to 5 MB each and 2 GB per company, the right `expenses:approve`, the country lock, and two notifications.
+- **No new packages, no third-party service, and no change to the CSP.** One database change: migration 0026 adds a table.
+- **Also changed:** the customer, quote and invoice lists now share one search field and the code behind it with expenses, and so do the pages of one quote, invoice and expense. That took out about 430 lines there.
+- **Tests:** 5,349 unit and database tests, 292 browser tests and the 4 website speed tests.
+  - New ones cover the whole path in a browser from a phone photo to being paid back, script text in every field of an expense (INP-2), the exact receipts coming back from a backup, and lists of 10,000 expenses within 300 ms (p95).
+  - The full runs first failed on tests that didn't know about expenses yet: the lists of the nightly job's steps, the headings of the staff notice, and one that now asks for more routes than one address may in a minute. Those are updated.
+  - Three timing tests failed once on this computer while other checks ran beside them, and passed when they ran without that: a sign-in's timing (AUTH-5), the list of waiting expenses, and one for the rate limiter.
+- **Not tested:** a photo from a real iPhone, a real phone or tablet, Safari and Firefox. Uploading 5 MB on Hostinger waits for the first deploy.
+- **Next:** a pull request with Auto-fix on, merged once its checks are green. Then a stop for the day. After that T51, the monthly overview, on the owner's word.

@@ -4,10 +4,10 @@
 //   since it's often a person's name: it stays in the history's own state, so the back button and
 //   a customer's "back to the list" still find it.
 // - The server searches, sorts and counts; the page shows 50 at a time.
-import { Plus, Search, Users } from 'lucide-react';
-import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
+import { Plus, Users } from 'lucide-react';
+import { useCallback, useEffect, useId, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link, useLocation, useNavigate, useParams } from 'react-router';
+import { Link, useLocation, useParams } from 'react-router';
 import {
   customerPageSize,
   tagKey,
@@ -20,9 +20,11 @@ import {
 import { can } from '../../../shared/identity/permissions.ts';
 import { SelectField } from '../../components/ui/fields.tsx';
 import { Pager } from '../../components/ui/Pager.tsx';
-import { ApiError, api } from '../../lib/api.ts';
+import { SearchField } from '../../components/ui/SearchField.tsx';
+import { useSearchedList } from '../../components/useSearchedList.ts';
+import { api } from '../../lib/api.ts';
 import { usePreferences } from '../../lib/PreferencesProvider.tsx';
-import { useSession, useSessionEnded } from '../identity/session.tsx';
+import { useSession } from '../identity/session.tsx';
 import {
   firstView,
   isNarrowed,
@@ -35,9 +37,6 @@ import {
 } from './list-view.ts';
 import { customerHref, newCustomerHref, type CustomersState, type CustomerState } from './paths.ts';
 
-/** Long enough that a word being typed is one search, short enough to feel immediate. */
-const searchDelayMs = 300;
-const maxSearch = 100;
 /** Tags shown per customer in the list; the rest are counted. */
 const shownTags = 3;
 
@@ -46,88 +45,39 @@ export default function CustomersPage() {
   const { language } = usePreferences();
   const { session } = useSession();
   const { workspace = '' } = useParams();
-  const navigate = useNavigate();
   const location = useLocation();
   const id = useId();
   const apiBase = `/api/c/${encodeURIComponent(workspace)}`;
   const canManage = can(session.role, 'customers:manage');
 
-  const query = location.search;
-  const view = useMemo(() => viewOf(query), [query]);
-  const { search = '', deleted } = (location.state ?? {}) as CustomersState;
-
-  const [page, setPage] = useState<CustomerPage | undefined>();
-  const [status, setStatus] = useState<'loading' | 'ready' | 'failed'>('loading');
-  const [attempt, setAttempt] = useState(0);
-  const [tags, setTags] = useState<readonly CustomerTag[]>([]);
-  const [typed, setTyped] = useState(search);
+  const { deleted } = (location.state ?? {}) as CustomersState;
   const [deletedName] = useState(deleted);
-  // What this page last searched for. Anything else in the history came from the back button.
-  const searched = useRef(search);
-  // Counts up with every list asked for, so a slow answer to an earlier one is dropped.
-  const listNumber = useRef(0);
-  const list = useRef<HTMLElement>(null);
+  const [tags, setTags] = useState<readonly CustomerTag[]>([]);
+
+  const find = useCallback(
+    (view: ListView, search: string) =>
+      api.post<CustomerPage>(`${apiBase}/customers/search`, { ...view, search, language }),
+    [apiBase, language],
+  );
+  const {
+    view,
+    search,
+    found: page,
+    status,
+    retry,
+    typed,
+    setTyped,
+    show,
+    filter,
+    turnTo,
+    list,
+    opened,
+  } = useSearchedList({ find, pageSize: customerPageSize, viewOf, queryOf });
 
   const title = t('platform.modules.customers.title');
   useEffect(() => {
     document.title = `${title} · ${t('platform.app.name')}`;
   }, [title, t]);
-
-  const sessionEnded = useSessionEnded();
-
-  const show = useCallback(
-    (next: ListView, nextSearch: string, { push = false } = {}) => {
-      searched.current = nextSearch;
-      void navigate(
-        { search: queryOf(next) },
-        { replace: !push, state: { search: nextSearch } satisfies CustomersState },
-      );
-    },
-    [navigate],
-  );
-
-  // "<name> was deleted" is said once: going back or reloading doesn't say it again.
-  useEffect(() => {
-    if (deleted !== undefined) show(view, search);
-  }, [deleted, show, view, search]);
-
-  // Going back to another search puts its text back in the field.
-  useEffect(() => {
-    if (search === searched.current) return;
-    searched.current = search;
-    setTyped(search);
-  }, [search]);
-
-  // Searches once the typing pauses.
-  useEffect(() => {
-    const wanted = typed.trim();
-    if (wanted === searched.current) return;
-    const timer = window.setTimeout(() => show({ ...view, page: 1 }, wanted), searchDelayMs);
-    return () => window.clearTimeout(timer);
-  }, [typed, view, show]);
-
-  useEffect(() => {
-    listNumber.current += 1;
-    const number = listNumber.current;
-    setStatus('loading');
-    api
-      .post<CustomerPage>(`${apiBase}/customers/search`, { ...view, search, language })
-      .then((found) => {
-        if (number !== listNumber.current) return;
-        const last = Math.max(1, Math.ceil(found.total / customerPageSize));
-        if (view.page > last) {
-          show({ ...view, page: last }, search); // the last page has gone, or never was
-          return;
-        }
-        setPage(found);
-        setStatus('ready');
-      })
-      .catch((error: unknown) => {
-        if (number !== listNumber.current) return;
-        if (error instanceof ApiError && error.status === 401) sessionEnded();
-        else setStatus('failed');
-      });
-  }, [apiBase, view, search, language, attempt, show, sessionEnded]);
 
   // Without the tags, the filter offers only "All tags".
   useEffect(() => {
@@ -138,12 +88,6 @@ export default function CustomersPage() {
   }, [apiBase]);
 
   const number = new Intl.NumberFormat(language);
-  const filter = (change: Partial<ListView>) => show({ ...view, ...change, page: 1 }, typed.trim());
-  const turnTo = (next: number) => {
-    show({ ...view, page: next }, search, { push: true });
-    list.current?.focus();
-  };
-
   const tagOptions = tags
     .map(({ tag, active, archived }) => ({ tag, count: view.archived ? archived : active }))
     .filter(({ count }) => count > 0)
@@ -160,7 +104,6 @@ export default function CustomersPage() {
     else chosenTag = known.value;
   }
 
-  const opened: CustomerState = { list: { query, search } };
   const total = page?.total ?? 0;
 
   function results(): ReactNode {
@@ -168,11 +111,7 @@ export default function CustomersPage() {
       return (
         <div className="card customers-none">
           <p className="members-intro">{t('customers.list.failed')}</p>
-          <button
-            type="button"
-            className="button-secondary"
-            onClick={() => setAttempt((count) => count + 1)}
-          >
+          <button type="button" className="button-secondary" onClick={retry}>
             {t('identity.twoFactor.retry')}
           </button>
         </div>
@@ -277,27 +216,13 @@ export default function CustomersPage() {
       )}
 
       <div className="customers-tools">
-        <div className="customers-search">
-          <label className="field-label" htmlFor={`${id}-search`}>
-            {t('customers.list.search')}
-          </label>
-          <div className="customers-search-box">
-            <Search className="customers-search-icon" aria-hidden="true" />
-            <input
-              id={`${id}-search`}
-              type="search"
-              className="input"
-              // An empty field follows the page, so the hint starts where the reader does.
-              dir={typed === '' ? undefined : 'auto'}
-              autoComplete="off"
-              spellCheck={false}
-              maxLength={maxSearch}
-              placeholder={t('customers.list.searchHint')}
-              value={typed}
-              onChange={(event) => setTyped(event.target.value)}
-            />
-          </div>
-        </div>
+        <SearchField
+          id={`${id}-search`}
+          label={t('customers.list.search')}
+          placeholder={t('customers.list.searchHint')}
+          value={typed}
+          onChange={setTyped}
+        />
         {canManage && (
           <Link
             to={newCustomerHref(workspace)}

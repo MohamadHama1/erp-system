@@ -216,6 +216,26 @@ const en: NoticeText = {
           'deleted from the app, you’re taken off your appointments, the ones that were only ' +
           'yours are deleted, and the ones you made for others stay without your name.',
       },
+      'finance.expenses': {
+        title: 'Your expenses',
+        what:
+          'The expenses you enter or paid for: the day, the supplier, the amount, what it was ' +
+          'for, and the receipt as a photo or PDF. Where a photo was taken is removed from it. ' +
+          'Also who approved, rejected or cancelled an expense and why, and when you were paid ' +
+          'back. You and the company’s Owners and Managers can see it.',
+        why:
+          'So the company can check its costs, pay you back what you paid for it, and keep its ' +
+          'books.',
+        basis:
+          'Your employment, for paying you back (GDPR Article 6(1)(b)), and the company’s duty ' +
+          'to keep its books and receipts (Article 6(1)(c)).',
+        kept:
+          'Approved and cancelled expenses to the end of the eighth year after the expense, ' +
+          'since the law asks for them. Rejected ones a year after the answer, and one that’s ' +
+          'waiting until someone answers it or you delete it. If you’re deleted from the app, ' +
+          'the ones that wait or were rejected are deleted, and the others stay without your ' +
+          'name. It can still be on a receipt.',
+      },
       'company.details': companyDetails,
     },
   },

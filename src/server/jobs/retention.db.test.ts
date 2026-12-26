@@ -172,6 +172,7 @@ describe('the steps', () => {
       'leave',
       'appointments',
       'quotes-and-invoices',
+      'expenses',
       'reserved-addresses',
       'orphan-uploads',
       'old-backups',

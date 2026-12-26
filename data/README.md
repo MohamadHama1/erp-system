@@ -1,6 +1,6 @@
 # Data files
 
-Files the server reads at startup. They're never served to the browser: only `dist/client` is (SEC-4).
+Files the server reads at startup, and the photos the demo companies start with (`demo-receipts/`). They're never served to the browser: only `dist/client` is (SEC-4).
 
 ## breached-passwords.txt
 
@@ -48,3 +48,9 @@ The letters in the PDFs of quotes and invoices (SPEC-sales §9, T44). A PDF/A fi
 | **SHA-256** | Regular `f3961a9cde016d41a4879aecda1474d3a36d6bf54fa0e4643de029cc2248b0e8`<br>Bold `87cb2d84472a7d66da659ee47b6cdb9552326e8c128245231f191b6ac72529d9` |
 
 Both are kept exactly as downloaded, and a test checks their hashes. The letters they have are also listed in `src/shared/sales/printable.ts`, so the form can say what a PDF can't show without loading a font. Another test compares that list with the files, so replacing them means updating both.
+
+## demo-receipts/
+
+Four photos of receipts for the demo companies' expenses (SPEC-finance §16, T50): `beslagsboden.jpg`, `macken.jpg`, `schraubenhaus.jpg` and `tankstelle.jpg`. `pnpm db:seed` stores them like any other receipt, encrypted.
+
+They were drawn for this project on 2026-12-26, so there's no licence to follow. The shops, addresses and purchases are made up, and each one says at the bottom that it's a sample receipt. The seed makes the demo receipts that are PDFs itself.

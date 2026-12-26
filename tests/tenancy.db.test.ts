@@ -30,6 +30,8 @@ import {
 } from '../src/server/modules/identity/scope.ts';
 import { seedDemoAppointments } from '../src/server/modules/calendar/seed.ts';
 import { seedDemoCustomers, seedDemoNotes } from '../src/server/modules/customers/seed.ts';
+import { createReceipts } from '../src/server/modules/finance/receipts.ts';
+import { seedDemoExpenses } from '../src/server/modules/finance/seed.ts';
 import { seedDemoDetails } from '../src/server/modules/company/seed.ts';
 import { companyTransaction } from '../src/server/modules/identity/company-record.ts';
 import { contactsInCompany } from '../src/server/modules/identity/members.ts';
@@ -43,6 +45,7 @@ import {
   seedDemoProfiles,
 } from '../src/server/modules/staff/seed.ts';
 import { createFieldCipher } from '../src/server/security/field-crypto.ts';
+import { makePdf } from './fixtures/pdfs.ts';
 import { csrfHeaders } from './setup/csrf.ts';
 import {
   seedDemoComments,
@@ -74,6 +77,7 @@ const attemptedChanges: Record<string, Record<string, unknown>> = {
   customer_tags: { tag: 'changed by the sweep' },
   customers: { name: 'changed by the sweep' },
   document_counters: { last: 99 },
+  expenses: { supplier: 'changed by the sweep' },
   invitations: { role: 'owner' },
   invoice_lines: { description: 'changed by the sweep' },
   invoices: { reference: 'changed by the sweep' },
@@ -201,6 +205,9 @@ async function seedCompanyData(handle: DatabaseHandle, at: Date): Promise<void> 
     if (quotes === 0) throw new Error(`no demo quotes for ${slug}`);
     const invoices = await seedDemoInvoices(scope, sources, { name, country }, slug, at);
     if (invoices === 0) throw new Error(`no demo invoices for ${slug}`);
+    const receipts = createReceipts({ cipher: sources.cipher, storageDir });
+    const spent = await seedDemoExpenses(scope, { contacts, receipts }, slug, at);
+    if (spent === 0) throw new Error(`no demo expenses for ${slug}`);
   }
 }
 
@@ -405,7 +412,8 @@ describe('routes', () => {
     request(
       method: 'GET' | 'HEAD' | 'POST' | 'PATCH' | 'PUT' | 'DELETE',
       url: string,
-      options?: { cookie?: string; payload?: object },
+      /** `contentType` for a payload that's a file. */
+      options?: { cookie?: string; payload?: object; contentType?: string },
     ): Promise<LightMyRequestResponse>;
     /**
      * Signs in through the app, as a browser would, and returns the session cookie. For someone
@@ -454,6 +462,8 @@ describe('routes', () => {
       appointments: (typeof schema.appointments.$inferSelect)[];
       people: (typeof schema.appointmentPeople.$inferSelect)[];
     }>;
+    /** A company's expenses (T50). */
+    expensesOf(companyId: string): Promise<(typeof schema.expenses.$inferSelect)[]>;
     /** A company's quotes, their lines and the last numbers given (T42). */
     quotesOf(companyId: string): Promise<{
       quotes: (typeof schema.quotes.$inferSelect)[];
@@ -1520,6 +1530,169 @@ describe('routes', () => {
     ),
   } satisfies Record<string, (t: Sweep) => Promise<void>>);
 
+  // Expenses (T50). As above, for each of B's expenses and its receipt; and B's people and expenses
+  // can't be named in one of A's, nor looked for in A's list.
+  const expenseRoute =
+    (
+      method: 'GET' | 'HEAD' | 'POST' | 'PUT' | 'DELETE',
+      path: (id: string) => string,
+      { own, payload }: { own: number; payload?: object },
+    ) =>
+    async (t: Sweep) => {
+      const cookie = await t.ownerOfA();
+      const before = await t.expensesOf(t.b.id);
+      expect(before.length).toBeGreaterThan(0);
+      for (const { id } of before) {
+        for (const [workspace, status] of [
+          [t.a.slug, own],
+          [t.b.slug, 401],
+        ] as const) {
+          const res = await t.request(method, `/api/c/${workspace}${path(id)}`, {
+            cookie,
+            ...(payload === undefined ? {} : { payload }),
+          });
+          expect([workspace, res.statusCode, res.body]).toEqual([
+            workspace,
+            status,
+            method === 'HEAD' ? '' : res.body,
+          ]);
+          await t.expectNoDataOfB(res);
+        }
+        // One is enough where the path names none of them.
+        if (path(id) === path('')) break;
+      }
+      expect(await t.expensesOf(t.b.id)).toEqual(before);
+    };
+  const expenseOfA = {
+    spentOn: new Date().toISOString().slice(0, 10),
+    supplier: 'Changed by the sweep',
+    amount: 100,
+    vatRate: null,
+    description: 'Changed by the sweep',
+    paidBy: null,
+  };
+  const seenAt = () => ({ updatedAt: new Date().toISOString() });
+  const expenseSearch = { search: '', status: null, month: null, person: null, page: 1 };
+  /** A decision about B's expenses from A's workspace: there's nothing there to decide about. */
+  const decisionRoute = (decision: string, body: object = {}) =>
+    expenseRoute('POST', (id) => `/expenses/${id}/${decision}`, {
+      own: 404,
+      payload: { ...seenAt(), ...body },
+    });
+  const versioned = (path: string) => (id: string) =>
+    `/expenses/${id}${path}?updatedAt=${seenAt().updatedAt}`;
+  Object.assign(companyRouteSweeps, {
+    'POST /api/c/:workspace/expenses/search': async (t) => {
+      await expenseRoute('POST', () => '/expenses/search', { own: 200, payload: expenseSearch })(t);
+      const [theirs] = await t.expensesOf(t.b.id);
+      const [member] = await t.membershipsOf(t.b.id);
+      for (const filter of [{ search: theirs?.supplier ?? '' }, { person: member?.id ?? '' }]) {
+        const res = await t.request('POST', `/api/c/${t.a.slug}/expenses/search`, {
+          cookie: await t.ownerOfA(),
+          payload: { ...expenseSearch, ...filter },
+        });
+        expect(res.json()).toMatchObject({ items: [], total: 0, sum: 0, person: null });
+      }
+      const all = await t.request('POST', `/api/c/${t.a.slug}/expenses/search`, {
+        cookie: await t.ownerOfA(),
+        payload: expenseSearch,
+      });
+      expect(all.json<{ total: number }>().total).toBe((await t.expensesOf(t.a.id)).length);
+    },
+    'GET /api/c/:workspace/expenses/basis': async (t) => {
+      await expenseRoute('GET', () => '/expenses/basis', { own: 200 })(t);
+      const res = await t.request('GET', `/api/c/${t.a.slug}/expenses/basis`, {
+        cookie: await t.ownerOfA(),
+      });
+      expect(res.json<{ people: unknown[] }>().people).toHaveLength(
+        (await t.membershipsOf(t.a.id)).length,
+      );
+    },
+    'HEAD /api/c/:workspace/expenses/basis': expenseRoute('HEAD', () => '/expenses/basis', {
+      own: 200,
+    }),
+    'GET /api/c/:workspace/expenses/:id': expenseRoute('GET', (id) => `/expenses/${id}`, {
+      own: 404,
+    }),
+    'HEAD /api/c/:workspace/expenses/:id': expenseRoute('HEAD', (id) => `/expenses/${id}`, {
+      own: 404,
+    }),
+    'POST /api/c/:workspace/expenses': async (t) => {
+      const cookie = await t.ownerOfA();
+      const before = await t.expensesOf(t.a.id);
+      const [member] = await t.membershipsOf(t.b.id);
+      const cancelled = (await t.expensesOf(t.b.id)).find(({ status }) => status === 'cancelled');
+      for (const [field, theirs] of [
+        ['paidBy', { paidBy: member?.id }],
+        ['receiptFrom', { receiptFrom: cancelled?.id }],
+      ] as const) {
+        const res = await t.request('POST', `/api/c/${t.a.slug}/expenses`, {
+          cookie,
+          payload: { ...expenseOfA, receiptFrom: null, ...theirs },
+        });
+        // The same as for an ID that names nobody and nothing.
+        expect([res.statusCode, res.json<{ error: object }>().error]).toEqual([
+          422,
+          expect.objectContaining({ fields: { [`body.${field}`]: 'not-found' } }),
+        ]);
+        await t.expectNoDataOfB(res);
+      }
+      expect(await t.expensesOf(t.a.id)).toEqual(before);
+      const payload = { ...expenseOfA, receiptFrom: null };
+      await expenseRoute('POST', () => '/expenses', { own: 201, payload })(t);
+    },
+    'PUT /api/c/:workspace/expenses/:id': expenseRoute('PUT', (id) => `/expenses/${id}`, {
+      own: 404,
+      payload: { ...expenseOfA, ...seenAt() },
+    }),
+    'DELETE /api/c/:workspace/expenses/:id': expenseRoute('DELETE', versioned(''), { own: 404 }),
+    'POST /api/c/:workspace/expenses/:id/approve': decisionRoute('approve'),
+    'POST /api/c/:workspace/expenses/:id/reject': decisionRoute('reject', { reason: null }),
+    'POST /api/c/:workspace/expenses/:id/cancel': decisionRoute('cancel', { reason: 'x' }),
+    'PUT /api/c/:workspace/expenses/:id/repayment': expenseRoute(
+      'PUT',
+      (id) => `/expenses/${id}/repayment`,
+      { own: 404, payload: { ...seenAt(), repaidOn: expenseOfA.spentOn } },
+    ),
+    'DELETE /api/c/:workspace/expenses/:id/repayment': expenseRoute(
+      'DELETE',
+      versioned('/repayment'),
+      { own: 404 },
+    ),
+    'GET /api/c/:workspace/expenses/:id/receipt': expenseRoute(
+      'GET',
+      (id) => `/expenses/${id}/receipt`,
+      { own: 404 },
+    ),
+    'HEAD /api/c/:workspace/expenses/:id/receipt': expenseRoute(
+      'HEAD',
+      (id) => `/expenses/${id}/receipt`,
+      { own: 404 },
+    ),
+    'PUT /api/c/:workspace/expenses/:id/receipt': async (t) => {
+      const cookie = await t.ownerOfA();
+      const before = await t.expensesOf(t.b.id);
+      const [theirs] = before;
+      for (const [workspace, status] of [
+        [t.a.slug, 404],
+        [t.b.slug, 401],
+      ] as const) {
+        const url = `/api/c/${workspace}${versioned('/receipt')(theirs?.id ?? '')}`;
+        const res = await t.request('PUT', url, {
+          cookie,
+          payload: makePdf(),
+          contentType: 'application/pdf',
+        });
+        expect([workspace, res.statusCode]).toEqual([workspace, status]);
+        await t.expectNoDataOfB(res);
+      }
+      expect(await t.expensesOf(t.b.id)).toEqual(before);
+    },
+    'DELETE /api/c/:workspace/expenses/:id/receipt': expenseRoute('DELETE', versioned('/receipt'), {
+      own: 404,
+    }),
+  } satisfies Record<string, (t: Sweep) => Promise<void>>);
+
   // Tasks (T39). As above, for each of B's tasks; and B's projects and people can't be chosen for a
   // task of A's, nor looked for in A's list.
   const taskRoute =
@@ -2120,6 +2293,14 @@ describe('routes', () => {
       })
       .from(schema.appointments)
       .where(eq(schema.appointments.companyId, b.id));
+    const expensesOfB = await handle.db
+      .select({
+        id: schema.expenses.id,
+        supplier: schema.expenses.supplier,
+        file: schema.expenses.receiptFile,
+      })
+      .from(schema.expenses)
+      .where(eq(schema.expenses.companyId, b.id));
     const quotesOfB = await handle.db
       .select({
         id: schema.quotes.id,
@@ -2147,6 +2328,7 @@ describe('routes', () => {
       if (options.cookie !== undefined) {
         headers.cookie = [headers.cookie, options.cookie].filter(Boolean).join('; ');
       }
+      if (options.contentType !== undefined) headers['content-type'] = options.contentType;
       return app.inject({
         method,
         url,
@@ -2207,6 +2389,7 @@ describe('routes', () => {
           ...tasksOfB.flatMap((task) => [task.id, task.title]),
           ...commentsOfB.flatMap((c) => [c.id, JSON.stringify(c.body).slice(1, -1)]),
           ...appointmentsOfB.flatMap((one) => [one.id, one.title, one.place ?? one.id]),
+          ...expensesOfB.flatMap((one) => [one.id, one.supplier, one.file ?? one.id]),
           ...[...quotesOfB, ...invoicesOfB].flatMap(({ id, number, reference }) => [
             id,
             number ?? id,
@@ -2304,6 +2487,12 @@ describe('routes', () => {
           .where(eq(schema.appointmentPeople.companyId, companyId))
           .orderBy(schema.appointmentPeople.id),
       }),
+      expensesOf: (companyId) =>
+        handle.db
+          .select()
+          .from(schema.expenses)
+          .where(eq(schema.expenses.companyId, companyId))
+          .orderBy(schema.expenses.id),
       quotesOf: async (companyId) => ({
         quotes: await handle.db
           .select()

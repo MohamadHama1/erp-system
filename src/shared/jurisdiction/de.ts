@@ -55,6 +55,19 @@ const smallBusinessExemption: readonly Dated<SmallBusinessExemption>[] = [
   },
 ];
 
+/** Kleinbetragsrechnung: €250 with VAT (§ 33 UStDV, read 2026-12-25). */
+const simplifiedInvoiceLimits: readonly Dated<number>[] = [
+  {
+    value: 25_000,
+    validFrom: afterTemporaryCut,
+    source: {
+      title: '§ 33 UStDV (Rechnungen über Kleinbeträge)',
+      url: 'https://www.gesetze-im-internet.de/ustdv_1980/__33.html',
+      checked: '2026-12-25',
+    },
+  },
+];
+
 /**
  * § 147 Abs. 3 AO: 10 years for books and annual accounts (Abs. 1 Nr. 1), 8 for Buchungsbelege
  * (Nr. 4) and 6 for business letters and other records, counted from the end of the calendar year
@@ -77,7 +90,7 @@ export const de: Jurisdiction = {
   language: 'de',
   currency: { code: 'EUR', minorUnits: 2 },
   timeZone: 'Europe/Berlin',
-  vat: vatRules(rateTable, smallBusinessExemption),
+  vat: vatRules(rateTable, smallBusinessExemption, simplifiedInvoiceLimits),
   validators: {
     taxNumber: validateSteuernummer,
     vatNumber: validateUstIdNr,

@@ -4,7 +4,7 @@ This file is the evidence side of [security_Rules.md](security_Rules.md). It lis
 
 Update it in the same change as any schema change. A schema change isn't done until every new column is listed here.
 
-**Last updated:** 2026-12-25 (T47: appointments, and who sees absences)
+**Last updated:** 2026-12-26 (T50: expenses and their receipts)
 
 ---
 
@@ -127,6 +127,13 @@ Update it in the same change as any schema change. A schema change isn't done un
 | `appointments` | `created_by`, `updated_by` | Personal: which member made it and changed it last, from their sessions. Never in the customer's export: it's about the employee | Colleagues knowing whom to ask, and telling whoever made it when it changes. Same legal basis | Emptied when that person is deleted: it then says "A former member" |
 | `appointments` | `id`, `company_id`, `created_at`, `updated_at` | Personal once linked to a person: when it was added and last changed | Finding it, and noticing that two people change it at once | Same row |
 | `appointment_people` | `id`, `company_id`, `appointment_id`, `user_id` | Personal: which members of staff are on an appointment, so where each of them is and when. Everyone at the company can see it (T47) | A person's own calendar, and the warnings. Same legal basis | Deleted with the appointment, when they're taken off it, or with the person. An appointment only they were on goes with them |
+| `expenses` | `spent_on`, `supplier`, `description`, `reason` | Personal: what someone bought for the company, when, where and why, and why it was rejected or cancelled (SPEC-finance §3 and §4, T50). An Employee sees only what they entered or paid; Owners and Managers see all. The form says so and asks people to leave private details out. Not encrypted: the list searches the supplier and the text. Never logged and never in an address (LOG-2) | Approving expenses, paying people back and knowing what the company spent. Legal basis: the company's legitimate interest (GDPR Art. 6(1)(f)), and for approved and cancelled ones the law on business records (Art. 6(1)(c)) | Approved and cancelled: to the end of the 8th year after the expense. Rejected: one year after the decision. Waiting: until someone decides or deletes it. The daily job deletes them |
+| `expenses` | `amount`, `vat_rate`, `vat_amount` | Personal (financial): what was paid, and the VAT in it, worked out on the server (INP-4). Never in a notification or a log | Same purpose and legal basis | Same row |
+| `expenses` | `paid_by`, `paid_by_user_id`, `status`, `repaid_on` | Personal (financial): whether the company or a person paid, who, what was decided, and the day they got their money back | Paying people back once. Same legal basis | Same row. `paid_by_user_id` is emptied when that person is deleted: it then says "A former member" |
+| `expenses` | `created_by`, `decided_by`, `decided_at`, `cancelled_by`, `cancelled_at`, `repaid_by` | Personal: which members entered it, decided about it, cancelled it and entered the repayment, from their sessions, and when | Showing who did what, which the law asks for with corrections. Same legal basis | Same row. The people are emptied when they're deleted, and the times stay |
+| `expenses` | `receipt_file`, `receipt_type`, `receipt_bytes`, `receipt_sha256` | **Confidential** through what they lead to: the random name of the receipt under `STORAGE_DIR/uploads/finance/<company id>/`, its type, size and SHA-256 (SPEC-finance §7, T50). A receipt can show a name, a place and part of a card number. The file is encrypted with `DATA_KEY` and tied to its own expense, so a copy moved to another one doesn't open. A photo is stored without its metadata (GPS, times), and a PDF exactly as it came | Proof of the expense, which the law on business records asks for (Art. 6(1)(c)) | Same row. A replaced or removed receipt is deleted at once. The nightly orphan sweep deletes the file of a row the daily job deleted |
+| `expenses` | `receipt_added_by`, `receipt_added_at` | Personal: who added the receipt, and when | An approved expense can still get a missing receipt, and then it has to show who added it. Same legal basis | Same row. The person is emptied when they're deleted |
+| `expenses` | `id`, `company_id`, `keep_until`, `created_at`, `updated_at` | Personal once linked to a person: when it was entered and last changed, and the last day it's kept | Finding it, deleting it on time, and noticing that two people change it at once | Same row |
 | `job_runs` | `id`, `name`, `started_at`, `finished_at`, `outcome`, `steps` | Non-personal: when the daily job ran, how it ended, and each step's name, row or file count and error code (SPEC-privacy §11, T30) | Knowing that backups and retention ran, and noticing a missed night | Kept with the database; nothing in it is tied to a person |
 | `retired_workspaces` | `slug_skeleton`, `free_from` | Non-personal: a deleted company's workspace address, as its look-alike skeleton, and the day it can be taken again. Nothing about the company or a person is kept with it (SPEC-privacy §7, T28) | Refusing the address at sign-up for 90 days, so nobody receives the old company's bookmarks and links | 90 days, then free; the daily job (T30) deletes the row |
 
@@ -179,9 +186,9 @@ Every business table has `company_id`. These are the only exceptions:
 
 | | Database | Uploaded files |
 |---|---|---|
-| What they hold | Every table, so every kind of data in section 1, except sessions, sign-ins and sign-ups in progress, reset links, failed sign-in counters and rate-limit counters | The companies' logos, and the PDFs of quotes and invoices (T44) |
+| What they hold | Every table, so every kind of data in section 1, except sessions, sign-ins and sign-ups in progress, reset links, failed sign-in counters and rate-limit counters | The companies' logos, the PDFs of quotes and invoices (T44), and the receipts of expenses (T50) |
 | Where | `STORAGE_DIR/backups/db`, outside the web folder | `STORAGE_DIR/backups/files/<date>`, outside the web folder |
-| Encryption | AES-256-GCM with `BACKUP_KEY`, which is in neither the database nor the backups. ID numbers, bank details and 2FA keys inside are also still encrypted with their own keys | The PDFs are encrypted with `DATA_KEY`, as in `uploads`: they're the same files (hard links). The logos aren't |
+| Encryption | AES-256-GCM with `BACKUP_KEY`, which is in neither the database nor the backups. ID numbers, bank details and 2FA keys inside are also still encrypted with their own keys | The PDFs and the receipts are encrypted with `DATA_KEY`, as in `uploads`: they're the same files (hard links). The logos aren't |
 | Kept | 30 days, then the daily job deletes them | 30 days, then the daily job deletes them |
 
 - **Deleted data** stays in the backups until they are 30 days old (DB-5). Restoring an older one means repeating the deletions made since (SPEC-privacy §9).

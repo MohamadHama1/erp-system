@@ -35,6 +35,7 @@ import { deriveKey } from '../../security/keys.ts';
 import { strictLimit } from '../../security/rate-limit.ts';
 import { readNoticeDetails } from '../company/notice-details.ts';
 import { customerNamed } from '../customers/personal-data.ts';
+import { unsettledWith } from '../finance/personal-data.ts';
 import { projectsLinkedTo } from '../tasks/personal-data.ts';
 import type { Alerts } from '../identity/alerts.ts';
 import { sessionCookieName } from '../identity/auth.ts';
@@ -254,12 +255,13 @@ export function registerPrivacyRoutes(app: FastifyInstance, options: PrivacyRout
       if (member.userId === me.userId) {
         return sendError(request, reply, 403, { code: 'CANNOT_DELETE_OWN' });
       }
-      const outcomes = await previewErasure(registry, contextOf(me, now()), {
-        kind: 'member',
-        userId: member.userId,
-      });
+      const [outcomes, unsettled] = await Promise.all([
+        previewErasure(registry, contextOf(me, now()), { kind: 'member', userId: member.userId }),
+        unsettledWith(me.company, member.userId),
+      ]);
       void reply.header('cache-control', 'no-store');
-      return { name: member.name, email: member.email, outcomes } satisfies ErasurePreview;
+      const { name, email } = member;
+      return { name, email, outcomes, expenses: unsettled } satisfies ErasurePreview;
     },
   );
 

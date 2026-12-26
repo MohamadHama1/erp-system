@@ -2948,16 +2948,16 @@
     overflow-wrap: anywhere;
   }
 
-  .payment-form {
+  .question-form {
     margin-block-start: 16px;
   }
 
-  .payment-form .field {
+  .question-form .field {
     max-inline-size: 320px;
     margin-block-end: 0;
   }
 
-  .payment-form .button-row {
+  .question-form .button-row {
     margin-block-start: 16px;
   }
 
@@ -4398,6 +4398,225 @@
 
     .hours-item:has(> .hours-more):not([data-marked]):hover {
       box-shadow: inset 0 0 0 1px var(--input);
+    }
+  }
+
+  /* ---------- Expenses (T50): the list, the receipt beside the facts, and the form ---------- */
+  .expense-tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 6px;
+  }
+
+  @media (max-width: 767px) {
+    /* The supplier and the amount on top, then who paid, the day, and where it stands. */
+    .expenses-table > tbody > .customers-row {
+      grid-template-areas: 'number total' 'customer date' 'status status';
+      align-items: start;
+    }
+
+    .expenses-table .quotes-date {
+      justify-self: end;
+    }
+
+    .expenses-table .quotes-status {
+      justify-self: start;
+    }
+  }
+
+  @media (min-width: 768px) {
+    .expenses-table .customers-row {
+      grid-template-columns:
+        minmax(0, 1.7fr) minmax(0, 1.1fr) minmax(6rem, 0.7fr) minmax(0, 1.3fr)
+        minmax(6.5rem, 0.8fr);
+    }
+  }
+
+  /* What it waits for, or why it was turned down: above the facts, on the page itself. */
+  .expense-standing {
+    display: grid;
+    max-inline-size: 70ch;
+    gap: 10px;
+    overflow-wrap: anywhere;
+  }
+
+  .question-form.question-reason .field {
+    max-inline-size: 60ch;
+  }
+
+  .expense-parts,
+  .expense-form-parts {
+    display: grid;
+    align-items: start;
+    gap: var(--space-gap);
+  }
+
+  @media (min-width: 900px) {
+    .expense-parts {
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    }
+
+    .expense-form-parts {
+      grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+    }
+
+    /* A column of its own is too narrow for two fields beside each other. */
+    .expense-form .company-fields {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+
+  .expense-form .company-fields {
+    margin-block-start: 14px;
+  }
+
+  .expense-parts .customer-details {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 160px), 1fr));
+  }
+
+  .expense-amount {
+    font-size: 1.25rem;
+    font-weight: 600;
+  }
+
+  /* The VAT inside the amount, worked out while typing. */
+  .expense-vat {
+    display: grid;
+    margin-block-end: 16px;
+    gap: 6px;
+    font-size: 0.875rem;
+  }
+
+  .expense-vat:empty {
+    display: none;
+  }
+
+  .expense-vat > * {
+    max-inline-size: 65ch;
+  }
+
+  .receipt-field {
+    margin-block-start: 14px;
+  }
+
+  /* One height for every receipt, so nothing moves when the picture arrives. */
+  .receipt-frame {
+    display: grid;
+    padding: 12px;
+    border-radius: var(--corner-control);
+    margin-block: 14px 12px;
+    background: var(--muted);
+    block-size: clamp(260px, 48vh, 420px);
+    gap: 14px;
+    place-content: center;
+  }
+
+  .receipt-field > .receipt-frame {
+    margin-block-start: 0;
+  }
+
+  .receipt-frame:last-child {
+    margin-block-end: 0;
+  }
+
+  .receipt-frame:has(.receipt-photo) {
+    place-content: stretch;
+  }
+
+  /* A PDF is one line and its button. */
+  .receipt-frame:not(:has(.receipt-photo)) {
+    block-size: auto;
+    min-block-size: 140px;
+  }
+
+  .receipt-photo {
+    display: block;
+    block-size: 100%;
+    inline-size: 100%;
+    min-block-size: 0;
+    object-fit: contain;
+  }
+
+  .receipt-open {
+    display: grid;
+    min-block-size: 0;
+    border-radius: var(--corner-control);
+    color: var(--link);
+    font-size: 0.875rem;
+    font-weight: 600;
+    gap: 8px;
+    grid-template-rows: minmax(0, 1fr) auto;
+  }
+
+  .receipt-open-hint {
+    display: inline-flex;
+    align-items: center;
+    justify-self: center;
+    gap: 6px;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+
+  .receipt-pdf {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    font-weight: 600;
+  }
+
+  .receipt-pdf-icon {
+    flex: none;
+    block-size: 24px;
+    inline-size: 24px;
+    color: var(--muted-foreground);
+  }
+
+  .receipt-damaged {
+    margin-block: 14px 0;
+  }
+
+  .receipt-field .field-hint,
+  .receipt-field .field-error {
+    margin-block-start: 8px;
+  }
+
+  .receipt-field + .button-row {
+    margin-block-start: 14px;
+  }
+
+  .receipt-field + .button-row .button-primary {
+    inline-size: auto;
+  }
+
+  /* The form's first step, big enough for a thumb. */
+  .receipt-add {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+    border: 1.5px dashed var(--input);
+    border-radius: var(--corner-control);
+    background: var(--muted);
+    color: var(--foreground);
+    cursor: pointer;
+    font: inherit;
+    font-weight: 600;
+    gap: 10px;
+    inline-size: 100%;
+    min-block-size: 112px;
+    transition: border-color 150ms ease;
+  }
+
+  @media (hover: hover) {
+    .receipt-add:hover {
+      border-color: var(--foreground);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .receipt-add {
+      transition: none;
     }
   }
 }

@@ -72,6 +72,14 @@ export const eventGroups = {
     'invoice_repayment_undone',
     'document_file_refused',
   ],
+  expenses: [
+    'expense_approved',
+    'expense_rejected',
+    'expense_cancelled',
+    'expense_repaid',
+    'expense_repayment_undone',
+    'receipt_rejected',
+  ],
   signup: ['signup_requested', 'signup_blocked', 'signup_completed', 'signup_link_invalid'],
   alerts: ['alert_sent'],
 } as const satisfies Record<string, readonly SecurityEvent[]>;

@@ -20,10 +20,10 @@ export interface FieldContext {
   readonly rowId?: string;
 }
 
-/** Whose file it is: it decrypts only for that document. */
+/** Whose file it is: it decrypts only for that document, or for the expense it's the receipt of. */
 export interface FileContext {
   readonly companyId: string;
-  readonly kind: 'quote' | 'invoice';
+  readonly kind: 'quote' | 'invoice' | 'receipt';
   readonly documentId: string;
 }
 

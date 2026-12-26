@@ -656,13 +656,13 @@ Phase 2 can run alongside Phase 1, and it only touches `src/shared/jurisdiction/
 - [x] **T49 · Staff view** (SPEC-calendar §7 and §8). Built 2026-12-25.
   - One column per employee.
   - Approved leave shown as "Absent", for colleagues from the current week on.
-- [ ] **T50 · Expenses** (SPEC-finance §3 to §7, §9 to §12).
+- [x] **T50 · Expenses** (SPEC-finance §3 to §7, §9 to §12). Built 2026-12-26.
   - Receipt upload with the full INP-5 checks: file content, size limits, image metadata stripped, private storage, encrypted. PDFs only as a download.
   - Employees submit their own expenses. Owners and Managers approve, reject, cancel and mark as paid back (`expenses:approve`).
   - The VAT inside an amount and the limits for small receipts, in `jurisdiction`.
   - An expense locks the company's country. The two notifications.
   - Exports, deleting a person, how long expenses are kept, and a section in the staff notice.
-  - A photo from a real iPhone, which only the owner can check.
+  - Still open: a photo from a real iPhone, which only the owner can check.
 - [ ] **T51 · Monthly overview** (SPEC-finance §8).
   - Income from paid invoices against approved expenses, with profit per month, without VAT.
   - Our own SVG chart, and a table with the same numbers.

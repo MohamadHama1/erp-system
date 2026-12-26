@@ -80,6 +80,19 @@ const smallBusinessExemption: readonly Dated<SmallBusinessExemption>[] = [
   },
 ];
 
+/** Förenklad faktura: SEK 4,000 with VAT (ML 17 kap. 26 §, read 2026-12-25). */
+const simplifiedInvoiceLimits: readonly Dated<number>[] = [
+  {
+    value: 400_000,
+    validFrom: mlInForce,
+    source: {
+      title: 'Mervärdesskattelag (2023:200), 17 kap. 26 §',
+      url: mervardesskattelagen.url,
+      checked: '2026-12-25',
+    },
+  },
+];
+
 /** BFL 7 kap. 2 §: to the end of the seventh year after the calendar year the financial year ended. */
 const bokforingslagen: Source = {
   title: 'Bokföringslag (1999:1078), 7 kap. 2 §',
@@ -92,7 +105,7 @@ export const se: Jurisdiction = {
   language: 'sv',
   currency: { code: 'SEK', minorUnits: 2 },
   timeZone: 'Europe/Stockholm',
-  vat: vatRules(rateTable, smallBusinessExemption),
+  vat: vatRules(rateTable, smallBusinessExemption, simplifiedInvoiceLimits),
   validators: {
     taxNumber: validateOrganisationsnummer,
     vatNumber: validateSwedishVatNumber,

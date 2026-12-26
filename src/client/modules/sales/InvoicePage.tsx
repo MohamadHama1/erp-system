@@ -23,6 +23,13 @@ import { Link, useNavigate, useParams } from 'react-router';
 import { can } from '../../../shared/identity/permissions.ts';
 import type { Invoice, InvoiceCancel, InvoicePayment } from '../../../shared/sales/invoice.ts';
 import {
+  ActionButton,
+  BackLink,
+  PageMessage,
+  Question,
+  QuestionCard,
+} from '../../components/PageParts.tsx';
+import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
@@ -36,15 +43,7 @@ import { formatDay } from '../../lib/dates.ts';
 import { usePreferences } from '../../lib/PreferencesProvider.tsx';
 import { useSession } from '../identity/session.tsx';
 import { ReauthPrompt } from '../privacy/ReauthPrompt.tsx';
-import {
-  ActionButton,
-  BackLink,
-  DocumentFor,
-  Missing,
-  PageMessage,
-  Question,
-  QuestionCard,
-} from './DocumentParts.tsx';
+import { DocumentFor, Missing } from './DocumentParts.tsx';
 import { InvoiceStanding } from './InvoiceStanding.tsx';
 import { documentHref, editDocumentHref, issueInvoiceHref, type DocumentState } from './paths.ts';
 import { PaymentForm } from './PaymentForm.tsx';

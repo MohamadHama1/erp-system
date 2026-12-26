@@ -573,6 +573,8 @@ describe('every non-public route needs a session (AUTH-1)', () => {
         const res = await app.inject({
           method: method as 'GET',
           url: route.url.replace(':workspace', 'nordvik-lund'),
+          // There are more routes than one address may ask for in a minute (RATE-1).
+          remoteAddress: freshIp(),
           headers: method === 'GET' ? {} : await writeHeaders(),
         });
         expect(res.statusCode, `${method} ${route.url}`).toBe(401);

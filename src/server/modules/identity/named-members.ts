@@ -1,16 +1,8 @@
-// Who works at the company, as the calendar names them (SPEC-calendar §4, T47): by their membership's
-// ID, with their name and whether they're still active. Everyone sees everyone here, and no email,
-// phone number or role.
-import type { CalendarPerson } from '../../../shared/calendar/appointment.ts';
-import type { CountryCode } from '../../../shared/jurisdiction/types.ts';
+// Who works at the company, for pages where everyone may see everyone: the calendar (SPEC-calendar §4,
+// T47) and who paid an expense (SPEC-finance §3, T50). By their membership's ID, with their name and
+// whether they're still active, and no email, phone number or role.
 import { memberships } from '../../db/schema/index.ts';
-import type { CompanyScope } from '../identity/scope.ts';
-import type { Asker } from '../staff/reach.ts';
-
-/** Who is looking, and where their company is: its clock is the calendar's. */
-export interface Viewer extends Asker {
-  readonly country: CountryCode;
-}
+import type { CompanyScope } from './scope.ts';
 
 /** Names of the company's members, from identity. */
 export type Names = (
@@ -18,11 +10,19 @@ export type Names = (
   userIds: readonly string[],
 ) => Promise<ReadonlyMap<string, string>>;
 
-/** Every member by their account's ID, those switched off too: they're on what they had. */
+export interface NamedMember {
+  /** Their membership's ID. */
+  id: string;
+  name: string;
+  /** False once their account is switched off: they stay on what they had. */
+  active: boolean;
+}
+
+/** Every member by their account's ID, those switched off too. */
 export async function readMembers(
   scope: CompanyScope,
   names: Names,
-): Promise<ReadonlyMap<string, CalendarPerson>> {
+): Promise<ReadonlyMap<string, NamedMember>> {
   const rows = await scope
     .select({ id: memberships.id, userId: memberships.userId, status: memberships.status })
     .from(memberships);
