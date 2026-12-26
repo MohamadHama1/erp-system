@@ -104,7 +104,7 @@ People hand in what they bought for the company, with a photo of the receipt. An
 
 **Photos**
 - **The browser prepares every image:** it turns it upright, makes it at most 2,500 px long and saves it as a JPEG. A phone photo that's too big to send then fits, and stays easy to read. The preview shows the picture that will be sent, and is drawn without loosening the CSP.
-- **The server trusts none of that.** It reads the file's own structure, refuses anything malformed or with something appended, and drops all metadata, such as where the photo was taken. The code for it exists since T27 (SPEC-company §6), and moves to where both modules can use it.
+- **The server trusts none of that.** It reads the file's own structure, refuses anything malformed, with something appended or in more than 1,000 parts, and drops all metadata, such as where the photo was taken. The code for it exists since T27 (SPEC-company §6), and moves to where both modules can use it.
 - **iPhone photos in HEIC format:** Safari turns them into the first type a page asks for, so the form asks for JPEG first ([WebKit bug 292350](https://bugs.webkit.org/show_bug.cgi?id=292350)). Apple doesn't seem to document it, so it needs a check on a real iPhone. Where a browser can't read a photo, the form asks for a JPEG or PDF.
 
 **PDFs**

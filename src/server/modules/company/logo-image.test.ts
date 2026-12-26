@@ -131,6 +131,36 @@ describe('a JPEG logo', () => {
   });
 });
 
+// Security pass 3: 5 MB of empty segments took half a second and 290 MB of memory to walk, and 5 MB
+// can hold 130,000 scans of the same picture for a browser to draw.
+describe('a picture in far too many parts', () => {
+  const comment = jpegSegment(0xfe, Buffer.alloc(0));
+  const scanAt = jpegFixture.indexOf(Buffer.from([0xff, 0xda]));
+  const scan = jpegFixture.subarray(scanAt, -2);
+  const scans = (count: number) =>
+    Buffer.concat([
+      jpegFixture.subarray(0, scanAt),
+      ...Array.from({ length: count }, () => scan),
+      jpegFixture.subarray(-2),
+    ]);
+  const inParts = (count: number) => jpegWith(...Array.from({ length: count }, () => comment));
+  const chunks = (count: number) =>
+    makePng({ before: Array.from({ length: count }, () => pngChunk('zzZz')) });
+
+  it('is refused, whichever kind it is', () => {
+    for (const file of [inParts(1000), chunks(1000), scans(101)]) {
+      expect(file.length).toBeLessThan(maxLogoBytes);
+      expect(problem(checkLogo(file))).toBe('structure');
+    }
+  });
+
+  it('is accepted with as many as real ones have, and more', () => {
+    for (const file of [inParts(900), chunks(900), scans(100)]) {
+      expect(problem(checkLogo(file))).toBe('accepted');
+    }
+  });
+});
+
 describe('any other file', () => {
   it.each([
     ['an SVG', Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"><script/></svg>')],

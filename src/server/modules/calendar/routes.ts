@@ -18,7 +18,7 @@ import {
 import { workspaceParams } from '../../../shared/identity/session.ts';
 import { cannotBeChosen } from '../../../shared/tasks/project.ts';
 import { sendError } from '../../http/errors.ts';
-import type { ZodTypeProvider } from '../../http/validation.ts';
+import { noBody, type ZodTypeProvider } from '../../http/validation.ts';
 import { logSecurityEvent } from '../../security/events.ts';
 import { signedIn } from '../identity/tenant.ts';
 import {
@@ -131,7 +131,7 @@ export function registerCalendarRoutes(app: FastifyInstance, options: CalendarRo
 
   routes.delete(
     '/api/c/:workspace/appointments/:id',
-    { config: { access: write }, schema: { params: appointmentParams } },
+    { config: { access: write }, schema: { params: appointmentParams, body: noBody } },
     async (request, reply) => {
       const me = signedIn(request);
       const removed = await appointments.remove(me.companyId, request.params.id, {

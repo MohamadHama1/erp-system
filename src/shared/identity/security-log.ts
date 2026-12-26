@@ -3,6 +3,7 @@
 // event shows. The server checks the filters again (INP-1) and reads only the Owner's company.
 import { z } from 'zod';
 import { pageCursor } from '../cursor.ts';
+import { moment } from '../fields.ts';
 import {
   securityEventNames,
   type SecurityEvent,
@@ -18,9 +19,9 @@ export const securityLogQuery = z
     person: z.uuid().optional(),
     event: z.enum(securityEventNames).optional(),
     /** From this instant, included. The browser turns the Owner's local dates into instants. */
-    from: z.iso.datetime().optional(),
+    from: moment.optional(),
     /** Up to this instant, not included. */
-    to: z.iso.datetime().optional(),
+    to: moment.optional(),
     before: pageCursor.optional(),
   })
   .strict();

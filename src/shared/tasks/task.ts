@@ -3,7 +3,7 @@
 // - Titles and descriptions are plain text the company writes. A description keeps its lines.
 // - People are named by their membership's ID, as on the staff pages.
 import { z } from 'zod';
-import { optionalLines, requiredText } from '../fields.ts';
+import { moment, optionalLines, requiredText } from '../fields.ts';
 import { reachOf } from '../identity/permissions.ts';
 import type { SessionRole } from '../identity/session.ts';
 import type { IsoDate } from '../jurisdiction/types.ts';
@@ -48,7 +48,7 @@ export type TaskInput = z.input<typeof fields>;
 export type TaskDetails = z.output<typeof fields>;
 
 /** A changed task (`PUT …/tasks/:id`), with the `updatedAt` the change started from. */
-export const taskSaveBody = fields.extend({ updatedAt: z.iso.datetime() }).strict();
+export const taskSaveBody = fields.extend({ updatedAt: moment }).strict();
 export type TaskSave = z.input<typeof taskSaveBody>;
 
 export const emptyTask: TaskInput = {

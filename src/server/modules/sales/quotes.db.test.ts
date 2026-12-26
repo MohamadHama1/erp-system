@@ -512,7 +512,8 @@ describe('numbers (§7)', () => {
     expect(results.map((res) => res.statusCode)).toEqual(drafts.map(() => 200));
     const numbers = results.map((res) => res.json<Quote>().number).sort();
     expect(numbers).toEqual(drafts.map((_, i) => `O-2027-${String(i + 1).padStart(4, '0')}`));
-  });
+    // It makes 20 PDFs as well, which takes seconds on a busy computer.
+  }, 30_000);
 
   it('give one number when the same quote is sent twice at once', async () => {
     const quote = await draft();

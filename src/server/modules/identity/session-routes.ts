@@ -16,7 +16,7 @@ import type { AppConfig } from '../../config/env.ts';
 import type { Database } from '../../db/client.ts';
 import { companies, memberships, sessions, users } from '../../db/schema/index.ts';
 import { sendError } from '../../http/errors.ts';
-import type { ZodTypeProvider } from '../../http/validation.ts';
+import { noBody, type ZodTypeProvider } from '../../http/validation.ts';
 import { logSecurityEvent, maskEmail } from '../../security/events.ts';
 import { deriveKey } from '../../security/keys.ts';
 import { strictLimit } from '../../security/rate-limit.ts';
@@ -191,7 +191,7 @@ export function registerSessionRoutes(app: FastifyInstance, options: SessionRout
 
   routes.delete(
     '/api/c/:workspace/session',
-    { config: { access: 'two-factor-setup' }, schema: { params: workspaceParams } },
+    { config: { access: 'two-factor-setup' }, schema: { params: workspaceParams, body: noBody } },
     async (request, reply) => {
       const me = signedIn(request);
       await me.company.delete(sessions).where(eq(sessions.id, me.sessionId));

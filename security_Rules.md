@@ -449,6 +449,73 @@ Any rule that is deliberately not met goes here, with the owner's approval.
 
 The newest pass comes first. A rule's status here is its status at that pass.
 
+### Security pass 3: Checkpoint G, after `sales` and `finance` (2026-12-26)
+
+**Scope:** every rule, checked against `main` at `7934ad4` (everything up to T51) plus this pass's fixes. The focus is money, PDFs and uploads. Each Done when line, and each abuse in the threat models of SPEC-sales, SPEC-calendar and SPEC-finance, was matched to the test that proves it. The live checks (HTTPS, headers, exposed files, debug mode) still belong to pass 2, before the first deploy.
+
+**What was attacked,** besides running the tests:
+- **Totals:** 300,000 made-up documents were added up a second time with separate code, for both countries and on days before and after a VAT change. So were 300,000 amounts with the VAT inside. None differed.
+- **Amounts:** 24 ways to write a number (below zero, fractions, `1e21`, `1e999`, text, lists and more) in four fields. Each was refused, or was a whole number within its limits. The largest invoice there can be came out right to the cent, in the app and in its PDF.
+- **Uploads:** more than 9 million damaged pictures and PDFs. None crashed the check. A separate parser went through 888,631 damaged pictures that were accepted, and found no part in them that isn't on the list of what's kept. Text that was put inside the drawing data itself stays there: it's part of the picture, and nothing runs it.
+- **At the same moment:** uploading, deleting, approving, rejecting, saving, issuing and paying, against each other, 12 times each. One always won and the other was refused, and no file, number or line was left over.
+- **Every route's input:** the schemas of all 137 routes, field by field, for a text, list or number without a limit.
+
+**Found and fixed in this pass** (each with a test that failed before the fix):
+
+| # | Rule | Gap | Fix |
+|---|---|---|---|
+| 1 | INP-1 | Five routes that delete something (a project, a task, an appointment, an invitation and a session) ignored a body sent to them, instead of refusing it. Pass 1's sweep only looked at `POST`. | They refuse one with 422. The sweep in `access.db.test.ts` now covers every route that changes something. |
+| 2 | INP-1 | The time a change started from (`updatedAt`), and the security log's `from` and `to`, had a format but no longest length. 900,000 digits after the second were accepted. | At most 30 characters. A new sweep fails for any text or list without a limit and any number that needn't be whole, in every route. It was checked by taking three limits away. |
+| 3 | INP-5 | A picture could have any number of parts. A 5 MB file with 1.3 million empty ones took the server half a second and 290 MB of memory. | At most 1,000 parts, and 100 scans in a JPEG. The same file is now refused in about a millisecond. |
+| 4 | LOG-1 | The security log said who issued an invoice and when, but not which one. Paying and cancelling did say. | It keeps the invoice's ID, and still no number, name or amount. |
+
+**No way in was found:** none of the four let anyone see, change or take something that isn't theirs. The third is the only one that could do harm: someone signed in could slow the server down for a moment, 20 times an hour. No version with these pages has been deployed.
+
+**Proofs that were missing and are now written:** script, formula and SQL text in an invoice and in an expense is stored as typed and found by the search (INP-2, INP-3). Both passed at once, so the code was broken on purpose to see whether they notice: they fail when text is stored changed, and when the search is built from strings. Lint refuses the second one too.
+
+**Tests:** 5,384 unit and database tests, 299 browser tests and 4 website speed tests pass on this branch.
+
+| Rule | Status | Evidence |
+|---|---|---|
+| GEN-1 | Pass | A threat model in the spec of every module built so far, with a test for each abuse |
+| GEN-2 | Pass | Each approval is in chat.md, and each exception in the table above. This pass's tighter limit on uploads (#3) was approved with Checkpoint G. |
+| GEN-3 | Pass | As in pass 1. Lint bans raw HTML and `eval`, and the browser stores nothing but display settings. |
+| GEN-4 | Pass | No health records. A leave's type can say that someone is off sick, which is health data under the GDPR. It's encrypted, approved with T31, and isn't PHI (SPEC-staff §5.4). |
+| AUTH-1 | Pass | `session.db.test.ts` compares the public routes with SPEC-platform §5.2, and every other route answers 401 without a session |
+| AUTH-2, AUTH-3 | Pass | As in pass 1 |
+| AUTH-4 | Pass, with the backup-code exception | As in pass 1. The demo exception isn't in use yet (T24d). |
+| AUTH-5, AUTH-6, AUTH-7 | Pass | As in pass 1 |
+| SES-1, SES-2, SES-3 | Pass | As in pass 1. Uploads, decisions and payments refuse a request without the CSRF token too. |
+| ADM-1 | Pass | `access.db.test.ts` walks every route with every role. What a role may do with one expense or appointment is tested in its module. |
+| ADM-2, ADM-3 | Pass | As in pass 1. Cancelling an invoice, bank details, exports and deletions need a fresh code. |
+| TEN-1 | Pass | `tenancy.db.test.ts` fails for a route without an entry. It covers the PDFs and receipts too. |
+| INP-1 | Pass (fixed, #1 and #2) | `access.db.test.ts`: every route has a strict schema with limits. Missing, too long, wrong-type and extra fields get 422 in each module's tests. |
+| INP-2 | Pass | `e2e/xss.spec.ts` types script text into the text fields of every module and opens the pages that show it. The PDF draws it as text, and the export defuses formulas. |
+| INP-3 | Pass | Lint bans SQL built from strings. Customers, staff, tasks, the calendar, sales and finance each store `' OR 1=1 --` as text. |
+| INP-4 | **Pass, for the first time** | The schemas refuse a total, a net amount, a percentage, a number, a date of issue and a status from the browser. The server works them out, and the database refuses a change to an issued invoice (`invoices`, `quotes`, `invoice-lock` and `finance` tests). There are no coupons or online payments. |
+| INP-5 | **Pass, for the first time** (fixed, #3) | A 6 MB file, an `.exe`, an SVG, an HTML page, a false PDF and files with a script after their end are refused, whatever type they say they are (`finance`, `company` and `logo-image` tests). A photo comes back without its position. Files have random names outside the public folder. Receipts and PDFs are encrypted. A PDF is only ever a download, and everything is sent with `nosniff`. One file a request. |
+| INP-6, INP-7, INP-8 | Not applicable | The server fetches nothing over the web, for a user or by itself. No webhooks or AI features in V1. |
+| HDR-1, HDR-2, HDR-3 | Pass locally | `headers.test.ts`. The live check is pass 2. A receipt is sent with an even stricter CSP. |
+| RATE-1 | Pass | As in pass 1, and 20 uploads an hour for each person's receipts and each company's logo |
+| SEC-1 | Pass | `check:bundle` finds none of the secrets in 494 built files |
+| SEC-2 | Pass | As in pass 1 |
+| SEC-3, SEC-4 | Pass locally | As in pass 1. The live probe is pass 2. |
+| DB-1 | Pass locally. Open for production. | As in pass 1 |
+| DB-2 | Pass | As in pass 1 |
+| DB-3 | Pass | Ciphertext in the raw row or file for ID and VAT numbers, bank details, leave types, the seller's details on documents, PDFs, receipts, 2FA keys and backup codes, tested in each module |
+| DB-4 | Built. Open for production. | Daily encrypted backups, kept for 30 days, and a restore that gives everything back (`backup.db.test.ts`, T30). The first real restore test comes after the first deploy. |
+| DB-5 | Pass, with the security-log exception | `privacy.db.test.ts` and each module's `personal-data.db.test.ts`: an export has everything, and a deletion removes it from every table and folder, except what the law says to keep |
+| DB-6 | Pass | `compliance.test.ts` fails for a column that isn't classified |
+| LOG-1 | Pass (improved, #4) | Each event has a test that finds its log line |
+| LOG-2 | Pass | The log scans, in every module. Failed queries keep their values out since Checkpoint F. |
+| LOG-3, LOG-4 | Pass | As in pass 1. The nightly job deletes events after 90 days (T30). |
+| DEP-1, DEP-2, DEP-3 | Pass | `pnpm audit` finds no known vulnerabilities, in production or development packages. GitHub has no open alerts. knip reports nothing unused. |
+| GIT-1 | Pass | gitleaks over 167 commits, on every branch: no leaks. GitHub's secret scanning and push protection are on. |
+| GIT-2 | Not needed | No leak found |
+| REV-1 | Not yet | The full review is pass 4, before V1 is called done |
+| REV-2 | Pass | Each of the four fixes has a test that failed before it |
+| REV-3 | Pass | This entry |
+
 ### Security pass 1: Checkpoint C, after `identity` (2026-12-11)
 
 **Scope:** every rule, checked against `main` at `ce9fbc2` (T18 to T24) plus this pass's fixes. Each Done when line was matched to the test that proves it, and each test named below was run. Where a test was missing, one was written, then checked by breaking the code on purpose and seeing it fail. The live checks (HTTPS, headers, exposed files, debug mode) belong to pass 2, before the next deploy.

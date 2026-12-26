@@ -139,7 +139,7 @@ export function registerInvoiceRoutes(
         now: at,
       });
       if (!isProblem(issued)) {
-        logSecurityEvent(request, 'invoice_issued', 'succeeded');
+        logSecurityEvent(request, 'invoice_issued', 'succeeded', { documentId: issued.id });
         await makePdf(request, pdfs, { kind: 'invoice', id: issued.id, now: at });
       }
       return answer(request, reply, issued);
