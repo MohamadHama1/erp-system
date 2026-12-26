@@ -281,3 +281,17 @@ describe('in every country', () => {
     );
   });
 });
+
+describe('a receipt without the buyer’s name on it (T50)', () => {
+  it('is enough for the VAT up to SEK 4,000 or €250', () => {
+    expect(getJurisdiction('SE').vat.simplifiedInvoiceLimit('2026-12-25')).toBe(400_000);
+    expect(getJurisdiction('DE').vat.simplifiedInvoiceLimit('2026-12-25')).toBe(25_000);
+  });
+
+  it('has no limit on a day before the pack’s first VAT rates', () => {
+    expect(getJurisdiction('SE').vat.simplifiedInvoiceLimit('2023-06-30')).toBeUndefined();
+    expect(getJurisdiction('SE').vat.simplifiedInvoiceLimit('2023-07-01')).toBe(400_000);
+    expect(getJurisdiction('DE').vat.simplifiedInvoiceLimit('2020-12-31')).toBeUndefined();
+    expect(getJurisdiction('DE').vat.simplifiedInvoiceLimit('2021-01-01')).toBe(25_000);
+  });
+});

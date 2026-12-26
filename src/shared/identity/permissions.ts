@@ -46,6 +46,8 @@ export const permissions = frozen({
   // Expenses: an Employee submits and sees their own.
   'expenses:read': { owner: 'all', manager: 'all', employee: 'own' },
   'expenses:write': { owner: 'all', manager: 'all', employee: 'own' },
+  /** Approving, rejecting, cancelling and paying back (SPEC-finance §4, T50). Never a Manager's own. */
+  'expenses:approve': { owner: 'all', manager: 'all' },
 
   // Finance overview and reports
   'finance:read': { owner: 'all', manager: 'all' },

@@ -101,3 +101,14 @@ export function calculateTotals(lines: readonly LineInput[], options: TotalsOpti
 
   return { lineNets, perRate, net: result(net), vat: result(vat), total: result(net + vat) };
 }
+
+/**
+ * The VAT inside an amount that was paid (§4, T50): amount × rate ÷ (100% + rate), rounded once. The
+ * net is the rest, so the two always add up to what was paid.
+ */
+export function vatWithin(amount: number, basisPoints: number): { net: number; vat: number } {
+  const paid = safeInteger(amount, 'An amount must be a safe integer.');
+  const rate = BigInt(checkedRate(basisPoints));
+  const vat = divideRounded(paid * rate, basisPointScale + rate);
+  return { net: result(paid - vat), vat: result(vat) };
+}

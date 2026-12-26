@@ -75,6 +75,14 @@ export const securityEventNames = [
   'invoice_repayment_undone',
   // A quote's or an invoice's PDF whose file isn't the one that was made (SPEC-sales §17, T44)
   'document_file_refused',
+  // Expenses (SPEC-finance §15, T50): on which one, by its random ID, with no amount and no name
+  'expense_approved',
+  'expense_rejected',
+  'expense_cancelled',
+  'expense_repaid',
+  'expense_repayment_undone',
+  // A file refused as a receipt: which check it failed, never its name
+  'receipt_rejected',
   // The daily job's route called without its token (SPEC-privacy §11, T30). No company's event.
   'job_trigger_refused',
 ] as const;

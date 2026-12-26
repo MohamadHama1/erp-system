@@ -69,12 +69,18 @@ export const personalTables = [
   'invoices',
   'appointments',
   'appointment_people',
+  'expenses',
   'security_events',
 ] as const;
 export type PersonalTable = (typeof personalTables)[number];
 
-/** Why a record stays unchanged after its person is deleted. */
-export const keptReasons = ['security-log', 'accepted-quotes', 'issued-invoices'] as const;
+/** Why a record stays after its person is deleted. */
+export const keptReasons = [
+  'security-log',
+  'accepted-quotes',
+  'issued-invoices',
+  'approved-expenses',
+] as const;
 export type KeptBecause = (typeof keptReasons)[number];
 
 /** What deleting a person does to one table (§4). `rows` is how many of its rows are theirs. */
@@ -85,7 +91,10 @@ export type Outcome =
    * for a customer's projects, the deletion page says so (SPEC-tasks §9).
    */
   | { readonly table: PersonalTable; readonly action: 'anonymised'; readonly rows: number }
-  /** The records stay unchanged, as the law or a security rule requires, until `until`. */
+  /**
+   * The records stay, as the law or a security rule requires, until `until`. What's written in them
+   * doesn't change: `why` says what happens to the link to the person.
+   */
   | {
       readonly table: PersonalTable;
       readonly action: 'kept';
@@ -101,9 +110,16 @@ export interface PersonErasurePreview {
   readonly outcomes: readonly Outcome[];
 }
 
-/** For a member. */
+/** Someone's expenses that wait for approval, and approved ones they weren't paid back for. */
+export interface UnsettledExpenses {
+  readonly waiting: number;
+  readonly toPayBack: number;
+}
+
+/** For a member. The page asks the Owner to settle what's open with them first (SPEC-finance §10). */
 export interface ErasurePreview extends PersonErasurePreview {
   readonly email: string;
+  readonly expenses: UnsettledExpenses;
 }
 
 /** How many of the projects linked to a customer the deletion page lists. */

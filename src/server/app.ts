@@ -15,6 +15,8 @@ import { registerCalendarRoutes } from './modules/calendar/routes.ts';
 import { logoUploads, registerCompanyRoutes } from './modules/company/routes.ts';
 import { registerNoteRoutes } from './modules/customers/notes-routes.ts';
 import { registerCustomerRoutes } from './modules/customers/routes.ts';
+import { expenseResolver, hasExpenses, senderResolver } from './modules/finance/expenses.ts';
+import { receiptUploads, registerExpenseRoutes } from './modules/finance/routes.ts';
 import { createIdentity, type IdentityOptions } from './modules/identity/index.ts';
 import { registerNotificationRoutes } from './modules/notifications/routes.ts';
 import { createPrivacyRegistry } from './modules/privacy/handlers.ts';
@@ -176,6 +178,8 @@ export async function buildApp(
           invoice: invoiceResolver,
           appointment: appointmentResolver,
           day: dayResolver,
+          expense: expenseResolver,
+          sender: senderResolver(names),
         },
       },
       now,
@@ -184,7 +188,11 @@ export async function buildApp(
       config,
       transaction: identity.companyTransaction,
       alerts: identity.alerts,
-      documents: salesDocuments,
+      documents: {
+        ...salesDocuments,
+        // An expense's amounts and VAT belong to the country as well (SPEC-finance §10).
+        any: async (scope) => (await salesDocuments.any(scope)) || (await hasExpenses(scope)),
+      },
       onCountryChange: keepLeaveAsIn,
       logoLimit: (companyId, at) =>
         overLimitFor(
@@ -209,6 +217,16 @@ export async function buildApp(
     registerCommentRoutes(app, work);
     registerSalesRoutes(app, { ...work, config });
     registerCalendarRoutes(app, work);
+    registerExpenseRoutes(app, {
+      ...work,
+      config,
+      uploadLimit: (userId, at) =>
+        overLimitFor(
+          db,
+          { scope: 'receipts', value: userId, ...receiptUploads, hashKey: bucketKey },
+          at,
+        ),
+    });
     // Export and deletion (SPEC-privacy, T28): every module that stores personal data registers
     // its handler; identity's comes first and is erased last.
     const privacy = createPrivacyRegistry(config, identity.personalData.handler);

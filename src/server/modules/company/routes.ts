@@ -23,6 +23,7 @@ import { getJurisdiction } from '../../../shared/jurisdiction/index.ts';
 import type { CountryCode } from '../../../shared/jurisdiction/types.ts';
 import type { AppConfig } from '../../config/env.ts';
 import { retryOnClash } from '../../db/batches.ts';
+import type { FileProblem } from '../../files/images.ts';
 import { sendError } from '../../http/errors.ts';
 import { noBody, parseBody, type ZodTypeProvider } from '../../http/validation.ts';
 import { logSecurityEvent } from '../../security/events.ts';
@@ -34,7 +35,7 @@ import type { CompanyScope } from '../identity/scope.ts';
 import { signedIn } from '../identity/tenant.ts';
 import type { CompanyDocuments } from './documents.ts';
 import { bankChangeEmail } from './emails.ts';
-import { checkLogo, maxLogoBytes, type LogoProblem } from './logo-image.ts';
+import { checkLogo, maxLogoBytes } from './logo-image.ts';
 import { logoFiles } from './logo-files.ts';
 import { createPrintLogos } from './logo-print.ts';
 import { createProfileStore, type StoredProfile } from './store.ts';
@@ -308,7 +309,7 @@ export function registerCompanyRoutes(app: FastifyInstance, options: CompanyRout
     done();
   });
 
-  function logRejected(request: FastifyRequest, companyId: string, reason: LogoProblem) {
+  function logRejected(request: FastifyRequest, companyId: string, reason: FileProblem) {
     logSecurityEvent(request, 'company_logo_rejected', 'blocked', { companyId, reason });
   }
 

@@ -195,6 +195,27 @@ const de: NoticeText = {
           'der App gelöscht, werden Sie aus Ihren Terminen genommen, die nur Ihre waren, werden ' +
           'gelöscht, und die Sie für andere angelegt haben, bleiben ohne Ihren Namen.',
       },
+      'finance.expenses': {
+        title: 'Ihre Ausgaben',
+        what:
+          'Die Ausgaben, die Sie eintragen oder bezahlt haben: Tag, Lieferant, Betrag, wofür es ' +
+          'war, und der Beleg als Foto oder PDF. Wo ein Foto aufgenommen wurde, wird daraus ' +
+          'entfernt. Außerdem, wer eine Ausgabe genehmigt, abgelehnt oder storniert hat und ' +
+          'warum, und wann Sie Ihr Geld zurückbekommen haben. Sie und die Inhaber und Manager der ' +
+          'Firma können das sehen.',
+        why:
+          'Damit die Firma ihre Kosten prüfen, Ihnen Ausgelegtes erstatten und ihre Bücher ' +
+          'führen kann.',
+        basis:
+          'Ihr Beschäftigungsverhältnis, um Ihnen Geld zu erstatten (Art. 6 Abs. 1 lit. b DSGVO), und ' +
+          'die Pflicht der Firma, Bücher und Belege aufzubewahren (Art. 6 Abs. 1 lit. c DSGVO).',
+        kept:
+          'Genehmigte und stornierte Ausgaben bis zum Ende des achten Jahres nach der Ausgabe, ' +
+          'weil das Gesetz es verlangt. Abgelehnte ein Jahr nach der Antwort, und eine wartende, ' +
+          'bis jemand antwortet oder Sie sie löschen. Werden Sie aus der App gelöscht, werden ' +
+          'wartende und abgelehnte gelöscht, und die anderen bleiben ohne Ihren Namen. Auf einem ' +
+          'Beleg kann er noch stehen.',
+      },
       'company.details': {
         title: 'Die Firmendaten',
         what:

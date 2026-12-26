@@ -113,9 +113,12 @@ const takesNoInput = new Set([
 
 /**
  * Routes whose body is a file read by its own content-type parser, and checked by its bytes rather
- * than by fields (INP-5): the company logo (T27).
+ * than by fields (INP-5): the company logo (T27) and an expense's receipt (T50).
  */
-const takesAFile = new Set(['PUT /api/c/:workspace/company/logo']);
+const takesAFile = new Set([
+  'PUT /api/c/:workspace/company/logo',
+  'PUT /api/c/:workspace/expenses/:id/receipt',
+]);
 
 /**
  * A Zod schema that refuses fields it doesn't name: a strict object, no body at all (`noBody`),

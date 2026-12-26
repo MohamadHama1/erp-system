@@ -6,12 +6,15 @@ import type { Dated, SmallBusinessExemption, VatRate, VatRules } from './types.t
 export function vatRules(
   rateTable: readonly Dated<VatRate>[],
   smallBusinessExemption: readonly Dated<SmallBusinessExemption>[],
+  simplifiedInvoiceLimits: readonly Dated<number>[],
 ): VatRules {
   const rate: VatRules['rate'] = (id, on) =>
     inForce(rateTable, on).find((entry) => entry.value.id === id)?.value;
   return {
     rateTable,
     smallBusinessExemption,
+    simplifiedInvoiceLimits,
+    simplifiedInvoiceLimit: (on) => inForce(simplifiedInvoiceLimits, on)[0]?.value,
     rates: (on) => inForce(rateTable, on).map((entry) => entry.value),
     rate,
     rateChange: (id, from, to) => {

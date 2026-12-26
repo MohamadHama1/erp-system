@@ -15,6 +15,8 @@
 //   and in the list, with the customer's name and address and the company's own. T43: the same in
 //   the invoice made from it, on the page before it's issued, and in its locked copy.
 // - Checkpoint F (2026-12-25): the cancellation of that invoice (T45), which copies it.
+// - T50 (2026-12-26): an expense's supplier and description, the name of whoever paid and the reason
+//   it was rejected, on its page, in the form, in the list and its filter, and in both notifications.
 // Emails, ID numbers and bank details can't hold these: they must be valid ones. The fixtures fail
 // the test on any page error, console error or CSP violation; here a dialog, an injected element or
 // a script fails it too.
@@ -821,5 +823,73 @@ test('script text in an appointment shows as plain text wherever it does (INP-2)
   await expectNothingInjected(their);
   await context.close();
 
+  expect(problems).toEqual([]);
+});
+
+test('script text in an expense shows as plain text wherever it does (INP-2)', async ({
+  page,
+  browser,
+  baseURL,
+}) => {
+  watch(page);
+  const person = `<img src=x onerror=alert(1)> Berg`;
+  const supplier = `"><script>alert(2)</script> Bygghuset`;
+  const description = `<img src=x onerror=alert(3)>\n<svg onload=alert(4)> javascript:alert(5)`;
+  const reason = `</textarea><script>alert(6)</script> "onmouseover="alert(7)`;
+  const company = await freshCompany();
+  const theirs = await freshPerson({ workspace: company.slug, name: person, twoFactor: true });
+  await signIn(page, baseURL ?? '', theirs.email, company.slug);
+
+  // The form, with the receipt's picture named after the supplier.
+  await page.goto(`/c/${company.slug}/expenses/new`);
+  await page.locator('input[type=file]').setInputFiles('data/demo-receipts/beslagsboden.jpg');
+  await expect(page.locator('canvas')).toBeVisible();
+  await page.getByLabel('Amount', { exact: true }).fill('250');
+  await page.getByLabel('VAT', { exact: true }).selectOption({ index: 1 });
+  await page.getByLabel('Supplier', { exact: true }).fill(supplier);
+  await page.getByLabel('Paid by', { exact: true }).selectOption({ index: 2 });
+  await page.getByLabel('What it was for', { exact: true }).fill(description);
+  await expectNothingInjected(page);
+  await page.getByRole('button', { name: 'Send for approval' }).click();
+
+  const its = page.getByRole('heading', { level: 2, name: supplier });
+  await expect(its).toBeVisible();
+  await expect(page.getByText('onload=alert(4)')).toHaveText(description, { useInnerText: true });
+  await expect(page.getByRole('img', { name: `Receipt from ${supplier}` })).toBeVisible();
+  await expect(page.getByRole('definition').filter({ hasText: person })).toBeVisible();
+  await expectNothingInjected(page);
+
+  // The Owner: the bell, the list with its filter, the page with what has to go back to whom.
+  const context = await browser.newContext({ baseURL: baseURL ?? '' });
+  const owners = await context.newPage();
+  watch(owners);
+  await signIn(owners, baseURL ?? '', company.owner.email, company.slug);
+  await owners.goto(`/c/${company.slug}`);
+  await owners.getByRole('button', { name: /^Notifications/ }).click();
+  await owners.getByText(`${person} sent an expense`).click();
+  for (const width of [1280, 375]) {
+    await owners.setViewportSize({ width, height: 800 });
+    await expect(owners.getByRole('link', { name: supplier })).toBeVisible();
+    await expect(owners.getByRole('cell', { name: person })).toBeVisible();
+    await expect(owners.getByLabel('Person').getByRole('option', { name: person })).toHaveCount(1);
+    await expectNothingInjected(owners);
+  }
+  await owners.getByRole('link', { name: supplier }).click();
+  await owners.getByRole('button', { name: 'Reject' }).click();
+  await owners.getByLabel('Why it was rejected').fill(reason);
+  await owners.getByRole('button', { name: 'Reject' }).last().click();
+  await expect(owners.getByText(reason)).toBeVisible();
+  await expectNothingInjected(owners);
+  await context.close();
+
+  // Back with whoever sent it: the bell, the reason, and the form that corrects it.
+  await page.reload();
+  await page.getByRole('button', { name: /^Notifications/ }).click();
+  await page.getByText(`${company.owner.name} rejected an expense: ${supplier}`).click();
+  await expect(page.getByText(reason)).toBeVisible();
+  await page.getByRole('link', { name: 'Correct and send again' }).click();
+  await expect(page.getByRole('main').getByRole('heading', { level: 2 })).toContainText(supplier);
+  await expect(page.getByLabel('What it was for', { exact: true })).toHaveValue(description);
+  await expectNothingInjected(page);
   expect(problems).toEqual([]);
 });

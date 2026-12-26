@@ -22,11 +22,12 @@ import { retryOnClash } from '../../db/batches.ts';
 import { appointmentPeople, appointments, customers, memberships } from '../../db/schema/index.ts';
 import { todayAt } from '../company/today.ts';
 import type { CompanyTransaction } from '../identity/company-record.ts';
+import { readMembers, type Names } from '../identity/named-members.ts';
 import type { CompanyScope } from '../identity/scope.ts';
 import { notify, type Notification } from '../notifications/notify.ts';
 import type { Resolved, Resolver } from '../notifications/resolve.ts';
 import { findConflicts, type Period } from './conflicts.ts';
-import { readMembers, type Names, type Viewer } from './members.ts';
+import type { Viewer } from './viewer.ts';
 
 type Row = typeof appointments.$inferSelect;
 

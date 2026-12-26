@@ -14,7 +14,7 @@ import { todayAt } from '../company/today.ts';
 import type { CompanyScope } from '../identity/scope.ts';
 import { mergeAbsences, readAbsences, type Absence } from '../staff/absences.ts';
 import { withinReach } from '../staff/reach.ts';
-import type { Viewer } from './members.ts';
+import type { Viewer } from './viewer.ts';
 
 export interface Days {
   readonly first: IsoDate;

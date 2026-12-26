@@ -336,7 +336,7 @@
       "role": "Roll",
       "roleHint": {
         "owner": "Ägare kan göra allt, även bjuda in personer, ändra roller och stänga av konton.",
-        "manager": "Chefer planerar teamets arbete, skriver offerter och fakturor och godkänner ledighet.",
+        "manager": "Chefer planerar teamets arbete, skriver offerter och fakturor och godkänner ledighet och utgifter.",
         "employee": "Anställda arbetar med sina egna uppgifter och bokningar, lämnar in utlägg och ansöker om ledighet."
       },
       "send": "Skicka inbjudan",
@@ -432,7 +432,8 @@
         "signup": "Registrering av företag",
         "alerts": "Varningar",
         "tasks": "Uppgifter",
-        "invoices": "Fakturor"
+        "invoices": "Fakturor",
+        "expenses": "Utgifter"
       },
       "events": {
         "rate_limit_exceeded": "Gränsen för förfrågningar nåddes",
@@ -490,7 +491,13 @@
         "invoice_cancelled": "Faktura krediterad",
         "invoice_repaid": "Krediterad faktura markerad som återbetald",
         "invoice_repayment_undone": "Återbetalning av krediterad faktura ångrad",
-        "document_file_refused": "Ett dokuments PDF nekades: filen har ändrats eller saknas"
+        "document_file_refused": "Ett dokuments PDF nekades: filen har ändrats eller saknas",
+        "expense_approved": "Utgift godkänd",
+        "expense_rejected": "Utgift avslagen",
+        "expense_cancelled": "Utgift makulerad",
+        "expense_repaid": "Utgift markerad som återbetald",
+        "expense_repayment_undone": "”Återbetald” ångrat på en utgift",
+        "receipt_rejected": "Kvitto avvisat"
       },
       "alerts": {
         "owner-change": "Ändring bland ägarna",
@@ -564,6 +571,11 @@
         "removed_deleted": "{{name}} raderade en bokning den {{day}}",
         "removed_taken_off": "{{name}} tog bort dig från en bokning den {{day}}",
         "removed_more": "Bokningar den {{day}} är borta ur din kalender, senast genom {{name}}"
+      },
+      "expense": {
+        "sent_one": "{{name}} skickade en utgift",
+        "sent_more": "{{name}} skickade {{total}} utgifter",
+        "rejected": "{{name}} avslog en utgift: {{supplier}}"
       }
     }
   },
@@ -734,7 +746,7 @@
     },
     "country": {
       "current": "{{company}} följer reglerna i {{country}} för skatt, fakturor och lediga dagar.",
-      "locked": "Landet kan inte ändras längre: {{company}} har en offert eller en faktura, utkast inräknade.",
+      "locked": "Landet kan inte ändras längre: {{company}} har en utgift, en offert eller en faktura, utkast inräknade.",
       "change": "Byt land",
       "explain": "Då gäller reglerna i {{country}} för skatt, fakturor och lediga dagar. Skatte- och bankuppgifterna töms, och nummerserierna går tillbaka till dem som gäller för {{country}}. Adressen och betalningsvillkoren finns kvar. Semesteråret följer också reglerna i {{country}}, så semesterdagar som lagts till eller dragits av måste anges igen.",
       "confirm": "Flytta till {{country}}",
@@ -773,6 +785,7 @@
       "invoices": "Fakturor: vad som såldes till vem, och vem som skapade och utfärdade dem",
       "appointments": "Bokningar: titel, tider, plats, anteckningar, och vem som skapade eller senast ändrade dem",
       "appointment_people": "Personer på bokningar",
+      "expenses": "Utgifter: vad som köptes, kvittona, och vem som angav, betalade och beslutade om dem",
       "security_events": "Händelser i säkerhetsloggen"
     },
     "member": {
@@ -799,11 +812,18 @@
       "why": {
         "security-log": "Till och med {{day}}. Säkerhetsloggen sparar varje händelse i 90 dagar för att kunna utreda missbruk och raderar den sedan.",
         "accepted-quotes": "Senast till och med {{day}}. Lagen kräver att företaget sparar accepterade offerter tillsammans med bokföringen. De finns kvar som de skickades, med kundens namn och adress, och förlorar bara kopplingen till kunden.",
-        "issued-invoices": "Senast till och med {{day}}. Lagen kräver att företaget sparar sina fakturor, oförändrade. De finns kvar som de utfärdades, med kundens namn och adress, och förlorar bara kopplingen till kunden."
+        "issued-invoices": "Senast till och med {{day}}. Lagen kräver att företaget sparar sina fakturor, oförändrade. De finns kvar som de utfärdades, med kundens namn och adress, och förlorar bara kopplingen till kunden.",
+        "approved-expenses": "Senast till och med {{day}}. Lagen kräver att företaget sparar godkända och makulerade utgifter med sina kvitton. De visar ”En tidigare medlem” i stället för namnet, men ett kvitto kan fortfarande ha det på sig."
       },
       "exportTitle": "Exportera uppgifterna först",
       "exportIntro": "En ZIP-fil med det ERP System har om {{name}}, att spara eller lämna ut.",
       "exportWhy": "Lönehanteringen kan fortfarande behöva anställningsuppgifterna och ledigheten.",
+      "expenses": {
+        "title": "Gör klart personens utgifter först",
+        "waiting": "Väntar på svar: {{total}}. De raderas tillsammans med {{name}}.",
+        "owed": "Att betala tillbaka: {{total}}. De finns kvar, men appen visar då inte längre vem som ska ha pengarna.",
+        "show": "Visa personens utgifter"
+      },
       "exportButton": "Exportera uppgifterna",
       "exportReauth": "Ange en kod från din autentiseringsapp för att exportera uppgifterna om {{name}}.",
       "confirmTitle": "Radera permanent",
@@ -817,7 +837,7 @@
     },
     "company": {
       "exportTitle": "Företagets uppgifter",
-      "exportIntro": "Ladda ned allt ERP System har för {{company}} som en ZIP-fil: medlemmar, anställningsuppgifter och ledighet, kunder, projekt och uppgifter, offerter och fakturor, sessioner, säkerhetsloggen, aviseringar, företagsuppgifterna med identitetsnummer och bankuppgifter, och logotypen. Alla ägare får ett mejl när den laddas ned.",
+      "exportIntro": "Ladda ned allt ERP System har för {{company}} som en ZIP-fil: medlemmar, anställningsuppgifter och ledighet, kunder, projekt och uppgifter, offerter och fakturor, bokningar, utgifter med kvitton, sessioner, säkerhetsloggen, aviseringar, företagsuppgifterna med identitetsnummer och bankuppgifter, och logotypen. Alla ägare får ett mejl när den laddas ned.",
       "exportButton": "Exportera alla företagets uppgifter",
       "exportReauth": "Ange en kod från din autentiseringsapp för att exportera alla uppgifter för {{company}}.",
       "exportLimit": "Det är högsta antalet exporter på en timme. Försök igen om {{time}}.",
@@ -2069,6 +2089,196 @@
         "tooMany": "En bokning rymmer högst {{max}} personer.",
         "people": "Någon du har kryssat i kan inte bokas längre. Listan är uppdaterad nu: kontrollera den och spara igen.",
         "notes": "Anteckningarna rymmer {{max}} tecken och de här har {{length}}. Korta dem."
+      }
+    }
+  },
+  "expenses": {
+    "back": "Utgifter",
+    "loading": "Hämtar utgiften…",
+    "failedTitle": "Utgiften kunde inte hämtas",
+    "failed": "Något gick fel på vägen. Försök igen.",
+    "goneTitle": "Utgiften hittades inte",
+    "gone": "Utgiften har raderats, är inte din att se, eller så är adressen fel.",
+    "company": "Företaget",
+    "paidBack": "Återbetald",
+    "noReceipt": "Inget kvitto",
+    "statuses": {
+      "waiting": "Väntar",
+      "approved": "Godkänd",
+      "rejected": "Avslagen",
+      "cancelled": "Makulerad",
+      "to-pay-back": "Att betala tillbaka"
+    },
+    "list": {
+      "label": "Utgifter",
+      "loading": "Hämtar utgifter…",
+      "failed": "Utgifterna kunde inte hämtas. Försök igen.",
+      "searchHint": "Leverantör eller vad det gällde",
+      "add": "Ny utgift",
+      "month": "Månad",
+      "everyMonth": "Alla månader",
+      "person": "Person",
+      "everyone": "Alla",
+      "supplier": "Leverantör",
+      "paidBy": "Betalades av",
+      "date": "Datum",
+      "status": "Status",
+      "amount": "Belopp",
+      "enteredBy": "Angavs av {{name}}",
+      "enteredByFormer": "Angavs av en tidigare medlem",
+      "total": "Utgifter: {{total}}. Tillsammans: {{sum}}",
+      "waitingTitle": "Inget väntar",
+      "waiting": "Alla utgifter som har lämnats in har fått svar.",
+      "showAll": "Visa alla utgifter",
+      "noMatchTitle": "Inga utgifter matchar",
+      "noMatch": "Prova ett annat ord, en annan månad eller en annan status.",
+      "emptyTitle": "Inga utgifter än",
+      "emptyAll": "Utgifter som någon på {{company}} lämnar in visas här, med sina kvitton.",
+      "emptyOwn": "Ta en bild på kvittot, ange beloppet, så tar {{company}} hand om resten.",
+      "addFirst": "Lägg till en utgift",
+      "deleted": "Utgiften raderades."
+    },
+    "detail": {
+      "about": "Vad det gäller",
+      "net": "Utan moms",
+      "more": "Mer för utgiften",
+      "approve": "Godkänn",
+      "reject": "Avslå",
+      "cancel": "Makulera utgiften",
+      "correct": "Rätta och skicka igen",
+      "copy": "Kopiera till en ny utgift",
+      "deleteTitle": "Radera utgiften?",
+      "deleteBody": "Den raderas med sitt kvitto och det går inte att ångra.",
+      "deleteConfirm": "Radera utgiften",
+      "wasSent": "Skickad. Nu tittar en ägare eller chef på den.",
+      "wasAdded": "Sparad och godkänd.",
+      "wasAddedWithoutReceipt": "Utgiften är sparad, men kvittot kom inte fram. Försök igen här nedanför.",
+      "wasSentAgain": "Skickad igen.",
+      "wasApproved": "Godkänd.",
+      "wasRejected": "Avslagen. Den som angav utgiften kan rätta den och skicka den igen.",
+      "wasCancelled": "Makulerad. Den räknas inte längre.",
+      "wasRepaid": "Markerad som återbetald.",
+      "wasUnrepaid": "Den ska betalas tillbaka igen.",
+      "wasReceiptAdded": "Kvittot är tillagt.",
+      "meanwhile": "Någon ändrade utgiften under tiden, så inget gjordes. Så här ser den ut nu."
+    },
+    "reject": {
+      "title": "Avslå utgiften?",
+      "text": "Den som angav utgiften får veta det och kan rätta den och skicka den igen.",
+      "reason": "Varför den avslogs",
+      "hint": "Du kan lämna det tomt. En rad om vad som är fel sparar en fråga.",
+      "confirm": "Avslå"
+    },
+    "cancel": {
+      "title": "Makulera utgiften?",
+      "text": "En godkänd utgift kan inte ändras eller raderas. Makulering behåller den, med din anledning, och tar bort den ur siffrorna. Det går inte att ångra, men du kan kopiera den till en ny.",
+      "reason": "Varför den makulerades",
+      "hint": "Till exempel: angiven två gånger, eller fel belopp.",
+      "confirm": "Makulera utgiften",
+      "missing": "Skriv varför den makuleras."
+    },
+    "repay": {
+      "mark": "Markera som återbetald",
+      "undo": "Ångra ”Återbetald”",
+      "title": "När betalades den tillbaka?",
+      "text": "{{amount}} går till {{name}}. Ange dagen då pengarna lämnade företagets konto.",
+      "textFormer": "{{amount}} går till en tidigare medlem. Ange dagen då pengarna lämnade företagets konto.",
+      "day": "Betalades tillbaka den"
+    },
+    "standing": {
+      "forYou": "Den väntar på ditt svar. Jämför den med kvittot först.",
+      "waiting": "Den väntar på en ägare eller chef.",
+      "waitingOther": "Den väntar på en ägare eller en annan chef: bara en ägare godkänner pengar till sig själv.",
+      "toPayBack": "{{amount}} ska betalas tillbaka till {{name}}.",
+      "toPayBackFormer": "{{amount}} ska betalas tillbaka till en tidigare medlem.",
+      "paidBack": "{{name}} fick tillbaka {{amount}} den {{date}}.",
+      "paidBackFormer": "En tidigare medlem fick tillbaka {{amount}} den {{date}}.",
+      "comesBack": "{{name}} fick tillbaka {{amount}} den {{date}}, innan utgiften makulerades. De pengarna ska fortfarande tillbaka till företaget.",
+      "comesBackFormer": "En tidigare medlem fick tillbaka {{amount}} den {{date}}, innan utgiften makulerades. De pengarna ska fortfarande tillbaka till företaget."
+    },
+    "history": {
+      "entered": "Angavs av {{name}} den {{date}}",
+      "enteredFormer": "Angavs av en tidigare medlem den {{date}}",
+      "receipt": "Kvittot lades till av {{name}} den {{date}}",
+      "receiptFormer": "Kvittot lades till av en tidigare medlem den {{date}}",
+      "approved": "Godkändes av {{name}} den {{date}}",
+      "approvedFormer": "Godkändes av en tidigare medlem den {{date}}",
+      "rejected": "Avslogs av {{name}} den {{date}}",
+      "rejectedFormer": "Avslogs av en tidigare medlem den {{date}}",
+      "cancelled": "Makulerades av {{name}} den {{date}}",
+      "cancelledFormer": "Makulerades av en tidigare medlem den {{date}}",
+      "repaid": "Återbetalningen angavs av {{name}}",
+      "repaidFormer": "Återbetalningen angavs av en tidigare medlem"
+    },
+    "receipt": {
+      "title": "Kvitto",
+      "none": "Utgiften har inget kvitto.",
+      "noneYet": "Utgiften har inget kvitto än.",
+      "noneApproved": "Utgiften godkändes utan kvitto. Du kan fortfarande lägga till ett, men inte byta det efteråt.",
+      "add": "Lägg till bild eller PDF",
+      "replace": "Välj ett annat",
+      "remove": "Ta bort",
+      "preparing": "Förbereder…",
+      "send": "Spara kvittot",
+      "sending": "Sparar…",
+      "hint": "En bild eller en PDF, högst 5 MB. Behåll originalet också, på papper eller som filen du fick.",
+      "picked": "Kvittot som sparas",
+      "alt": "Kvitto från {{supplier}}",
+      "open": "Öppna i full storlek",
+      "pdf": "PDF, {{size}}",
+      "download": "Ladda ner PDF",
+      "damaged": "Kvittot kan inte visas: filen har ändrats eller saknas. Resten av utgiften är oförändrad.",
+      "errors": {
+        "type": "Filen kan inte läsas här. Välj en bild i JPEG, PNG eller WebP, eller en PDF.",
+        "size": "Filen är större än 5 MB.",
+        "dimensions": "Bilden är för liten eller för stor. Ta en ny.",
+        "structure": "Filen är skadad eller innehåller mer än en bild eller PDF. Spara den igen och försök på nytt.",
+        "full": "{{company}} har använt alla sina 2 GB för kvitton, så inga fler kan sparas.",
+        "limit": "Det är 20 kvitton den här timmen. Försök igen om en stund.",
+        "failed": "Kvittot kom inte fram. Försök igen."
+      }
+    },
+    "form": {
+      "amount": "Belopp",
+      "amountHint": "Det som betalades, med moms. Om det var i en annan valuta: det som drogs från kontot.",
+      "vat": "Moms",
+      "noVat": "Ingen moms att dra av",
+      "vatHint": "Som det står på kvittot. Ett kvitto med två momssatser blir två utgifter.",
+      "exempt": "{{company}} är befriat från moms som litet företag, så det finns ingen att dra av.",
+      "noRates": "Appen känner inte till momssatserna den dagen, så bara det här kan väljas.",
+      "preview": "Moms {{vat}}, utan moms {{net}}.",
+      "fullInvoice": "För att dra av momsen på det här beloppet måste kvittot vara en fullständig faktura utställd på {{company}}.",
+      "spentOn": "Betalades den",
+      "supplier": "Leverantör",
+      "description": "Vad det gällde",
+      "descriptionHint": "Ägare och chefer kan läsa det här. Ta inte med privata uppgifter.",
+      "payerHint": "Om någon använde egna pengar betalar företaget tillbaka dem.",
+      "you": "{{name}} (du)",
+      "copyTitle": "Kopiera till en ny utgift",
+      "copyIntro": "Den börjar med det som den makulerade hade, och med samma kvitto. Rätta det som var fel.",
+      "correctIntro": "Rätta det som var fel. När du sparar skickas den igen.",
+      "noAccessTitle": "Utgiften kan inte ändras",
+      "noAccess": "Bara den som angav en utgift kan ändra den, och bara tills den är godkänd.",
+      "noCopy": "Bara en makulerad utgift kan kopieras.",
+      "open": "Öppna utgiften",
+      "conflict": "Någon annan ändrade utgiften medan du redigerade, så dina ändringar sparades inte.",
+      "locked": "Utgiften fick ett svar medan du redigerade, så dina ändringar sparades inte.",
+      "save": "Spara utgiften",
+      "send": "Skicka för godkännande",
+      "sendAgain": "Skicka igen",
+      "approvedAtOnce": "Den godkänns så fort du sparar och kan inte ändras efter det.",
+      "waits": "En ägare eller chef ska godkänna den. Tills dess kan du ändra den.",
+      "errors": {
+        "day": "Ange dagen då det betalades.",
+        "future": "Den dagen har inte varit än.",
+        "tooOld": "Ange ett datum från och med {{date}}. Äldre utgifter sparas inte längre.",
+        "missing": "Fyll i det här.",
+        "tooLong": "Det är för långt. Högst {{max}} tecken får plats.",
+        "choose": "Välj något.",
+        "invalid": "Det här har tecken som inte kan sparas.",
+        "amount": "Ange ett belopp över noll, högst {{max}}.",
+        "notOffered": "Den satsen gäller inte den dagen. Välj en annan.",
+        "person": "Personen kan inte väljas längre. Välj någon annan."
       }
     }
   }

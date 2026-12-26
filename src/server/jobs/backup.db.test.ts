@@ -1,7 +1,8 @@
 // The nightly backup and the restore (SPEC-privacy §9, §16, DB-4): a backup of the seeded test
-// database, restored into an emptied one, gives back every table's rows exactly.
+// database, restored into an emptied one, gives back every table's rows exactly, and the receipts of
+// the expenses with them (SPEC-finance §16).
 import { randomBytes, randomUUID } from 'node:crypto';
-import { mkdir, mkdtemp, readFile, readdir, rm, stat, writeFile } from 'node:fs/promises';
+import { cp, mkdir, mkdtemp, readFile, readdir, rm, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Readable } from 'node:stream';
@@ -19,6 +20,7 @@ import { runMigrations } from '../db/migrations.ts';
 import {
   companies,
   companyProfiles,
+  expenses,
   invoiceLines,
   invoices,
   jobRuns,
@@ -32,7 +34,12 @@ import {
   staffProfiles,
   users,
 } from '../db/schema/index.ts';
+import { createReceipts } from '../modules/finance/receipts.ts';
+import { seedDemoExpenses } from '../modules/finance/seed.ts';
+import { contactsInCompany } from '../modules/identity/members.ts';
+import { forCompany } from '../modules/identity/scope.ts';
 import { seedDemoCompanies } from '../modules/identity/seed.ts';
+import { createFieldCipher } from '../security/field-crypto.ts';
 import { BackupUnreadable, writeBackupFile } from './backup-file.ts';
 import {
   backUpDatabase,
@@ -486,6 +493,45 @@ describe('the uploads snapshot and old backups (§9)', () => {
     expect(await readFile(copied, 'utf8')).toBe('a logo');
     // Again the same day: the folder is made afresh, without the deleted file.
     expect(await snapshotUploads(storageDir, now)).toBe(0);
+  });
+
+  it('gives the expenses back with their receipts', { timeout: 30_000 }, async () => {
+    const { db } = handle;
+    await seedDemoCompanies(db, now);
+    const cipher = createFieldCipher(randomBytes(32).toString('base64'));
+    const receipts = createReceipts({ cipher, storageDir });
+    const [company] = await db.select().from(companies).where(eq(companies.slug, 'nordvik-lund'));
+    if (company === undefined) throw new Error('no demo data');
+    const scope = forCompany(db, company.id);
+    await seedDemoExpenses(
+      scope,
+      { contacts: (ids) => contactsInCompany(scope, db, ids), receipts },
+      company.slug,
+      now,
+    );
+    /** Every receipt as someone would open it, by expense. */
+    const opened = async () => {
+      const rows = await scope.select().from(expenses).orderBy(expenses.id);
+      return Promise.all(
+        rows.map(async (row) => [row.id, await receipts.open(company.id, row)] as const),
+      );
+    };
+    const before = await opened();
+    const types = new Set(before.map(([, receipt]) => receipt?.type));
+    expect(types).toEqual(new Set(['jpeg', 'pdf', undefined])); // and one without
+
+    const file = await backUp();
+    const stored = before.filter(([, receipt]) => receipt).length;
+    expect(await snapshotUploads(storageDir, now)).toBe(stored);
+    // Both are lost: the rows and the files.
+    await truncateAllTables(testMigrateLogin());
+    const uploads = join(storageDir, 'uploads');
+    await rm(uploads, { recursive: true });
+    await restoreBackup({ file, key, login: testMigrateLogin() });
+    // The rows alone don't make up for a missing file.
+    expect((await opened()).filter(([, receipt]) => receipt === undefined)).toHaveLength(stored);
+    await cp(join(storageDir, 'backups', 'files', '2026-12-21'), uploads, { recursive: true });
+    expect(await opened()).toEqual(before);
   });
 
   it('copes with no uploads yet', async () => {

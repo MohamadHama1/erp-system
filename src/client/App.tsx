@@ -47,6 +47,9 @@ const TaskFormPage = lazy(() => import('./modules/tasks/TaskFormPage.tsx'));
 const CalendarPage = lazy(() => import('./modules/calendar/CalendarPage.tsx'));
 const AppointmentPage = lazy(() => import('./modules/calendar/AppointmentPage.tsx'));
 const AppointmentFormPage = lazy(() => import('./modules/calendar/AppointmentFormPage.tsx'));
+const ExpensesPage = lazy(() => import('./modules/finance/ExpensesPage.tsx'));
+const ExpensePage = lazy(() => import('./modules/finance/ExpensePage.tsx'));
+const ExpenseFormPage = lazy(() => import('./modules/finance/ExpenseFormPage.tsx'));
 const QuotesPage = lazy(() => import('./modules/sales/QuotesPage.tsx'));
 const QuotePage = lazy(() => import('./modules/sales/QuotePage.tsx'));
 const QuoteFormPage = lazy(() => import('./modules/sales/QuoteFormPage.tsx'));
@@ -65,6 +68,7 @@ const PasswordResetPage = lazy(() => import('./modules/identity/PasswordResetPag
 const built: readonly string[] = [
   'calendar',
   'customers',
+  'expenses',
   'invoices',
   'projects',
   'quotes',
@@ -157,6 +161,10 @@ export function App() {
         <Route path="calendar/new" element={<AppointmentFormPage key="new" />} />
         <Route path="calendar/:id" element={<AppointmentPage />} />
         <Route path="calendar/:id/edit" element={<AppointmentFormPage />} />
+        <Route path="expenses" element={<ExpensesPage />} />
+        <Route path="expenses/new" element={<ExpenseFormPage key="new" />} />
+        <Route path="expenses/:id" element={<ExpensePage />} />
+        <Route path="expenses/:id/edit" element={<ExpenseFormPage />} />
         <Route path="quotes" element={<ModuleGate page="quotes" />}>
           <Route index element={<QuotesPage />} />
           <Route path="new" element={<QuoteFormPage key="new" />} />

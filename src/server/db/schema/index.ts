@@ -12,3 +12,4 @@ export * from './staff.ts';
 export * from './tasks.ts';
 export * from './sales.ts';
 export * from './calendar.ts';
+export * from './finance.ts';

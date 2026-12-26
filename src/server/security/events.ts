@@ -23,6 +23,8 @@ export const detailKeys = [
   /** The random ID of a quote or an invoice, never its number (SPEC-sales §17). */
   'documentId',
   'email',
+  /** The random ID of an expense, never its supplier (SPEC-finance §15). */
+  'expenseId',
   'failures',
   /** The names of the fields that changed, never their values (SPEC-company §9.3). */
   'fields',

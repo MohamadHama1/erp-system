@@ -1,7 +1,7 @@
 # Spec: finance — V1
 
 - **Module:** `finance` (app.md §4). Tasks T50 and T51 in `tasks/todo.md`.
-- **Status:** approved by the owner on 2026-12-25 ("Approve both"), with the recommendations for the five open questions. This is the approval for the items in §13: the new personal and financial data and the new kind of upload (GEN-2), the right `expenses:approve`, the country lock, and the two new kinds of notification. Nothing is built yet.
+- **Status:** approved by the owner on 2026-12-25 ("Approve both"), with the recommendations for the five open questions. This is the approval for the items in §13: the new personal and financial data and the new kind of upload (GEN-2), the right `expenses:approve`, the country lock, and the two new kinds of notification. T50 is built (2026-12-26, §22), and T51 isn't yet.
 - **Builds on:** SPEC-company (the VAT exemption, the checks for uploaded images), SPEC-sales (paid and repaid invoices, encrypted files), SPEC-jurisdiction (VAT rates, money, how long records are kept), SPEC-identity (members and roles), SPEC-notifications and SPEC-privacy.
 
 ## 1. Objective
@@ -201,7 +201,7 @@ The nightly job deletes what's past its date, with its receipt. The dates come f
 | Route | Who | Does |
 |---|---|---|
 | `POST /api/c/:ws/expenses/search` | `expenses:read` | One page of the list, with the number and the sum (§9) |
-| `GET /api/c/:ws/expenses/people` | `expenses:write` | Whom the asker can name as the one who paid |
+| `GET /api/c/:ws/expenses/basis` | `expenses:write` | What the form starts from: whom the asker can name as the one who paid, today at the company, and whether it's exempt from VAT |
 | `GET /api/c/:ws/expenses/:id` | `expenses:read` | One expense, and what the asker may do with it |
 | `POST /api/c/:ws/expenses`, `PUT …/:id` | `expenses:write` | Adds or saves one. A new one can take the receipt of a cancelled one |
 | `DELETE /api/c/:ws/expenses/:id` | `expenses:write`, §4 | Deletes a waiting or rejected one with its receipt |
@@ -320,10 +320,37 @@ The owner approved the recommendation for each.
 
 ## 21. Acceptance criteria (app.md §5, finance)
 
-- [ ] An expense records date, supplier, gross amount, VAT rate, description and who paid, with a receipt photo or PDF upload (INP-5). (T50)
-- [ ] An Employee's expense counts once an Owner or Manager approves it. An approved expense can't be changed, only cancelled. (T50)
-- [ ] What a person paid shows "To pay back" until the day it was paid back is entered. (T50)
-- [ ] An Employee sees only expenses they entered or paid, and their receipts. (T50)
+- [x] An expense records date, supplier, gross amount, VAT rate, description and who paid, with a receipt photo or PDF upload (INP-5). (T50)
+- [x] An Employee's expense counts once an Owner or Manager approves it. An approved expense can't be changed, only cancelled. (T50)
+- [x] What a person paid shows "To pay back" until the day it was paid back is entered. (T50)
+- [x] An Employee sees only expenses they entered or paid, and their receipts. (T50)
 - [ ] Income comes from paid invoices, by payment date. (T51)
 - [ ] A monthly overview shows income, expenses and profit for the current year, as a chart and a table, in the company's currency. (T51)
 - [ ] The list and the overview answer within 300 ms (p95) with 10,000 expenses and 10,000 invoices. (T50, T51)
+
+## 22. As built in T50 (2026-12-26)
+
+What the spec left open, or what building it settled:
+
+**The form**
+- The receipt comes first, since that's what someone has in their hand. Its one button opens the phone's own choice between the camera and the photos.
+- The VAT inside the amount is shown while typing. The server works it out again when it's saved.
+- `jurisdiction` knows the VAT rates from 2023-07-01 in Sweden and from 2021-01-01 in Germany. For an older day only "No VAT to deduct" can be chosen, and the form says why.
+- The button says what happens: **Send for approval**, **Save expense** when it's approved at once, or **Send again**.
+
+**The receipt**
+- **When sending it fails,** the expense is already saved. Its page keeps the photo in the tab's memory and offers it again, because a photo taken from the form can be nowhere else on the phone. Closing or reloading the page loses it.
+- **When an expense is changed,** a new receipt is sent before the rest. If it's refused, nothing else has been saved, and what was typed is still there.
+- **A rejected expense:** whoever entered it can also add, replace or remove its receipt, since the receipt can be what was wrong. An approver can't: until it's sent again, correcting it is up to whoever entered it.
+- **A receipt whose file was changed or is missing** isn't shown. The page says so, the answer is 500 `RECEIPT_DAMAGED`, and the security log has the expense's ID.
+- **When the 2 GB are used up,** the answer is 409 `RECEIPTS_FULL`.
+
+**The list**
+- With "To pay back", the filter for a person means whoever paid. Otherwise it's whoever entered or paid it.
+- The list, customers, quotes and invoices now share their search field and the code behind it, and the pages of one expense, quote and invoice share theirs.
+
+**Two people at once:** an expense that got its answer while someone was changing it says so, and leads to the expense. It doesn't ask about unsaved changes, since they can't be saved any more.
+
+**Deleting a person:** the page lists how many of their expenses still wait and how many are still to be paid back, with a link to them. It doesn't stop the deletion.
+
+**The demo companies** have expenses in every status. Their receipts are drawn for this project (`data/README.md`).

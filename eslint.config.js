@@ -57,6 +57,7 @@ export default defineConfig(
       'src/server/modules/calendar/retention.ts',
       'src/server/modules/notifications/retention.ts',
       'src/server/modules/sales/overdue.ts',
+      'src/server/modules/finance/retention.ts',
       'src/server/modules/sales/retention.ts',
       'src/server/modules/staff/retention.ts',
       'src/server/jobs/**',

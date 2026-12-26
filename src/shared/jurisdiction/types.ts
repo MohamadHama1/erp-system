@@ -3,7 +3,7 @@
 // T13 added currency, time zone and VAT, T14 the validators, T15 the holidays, T16 the invoice
 // rules, leave, retention and legal pages, T27 postal codes, Plusgiro and number patterns, and T29
 // the language and the data protection authorities (SPEC-privacy §8.2). T35 added the leave year,
-// illness during leave and half days.
+// illness during leave and half days, and T50 the limits for receipts without the buyer's name.
 
 export type CountryCode = 'SE' | 'DE';
 
@@ -66,6 +66,14 @@ export interface VatRules {
    */
   rateChange(id: VatRateId, from: IsoDate, to: IsoDate): IsoDate | undefined;
   readonly smallBusinessExemption: readonly Dated<SmallBusinessExemption>[];
+  /**
+   * The most a receipt may come to, VAT included and in minor units, for the VAT on it to be
+   * deducted without the buyer's name on it (förenklad faktura, Kleinbetragsrechnung). From the first
+   * day the pack knows VAT rates.
+   */
+  readonly simplifiedInvoiceLimits: readonly Dated<number>[];
+  /** That limit on that date, or undefined before the pack's first one. */
+  simplifiedInvoiceLimit(on: IsoDate): number | undefined;
 }
 
 /** Why a number isn't valid. A code, so the reason never repeats the input (§5). */

@@ -29,6 +29,8 @@ const matrix: Record<string, Row> = {
   // Expenses: Owner and Manager all; Employee submit and view own.
   'expenses:read': ['all', 'all', 'own'],
   'expenses:write': ['all', 'all', 'own'],
+  // Approving them and paying people back: Owner and Manager (T50).
+  'expenses:approve': ['all', 'all', null],
   // Finance overview and reports: Owner and Manager.
   'finance:read': ['all', 'all', null],
   // Calendar: Owner and Manager full; Employee view all, edit own appointments.

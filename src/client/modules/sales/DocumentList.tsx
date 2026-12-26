@@ -4,19 +4,21 @@
 //   it's often a customer's name: it stays in the history's own state.
 // - The server searches, sorts and counts, newest first; the page shows 50 at a time.
 // - Whoever may open these pages may also change what's on them: Owners and Managers (ModuleGate).
-import { FileText, Plus, Search } from 'lucide-react';
-import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
+import { FileText, Plus } from 'lucide-react';
+import { useCallback, useEffect, useId, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link, useLocation, useNavigate, useParams } from 'react-router';
+import { Link, useLocation, useParams } from 'react-router';
 import { formatMoney } from '../../../shared/sales/amounts.ts';
 import { documentPageSize, type DocumentPage } from '../../../shared/sales/document.ts';
 import { SelectField } from '../../components/ui/fields.tsx';
 import { Pager } from '../../components/ui/Pager.tsx';
-import { ApiError, api } from '../../lib/api.ts';
+import { SearchField } from '../../components/ui/SearchField.tsx';
+import { useSearchedList } from '../../components/useSearchedList.ts';
+import { api } from '../../lib/api.ts';
 import { formatDay } from '../../lib/dates.ts';
 import { usePreferences } from '../../lib/PreferencesProvider.tsx';
 import { CustomerPicker } from '../customers/CustomerPicker.tsx';
-import { useSession, useSessionEnded } from '../identity/session.tsx';
+import { useSession } from '../identity/session.tsx';
 import { Money } from './Money.tsx';
 import {
   everything,
@@ -33,10 +35,6 @@ import {
   type DocumentState,
   type ListState,
 } from './paths.ts';
-
-/** Long enough that a word being typed is one search, short enough to feel immediate. */
-const searchDelayMs = 300;
-const maxSearch = 100;
 
 /** What a quote and an invoice have in common on their list. */
 interface ListItem {
@@ -67,98 +65,42 @@ export function DocumentList<Item extends ListItem, Status extends string>({
 }: DocumentListProps<Item, Status>) {
   const { t } = useTranslation();
   const { workspace = '' } = useParams();
-  const navigate = useNavigate();
   const location = useLocation();
   const id = useId();
   const apiBase = `/api/c/${encodeURIComponent(workspace)}`;
 
-  const query = location.search;
-  const view = useMemo(() => listViewOf(query, statuses), [query, statuses]);
-  const { search = '', deleted } = (location.state ?? {}) as ListState;
-
-  const [page, setPage] = useState<DocumentPage<Item> | undefined>();
-  const [status, setStatus] = useState<'loading' | 'ready' | 'failed'>('loading');
-  const [attempt, setAttempt] = useState(0);
-  const [typed, setTyped] = useState(search);
-  const [typedCustomer, setTypedCustomer] = useState('');
+  const { deleted } = (location.state ?? {}) as ListState;
   const [wasDeleted] = useState(deleted === true);
-  // What this page last searched for. Anything else in the history came from the back button.
-  const searched = useRef(search);
-  // Counts up with every list asked for, so a slow answer to an earlier one is dropped.
-  const listNumber = useRef(0);
-  const list = useRef<HTMLElement>(null);
+  const [typedCustomer, setTypedCustomer] = useState('');
+
+  const viewOf = useCallback((query: string) => listViewOf(query, statuses), [statuses]);
+  const find = useCallback(
+    (view: ListView<Status>, search: string) =>
+      api.post<DocumentPage<Item>>(`${apiBase}/${of}/search`, { ...view, search }),
+    [apiBase, of],
+  );
+  const {
+    view,
+    search,
+    found: page,
+    status,
+    retry,
+    typed,
+    setTyped,
+    show,
+    filter,
+    turnTo,
+    list,
+    opened,
+  } = useSearchedList({ find, pageSize: documentPageSize, viewOf, queryOf: listQueryOf });
 
   const title = t(`platform.modules.${of}.title`);
   useEffect(() => {
     document.title = `${title} · ${t('platform.app.name')}`;
   }, [title, t]);
 
-  const sessionEnded = useSessionEnded();
-
-  const show = useCallback(
-    (next: ListView<Status>, nextSearch: string, { push = false } = {}) => {
-      searched.current = nextSearch;
-      void navigate(
-        { search: listQueryOf(next) },
-        { replace: !push, state: { search: nextSearch } satisfies ListState },
-      );
-    },
-    [navigate],
-  );
-
-  // "The draft was deleted" is said once: going back or reloading doesn't say it again.
-  useEffect(() => {
-    if (deleted !== undefined) show(view, search);
-  }, [deleted, show, view, search]);
-
-  // Going back to another search puts its text back in the field.
-  useEffect(() => {
-    if (search === searched.current) return;
-    searched.current = search;
-    setTyped(search);
-  }, [search]);
-
-  // Searches once the typing pauses.
-  useEffect(() => {
-    const wanted = typed.trim();
-    if (wanted === searched.current) return;
-    const timer = window.setTimeout(() => show({ ...view, page: 1 }, wanted), searchDelayMs);
-    return () => window.clearTimeout(timer);
-  }, [typed, view, show]);
-
-  useEffect(() => {
-    listNumber.current += 1;
-    const number = listNumber.current;
-    setStatus('loading');
-    api
-      .post<DocumentPage<Item>>(`${apiBase}/${of}/search`, { ...view, search })
-      .then((found) => {
-        if (number !== listNumber.current) return;
-        const last = Math.max(1, Math.ceil(found.total / documentPageSize));
-        if (view.page > last) {
-          show({ ...view, page: last }, search); // the last page has gone, or never was
-          return;
-        }
-        setPage(found);
-        setStatus('ready');
-      })
-      .catch((error: unknown) => {
-        if (number !== listNumber.current) return;
-        if (error instanceof ApiError && error.status === 401) sessionEnded();
-        else setStatus('failed');
-      });
-  }, [apiBase, of, view, search, attempt, show, sessionEnded]);
-
   const { language } = usePreferences();
   const number = new Intl.NumberFormat(language);
-  const filter = (change: Partial<ListView<Status>>) =>
-    show({ ...view, ...change, page: 1 }, typed.trim());
-  const turnTo = (next: number) => {
-    show({ ...view, page: next }, search, { push: true });
-    list.current?.focus();
-  };
-
-  const opened: DocumentState = { list: { query, search } };
   const total = page?.total ?? 0;
   // The address holds the customer's ID, and the answer their name. One who was deleted has none.
   const customer =
@@ -181,11 +123,7 @@ export function DocumentList<Item extends ListItem, Status extends string>({
       return (
         <div className="card customers-none">
           <p className="members-intro">{t(`${of}.list.failed`)}</p>
-          <button
-            type="button"
-            className="button-secondary"
-            onClick={() => setAttempt((count) => count + 1)}
-          >
+          <button type="button" className="button-secondary" onClick={retry}>
             {t('identity.twoFactor.retry')}
           </button>
         </div>
@@ -278,27 +216,13 @@ export function DocumentList<Item extends ListItem, Status extends string>({
       )}
 
       <div className="customers-tools">
-        <div className="customers-search">
-          <label className="field-label" htmlFor={`${id}-search`}>
-            {t('sales.list.search')}
-          </label>
-          <div className="customers-search-box">
-            <Search className="customers-search-icon" aria-hidden="true" />
-            <input
-              id={`${id}-search`}
-              type="search"
-              className="input"
-              // An empty field follows the page, so the hint starts where the reader does.
-              dir={typed === '' ? undefined : 'auto'}
-              autoComplete="off"
-              spellCheck={false}
-              maxLength={maxSearch}
-              placeholder={t('sales.list.searchHint')}
-              value={typed}
-              onChange={(event) => setTyped(event.target.value)}
-            />
-          </div>
-        </div>
+        <SearchField
+          id={`${id}-search`}
+          label={t('sales.list.search')}
+          placeholder={t('sales.list.searchHint')}
+          value={typed}
+          onChange={setTyped}
+        />
         <Link
           to={newDocumentHref(of, workspace)}
           state={opened}

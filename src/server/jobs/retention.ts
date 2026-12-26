@@ -10,12 +10,14 @@ import type { Database } from '../db/client.ts';
 import {
   companies,
   companyProfiles,
+  expenses,
   invoices,
   quotes,
   retiredWorkspaces,
 } from '../db/schema/index.ts';
 import type { UploadFolder } from '../files/company-files.ts';
 import { deleteExpiredAppointments } from '../modules/calendar/retention.ts';
+import { deleteExpiredExpenses } from '../modules/finance/retention.ts';
 import { identityRetention } from '../modules/identity/retention.ts';
 import { deleteExpiredNotifications } from '../modules/notifications/retention.ts';
 import { deleteExpiredDocuments } from '../modules/sales/retention.ts';
@@ -34,18 +36,21 @@ export const orphanGraceMs = 24 * 60 * 60_000;
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
-/** The files each folder's rows point to: `<company id>/<file>`. */
+/**
+ * The files each folder's rows point to: `<company id>/<file>`. A row deleted by its date, a step
+ * earlier the same night, leaves its file to this one.
+ */
 const pointedTo: Record<UploadFolder, (db: Database) => Promise<string[]>> = {
   company: (db) => filesIn(db, companyProfiles, companyProfiles.logoFile),
-  // One deleted by its date, a step earlier the same night, leaves its PDF to this one.
   sales: async (db) => [
     ...(await filesIn(db, quotes, quotes.pdfFile)),
     ...(await filesIn(db, invoices, invoices.pdfFile)),
   ],
+  finance: (db) => filesIn(db, expenses, expenses.receiptFile),
 };
 async function filesIn(
   db: Database,
-  table: typeof companyProfiles | typeof quotes | typeof invoices,
+  table: typeof companyProfiles | typeof quotes | typeof invoices | typeof expenses,
   file: AnyMySqlColumn,
 ): Promise<string[]> {
   const path = sql<string>`concat(${table.companyId}, '/', ${file})`;
@@ -53,7 +58,7 @@ async function filesIn(
 }
 
 /**
- * Deletes files under uploads/<company or sales>/<company id>/ that no row points to, once they are
+ * Deletes files under uploads/<company, sales or finance>/<company id>/ that no row points to, once they are
  * over 24 hours old, and the folders of companies that no longer exist once they're empty. Only that
  * layout is touched: anything else under uploads is left alone.
  */
@@ -63,7 +68,7 @@ export async function deleteOrphanUploads(
   now: Date,
 ): Promise<number> {
   let deleted = 0;
-  for (const folder of ['company', 'sales'] as const) {
+  for (const folder of ['company', 'sales', 'finance'] as const) {
     deleted += await deleteOrphansIn(folder, { db, storageDir, now });
   }
   return deleted;
@@ -122,6 +127,7 @@ export function retentionSteps(options: { db: Database; storageDir: string }): J
     { name: 'leave', run: (now) => deleteExpiredLeave(db, now) },
     { name: 'appointments', run: (now) => deleteExpiredAppointments(db, now) },
     { name: 'quotes-and-invoices', run: (now) => deleteExpiredDocuments(db, now) },
+    { name: 'expenses', run: (now) => deleteExpiredExpenses(db, now) },
     {
       name: 'reserved-addresses',
       run: (now) =>

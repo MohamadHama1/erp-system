@@ -15,7 +15,7 @@ import { clockIn } from '../../../shared/time-zone.ts';
 import { appointmentPeople, appointments, memberships } from '../../db/schema/index.ts';
 import type { CompanyScope } from '../identity/scope.ts';
 import { visibleAbsences } from './absences.ts';
-import type { Viewer } from './members.ts';
+import type { Viewer } from './viewer.ts';
 
 /** From one moment to another. */
 export interface Period {

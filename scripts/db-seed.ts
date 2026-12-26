@@ -12,6 +12,8 @@ import {
 } from '../src/server/modules/customers/seed.ts';
 import { demoAppointments, seedDemoAppointments } from '../src/server/modules/calendar/seed.ts';
 import { demoDetails, seedDemoDetails } from '../src/server/modules/company/seed.ts';
+import { createReceipts } from '../src/server/modules/finance/receipts.ts';
+import { demoExpenses, seedDemoExpenses } from '../src/server/modules/finance/seed.ts';
 import { companyTransaction } from '../src/server/modules/identity/company-record.ts';
 import { contactsInCompany } from '../src/server/modules/identity/members.ts';
 import { forCompany } from '../src/server/modules/identity/scope.ts';
@@ -159,6 +161,26 @@ const seeders: Seeder[] = [
         parts.push(quotes > 0 ? `${quotes} quotes there` : 'and no new quotes');
         const invoices = await seedDemoInvoices(scope, sources, seller, slug);
         parts.push(invoices > 0 ? `${invoices} invoices there` : 'and no new invoices');
+      }
+      return parts.join('; ') || 'no demo company to give them to';
+    },
+  },
+  {
+    name: 'demo expenses with their receipts (finance, T50)',
+    async run(db, config) {
+      const cipher = createFieldCipher(config.dataKey);
+      const receipts = createReceipts({ cipher, storageDir: config.storageDir });
+      const parts: string[] = [];
+      for (const slug of Object.keys(demoExpenses)) {
+        const [company] = await db
+          .select({ id: companies.id })
+          .from(companies)
+          .where(eq(companies.slug, slug));
+        if (company === undefined) continue;
+        const scope = forCompany(db, company.id);
+        const contacts = (ids: readonly string[]) => contactsInCompany(scope, db, ids);
+        const created = await seedDemoExpenses(scope, { contacts, receipts }, slug);
+        parts.push(created > 0 ? `${created} in ${slug}` : `${slug} already has expenses`);
       }
       return parts.join('; ') || 'no demo company to give them to';
     },

@@ -279,6 +279,7 @@ describe('exports (§5)', () => {
       'sales/invoices-worked-on.csv',
       'sales/quotes-worked-on.csv',
       'calendar/appointments.json',
+      'finance/expenses.json',
       'README.txt',
       'manifest.json',
     ]);
@@ -366,6 +367,8 @@ describe('exports (§5)', () => {
       'calendar/appointments.json',
       'calendar/appointments.csv',
       'calendar/appointment-people.csv',
+      'finance/expenses.json',
+      'finance/expenses.csv',
       'README.txt',
       'manifest.json',
     ]);

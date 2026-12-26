@@ -233,7 +233,7 @@ One daily job, after the backup. Each step deletes in batches, logs how many row
 | Reserved workspace addresses | 90 days after the company was deleted (§7) |
 | Records kept for the law | When `jurisdiction`'s date has passed: invoices at the end of the 8th year after their year of issue, accepted quotes after 8 years (SE) or 6 (DE) (SPEC-sales §11, T43) |
 | Quotes that came to nothing | Two years after their valid-until date (SPEC-sales §11, T43) |
-| Uploaded files, and PDFs of quotes and invoices, that nothing points to | 24 hours after they were written (the orphan sweep) |
+| Uploaded files, PDFs of quotes and invoices, and receipts, that nothing points to | 24 hours after they were written (the orphan sweep) |
 | Backups | 30 days old (§9) |
 
 **As built in T30 (2026-12-21):**
@@ -243,6 +243,7 @@ One daily job, after the backup. Each step deletes in batches, logs how many row
 - Each module keeps its own deletions, and `src/server/jobs/retention.ts` lists them in order. The security log's cutoff uses the database's clock, as its triggers do.
 - **Records kept for the law (T43):** the `quotes-and-invoices` step deletes each document once its `keep_until` has passed, with its lines. The date is worked out from `jurisdiction` when the document goes out. This spec planned an `expire` function in each handler, but the job already had a list of steps, one per module, so `sales` adds its own there.
 - **PDFs of quotes and invoices (T44)** are in `STORAGE_DIR/uploads/sales/<company>/`, encrypted with `DATA_KEY`. Backups and the deletion of a company cover them like the logos. When a document's date has passed, its row goes first, and the orphan sweep takes the PDF later the same night. **Exports hold them decrypted,** as they were sent. One whose file was changed or lost is left out, and its `pdf` is empty in the data.
+- **Receipts of expenses (T50)** are in `STORAGE_DIR/uploads/finance/<company>/`, encrypted in the same way, and backups, exports, deletions and the orphan sweep treat them the same. The `expenses` step deletes each expense once its `keep_until` has passed. A person's export has the receipts of the expenses they entered or paid.
 - **An export can be at most 4 GB, with 65,535 files.** A bigger one is refused, not cut short. PDFs are about 20 KB each, so that's decades of a small business's documents.
 
 ## 11. Running jobs on Hostinger (T30)

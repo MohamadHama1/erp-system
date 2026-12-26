@@ -175,6 +175,26 @@ const sv: NoticeText = {
           'appen tas du bort från dina bokningar, de som bara var dina raderas, och de du har ' +
           'skapat åt andra finns kvar utan ditt namn.',
       },
+      'finance.expenses': {
+        title: 'Dina utgifter',
+        what:
+          'Utgifterna som du anger eller har betalat: dagen, leverantören, beloppet, vad det ' +
+          'gällde, och kvittot som bild eller PDF. Var en bild togs tas bort ur den. Också vem ' +
+          'som godkände, avslog eller makulerade en utgift och varför, och när du fick pengarna ' +
+          'tillbaka. Du och företagets ägare och chefer kan se det.',
+        why:
+          'För att företaget ska kunna kontrollera sina kostnader, betala tillbaka det du har ' +
+          'lagt ut och sköta sin bokföring.',
+        basis:
+          'Din anställning, för att betala tillbaka dig (GDPR artikel 6.1 b), och företagets ' +
+          'skyldighet att spara bokföring och kvitton (artikel 6.1 c).',
+        kept:
+          'Godkända och makulerade utgifter till slutet av det åttonde året efter utgiften, ' +
+          'eftersom lagen kräver det. Avslagna i ett år efter svaret, och en som väntar tills ' +
+          'någon svarar eller du raderar den. Om du raderas ur appen raderas de som väntar eller ' +
+          'har avslagits, och de andra finns kvar utan ditt namn. Det kan fortfarande stå på ett ' +
+          'kvitto.',
+      },
       'company.details': {
         title: 'Företagsuppgifterna',
         what:

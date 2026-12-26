@@ -81,6 +81,10 @@ const examples: Record<NotificationType, NotificationItem[]> = {
     count,
     subject: { label: '2027-01-12', path: '/calendar?day=2027-01-12' },
   })),
+  'expense.sent': [1, 5].map((count) => ({ ...item('expense.sent', {}), count })),
+  'expense.rejected': [
+    { ...item('expense.rejected', {}), subject: { label: 'Bygghuset', path: '/expenses/1' } },
+  ],
 };
 /** About the reader's own leave, or from the app itself, so there's no one to name. */
 const withoutAName = [
@@ -123,6 +127,17 @@ describe('notificationText', () => {
     expect(say(several, 'en')).toBe(
       'Appointments on January 12, 2027 are off your calendar, the latest because of Oskar Nyberg',
     );
+  });
+
+  it('counts the expenses someone sent (SPEC-finance §10)', () => {
+    const [one, five] = examples['expense.sent'];
+    if (one === undefined || five === undefined) throw new Error();
+    expect(say(one, 'en')).toBe('Oskar Nyberg sent an expense');
+    expect(say(five, 'en')).toBe('Oskar Nyberg sent 5 expenses');
+    expect(say(five, 'sv')).toBe('Oskar Nyberg skickade 5 utgifter');
+    expect(examples['expense.rejected'].map((rejected) => say(rejected, 'en'))).toEqual([
+      'Oskar Nyberg rejected an expense: Bygghuset',
+    ]);
   });
 
   it('reads as English expects', () => {

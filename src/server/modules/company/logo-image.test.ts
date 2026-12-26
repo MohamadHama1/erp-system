@@ -12,9 +12,10 @@ import {
   pngChunk,
   pngText,
 } from '../../../../tests/fixtures/images.ts';
-import { checkLogo, maxLogoBytes, type LogoCheck } from './logo-image.ts';
+import type { ImageCheck } from '../../files/images.ts';
+import { checkLogo, maxLogoBytes } from './logo-image.ts';
 
-const problem = (check: LogoCheck) => (check.ok ? 'accepted' : check.problem);
+const problem = (check: ImageCheck) => (check.ok ? 'accepted' : check.problem);
 
 /** The PNG chunk types in a file, in order. */
 function chunkTypes(png: Buffer): string[] {

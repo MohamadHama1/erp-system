@@ -1,7 +1,7 @@
 // Money and VAT math (SPEC-jurisdiction §4, INP-4). The worked examples are the spec's own.
 import { describe, expect, it } from 'vitest';
-import { getJurisdiction } from './index.ts';
-import { calculateTotals, type LineInput, type Totals } from './money.ts';
+import { countryCodes, getJurisdiction } from './index.ts';
+import { calculateTotals, vatWithin, type LineInput, type Totals } from './money.ts';
 import type { CountryCode, IsoDate, VatRateId } from './types.ts';
 
 const taxed = { smallBusinessExempt: false } as const;
@@ -246,5 +246,48 @@ describe('calculateTotals on many generated invoices', () => {
         total: 0 - original.total,
       });
     }
+  });
+});
+
+describe('the VAT inside an amount (§4, T50)', () => {
+  it('takes it out of what was paid: 250 kr of 1,250 kr at 25%', () => {
+    expect(vatWithin(125_000, 2500)).toEqual({ net: 100_000, vat: 25_000 });
+    expect(vatWithin(11_900, 1900)).toEqual({ net: 10_000, vat: 1900 });
+    expect(vatWithin(10_700, 700)).toEqual({ net: 10_000, vat: 700 });
+  });
+
+  it('rounds once, half away from zero, and gives the rest to the net', () => {
+    // 99.90 kr at 12% holds 10.7036 kr, and at 6% 5.6547 kr.
+    expect(vatWithin(9990, 1200)).toEqual({ net: 8920, vat: 1070 });
+    expect(vatWithin(9990, 600)).toEqual({ net: 9425, vat: 565 });
+    // Exactly half an öre: 0.03 kr at 20% holds 0.005 kr.
+    expect(vatWithin(3, 2000)).toEqual({ net: 2, vat: 1 });
+    expect(vatWithin(-3, 2000)).toEqual({ net: -2, vat: -1 });
+  });
+
+  it('is nothing at 0%, and in an amount too small to hold any', () => {
+    expect(vatWithin(9990, 0)).toEqual({ net: 9990, vat: 0 });
+    expect(vatWithin(0, 2500)).toEqual({ net: 0, vat: 0 });
+    expect(vatWithin(1, 2500)).toEqual({ net: 1, vat: 0 });
+  });
+
+  it.each(countryCodes)('always adds up to what was paid, at every rate of %s', (country) => {
+    const rates = getJurisdiction(country).vat.rateTable.map(({ value }) => value.basisPoints);
+    for (const basisPoints of new Set(rates)) {
+      for (const amount of [1, 2, 7, 99, 100, 101, 12_345, 99_999, 400_000, 999_999_999]) {
+        const { net, vat } = vatWithin(amount, basisPoints);
+        expect(net + vat).toBe(amount);
+        // The law's own way round: the VAT is the rate of the net, to the nearest öre or cent.
+        expect(Math.abs(vat - (net * basisPoints) / 10_000)).toBeLessThanOrEqual(0.625);
+      }
+    }
+  });
+
+  it('refuses anything but whole numbers, and rates outside 0 to 100%', () => {
+    expect(() => vatWithin(99.9, 2500)).toThrow(RangeError);
+    expect(() => vatWithin(Number.MAX_SAFE_INTEGER + 1, 2500)).toThrow(RangeError);
+    expect(() => vatWithin(100, 25.5)).toThrow(RangeError);
+    expect(() => vatWithin(100, -1)).toThrow(RangeError);
+    expect(() => vatWithin(100, 10_001)).toThrow(RangeError);
   });
 });

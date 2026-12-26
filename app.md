@@ -259,11 +259,11 @@ These are the headline criteria. Each module's own spec adds detail before it's 
 - [x] Appointments are deleted two years after they end, and with their customer.
 
 ### finance
-- [ ] An expense records date, supplier, gross amount, VAT rate, description and who paid, with a receipt photo or PDF upload (INP-5).
-- [ ] An Employee's expense counts once an Owner or Manager approves it. An approved expense can't be changed, only cancelled with a reason.
-- [ ] What a person paid shows "To pay back" until the day it was paid back is entered.
-- [ ] Approvers are told when an expense is sent, and the sender when it's rejected.
-- [ ] Approved and cancelled expenses are kept to the end of the 8th year after the expense, with the receipt, even when the person is deleted.
+- [x] An expense records date, supplier, gross amount, VAT rate, description and who paid, with a receipt photo or PDF upload (INP-5).
+- [x] An Employee's expense counts once an Owner or Manager approves it. An approved expense can't be changed, only cancelled with a reason.
+- [x] What a person paid shows "To pay back" until the day it was paid back is entered.
+- [x] Approvers are told when an expense is sent, and the sender when it's rejected.
+- [x] Approved and cancelled expenses are kept to the end of the 8th year after the expense, with the receipt, even when the person is deleted.
 - [ ] Income comes from paid invoices, by payment date.
 - [ ] A monthly overview shows income, expenses and profit for the current year, as a chart and a table, in the company's currency and without VAT.
 
