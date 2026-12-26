@@ -578,7 +578,9 @@ export async function seedDemoInvoices(
     const then = new Date(at.getTime() + outcome.paidAfter * 24 * 60 * 60_000);
     done(
       await payments.enter(companyId, userId, id, {
-        paidOn: addDays(today, outcome.paidAfter),
+        // The day it is then, not so many days on: with the clocks changed in between, a count from
+        // the day of issue ends a day later in the last hour of a winter day.
+        paidOn: todayAt(seller.country, then),
         basedOn: issued.updatedAt,
         now: then,
       }),
