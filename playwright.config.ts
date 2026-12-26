@@ -29,8 +29,8 @@ const testDatabase = {
 
 export default defineConfig({
   testDir: 'e2e',
-  // The test database gets the latest migrations first, and is emptied afterwards: the e2e server
-  // writes rate-limit counters and sign-ups to it, and no data is left behind.
+  // The test database is emptied before and after: the e2e server writes rate-limit counters and
+  // sign-ups to it, and no data is left behind.
   globalSetup: './e2e/setup.ts',
   globalTeardown: './e2e/teardown.ts',
   fullyParallel: true,
@@ -64,7 +64,9 @@ export default defineConfig({
     {
       // Tests run against the production build, loaded the way Hostinger's LiteSpeed lsnode.js
       // loads it: with require(). That fails if the server code ever uses top-level await.
-      command: 'node -e "require(\'./dist/server/index.js\')"',
+      // The migrations come first: Playwright waits for this server before it runs the global setup,
+      // and without its tables the server can't answer.
+      command: 'node scripts/db-migrate.ts --test && node -e "require(\'./dist/server/index.js\')"',
       url: `http://127.0.0.1:${port}/api/health`,
       // Production mode needs these set explicitly (SEC-2). Plain http is accepted for APP_ORIGIN
       // only because it's a loopback address.
@@ -87,7 +89,7 @@ export default defineConfig({
         ...testDatabase,
       },
       reuseExistingServer: false,
-      timeout: 30_000,
+      timeout: 60_000,
     },
   ],
 });
