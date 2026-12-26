@@ -1826,3 +1826,24 @@ The 7 open questions in app.md §16:
 - **With this the finance part of app.md §5 is complete,** so the public website no longer says "Being built" for it.
 - **Not tested:** a real phone or tablet, Safari and Firefox.
 - **Next:** a pull request with Auto-fix on, merged once its checks are green. After that Checkpoint G and security pass 3, on the owner's word.
+
+### Checkpoint G: calendar and finance, with security pass 3 (approved 2026-12-26)
+- **Asked:** "Start Checkpoint G", after T51's merge (PR #72).
+- **What it covers:** T46 to T51, merged as PRs #67 to #72: appointments, the day, week and staff views, expenses with receipts, and the monthly overview. With it, security pass 3: every rule in security_Rules.md, with the focus on money, PDFs and uploads.
+- **How it was checked:** each rule and each abuse in the threat models of sales, calendar and finance was matched to the test that proves it. Then the app was attacked on purpose: wrong amounts, millions of damaged files, and people acting at the same moment. The numbers are in security_Rules.md's Report.
+- **INP-4 (prices worked out on the server) and INP-5 (uploads) pass for the first time.** Pass 1 couldn't check them, since nothing had prices or uploads then.
+- **Found and fixed: four small gaps, and no way in.**
+  - Five routes that delete something ignored a body sent to them, instead of refusing it (INP-1).
+  - The time a change started from had no longest length (INP-1). A new test now finds any field without a limit, in every route.
+  - A picture could have any number of parts. One made of 1.3 million empty ones took the server half a second and 290 MB of memory (INP-5). It's now refused in about a millisecond.
+  - The security log said who issued an invoice, but not which one (LOG-1).
+- **One GEN-2 item, part of this approval:** the tighter limit on uploads, which is 1,000 parts for a picture and 100 scans for a JPEG. The most in this project's own 36 pictures is 329 parts and 10 scans.
+- **Two proofs were missing and are now written:** script, formula and SQL text in an invoice and in an expense.
+- **Two tests got more time** ("20 quotes" and "20 invoices" sent at once). They make 20 PDFs each, which took 2 to 5 seconds here with other programs running, and the limit was 5.
+- **Also checked:** `pnpm audit` finds no known vulnerabilities, GitHub has no open dependency or secret alerts, and gitleaks finds no secrets in the 167 commits it scanned.
+- **No new packages and no database change.**
+- **Tests:** 5,384 unit and database tests, 299 browser tests and 4 website speed tests pass, with lint, formatting, the type check, knip, full coverage of `jurisdiction`, the bundle secrets check and the website budget clean. The tests for the four gaps failed before their fix.
+- **Not tested:** a real phone or tablet, Safari and Firefox. A receipt photo from a real iPhone still needs the owner (T50).
+- **Still open, by design:** what waits for the first deploy: security pass 2, the nightly job on Hostinger, the first restore test (DB-4), measuring a PDF and uploading a 5 MB receipt there.
+- **Approved by the owner** ("Approve Checkpoint G"), including the tighter limit on uploads. The approval covers phase 7 as built, not a deploy: the owner still decides when the first one happens.
+- **Next:** a pull request with Auto-fix on, merged once its checks are green. After that T52, the spec for insights (dashboard, reports and customer history), on the owner's word. The owner approves it before anything is built.

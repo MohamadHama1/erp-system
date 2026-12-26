@@ -13,11 +13,14 @@ import { randomUUID } from 'node:crypto';
 import { eq } from 'drizzle-orm';
 import type { LightMyRequestResponse } from 'fastify';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import type { z } from 'zod';
+import { bankBody, detailsBody } from '../src/shared/company/profile.ts';
 import { can, permissions } from '../src/shared/identity/permissions.ts';
 import type { SessionRole } from '../src/shared/identity/session.ts';
 import { memberships, twoFactors, users } from '../src/server/db/schema/index.ts';
 import type { RouteEntry } from '../src/server/http/access.ts';
 import { createIdentityApp, type IdentityApp, type Person } from './setup/identity-app.ts';
+import { withoutLimit } from './setup/schema-limits.ts';
 
 const workspace = 'nordvik-lund';
 const roles = ['owner', 'manager', 'employee'] as const;
@@ -154,11 +157,33 @@ describe('every route parses its input (INP-1, security pass 1)', () => {
         if (route.url.includes('/:') && route.inputs.params === undefined) {
           problems.push(`${name}: no schema for its address`);
         }
-        if (method === 'POST' && route.inputs.body === undefined) {
+        if (method !== 'GET' && route.inputs.body === undefined) {
           problems.push(`${name}: no schema for its body`);
         }
       }
     }
+    expect(problems).toEqual([]);
+  });
+
+  it('with a limit for every text and list, and whole numbers only (security pass 3)', () => {
+    // These two read their body with the schema of the company's country, once it's known.
+    const byCountry: Record<string, z.core.$ZodType[]> = {
+      'PUT /api/c/:workspace/company': [detailsBody.SE, detailsBody.DE],
+      'PUT /api/c/:workspace/company/bank': [bankBody.SE, bankBody.DE],
+    };
+    const problems = t.app.routeInventory.flatMap((route) =>
+      route.methods
+        .filter((method) => method !== 'HEAD')
+        .flatMap((method) => {
+          const name = `${method} ${route.url}`;
+          return Object.entries(route.inputs).flatMap(([part, schema]) => {
+            if (part === 'body' && takesAFile.has(name)) return []; // measured in bytes
+            const schemas =
+              part === 'body' && name in byCountry ? byCountry[name] : [schema as z.core.$ZodType];
+            return (schemas ?? []).flatMap((one) => withoutLimit(one, `${name} ${part}`));
+          });
+        }),
+    );
     expect(problems).toEqual([]);
   });
 

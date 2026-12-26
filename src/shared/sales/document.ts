@@ -2,7 +2,7 @@
 // request, and what a form has to know about the company.
 import { z } from 'zod';
 import type { MissingField } from '../company/ready.ts';
-import { optionalLines, optionalText } from '../fields.ts';
+import { moment, optionalLines, optionalText } from '../fields.ts';
 import type { InvoiceLanguage, IsoDate } from '../jurisdiction/types.ts';
 import { lineBody, maxLines, type LineDetails } from './lines.ts';
 
@@ -21,7 +21,7 @@ export const day = z.iso
   .transform((text) => text as IsoDate);
 
 /** The `updatedAt` a change started from. */
-export const version = z.iso.datetime();
+export const version = moment;
 
 export const documentFields = {
   customerId: z.uuid().nullable(),

@@ -107,7 +107,7 @@ The settings page lists every required field that's still empty, by name, with a
 - **Types:** PNG and JPEG only, checked by their bytes, never the name or the declared type. That's narrower than INP-5's list: PDF libraries can't embed WebP, and a logo is never a PDF.
 - **Size:** at most 1 MB, and between 16 and 4,096 pixels on each side, read from the file's header before anything else. That keeps a crafted image from expanding into gigabytes later.
 - **How it's sent:** the file itself is the request body, with `Content-Type: image/png` or `image/jpeg`. No multipart parser is needed, so no new dependency. The route's body limit is 1 MB; the app's 1 MB default stays for every other route.
-- **Checked whole:** PNG chunks with their lengths and CRCs, ending in `IEND`; JPEG segments with their lengths, up to the image data. A truncated or malformed file is refused.
+- **Checked whole:** PNG chunks with their lengths and CRCs, ending in `IEND`; JPEG segments with their lengths, up to the image data. A truncated or malformed file is refused. So is one with more than 1,000 chunks or segments, or a JPEG with more than 100 scans: real ones have far fewer, and a 5 MB file with 1.3 million empty ones kept the server busy for half a second (security pass 3).
 - **Metadata removed:** only what drawing needs is kept.
   - **PNG:** `IHDR`, `PLTE`, `IDAT`, `IEND`, `tRNS`, `gAMA`, `cHRM`, `sRGB` and `iCCP`. Text, EXIF, time and animation chunks are dropped.
   - **JPEG:** the frame, Huffman and quantisation tables, `APP0` (JFIF), `APP2` (colour profile) and `APP14` (Adobe colour). EXIF, XMP, IPTC and comments are dropped.

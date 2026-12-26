@@ -3,6 +3,7 @@
 // `jurisdiction`, so nothing here knows a country's rules (CLAUDE.md).
 import { z } from 'zod';
 import {
+  moment,
   checked,
   oneSpace,
   optionalEmail,
@@ -108,7 +109,7 @@ export type CustomerInput = z.input<typeof fields>;
 export type CustomerDetails = z.output<typeof customerBody>;
 
 /** A changed customer (`PUT …/customers/:id`), with the `updatedAt` the change started from. */
-export const customerSaveBody = whole(fields.extend({ updatedAt: z.iso.datetime() }).strict());
+export const customerSaveBody = whole(fields.extend({ updatedAt: moment }).strict());
 export type CustomerSave = z.input<typeof customerSaveBody>;
 
 /** An empty form, in the company's own country. */

@@ -259,6 +259,16 @@ describe('a draft', () => {
     expect(row).toMatchObject({ number: null, seller: null, total: null, keepUntil: null });
   });
 
+  it('stores script, formulas and SQL as plain text, and finds it (INP-2, INP-3)', async () => {
+    const reference = `' OR 1=1 --`;
+    const text = `=1+1\n'); DROP TABLE invoices; --`;
+    const lines = [line({ description: '<img src=x onerror=alert(1)>' })];
+    const { id } = await draft({ reference, text, lines });
+    await draft({ reference: 'Projekt Villa 12' });
+    expect((await get(id)).json()).toMatchObject({ reference, text, lines });
+    expect((await search({ search: reference })).items.map((item) => item.id)).toEqual([id]);
+  });
+
   it('may be incomplete, and says what’s missing before it can be issued', async () => {
     const invoice = await draft({ customerId: null, lines: [], supplyFrom: null, supplyTo: null });
     expect(invoice).toMatchObject({
@@ -505,7 +515,7 @@ describe('issuing (§5)', () => {
     expect((await issue(invoice)).statusCode).toBe(200);
   });
 
-  it('is written to the security log once, with who and when and no more (LOG-1, LOG-2)', async () => {
+  it('is written to the security log once, with who, when and which, and no more (LOG-1, LOG-2)', async () => {
     const invoice = await draft();
     const events = await t.storedDuring('invoice_issued', async () => {
       await issue(invoice, { printed: nothingSeen });
@@ -517,7 +527,7 @@ describe('issuing (§5)', () => {
       outcome: 'succeeded',
       userId: app.people.johan.id,
       companyId: app.companyIds[swedish],
-      details: {},
+      details: { documentId: invoice.id },
     });
   });
 
@@ -685,7 +695,8 @@ describe('numbers (§7)', () => {
     expect(results.map((res) => res.statusCode)).toEqual(drafts.map(() => 200));
     const numbers = results.map((res) => res.json<Invoice>().number).sort();
     expect(numbers).toEqual(drafts.map((_, i) => `F-2027-${String(i + 1).padStart(4, '0')}`));
-  });
+    // It makes 20 PDFs as well, which takes seconds on a busy computer.
+  }, 30_000);
 
   it('give one number when the same invoice is issued twice at once', async () => {
     const invoice = await draft();

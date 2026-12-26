@@ -32,7 +32,7 @@ import {
   type TaskPage,
 } from '../../../shared/tasks/task.ts';
 import { sendError } from '../../http/errors.ts';
-import type { ZodTypeProvider } from '../../http/validation.ts';
+import { noBody, type ZodTypeProvider } from '../../http/validation.ts';
 import { logSecurityEvent } from '../../security/events.ts';
 import { signedIn } from '../identity/tenant.ts';
 import { createProjects, type ProjectProblem, type ProjectSources } from './projects.ts';
@@ -145,7 +145,7 @@ export function registerTaskRoutes(app: FastifyInstance, options: TaskRouteOptio
 
   routes.delete(
     '/api/c/:workspace/projects/:id',
-    { config: { access: manage }, schema: { params: projectParams } },
+    { config: { access: manage }, schema: { params: projectParams, body: noBody } },
     async (request, reply) => {
       const removed = await projects.remove(signedIn(request).companyId, request.params.id);
       if (typeof removed === 'string') return refuse(request, reply, removed);
@@ -253,7 +253,7 @@ export function registerTaskRoutes(app: FastifyInstance, options: TaskRouteOptio
 
   routes.delete(
     '/api/c/:workspace/tasks/:id',
-    { config: { access: write }, schema: { params: taskParams } },
+    { config: { access: write }, schema: { params: taskParams, body: noBody } },
     async (request, reply) => {
       const me = signedIn(request);
       const removed = await tasks.remove(me.companyId, me, request.params.id);

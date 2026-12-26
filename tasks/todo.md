@@ -671,7 +671,13 @@ Phase 2 can run alongside Phase 1, and it only touches `src/shared/jurisdiction/
 - [ ] **At the first deploy: upload a 5 MB receipt on Hostinger** (SPEC-finance §20).
 
 ### Checkpoint G and security pass 3
-- [ ] Every INP rule passes (money, PDFs and uploads), and the result goes in the Report
+- [x] Every INP rule passes (money, PDFs and uploads), and the result is in the security_Rules.md Report. Done 2026-12-26 as security pass 3, over every rule. INP-4 and INP-5 pass for the first time. Four small gaps were fixed, each with a test that failed first.
+- [x] Type check, lint, tests and build pass on `test/checkpoint-g`.
+- [x] Phase 7's acceptance criteria (app.md §5) are met. What waits for something else:
+  - a receipt photo from a real iPhone: the owner
+  - uploading a 5 MB receipt on Hostinger: after the first deploy
+- [x] The owner reviews (approved 2026-12-26)
+- **Security pass 2** still runs before the first deploy. The owner decides when that is.
 
 ## Phase 8: insights
 - [ ] **T52 · Spec:** `SPEC-insights`, approved by the owner.

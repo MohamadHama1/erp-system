@@ -206,7 +206,7 @@ export function registerMemberRoutes(app: FastifyInstance, options: MemberRouteO
 
   routes.delete(
     '/api/c/:workspace/invitations/:id',
-    { config: { access }, schema: { params: memberParams } },
+    { config: { access }, schema: { params: memberParams, body: noBody } },
     async (request, reply) => {
       const me = signedIn(request);
       const revoked = await revokeInvitation(me.company, request.params.id, now());

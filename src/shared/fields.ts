@@ -11,6 +11,11 @@ export const plain = (value: string) => !controlCharacter.test(value);
 /** Accents are stored one way (NFC), however they were typed, so the same name is the same text. */
 const text = () => z.string().normalize('NFC').trim();
 
+/**
+ * A moment as `toISOString` writes it. The format alone would take a million digits after the second.
+ */
+export const moment = z.iso.datetime().max(30);
+
 export const requiredText = (max: number) => text().min(1).max(max).refine(plain);
 
 /** Control characters that don't belong in a text of several lines: all but line breaks and tabs. */

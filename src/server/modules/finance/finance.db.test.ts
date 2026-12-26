@@ -277,6 +277,15 @@ describe('entering an expense (§3, §4, §6)', () => {
     expect(await t.db.$count(expenses)).toBe(0);
   });
 
+  it('stores script, formulas and SQL as plain text, and finds it (INP-2, INP-3)', async () => {
+    const supplier = `<img src=x onerror=alert(1)>' OR 1=1 --`;
+    const description = `=1+1\n'); DROP TABLE expenses; --`;
+    const { id } = await add('astrid', { supplier, description });
+    await add('astrid');
+    expect(await seen(id)).toMatchObject({ supplier, description });
+    expect(suppliers(await search('astrid', { search: `' OR 1=1 --` }))).toEqual([supplier]);
+  });
+
   it('refuses a day in the future, by the company’s own clock, and one too long ago', async () => {
     // 23:30 in London is half past midnight in Stockholm.
     await clockTo(Date.parse('2026-12-26T23:30:00.000Z'));

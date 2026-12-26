@@ -3,7 +3,7 @@
 // from `jurisdiction`, so nothing here knows a country's rules (CLAUDE.md).
 // Leave is counted in half days, in whole numbers, so nothing is ever rounded (§7).
 import { z } from 'zod';
-import { optionalPhone, optionalText } from '../fields.ts';
+import { moment, optionalPhone, optionalText } from '../fields.ts';
 import type { MemberStatus } from '../identity/members.ts';
 import type { SessionRole } from '../identity/session.ts';
 import { getJurisdiction } from '../jurisdiction/index.ts';
@@ -65,7 +65,7 @@ export const staffProfileBody = z
     /** Their manager, by the ID of the manager's membership. */
     managerId: z.uuid().nullable(),
     /** The version the change started from: null before the first save. */
-    updatedAt: z.iso.datetime().nullable(),
+    updatedAt: moment.nullable(),
   })
   .strict();
 export type StaffProfileSave = z.input<typeof staffProfileBody>;

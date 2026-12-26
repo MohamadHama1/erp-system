@@ -6,12 +6,19 @@
 // - The whole file is walked: every PNG chunk with its length and CRC up to IEND, and every JPEG
 //   segment with its length, through the scan data, to EOI. Nothing may follow the end, so a file
 //   with a script appended is refused.
+// - It may only have so many parts. Real files have a few dozen, up to a few hundred. 5 MB of empty
+//   ones took the server half a second and 290 MB of memory (security pass 3).
 // - Only what drawing needs is kept: text, EXIF (with any GPS position), XMP, IPTC, times,
 //   comments and animation are dropped (SPEC-company §6 lists what stays).
 import { crc32 } from 'node:zlib';
 
 export const minImageSide = 16;
 export const maxImageSide = 4096;
+
+/** PNG chunks or JPEG segments in one file. */
+const maxParts = 1000;
+/** Scans in one JPEG. Each makes the browser that shows it go over the whole picture once more. */
+const maxScans = 100;
 
 export type ImageType = 'png' | 'jpeg';
 
@@ -83,7 +90,8 @@ function checkPng(bytes: Buffer): ImageCheck {
   let seenIdat = false;
   let idatEnded = false;
   let first = true;
-  while (offset < bytes.length) {
+  for (let part = 1; offset < bytes.length; part += 1) {
+    if (part > maxParts) return refused('structure');
     if (offset + 12 > bytes.length) return refused('structure');
     const length = bytes.readUInt32BE(offset);
     const type = bytes.toString('latin1', offset + 4, offset + 8);
@@ -151,7 +159,8 @@ function checkJpeg(bytes: Buffer): ImageCheck {
   let width = 0;
   let height = 0;
   let scans = 0;
-  while (offset < bytes.length) {
+  for (let part = 1; offset < bytes.length; part += 1) {
+    if (part > maxParts) return refused('structure');
     if (bytes[offset] !== 0xff) return refused('structure');
     // Fill bytes: any number of FF may come before a marker.
     let markerAt = offset + 1;
@@ -183,7 +192,7 @@ function checkJpeg(bytes: Buffer): ImageCheck {
       kept.push(segment);
       offset = end;
     } else if (marker === sos) {
-      if (width === 0) return refused('structure');
+      if (width === 0 || scans === maxScans) return refused('structure');
       const scanEnd = endOfScan(bytes, end);
       if (scanEnd === undefined) return refused('structure');
       kept.push(segment, bytes.subarray(end, scanEnd));

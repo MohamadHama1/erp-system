@@ -5,7 +5,7 @@
 // - Times are clock times at the company, `2027-03-28T09:00`. Only the server turns them into moments
 //   (§5), so what's wrong with one, such as an hour the clocks skip, comes from there (period.ts).
 import { z } from 'zod';
-import { optionalLines, optionalText, requiredText } from '../fields.ts';
+import { moment, optionalLines, optionalText, requiredText } from '../fields.ts';
 import { reachOf } from '../identity/permissions.ts';
 import type { SessionRole } from '../identity/session.ts';
 import type { IsoDate } from '../jurisdiction/types.ts';
@@ -47,7 +47,7 @@ export type AppointmentInput = z.input<typeof fields>;
 export type AppointmentDetails = z.output<typeof fields>;
 
 /** A changed one (`PUT …/appointments/:id`), with the `updatedAt` the change started from. */
-export const appointmentSaveBody = fields.extend({ updatedAt: z.iso.datetime() }).strict();
+export const appointmentSaveBody = fields.extend({ updatedAt: moment }).strict();
 export type AppointmentSave = z.input<typeof appointmentSaveBody>;
 
 /** One appointment, by its ID, in the workspace from the URL. */

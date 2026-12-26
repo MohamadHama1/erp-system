@@ -364,7 +364,7 @@ Reading needs `sales:read` and changing needs `sales:write`, unless the table sa
 | Tampering | The PDF is swapped on disk | Encryption bound to the invoice, and the checksum | A changed or swapped file is refused and logged |
 | Tampering | Two people issue, convert, pay or cancel at once | The company's lock, unique columns, and the version seen | 20 invoices at once get 20 numbers in a row. A second cancellation is 409 |
 | Tampering | An attacker changes the bank account so payments go to them | Bank details need a fresh code, and every Owner gets an email (SPEC-company §8). The review shows the account, and issuing compares it (§5) | The review shows the current account, and one that changed since then stops the invoice (409) |
-| Repudiation | "I never marked it paid" | The security log records issued, paid, unpaid and cancelled, with who and when, without amounts or names | One event for each |
+| Repudiation | "I never marked it paid" | The security log records issued, paid, unpaid and cancelled, with who, when and which invoice by its ID, without amounts or names | One event for each |
 | Information disclosure | An Employee or another company opens an invoice or a PDF by its ID | The permission and the scoped data layer on every route, the PDF's included | 403 for an Employee, 404 for another company, in the tenancy sweep |
 | Information disclosure | PDFs read from the disk or a backup | Encrypted files, random names, outside the web folder | The file on disk isn't a PDF, and its name says nothing |
 | Information disclosure | Names or amounts in logs or addresses | LOG-2, and search by POST | The log scan after each step finds none |

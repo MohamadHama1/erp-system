@@ -3,7 +3,7 @@
 // - Names and descriptions are plain text the company writes. A description keeps its lines.
 // - People are named by their membership's ID, as on the staff pages.
 import { z } from 'zod';
-import { optionalLines, requiredText } from '../fields.ts';
+import { moment, optionalLines, requiredText } from '../fields.ts';
 
 export const projectStatuses = ['active', 'done', 'archived'] as const;
 export type ProjectStatus = (typeof projectStatuses)[number];
@@ -34,7 +34,7 @@ export type ProjectInput = z.input<typeof fields>;
 export type ProjectDetails = z.output<typeof fields>;
 
 /** A changed project (`PUT …/projects/:id`), with the `updatedAt` the change started from. */
-export const projectSaveBody = fields.extend({ updatedAt: z.iso.datetime() }).strict();
+export const projectSaveBody = fields.extend({ updatedAt: moment }).strict();
 export type ProjectSave = z.input<typeof projectSaveBody>;
 
 export const emptyProject: ProjectInput = {
