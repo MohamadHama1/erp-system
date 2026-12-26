@@ -680,13 +680,20 @@ Phase 2 can run alongside Phase 1, and it only touches `src/shared/jurisdiction/
 - **Security pass 2** still runs before the first deploy. The owner decides when that is.
 
 ## Phase 8: insights
-- [ ] **T52 · Spec:** `SPEC-insights`, approved by the owner.
-- [ ] **T53 · Dashboard:** role-based widgets (app.md §5).
-- [ ] **T54 · Reports:**
-  - revenue over 12 months
-  - top 10 customers
-  - open receivables by age
-- [ ] **T55 · Customer history:** one timeline of quotes, invoices, appointments and notes.
+- [x] **T52 · Spec:** `SPEC-insights`, approved by the owner on 2026-12-26 ("Approve it"), with the recommendations for all 4 open questions. No GEN-2 item, no new packages.
+- [ ] **T53 · Dashboard** (SPEC-insights §3, §4 and §7), in two pull requests:
+  - **First, a faster start:** data asked for next to the code, and what the first page doesn't need loaded later. Every page gets faster. The first load gets a size limit.
+  - **Then the dashboard:** what's waiting, my tasks, today's appointments, and for Owners and Managers the month's income and the open invoices. An Employee's answer from the server has nothing else.
+  - A test in CI: its content within 2.5 s on a first visit on Slow 4G. If that can't be reached, the owner decides with the numbers.
+- [ ] **T54 · Reports** (SPEC-insights §5), for Owners and Managers:
+  - income over the last 12 months, as a chart and a table
+  - the ten customers with the most income this year, without naming deleted ones
+  - open invoices by age, from the due date
+  - The sums agree with the monthly overview and the dashboard.
+- [ ] **T55 · Customer history** (SPEC-insights §6):
+  - The tabs **Notes** and **History** on the customer's page.
+  - One timeline of quotes, invoices, appointments and notes, 20 at a time, with what's coming up on top. An Employee sees the appointments and notes.
+  - The website's text about the dashboard and reports is checked against what was built (SPEC-website §5).
 
 ### Checkpoint H
 

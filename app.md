@@ -113,7 +113,7 @@ Each module gets its own spec in `spec/SPEC-<module-id>.md` before it's built. M
 | `sales` | Quotes → invoices, PDF, numbering, VAT per country, exemption notes, payment status, overdue, locking, cancellation invoices | company, customers, notifications |
 | `calendar` | Appointments with day, week and staff views, conflict warnings, approved leave shown | identity, customers, staff |
 | `finance` | Expenses with receipt upload, income vs. expenses, profit per month | company, sales |
-| `insights` | Dashboard home, revenue chart, top customers, open receivables, customer history | tasks, sales, finance, calendar, customers, notifications |
+| `insights` | Dashboard home, income chart, top customers, open invoices by age, customer history | tasks, sales, finance, calendar, customers, notifications |
 | `billing` | After V1: plans, subscriptions in Stripe's test mode, the operator console, a subdomain per company | identity, company |
 
 **Build order:**
@@ -272,14 +272,15 @@ These are the headline criteria. Each module's own spec adds detail before it's 
   - my tasks due today or overdue
   - today's appointments
   - open invoices (count and amount)
-  - revenue this month
-  - alerts: overdue invoices, leave waiting for approval
-- [ ] The dashboard follows roles: Employees see only their own tasks and appointments, and finance widgets are for Owner and Manager.
+  - income this month so far
+  - what's waiting: overdue invoices, and leave and expenses this person can approve
+- [ ] The dashboard follows roles: Employees see only their own tasks and appointments. The figures and what's waiting are for Owner and Manager.
 - [ ] **Reports:**
-  - revenue per month over the last 12 months
-  - top 10 customers by revenue this year
-  - open receivables grouped by age (0–30, 31–60 and 60+ days)
-- [ ] **Customer history tab:** one timeline of the customer's quotes, invoices, appointments and notes.
+  - income per month over the last 12 months
+  - top 10 customers by income this year, without naming deleted customers
+  - open invoices by age, counted from the due date: not due yet, 1–30, 31–60 and more than 60 days late
+- [ ] Income is what the monthly overview counts: paid invoices, by payment date, without VAT. The figures agree with the overview and the invoice list.
+- [ ] **Customer history tab:** one timeline of the customer's quotes, invoices, appointments and notes, one line each with where it stands now. Employees see the appointments and notes.
 
 ---
 
@@ -559,6 +560,13 @@ From the original list unless noted. Each line gets its own delta spec when it's
   - expenses that repeat, and billing an expense on to a customer or project
   - a list of suppliers
   - income that isn't an invoice in the app, and financial years that differ from the calendar year
+- **Added by the T52 spec (2026-12-26):**
+  - choosing a period or a year in the reports, and comparing with the year before
+  - printing the reports or sending them by email
+  - moving, hiding or adding parts of the dashboard
+  - goals to measure the figures against
+  - a checklist for new companies
+  - filtering or searching a customer's history, and tasks and expenses in it
 - **Added by SPEC-website (2026-12-14):**
   - a switch on the website for its calm version (the system's reduced-motion setting decides in V1)
   - prerendering the website's facts and screens for visitors without JavaScript

@@ -31,6 +31,7 @@ import {
 } from '../../db/schema/index.ts';
 import { createFieldCipher } from '../../security/field-crypto.ts';
 import { demoDetails, seedDemoDetails } from '../company/seed.ts';
+import { todayAt } from '../company/today.ts';
 import { seedDemoCustomers } from '../customers/seed.ts';
 import { companyTransaction } from '../identity/company-record.ts';
 import { contactsInCompany } from '../identity/members.ts';
@@ -357,10 +358,10 @@ describe('deleting a member', () => {
 });
 
 describe('the demo quotes and invoices, and deleting a company', () => {
-  const at = new Date('2027-01-13T09:00:00.000Z');
+  const morning = new Date('2027-01-13T09:00:00.000Z');
 
   /** Both demo companies with their people, customers, details, quotes and invoices. */
-  async function seedBoth(): Promise<{ id: string; slug: string; boss: Person }[]> {
+  async function seedBoth(at = morning): Promise<{ id: string; slug: string; boss: Person }[]> {
     await t.reset();
     const made = [];
     for (const { slug, name, country, people: staff } of demoCompanies) {
@@ -391,6 +392,28 @@ describe('the demo quotes and invoices, and deleting a company', () => {
     }
     return made;
   }
+
+  // The seed goes back in steps of 24 hours, and a day on which the clocks change has 23 or 25. So
+  // near midnight, an invoice from before the change can land on another day than its payment expects.
+  it.each([
+    ['the last hour of a winter day, with invoices from the summer', '2026-12-26T22:16:00.000Z'],
+    [
+      'the first hour of a summer day, with invoices from two clock changes ago',
+      '2027-04-20T22:16:00.000Z',
+    ],
+  ])('can be written in %s', { timeout: 30_000 }, async (_when, moment) => {
+    const at = new Date(moment);
+    // Both countries' clocks show the same.
+    const today = todayAt('SE', at);
+    for (const { id } of await seedBoth(at)) {
+      const rows = await forCompany(t.db, id).select().from(invoices);
+      const paid = rows.flatMap(({ datedOn, paidOn }) =>
+        paidOn === null ? [] : [{ datedOn, paidOn }],
+      );
+      expect(paid.length).toBeGreaterThan(3);
+      expect(paid.filter(({ datedOn, paidOn }) => paidOn <= datedOn || paidOn > today)).toEqual([]);
+    }
+  });
 
   it('come in every status, numbered in the order they were sent', async () => {
     for (const { id, slug } of await seedBoth()) {

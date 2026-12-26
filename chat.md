@@ -1847,3 +1847,23 @@ The 7 open questions in app.md §16:
 - **Still open, by design:** what waits for the first deploy: security pass 2, the nightly job on Hostinger, the first restore test (DB-4), measuring a PDF and uploading a 5 MB receipt there.
 - **Approved by the owner** ("Approve Checkpoint G"), including the tighter limit on uploads. The approval covers phase 7 as built, not a deploy: the owner still decides when the first one happens.
 - **Next:** a pull request with Auto-fix on, merged once its checks are green. After that T52, the spec for insights (dashboard, reports and customer history), on the owner's word. The owner approves it before anything is built.
+
+### T52: the spec for insights (approved 2026-12-26)
+- **Asked:** "Start T52", after Checkpoint G's merge (PR #73).
+- **Written:** [SPEC-insights](spec/SPEC-insights.md) for the dashboard (T53), the reports (T54) and the customer history (T55). No code yet, and nothing was installed.
+- **Approved:** "Approve it", with the recommendation for each of the four open questions.
+- **Decided:**
+  - An invoice counts as income when it's paid, without VAT, as in the monthly overview. The word is Income everywhere, where app.md said revenue.
+  - Open invoices age from their due date, in four groups: not due yet, 1–30, 31–60 and more than 60 days late. app.md had three groups and didn't say from when they count.
+  - The dashboard also shows expenses waiting for approval, next to overdue invoices and leave.
+  - The customer's history has one line for each quote, invoice, appointment and note, with where it stands now.
+- **Also in the spec:**
+  - Leave shows on the dashboard as a number only, without names or types, because sick leave is health data and the page is often open where others can see it.
+  - Deleted customers are one line without a name in the reports.
+  - An Employee's answers from the server have no figures, and in a customer's history nothing about quotes or invoices.
+- **Found while writing: built like the other pages, the dashboard would miss app.md's 2.5 s.** On a first visit on simulated 4G, with an empty browser cache, the content of two existing pages showed after 3.3 to 3.5 s, and after 1.4 s on later visits. So T53 starts with a faster start for the whole app, in its own pull request. If 2.5 s can't be reached, the owner decides with the numbers.
+- **What the approval covers:** the three pages, the changed way the app loads, and ranking customers by income for Owners and Managers. No GEN-2 item: no new data, no new right, and no change to sign-in, rate limits, uploads or the CSP. No new packages and no third-party service.
+- **Sources:** WHK Controlling's guide to lists of open invoices, and Stripe's documentation for its ageing report, read on 2026-12-26 and linked in the spec.
+- **Changed on approval:** app.md (§4, §5 and §13), SPEC-customers §10, and T52 to T55 in tasks/todo.md.
+- **Fixed on the way: the demo invoices couldn't be created in one hour of the day.** GitHub's checks for the spec ran at 23:16 Swedish time and failed. The demo invoices go back in steps of 24 hours, and the clocks had changed between an invoice and its payment, so the payment landed on the next day and was refused. It happened between 22:00 and 23:00 UTC on 219 days of the year, for `pnpm db:seed` too. The mistake came with the payments (T45). The payment now takes the day it is at that moment. A test for two such moments failed before the fix.
+- **Next:** T53, the dashboard, on the owner's word.
