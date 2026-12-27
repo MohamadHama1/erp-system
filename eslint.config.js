@@ -30,12 +30,19 @@ export default defineConfig(
     extends: [tseslint.configs.disableTypeChecked],
   },
 
-  // public/theme-init.js runs in the browser as a plain script, before the app (SPEC-platform §8.4).
+  // public/theme-init.js and early.js run in the browser as plain scripts, before the app
+  // (SPEC-platform §8.4 and §8.7).
   {
     files: ['public/**/*.js'],
     languageOptions: {
       sourceType: 'script',
-      globals: { window: 'readonly', document: 'readonly', navigator: 'readonly' },
+      globals: {
+        window: 'readonly',
+        document: 'readonly',
+        navigator: 'readonly',
+        location: 'readonly',
+        fetch: 'readonly',
+      },
     },
   },
 

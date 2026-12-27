@@ -24,6 +24,7 @@
     "knip": "knip",
     "check:bundle": "node --env-file-if-exists=.env scripts/check-bundle-secrets.ts",
     "check:website": "node scripts/website-budget.ts",
+    "check:app": "node scripts/app-budget.ts",
     "setup:local": "node scripts/setup-local.ts",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "node --env-file-if-exists=.env scripts/db-migrate.ts",

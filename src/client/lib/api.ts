@@ -4,6 +4,8 @@
 // logo (T27), goes as itself with its own type, never inside JSON. A file can come back too, such
 // as a data export (T28): as a Blob, with the name the server gave it.
 
+import { takeEarly } from './early.ts';
+
 export class ApiError extends Error {
   readonly status: number;
   /** The server's error code, such as `VALIDATION_FAILED`, or `UNKNOWN` without a JSON body. */
@@ -59,7 +61,14 @@ async function toApiError(response: Response): Promise<ApiError> {
   );
 }
 
-export function createApiClient(fetchImpl: FetchLike = (url, init) => fetch(url, init)) {
+/** Uses what was asked for before the app's code was here (early.ts), and asks for the rest. */
+const fetchOnce: FetchLike = (url, init) => {
+  const ask = () => fetch(url, init);
+  const early = init?.method === 'GET' ? takeEarly(url) : undefined;
+  return early?.catch(ask) ?? ask(); // one that never arrived is asked for again
+};
+
+export function createApiClient(fetchImpl: FetchLike = fetchOnce) {
   let csrfToken: Promise<string> | undefined;
 
   function token(): Promise<string> {

@@ -682,8 +682,8 @@ Phase 2 can run alongside Phase 1, and it only touches `src/shared/jurisdiction/
 ## Phase 8: insights
 - [x] **T52 · Spec:** `SPEC-insights`, approved by the owner on 2026-12-26 ("Approve it"), with the recommendations for all 4 open questions. No GEN-2 item, no new packages.
 - [ ] **T53 · Dashboard** (SPEC-insights §3, §4 and §7), in two pull requests:
-  - **First, a faster start:** data asked for next to the code, and what the first page doesn't need loaded later. Every page gets faster. The first load gets a size limit.
-  - **Then the dashboard:** what's waiting, my tasks, today's appointments, and for Owners and Managers the month's income and the open invoices. An Employee's answer from the server has nothing else.
+  - [x] **First, a faster start:** data asked for next to the code, and what the first page doesn't need loaded later. Every page gets faster. The first load gets a size limit. (SPEC-platform §8.7)
+  - [ ] **Then the dashboard:** what's waiting, my tasks, today's appointments, and for Owners and Managers the month's income and the open invoices. An Employee's answer from the server has nothing else.
   - A test in CI: its content within 2.5 s on a first visit on Slow 4G. If that can't be reached, the owner decides with the numbers.
 - [ ] **T54 · Reports** (SPEC-insights §5), for Owners and Managers:
   - income over the last 12 months, as a chart and a table

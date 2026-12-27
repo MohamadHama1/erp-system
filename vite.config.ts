@@ -2,8 +2,9 @@ import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
-import { defineConfig, type Plugin } from 'vite';
+import { defineConfig, normalizePath, type Plugin } from 'vite';
 import { precompress } from './scripts/precompress.ts';
+import { languages } from './src/client/lib/preferences.ts';
 import { countRules, builtModules, fillWebsiteHtml } from './src/client/website/build-facts.ts';
 import { stopsBeingBuilt } from './src/client/website/modules.ts';
 
@@ -65,6 +66,43 @@ function websiteFontPreload(): Plugin {
   };
 }
 
+/** `import … from 'zod'` gets src/client/zod.ts, which keeps Zod from trying eval (CSP). */
+function zodWithoutEval(): Plugin {
+  const ours = normalizePath(resolve('src/client/zod.ts'));
+  return {
+    name: 'erp-zod-without-eval',
+    enforce: 'pre',
+    resolveId: (source, importer) => (source === 'zod' && importer !== ours ? ours : null),
+  };
+}
+
+/**
+ * Writes the file of each language's texts on the tag of public/early.js, which starts loading the
+ * right one before the app's code is there (SPEC-platform §8.7).
+ */
+function earlyTexts(): Plugin {
+  return {
+    name: 'erp-early-texts',
+    apply: 'build',
+    transformIndexHtml: {
+      order: 'post',
+      handler(html, ctx) {
+        if (!ctx.bundle || !ctx.filename.endsWith('/index.html')) return;
+        const files = Object.values(ctx.bundle).flatMap((file) => {
+          const texts = file.type === 'chunk' ? file.facadeModuleId : null;
+          const language = /\/src\/client\/i18n\/(\w+)\.json$/.exec(texts ?? '')?.[1];
+          return language ? [`data-${language}="/${file.fileName}"`] : [];
+        });
+        const tag = '<script src="/early.js"';
+        if (files.length !== languages.length || !html.includes(tag)) {
+          throw new Error(`Expected the texts of ${languages.length} languages in index.html.`);
+        }
+        return html.replace(tag, `${tag} ${files.sort().join(' ')}`);
+      },
+    },
+  };
+}
+
 /** Writes .br and .gz copies of the built text files, which the server sends (SPEC-website §7). */
 function compressedCopies(): Plugin {
   let outDir = '';
@@ -82,6 +120,49 @@ function compressedCopies(): Plugin {
   };
 }
 
+/** The pages the app isn't part of: the website and the legal pages. */
+const otherPages = ['website.html', 'legal/privacy.html', 'legal/imprint.html', 'legal/terms.html'];
+
+interface ModuleGraph {
+  getModuleInfo: (id: string) => { importedIds: string[] } | null;
+}
+
+/** A module and everything it imports, not counting what it loads later with import(). */
+function withImports(graph: ModuleGraph, id: string, seen = new Set<string>()): Set<string> {
+  if (seen.has(id)) return seen;
+  seen.add(id);
+  for (const imported of graph.getModuleInfo(id)?.importedIds ?? []) {
+    withImports(graph, imported, seen);
+  }
+  return seen;
+}
+
+/**
+ * Which file a module of the app goes into (SPEC-platform §8.7). What the app needs to start is one
+ * file: on a slow network, every further one waits for its turn. The few modules that the website
+ * needs too are in a file of their own, so that the website doesn't load the app.
+ */
+function appFiles() {
+  const page = (name: string) => normalizePath(resolve('src/client', name));
+  let first: Set<string> | undefined;
+  let elsewhere: Set<string> | undefined;
+  const isFirst = (id: string, graph: ModuleGraph) =>
+    (first ??= withImports(graph, page('index.html'))).has(id);
+  const isElsewhere = (id: string, graph: ModuleGraph) =>
+    (elsewhere ??= new Set(otherPages.flatMap((name) => [...withImports(graph, page(name))]))).has(
+      id,
+    );
+  return [
+    {
+      // Taken first, or the app's file would take them along with the modules that import them.
+      priority: 1,
+      name: (id: string, graph: ModuleGraph) =>
+        isFirst(id, graph) && isElsewhere(id, graph) ? 'common' : null,
+    },
+    { name: (id: string, graph: ModuleGraph) => (isFirst(id, graph) ? 'app' : null) },
+  ];
+}
+
 export default defineConfig({
   root: 'src/client',
   publicDir: '../../public',
@@ -92,7 +173,15 @@ export default defineConfig({
     __APP_VERSION__: JSON.stringify(version),
     __WEBSITE_RULE_COUNT__: JSON.stringify(ruleCount),
   },
-  plugins: [react(), tailwindcss(), website(), websiteFontPreload(), compressedCopies()],
+  plugins: [
+    react(),
+    tailwindcss(),
+    zodWithoutEval(),
+    website(),
+    websiteFontPreload(),
+    earlyTexts(),
+    compressedCopies(),
+  ],
   build: {
     outDir: '../../dist/client',
     emptyOutDir: true,
@@ -113,6 +202,7 @@ export default defineConfig({
         'legal/imprint': resolve('src/client/legal/imprint.html'),
         'legal/terms': resolve('src/client/legal/terms.html'),
       },
+      output: { codeSplitting: { groups: appFiles() } },
     },
   },
   server: {

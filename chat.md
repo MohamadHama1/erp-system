@@ -1867,3 +1867,20 @@ The 7 open questions in app.md §16:
 - **Changed on approval:** app.md (§4, §5 and §13), SPEC-customers §10, and T52 to T55 in tasks/todo.md.
 - **Fixed on the way: the demo invoices couldn't be created in one hour of the day.** GitHub's checks for the spec ran at 23:16 Swedish time and failed. The demo invoices go back in steps of 24 hours, and the clocks had changed between an invoice and its payment, so the payment landed on the next day and was refused. It happened between 22:00 and 23:00 UTC on 219 days of the year, for `pnpm db:seed` too. The mistake came with the payments (T45). The payment now takes the day it is at that moment. A test for two such moments failed before the fix.
 - **Next:** T53, the dashboard, on the owner's word.
+
+### T53, first part: a faster start for the whole app (2026-12-27)
+- **Asked:** "Start T53", after T52's merge (PR #74). T53 comes in two pull requests, as SPEC-insights §7 has it. This is the first. The dashboard is the second.
+- **What someone notices:** on a first visit over a slow phone network, something shows after 1.6 s instead of 2.7, and the task list after 2.3 to 2.4 s instead of 3.4 (English, 390 px, measured on this computer).
+- **How:**
+  - What the app needs to start is one file instead of 33. The waiting was mostly for the many files, not for their size.
+  - A small script in the page asks who's signed in, and starts loading the texts, while the app's code is still on its way.
+  - Only the texts of the language in use are loaded. The code that checks what's typed, and what the menus in the top bar hold, come later. A menu that's asked for too early opens when it arrives.
+- **Decided while building** (SPEC-platform §8.7):
+  - English is no longer loaded as a fallback for the other languages. A test keeps every language complete.
+  - The first load may be 205 KB with gzip, in at most 6 scripts. It's 190.5 KB in 5 now, which leaves room for the dashboard.
+- **A limit that was raised, for the owner to know:** the new speed test for the task list first had a limit of 2.5 s. One run took 2.77 s at 1440 px in Arabic, together with the website's speed tests. On its own the same test then took 2.3 to 2.4 s, three times. The limit is now 3 s for the task list. The dashboard's 2.5 s (app.md §12) hasn't changed, and it gets its own test in the second part.
+- **No GEN-2 item, no new packages, no database change, and no change to the CSP.** The early request goes to a route that was there already, with the same checks. SPEC-platform §8.7 has its threat model.
+- **Tests:** 5,426 unit and database tests and 304 browser tests pass, with lint, formatting, the type check, knip, full coverage of `jurisdiction`, the bundle secrets check and both size limits clean. `pnpm audit --prod` finds no known vulnerabilities.
+  - Two more browser tests were written after that run. Both pass on their own.
+  - Of the 6 speed tests, the 4 for the website passed. One of the 2 for the task list failed with the first limit, as above. With the new one both passed, three times.
+- **Not tested:** a real phone or tablet, Safari and Firefox, and the real server, which can send many files at once and may behave differently from the test server.
