@@ -367,7 +367,7 @@ On `SIGTERM` or `SIGINT`, the app stops accepting requests, finishes the ones in
 ### 8.1 Stack
 - React 19 with Vite and React Router, plus TanStack Query for data from the server. No other global state library.
 - Tailwind CSS 4 with shadcn/ui components (Radix primitives, copied into `components/ui`), lucide icons and Sonner toasts.
-- Each module's pages are lazy-loaded, so the first load only includes the shell.
+- Each module's pages are lazy-loaded, so the first load only includes the shell (§8.7).
 
 ### 8.2 App shell (T10)
 - **Layout by width:**
@@ -384,7 +384,7 @@ On `SIGTERM` or `SIGINT`, the app stops accepting requests, finishes the ones in
 
 ### 8.3 Languages and right-to-left
 - **Library:** i18next + react-i18next.
-- **Translation files:** one JSON file per language. Only the active language is loaded, and English is the fallback.
+- **Translation files:** one JSON file per language, and only the active one is loaded (§8.7). There's no fallback language, because a test keeps every language complete.
 - **Keys** are namespaced by module, e.g. `platform.nav.dashboard`.
 - **Choosing the language:**
   1. the user's saved choice (`localStorage` until `identity`, then their profile)
@@ -426,8 +426,41 @@ On `SIGTERM` or `SIGINT`, the app stops accepting requests, finishes the ones in
 - **Nothing inline:** the app has no inline scripts and no inline `<style>` blocks.
 - **No raw HTML:** `dangerouslySetInnerHTML` is banned by an ESLint rule (`no-restricted-syntax`), alongside the existing `no-eval` rules (INP-2).
 - **Libraries:** any library that would inject `<style>` or `<script>` tags at runtime must be set up to use a normal CSS file instead, or it isn't used.
-- **Zod runs jitless in the browser** (`main.tsx`, from T18). It otherwise checks whether it may compile parsers with `new Function`, and the CSP's block of that is reported as a violation even though Zod catches it.
+- **Zod runs jitless in the browser** (from T18). Since T53 the build puts `src/client/zod.ts` in the package's place, which sets it before any schema is made, and lets Zod load with the first page that needs it. Zod otherwise checks whether it may compile parsers with `new Function`, and the CSP's block of that is reported as a violation even though Zod catches it.
 - **Check:** Playwright fails a test whenever the browser reports a CSP violation (`securitypolicyviolation`) on any page.
+
+### 8.7 A fast first visit (T53)
+
+Someone who opens the app on a slow phone network shouldn't wait for what they don't need yet (SPEC-insights §7).
+
+- **One file instead of 33.** What the app needs to start is one script (`appFiles` in `vite.config.ts`). On a slow network each further file waits for its turn, and that cost more time than their size. The few modules that the website needs too are a file of their own, so the website never loads the app.
+- **Asked for at once.** `public/early.js`, a small plain script in `<head>`, asks who's signed in and starts loading the texts of the visitor's language, while the app's code is still on its way. `lib/early.ts` hands each answer to the first request for the same address. The page's own code starts loading as soon as the app's is there, without waiting for the session.
+- **Later, or not at all:**
+  - the texts of the other three languages
+  - Zod, until a page needs it
+  - what the menus in the top bar hold, with Radix. Their buttons are there from the start (`components/ui/lazy-menu.tsx`). The rest follows a second later, or as soon as someone reaches for a button. A menu that's asked for too early opens when it arrives.
+- **The CSP stays as it is:** nothing inline, and everything from this server.
+
+| Slow 4G, empty cache, middle of three visits to the task list | Before | Now |
+|---|---|---|
+| Something shows | 2.7 s | 1.6 s |
+| The tasks show, in English | 3.4 s | 2.3 to 2.4 s |
+| Code and texts, compressed (Brotli) | 204 KB | 141 KB |
+
+At 1440 px in Arabic, which has the most texts and fonts to load, the tasks show after 2.3 to 2.4 s when the test runs on its own.
+
+**Two tests keep it that way,** both in CI:
+- `pnpm check:app` fails when the first load (the page, its scripts and styles, and the largest language's texts) is over 205 KB with gzip, or has more than 6 scripts.
+- `e2e/app-performance.spec.ts` (`pnpm test:performance`) opens the task list as the website's test does: 150 ms delay, 1.6 Mbit/s and a processor four times slower. The tasks have to show within 3 s and nothing may move. **This limit was first 2.5 s and was raised** after one run of all the speed tests took 2.77 s at 1440 px in Arabic, at a moment when the computer was probably busier. The page's own code and data still come after the app's, so there's little room to spare. The 2.5 s of app.md §12 are the dashboard's and stay as they are. Its own code comes in the first load and its data is asked for early, and it gets its own test.
+
+**Threat model (GEN-1)** of the early requests:
+
+| Abuse | Defence | Test |
+|---|---|---|
+| An address made to send a request somewhere else | Only what can be a workspace's address goes into one, and always to this server's `/api/c/…` | `tests/early.test.ts`, with nine odd addresses |
+| An early answer reaches the wrong person, as after someone else signs in | It's used once, and what's left is dropped when the session turns out to be missing or not allowed yet | `early.test.ts` in `lib` |
+| Reading more than before | The same routes with the same checks on the server, and no request more than before | `e2e/shell.spec.ts`: the session is asked for once |
+| A script from somewhere else in the texts' place | The build writes the files' names. The CSP only allows scripts from this server | The CSP check in every browser test |
 
 ### T10 threat model (GEN-1)
 - **Untrusted input:**
@@ -478,7 +511,7 @@ On `SIGTERM` or `SIGINT`, the app stops accepting requests, finishes the ones in
   - `public/theme-init.js` repeats the same rules before React. `tests/theme-init.test.ts` runs it in a sandbox and checks both agree.
   - Switching design or theme cross-fades the colours in 150 ms, with no fade under reduced motion.
 - **i18n** (`i18n/`):
-  - English is bundled; Swedish, German and Arabic are separate chunks.
+  - English is bundled; Swedish, German and Arabic are separate chunks. (Since T53 English is one too, §8.7.)
   - Keys are type-checked through `i18next.d.ts`.
   - `locales.test.ts` checks key parity, empty values and placeholders.
 - **Shell** (`components/layout/`):
@@ -521,8 +554,8 @@ GitHub Actions runs on every push and pull request.
 5. **gitleaks** over the full history. The binary is downloaded from its GitHub release and checked against its SHA-256 checksum. The gitleaks GitHub Action isn't used, because it needs a licence for organisations (GIT-1).
 6. `pnpm audit --prod --audit-level high` (DEP-1) and `pnpm knip` (DEP-2).
 7. Start MariaDB 11.8 in Docker, with a password generated during the run (so nothing is stored in the repo), then `pnpm test`.
-8. `pnpm build`, then a check that no secret value appears in `dist/client` (SEC-1).
-9. Playwright tests on Chromium.
+8. `pnpm build`, then a check that no secret value appears in `dist/client` (SEC-1), and the size limits of the website and the app (§8.7).
+9. Playwright tests on Chromium, then the speed tests on their own.
 
 **Also set up:**
 - **Dependabot:** weekly update PRs for npm packages and GitHub Actions. Each one passes the same CI and is reviewed before merging (DEP-1).

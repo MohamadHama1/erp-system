@@ -16,6 +16,7 @@ import { useTranslation } from 'react-i18next';
 import { useLocation, useNavigate, useParams } from 'react-router';
 import type { SessionInfo } from '../../../shared/identity/session.ts';
 import { ApiError, api } from '../../lib/api.ts';
+import { forgetEarly } from '../../lib/early.ts';
 import { browserStorage } from '../../lib/PreferencesProvider.tsx';
 import { isLoginPage, loginHref, twoFactorSetupHref } from './paths.ts';
 import { forgetSignedIn, takeSessionEnded } from './session-marker.ts';
@@ -106,6 +107,7 @@ export function WorkspaceGate({ children, twoFactorSetup = false }: WorkspaceGat
       .then((info) => {
         if (run !== latest.current) return;
         if (!info.twoFactorEnabled && !twoFactorSetup) {
+          forgetEarly();
           void navigate(twoFactorSetupHref(workspace), {
             replace: true,
             state: { from: window.location.pathname } satisfies LoginState,
@@ -117,6 +119,7 @@ export function WorkspaceGate({ children, twoFactorSetup = false }: WorkspaceGat
       })
       .catch((error: unknown) => {
         if (run !== latest.current) return;
+        forgetEarly(); // asked for along with a session that isn't there
         if (error instanceof ApiError && error.status === 401) {
           const ended = takeSessionEnded(browserStorage(), workspace);
           const from = window.location.pathname;

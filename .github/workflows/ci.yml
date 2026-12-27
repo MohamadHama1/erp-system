@@ -127,6 +127,10 @@ jobs:
         if: matrix.shard
         run: pnpm check:website
 
+      - name: The app's first load within its size limit (SPEC-platform §8.7)
+        if: matrix.shard
+        run: pnpm check:app
+
       - name: Install Chromium for Playwright
         if: matrix.shard
         run: pnpm exec playwright install --with-deps chromium
@@ -154,7 +158,7 @@ jobs:
           SHARD: ${{ matrix.shard }}
         run: pnpm exec playwright test --project=desktop --shard="$SHARD"
 
-      - name: The website's paint and layout shift on Slow 4G (SPEC-website §7)
+      - name: The website and the app on Slow 4G (SPEC-website §7, SPEC-platform §8.7)
         if: matrix.shard == '1/2'
         run: pnpm test:performance
 

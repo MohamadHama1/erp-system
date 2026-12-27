@@ -1,7 +1,7 @@
 // A square button holding one icon. The label is required: it's the button's accessible name and
 // its tooltip, since the icon alone says nothing to a screen reader.
+import { clsx } from 'clsx';
 import type { ComponentProps, ReactNode } from 'react';
-import { cn } from '../../lib/cn.ts';
 
 export function IconButton({
   label,
@@ -14,7 +14,7 @@ export function IconButton({
       type="button"
       aria-label={label}
       title={label}
-      className={cn('icon-button', className)}
+      className={clsx('icon-button', className)}
       {...props}
     >
       {children}

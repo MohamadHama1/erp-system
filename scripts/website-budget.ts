@@ -4,9 +4,15 @@
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { gzipSync } from 'node:zlib';
-
-const kB = 1024;
+import {
+  compressed,
+  importsOf,
+  kB,
+  linked,
+  linksOf,
+  scriptsOf,
+  withStaticImports,
+} from './built-files.ts';
 
 export const budgets = {
   firstPaint: 40 * kB,
@@ -20,26 +26,6 @@ export interface Report {
   readonly problems: string[];
 }
 
-const compressed = (path: string) => gzipSync(readFileSync(path), { level: 9 }).length;
-
-/** The files a script imports, statically or (with `lazy`) through import(), by their names. */
-function importsOf(source: string, lazy: boolean): string[] {
-  const pattern = lazy
-    ? /import\(\s*["'`]\.\/([\w.-]+\.js)["'`]\s*\)/g
-    : /(?:\bfrom|\bimport)\s*["'`]\.\/([\w.-]+\.js)["'`]/g;
-  return [...source.matchAll(pattern)].flatMap((match) => (match[1] ? [match[1]] : []));
-}
-
-/** A script and everything it imports statically, as paths in the assets folder. */
-function withStaticImports(assets: string, name: string, seen = new Set<string>()): Set<string> {
-  if (seen.has(name)) return seen;
-  seen.add(name);
-  for (const imported of importsOf(readFileSync(join(assets, name), 'utf8'), false)) {
-    withStaticImports(assets, imported, seen);
-  }
-  return seen;
-}
-
 export function measureWebsite(buildDir: string): Report {
   const problems: string[] = [];
   const page = join(buildDir, 'website.html');
@@ -50,20 +36,11 @@ export function measureWebsite(buildDir: string): Report {
     };
   }
   const html = readFileSync(page, 'utf8');
-  const linked = (pattern: RegExp) =>
-    [...html.matchAll(pattern)].flatMap((match) => (match[1] ? [match[1]] : []));
-  const scripts = linked(/<script\b[^>]*\bsrc="\/([^"]+)"/g);
-  const styles = linked(/<link\b[^>]*\brel="stylesheet"[^>]*\bhref="\/([^"]+)"/g);
-  const preloadedScripts = linked(/<link\b[^>]*\brel="modulepreload"[^>]*\bhref="\/([^"]+)"/g);
-  const fonts = linked(/<link\b[^>]*\brel="preload"[^>]*\bhref="\/([^"]+\.woff2)"/g);
+  const { scripts, preloaded, styles } = linksOf(html);
+  const fonts = linked(html, /<link\b[^>]*\brel="preload"[^>]*\bhref="\/([^"]+\.woff2)"/g);
 
   const assets = join(buildDir, 'assets');
-  const entry = scripts.find((src) => src.startsWith('assets/'));
-  const firstPaintScripts = new Set<string>();
-  for (const src of [entry, ...preloadedScripts]) {
-    if (src?.startsWith('assets/'))
-      withStaticImports(assets, src.slice('assets/'.length), firstPaintScripts);
-  }
+  const firstPaintScripts = scriptsOf(assets, [...scripts, ...preloaded]);
   const firstPaintFiles = [
     page,
     ...scripts.filter((src) => !src.startsWith('assets/')).map((src) => join(buildDir, src)),

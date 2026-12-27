@@ -3,11 +3,12 @@
 // phone drawer, keyboard access, and no horizontal scrolling. Screenshots of every design in both
 // themes, in English and Arabic, at 375 and 1440 px go to test-results/shell/ for the design review.
 // Since T19 the shell lives under /c/<workspace>/, so each test signs in first.
+import type { Page } from '@playwright/test';
 import { signIn } from './accounts.ts';
 import { expect, test, withPreferences } from './fixtures.ts';
 
 const designs = ['soft', 'classic', 'violet', 'workspace', 'sky'] as const;
-const html = (page: import('@playwright/test').Page) => page.locator('html');
+const html = (page: Page) => page.locator('html');
 
 test.describe('desktop, 1440 px', () => {
   test.use({ viewport: { width: 1440, height: 900 } });
@@ -65,7 +66,7 @@ test.describe('desktop, 1440 px', () => {
   test('applies saved preferences before the app script runs', async ({ page, browserErrors }) => {
     await withPreferences(page, { design: 'sky', theme: 'dark', language: 'ar' });
     // Block the app bundle: only public/theme-init.js runs.
-    await page.route(/\/assets\/index-.*\.js$/, (route) => route.abort());
+    await page.route(/\/assets\/app-.*\.js$/, (route) => route.abort());
     await page.goto('/login');
     await expect(html(page)).toHaveAttribute('data-design', 'sky');
     await expect(html(page)).toHaveClass(/\bdark\b/);
@@ -164,6 +165,183 @@ test.describe('desktop, 1440 px', () => {
     await page.keyboard.press('Escape');
     await expect(page.getByRole('menu')).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Appearance' })).toBeFocused();
+  });
+
+  // The menus' code comes after the page (SPEC-platform §8.7), so someone can be faster than it.
+  test.describe('a menu that is asked for before its code is there', () => {
+    /** Holds the menus' code back until `arrive` is called. */
+    async function holdMenus(page: Page) {
+      let arrive = () => {};
+      const arrived = new Promise<void>((resolve) => (arrive = resolve));
+      await page.route(/\/assets\/dropdown-menu-.*\.js$/, async (route) => {
+        await arrived;
+        await route.continue();
+      });
+      return () => arrive();
+    }
+
+    test('opens when it arrives, once clicked', async ({ page, signedIn }) => {
+      const arrive = await holdMenus(page);
+      await page.goto(await signedIn());
+      const account = page.getByRole('button', { name: 'Account' });
+      await expect(account).toHaveAttribute('aria-haspopup', 'menu');
+      await expect(account).toHaveAttribute('aria-expanded', 'false');
+      await account.click();
+      await expect(page.getByRole('menu')).toHaveCount(0);
+      arrive();
+      await expect(page.getByRole('menuitem', { name: 'Sign out' })).toBeVisible();
+      await page.keyboard.press('Escape');
+      await expect(page.getByRole('menu')).toHaveCount(0);
+      await expect(account).toBeFocused();
+    });
+
+    test('opens with the keyboard too, and loads the notifications', async ({ page, signedIn }) => {
+      const arrive = await holdMenus(page);
+      await page.goto(await signedIn());
+      await page.getByRole('button', { name: /^Notifications/ }).focus();
+      await page.keyboard.press('ArrowDown');
+      arrive();
+      await expect(page.getByRole('menu')).toBeVisible();
+      await expect(page.getByRole('menuitem', { name: 'Mark all as read' })).toBeVisible();
+      await expect(page.getByRole('menu')).not.toContainText('Loading');
+    });
+
+    // The code arrives in one turn of the browser and React draws the menu's own button in the next.
+    // In between the first button is still there, and a press on it was lost (T53). React asks for
+    // that next turn with a message to itself, so the press comes right when it does.
+    test('opens when it is pressed just as its code arrives', async ({ page, signedIn }) => {
+      const arrive = await holdMenus(page);
+      // The other menus stay away, so that the message is about this one.
+      await page.route(/\/assets\/(Appearance|Language|Account)\w+-.*\.js$/, () => undefined);
+      await page.goto(await signedIn());
+      const bell = page.getByRole('button', { name: /^Notifications/ });
+      await bell.hover(); // asks for the code, not for the menu
+      await expect(page.locator('link[href*="/NotificationMenu-"]')).toHaveCount(1);
+      await bell.evaluate(
+        (button) =>
+          new Promise<void>((armed) => {
+            const press = () => {
+              const first = button.isConnected && !button.hasAttribute('data-state');
+              document.documentElement.dataset['pressed'] = first ? 'in between' : 'late';
+              button.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0 }));
+            };
+            const ports = MessagePort.prototype as { postMessage: (message: unknown) => void };
+            const { postMessage } = ports;
+            let atRest = false;
+            const rest = () =>
+              setTimeout(() => {
+                atRest = true;
+                armed();
+              }, 500);
+            let timer = rest();
+            ports.postMessage = function (message) {
+              if (atRest) {
+                ports.postMessage = postMessage;
+                queueMicrotask(press);
+              } else {
+                clearTimeout(timer); // the page is still drawing its own content
+                timer = rest();
+              }
+              postMessage.call(this, message);
+            };
+          }),
+      );
+      arrive();
+      await expect(page.locator('html')).toHaveAttribute('data-pressed', 'in between');
+      await expect(page.getByRole('menuitem', { name: 'Mark all as read' })).toBeVisible();
+    });
+
+    test('leaves the focus where it is when it was only reached', async ({ page, signedIn }) => {
+      const arrive = await holdMenus(page);
+      await page.goto(await signedIn());
+      const language = page.getByRole('button', { name: 'Language' });
+      await language.focus();
+      arrive();
+      await expect(language).toHaveAttribute('data-state', 'closed'); // the menu's own button now
+      await expect(language).toBeFocused();
+      await expect(page.getByRole('menu')).toHaveCount(0);
+    });
+
+    test('the page works without it, when its code never comes', async ({
+      page,
+      signedIn,
+      browserErrors,
+    }) => {
+      let refuse = true;
+      await page.route(/\/assets\/dropdown-menu-.*\.js$/, (route) =>
+        refuse ? route.abort() : route.continue(),
+      );
+      await page.goto(await signedIn());
+      const appearance = page.getByRole('button', { name: 'Appearance' });
+      const refused = page.waitForEvent('requestfailed');
+      await appearance.click();
+      await refused;
+      await page.getByRole('link', { name: 'Tasks', exact: true }).click();
+      await expect(page.getByRole('heading', { level: 1, name: 'Tasks' })).toBeVisible();
+      refuse = false;
+      await page.reload(); // back online
+      await appearance.click();
+      await expect(page.getByRole('menuitemradio', { name: 'Dark' })).toBeVisible();
+      browserErrors.splice(0); // The refused file is reported as a failed load, on purpose.
+    });
+  });
+
+  test('asks who is signed in before the app is there, and only once', async ({
+    page,
+    signedIn,
+  }) => {
+    const home = await signedIn();
+    const asked: string[] = [];
+    page.on('request', (request) => asked.push(new URL(request.url()).pathname));
+    let arrive = () => {};
+    const arrived = new Promise<void>((resolve) => (arrive = resolve));
+    await page.route(/\/assets\/app-.*\.js$/, async (route) => {
+      await arrived;
+      await route.continue();
+    });
+    const session = page.waitForResponse(/\/session$/);
+    const opened = page.goto(home);
+    await session; // while the app's own code is still being held back
+    arrive();
+    await opened;
+    await expect(page.getByRole('heading', { level: 1, name: 'Dashboard' })).toBeVisible();
+    expect(asked.filter((path) => path.endsWith('/session'))).toHaveLength(1);
+    // Only the texts of the language in use.
+    expect(asked.filter((path) => /\/assets\/(en|sv|de|ar)-/.test(path))).toHaveLength(1);
+  });
+
+  test('asks only once for someone who is not signed in either', async ({
+    page,
+    signedIn,
+    browserErrors,
+  }) => {
+    const home = await signedIn();
+    await page.context().clearCookies();
+    const asked: string[] = [];
+    page.on('request', (request) => asked.push(new URL(request.url()).pathname));
+    await page.goto(`${home}/tasks`);
+    await expect(page.getByRole('button', { name: 'Sign in', exact: true })).toBeVisible();
+    await page.waitForLoadState('networkidle');
+    expect(asked.filter((path) => path.endsWith('/session'))).toHaveLength(1);
+    browserErrors.splice(0); // The refused session is reported as a failed load, on purpose.
+  });
+
+  test("starts loading the page's code before it knows who is signed in", async ({
+    page,
+    signedIn,
+  }) => {
+    const home = await signedIn();
+    let answer = () => {};
+    const answered = new Promise<void>((resolve) => (answer = resolve));
+    await page.route(/\/session$/, async (route) => {
+      await answered;
+      await route.continue();
+    });
+    const code = page.waitForRequest(/\/assets\/TasksPage-.*\.js$/);
+    await page.goto(`${home}/tasks`);
+    await code; // while the session is still being held back
+    answer();
+    await expect(page.getByRole('heading', { level: 1, name: 'Tasks' })).toBeVisible();
   });
 
   test('the Workspace rail keeps every link named', async ({ page, signedIn }) => {
