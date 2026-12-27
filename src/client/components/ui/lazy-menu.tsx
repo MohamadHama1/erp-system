@@ -3,12 +3,14 @@
 // only has their buttons, and the rest follows a second later, or as soon as someone reaches for one.
 // - Until then it looks and is named the same. Asked for too early, the menu opens when it arrives.
 // - Then the menu's own button takes its place, and the focus moves along.
+// - The code arrives a moment before that button is drawn, and this one can still be pressed then. So
+//   what someone did and the code that arrived are one state, and neither can miss the other.
 import {
   useCallback,
   useEffect,
-  useRef,
   useState,
   type ComponentType,
+  type FocusEvent,
   type KeyboardEvent,
   type ReactElement,
   type ReactNode,
@@ -46,8 +48,6 @@ export function LazyMenu<P extends object>({
   className?: string;
   children: ReactNode;
 }) {
-  const button = useRef<HTMLButtonElement>(null);
-  const asked = useRef(false);
   const [loaded, setLoaded] = useState(() => ({
     Menu: here.get(load) as Menu<P> | undefined,
     focused: false,
@@ -59,15 +59,7 @@ export function LazyMenu<P extends object>({
     load().then(
       (module) => {
         here.set(load, module.default);
-        setLoaded((now) =>
-          now.Menu === undefined
-            ? {
-                Menu: module.default,
-                focused: document.activeElement === button.current,
-                open: asked.current,
-              }
-            : now,
-        );
+        setLoaded((now) => (now.Menu === undefined ? { ...now, Menu: module.default } : now));
       },
       () => undefined, // offline: the next try loads it again
     );
@@ -89,18 +81,26 @@ export function LazyMenu<P extends object>({
   }
 
   const ask = () => {
-    asked.current = true;
+    setLoaded((now) => ({ ...now, open: true }));
     start();
+  };
+  // Also when the window loses the focus: the button still has it then.
+  const moved = ({ currentTarget }: FocusEvent) => {
+    const has = document.activeElement === currentTarget;
+    setLoaded((now) => ({ ...now, focused: has }));
   };
   return (
     <IconButton
-      ref={button}
       label={label}
       className={className}
       aria-haspopup="menu"
       aria-expanded={false}
       onPointerEnter={start}
-      onFocus={start}
+      onFocus={(event) => {
+        moved(event);
+        start();
+      }}
+      onBlur={moved}
       // As the menu's own button does: when it's pressed, not when it's let go.
       onPointerDown={(event) => {
         if (event.button === 0) ask();

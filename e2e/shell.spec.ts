@@ -206,6 +206,51 @@ test.describe('desktop, 1440 px', () => {
       await expect(page.getByRole('menu')).not.toContainText('Loading');
     });
 
+    // The code arrives in one turn of the browser and React draws the menu's own button in the next.
+    // In between the first button is still there, and a press on it was lost (T53). React asks for
+    // that next turn with a message to itself, so the press comes right when it does.
+    test('opens when it is pressed just as its code arrives', async ({ page, signedIn }) => {
+      const arrive = await holdMenus(page);
+      // The other menus stay away, so that the message is about this one.
+      await page.route(/\/assets\/(Appearance|Language|Account)\w+-.*\.js$/, () => undefined);
+      await page.goto(await signedIn());
+      const bell = page.getByRole('button', { name: /^Notifications/ });
+      await bell.hover(); // asks for the code, not for the menu
+      await expect(page.locator('link[href*="/NotificationMenu-"]')).toHaveCount(1);
+      await bell.evaluate(
+        (button) =>
+          new Promise<void>((armed) => {
+            const press = () => {
+              const first = button.isConnected && !button.hasAttribute('data-state');
+              document.documentElement.dataset['pressed'] = first ? 'in between' : 'late';
+              button.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0 }));
+            };
+            const ports = MessagePort.prototype as { postMessage: (message: unknown) => void };
+            const { postMessage } = ports;
+            let atRest = false;
+            const rest = () =>
+              setTimeout(() => {
+                atRest = true;
+                armed();
+              }, 500);
+            let timer = rest();
+            ports.postMessage = function (message) {
+              if (atRest) {
+                ports.postMessage = postMessage;
+                queueMicrotask(press);
+              } else {
+                clearTimeout(timer); // the page is still drawing its own content
+                timer = rest();
+              }
+              postMessage.call(this, message);
+            };
+          }),
+      );
+      arrive();
+      await expect(page.locator('html')).toHaveAttribute('data-pressed', 'in between');
+      await expect(page.getByRole('menuitem', { name: 'Mark all as read' })).toBeVisible();
+    });
+
     test('leaves the focus where it is when it was only reached', async ({ page, signedIn }) => {
       const arrive = await holdMenus(page);
       await page.goto(await signedIn());

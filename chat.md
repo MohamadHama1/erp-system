@@ -1883,4 +1883,5 @@ The 7 open questions in app.md §16:
 - **Tests:** 5,426 unit and database tests and 304 browser tests pass, with lint, formatting, the type check, knip, full coverage of `jurisdiction`, the bundle secrets check and both size limits clean. `pnpm audit --prod` finds no known vulnerabilities.
   - Two more browser tests were written after that run. Both pass on their own.
   - Of the 6 speed tests, the 4 for the website passed. One of the 2 for the task list failed with the first limit, as above. With the new one both passed, three times.
+- **Found by GitHub's checks, and fixed before merging: a press on the bell could get lost.** One browser test failed on its first try and passed on the second. When someone pressed a menu's button in the short moment between its code arriving and the menu being drawn, nothing opened. A new test that presses in exactly that moment failed before the fix, and passes now.
 - **Not tested:** a real phone or tablet, Safari and Firefox, and the real server, which can send many files at once and may behave differently from the test server.
