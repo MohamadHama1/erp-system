@@ -4,10 +4,10 @@ import { randomUUID } from 'node:crypto';
 import { mkdir, mkdtemp, readdir, rm, utimes, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { setTimeout } from 'node:timers/promises';
 import { or } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { testAppLogin } from '../../../tests/setup/db.ts';
+import { whileInUse, type InUse } from '../../../tests/setup/in-use.ts';
 import {
   createIdentityApp,
   type IdentityApp,
@@ -69,9 +69,6 @@ afterAll(async () => {
   await rm(storageDir, { recursive: true, force: true });
 });
 
-/** A live row someone is using: its table, key column and key. */
-type InUse = [table: string, column: string, key: string];
-
 /**
  * Runs the named step of the daily job's list, at `now`. With `inUse`, someone else's transaction
  * holds that live row meanwhile, as a sign-in does its own: the step mustn't wait for it.
@@ -80,20 +77,7 @@ async function step(name: string, inUse?: InUse): Promise<number> {
   const found = retentionSteps({ db: t.db, storageDir }).find((s) => s.name === name);
   if (found === undefined) throw new Error(`no step ${name}`);
   if (inUse === undefined) return found.run(now);
-  const someone = await handle.exactConnection();
-  try {
-    await someone.query('START TRANSACTION');
-    await someone.query('SELECT 1 FROM ?? WHERE ?? = ? FOR UPDATE', inUse);
-    const running = found.run(now);
-    const waited = Symbol('waited');
-    const first = await Promise.race([running, setTimeout(3_000, waited)]);
-    await someone.query('ROLLBACK');
-    await running;
-    if (first === waited) throw new Error(`${name} waited for a live row in ${inUse[0]}`);
-    return running;
-  } finally {
-    await someone.end();
-  }
+  return whileInUse(handle, [inUse], () => found.run(now));
 }
 
 describe('deleteOldRows', () => {

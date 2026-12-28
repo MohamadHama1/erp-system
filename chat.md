@@ -1922,3 +1922,16 @@ The 7 open questions in app.md §16:
   - With 10,000 customers and 10,000 invoices, and as many in another company, the reports' route answers within 300 ms (p95).
 - **Not tested:** a real phone or tablet, Safari and Firefox, and the real server.
 - **Next:** a pull request with Auto-fix on, merged once its checks are green. After that T55, the customer's history, on the owner's word.
+
+### A right code or password was sometimes refused (2026-12-28)
+- **Asked:** "Check the sign-in", after T54's merge (PR #77). In two of GitHub's runs a test had signed in with the right details, was turned away, and got in on the second try.
+- **It was a fault in the app, not in the tests.** While one person's password was being reset, someone else's sign-in could be stopped, even in another company. The person then saw "sign in again" or an error, and had to try again. Nobody got in who shouldn't.
+- **The cause:** some deletes passed over the rows of everyone who was signing in at that moment, and the database locks every row a delete passes over. Two people could then block each other, and the database stops one of the two.
+- **What could set it off:** resetting a password or a member's two-step sign-in, deleting a person or a company, and two cleanups that ran now and then during sign-in. New sign-ups and reset links had the same kind of delete.
+- **How sure this is:** both kinds of blocking were reproduced on this computer. For GitHub's own two runs it's the likely cause, since their logs didn't keep the server's error. The browser tests print those errors from now on.
+- **The fix:** those deletes now touch only the rows they're meant to delete. SPEC-identity §8, "Other people's rows", has the detail and a rule for new code.
+- **After the fix,** 2,758 sign-ins in a row went through, beside password resets, deletions and sign-ups running the whole time.
+- **No GEN-2 item:** who can sign in, how, the limits, and how long data is kept are all the same. No new packages and no database change.
+- **Tests:** 5,495 unit and database tests, 343 browser tests and 8 speed tests pass, with lint, formatting, the type check, knip, full coverage of `jurisdiction`, the bundle secrets check and both size limits clean. `pnpm audit --prod` finds no known vulnerabilities.
+  - Ten of them are new. Eight failed before the fix.
+- **Next:** a pull request with Auto-fix on, merged once its checks are green. After that T55, the customer's history, on the owner's word.

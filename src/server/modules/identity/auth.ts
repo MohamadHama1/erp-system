@@ -166,6 +166,8 @@ export function createAuth({ config, db, now, log }: AuthOptions) {
         verify: ({ hash, password }) => verifyPassword(hash, password),
       },
     },
+    // Its own cleanup locks live rows it passes over. Ours doesn't (sign-in-steps.ts).
+    verification: { disableCleanup: true },
     session: {
       expiresIn: sessionMaxAgeMs / 1000,
       disableSessionRefresh: true, // our guard handles idle time; the 12 hours never extend

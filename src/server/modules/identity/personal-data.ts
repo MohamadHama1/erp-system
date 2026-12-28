@@ -43,6 +43,7 @@ import {
 } from '../privacy/types.ts';
 import { invitationCompany } from './invitations.ts';
 import { forCompany, type CompanyScope } from './scope.ts';
+import { endSignInSteps } from './sign-in-steps.ts';
 import { throttleKeyFor } from './throttle.ts';
 
 type Transaction = Parameters<Parameters<Database['transaction']>[0]>[0];
@@ -548,7 +549,7 @@ export function identityPersonalData(options: {
       await tx.delete(knownDevices).where(eq(knownDevices.userId, id));
       await tx.delete(ownerCountries).where(eq(ownerCountries.userId, id));
       await tx.delete(passwordResetTokens).where(eq(passwordResetTokens.userId, id));
-      await tx.delete(verifications).where(eq(verifications.value, id));
+      ctx.afterCommit(() => endSignInSteps(db, [id]));
       await tx.delete(signupRequests).where(eq(signupRequests.email, email));
       await tx
         .delete(loginThrottles)
@@ -573,7 +574,7 @@ export function identityPersonalData(options: {
         await tx.delete(knownDevices).where(inArray(knownDevices.userId, ids));
         await tx.delete(ownerCountries).where(inArray(ownerCountries.userId, ids));
         await tx.delete(passwordResetTokens).where(inArray(passwordResetTokens.userId, ids));
-        await tx.delete(verifications).where(inArray(verifications.value, ids));
+        ctx.afterCommit(() => endSignInSteps(db, ids));
         await tx.delete(loginThrottles).where(
           inArray(
             loginThrottles.key,
@@ -602,8 +603,8 @@ export function identityPersonalData(options: {
   };
 
   const erasureTransaction: ErasureTransaction = async (companyId, now, work) => {
-    // The database refuses a transaction that meets a row changed since it began, and someone
-    // signing in anywhere can cause that. Nothing has happened by then, so it runs again.
+    // The database refuses a transaction that meets a row changed since it began, such as when the
+    // person signs in at that moment. Nothing has happened by then, so it runs again.
     const { result, tasks } = await retryOnClash(() =>
       db.transaction(async (tx) => {
         // The company's row, locked first: deletions and settings changes in one company take

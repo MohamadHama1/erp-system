@@ -79,7 +79,8 @@ export default defineConfig({
         // X-Forwarded-For address, so tests don't share a rate-limit bucket.
         TRUST_PROXY_HOPS: '1',
         STORAGE_DIR: join(tmpdir(), 'erp-e2e-storage'),
-        LOG_LEVEL: 'warn',
+        // Only what went wrong, shown beside the test that failed because of it (stdout below).
+        LOG_LEVEL: 'error',
         SMTP_URL: `smtp://127.0.0.1:${mailpit.smtp}`,
         MAIL_FROM: 'ERP System <no-reply@erp.test>',
         // The operator's alerts (T24), caught by Mailpit like every other email.
@@ -89,6 +90,7 @@ export default defineConfig({
         ...testDatabase,
       },
       reuseExistingServer: false,
+      stdout: 'pipe',
       timeout: 60_000,
     },
   ],

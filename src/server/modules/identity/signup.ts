@@ -9,6 +9,7 @@ import {
   workspaceSkeleton,
 } from '../../../shared/identity/workspace-address.ts';
 import type { WorkspaceStatus } from '../../../shared/identity/signup.ts';
+import { deleteOldRows } from '../../db/batches.ts';
 import type { Database } from '../../db/client.ts';
 import {
   accounts,
@@ -126,10 +127,15 @@ export async function startSignup(
   }
 
   const { token, hash } = newLinkToken();
-  // A new request cancels older ones for the same email, and expired requests are cleared out.
-  await deps.db
-    .delete(signupRequests)
-    .where(or(eq(signupRequests.email, input.email), lt(signupRequests.expiresAt, now)));
+  // A new request cancels older ones for the same email, and expired requests are cleared out,
+  // without passing over the rows of someone who is signing up at this moment.
+  await deps.db.delete(signupRequests).where(eq(signupRequests.email, input.email));
+  await deleteOldRows(
+    deps.db,
+    signupRequests,
+    [signupRequests.id],
+    lt(signupRequests.expiresAt, now),
+  );
   await deps.db.insert(signupRequests).values({
     id: randomUUID(),
     email: input.email,

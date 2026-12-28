@@ -617,6 +617,24 @@ Checked against the source of Better Auth 1.7.30's `twoFactor` plugin on 2026-12
 - **Not in T20:** as listed above, plus a demo 2FA key for `pnpm db:seed` (it has no demo password either).
 - **Tests:** 1,548 unit and database tests and 83 browser tests. Deliberate breakages were each caught: sending the session cookie to the code step, no 2FA guard, no re-authentication window, forwarding every cookie at the password step, and the sign-up link skipping 2FA.
 
+### Other people's rows (fixed 2026-12-28)
+
+**What went wrong.** Now and then someone with the right password and code was turned away, and got in on the second try. It was found by looking into two browser tests in GitHub's checks that failed once: one got a 401 for a right code, the other a 500 for a right password. Those logs didn't keep the server's error, so for these two runs the cause below is the likely one, not a proven one. Both deadlocks were reproduced on a local computer.
+- Everyone who is signing in has rows in `verifications`. Some deletes looked through the whole table for one person's rows, or for old ones, and the database locks every row a delete passes over.
+- When someone sent their code at that moment, each of the two held a row the other needed: a deadlock. The database then stops one of them.
+- If it stopped the sign-in, Better Auth took the error for a step that had ended (401, "sign in again"), or the app answered 500.
+- **What could set it off:** resetting a password or a member's 2FA, deleting a person or a company, Better Auth's own cleanup once a minute, and the slowdown's cleanup at every 50th sign-in. It could be in any other company. New sign-ups and reset links had the same kind of delete.
+
+**The fix.**
+- These deletes now read the keys first, which locks nothing, and then delete only those rows (`deleteOldRows`, as in the daily job).
+- Better Auth's own cleanup is off (`verification.disableCleanup`). `sign-in-steps.ts` does the same work at the same times.
+- A person's own waiting sign-ins end right after the commit of what ended them, not inside it. That also catches one that began while it ran. If the app stops in between, such a step lasts its 10 minutes at most and still needs the right code.
+- Nothing changes in who can sign in, how, or how long anything is kept.
+
+**Tests.** `other-people.db.test.ts` holds every row of someone in another company, as if they were signing in, and does each of these things for someone else. None may wait.
+
+**For new code:** never delete by a condition that isn't on the person's own key in a table many people use at once. Use `deleteOldRows`.
+
 ## 9. Invitations and password reset (T21, T22)
 
 **Invitations:**
@@ -796,8 +814,8 @@ Written 2026-12-11, before any T22 code, against the code T18–T21 built.
   - It's hashed with Argon2id before the transaction starts, so no lock waits for it.
   - One transaction deletes the link first (a compare-and-set: still there and not expired), then sets the password, and deletes:
     - every session of the person, in every workspace (SES-2)
-    - any sign-in waiting for its 2FA code
     - their other reset links
+  - Right after it, any sign-in of theirs waiting for its 2FA code ends. Until 2026-12-28 that was in the transaction (§8, "Other people's rows").
   - Two tabs using the link at once get one change and one 410.
 - **After the change:**
   - The login slowdown for that email is cleared. The person who reset their password is often the one who was slowed down, and the new password is unknown to anyone else.
@@ -918,7 +936,7 @@ Written 2026-12-11, before any T22 code, against the code T18–T21 built.
    - not their own (403 `CANNOT_CHANGE_OWN`): they can make new backup codes themselves
    - the account must belong to no other company (409 `OTHER_WORKSPACES`). The owner's decision: an Owner resets only their own company's members. *Removed in T23a: the unique key on `memberships.user_id` guarantees it.*
    - 2FA must be on (409 `TWO_FACTOR_OFF`)
-   - Then it deletes the key and backup codes, turns 2FA off, and ends all of the person's sessions and any sign-in waiting for its code.
+   - Then it deletes the key and backup codes, turns 2FA off, and ends all of the person's sessions. Right after it, any sign-in of theirs waiting for its code ends too.
 4. **The person is emailed** in the language sent: who reset it, that they'll set it up again at their next sign-in, and a password reset link in case it wasn't them.
 5. **Logged** as `two_factor_reset`, with the Owner, the member and the company.
 

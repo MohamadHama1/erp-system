@@ -597,7 +597,7 @@ GitHub Actions runs on every push and pull request.
   - **gitleaks:** 8.30.1, checked against its SHA-256.
   - **MariaDB:** 11.8, pinned by digest. It runs on the runner's network, bound to `127.0.0.1`. Through Docker's port mapping, logins arrived from `172.17.0.1` and the least-privilege users, created for localhost only, were refused, which CI caught on its first run.
   - **`pnpm setup:local`** creates the databases, the users and `.env`, as on a developer machine, using a root option file written for the run.
-  - **On failure:** the Playwright report and screenshots are kept for 7 days.
+  - **On failure:** the Playwright report and screenshots are kept for 7 days. Since 2026-12-28 the browser tests also print the server's errors as they happen. Before that they were thrown away, so a 500 in a test had no cause to read.
 - **New tools:**
   - `knip` 6.49.0 (ISC), with `knip.json` (`ignoreExportsUsedInFile`)
   - `scripts/check-bundle-secrets.ts` (`pnpm check:bundle`, with tests), which names secret variables and files, never the values
