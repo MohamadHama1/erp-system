@@ -714,9 +714,9 @@ describe('deleting a person (§6)', () => {
     expect(t.events('rate_limit_exceeded').join()).toContain('"limit":"privacy-deletions"');
   });
 
-  // The database refuses a transaction that meets a row changed since it began, which someone
-  // signing in elsewhere can cause at any moment. The deletion then runs again from the start.
-  it('runs again when someone else signs in at the same moment', async () => {
+  // The database refuses a transaction that meets a row changed since it began. The deletion then
+  // runs again from the start. A sign-in she begins meanwhile goes too.
+  it('runs again when the person uses the app at the same moment', async () => {
     await laylaEverywhere();
     const { handler, erasureTransaction } = personalData();
     let runs = 0;
@@ -726,14 +726,15 @@ describe('deleting a person (§6)', () => {
         runs += 1;
         if (runs === 1) {
           const at = new Date(t.clock.now);
-          await t.db.insert(verifications).values({
-            id: randomUUID(),
-            identifier: 'someone-else-signing-in',
-            value: people.greta.id,
-            expiresAt: at,
-            createdAt: at,
-            updatedAt: at,
-          });
+          const times = { expiresAt: at, createdAt: at, updatedAt: at };
+          await t.db
+            .update(sessions)
+            .set({ lastSeenAt: new Date(t.clock.now + 60_000) })
+            .where(eq(sessions.userId, people.layla.id));
+          await t.db.insert(verifications).values([
+            { ...times, id: randomUUID(), identifier: '2fa-hers', value: people.layla.id },
+            { ...times, id: randomUUID(), identifier: '2fa-other', value: people.greta.id },
+          ]);
         }
         return handler.erasePerson(ctx, subject);
       },
@@ -751,6 +752,8 @@ describe('deleting a person (§6)', () => {
     ).then((done) => ({ result: done.ok, leftovers: done.ok ? done.leftovers : undefined }));
     expect({ result, leftovers, runs }).toEqual({ result: true, leftovers: [], runs: 2 });
     expect(await t.db.$count(users, eq(users.id, people.layla.id))).toBe(0);
+    expect(await t.db.$count(sessions, eq(sessions.userId, people.layla.id))).toBe(0);
+    expect(await t.db.$count(verifications, eq(verifications.value, people.layla.id))).toBe(0);
     expect(await t.db.$count(verifications, eq(verifications.value, people.greta.id))).toBe(1);
   });
 

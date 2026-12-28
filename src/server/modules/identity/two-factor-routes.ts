@@ -33,6 +33,7 @@ import { browserSession } from './browser-session.ts';
 import { requireRecentReauth } from './reauth.ts';
 import { findWorkspace, sendSession } from './session-routes.ts';
 import type { RecordSignInPlace } from './sign-in-places.ts';
+import { createStepCleanup } from './sign-in-steps.ts';
 import { signedIn } from './tenant.ts';
 import type { TwoFactorSetup } from './two-factor.ts';
 
@@ -96,6 +97,7 @@ export function registerTwoFactorRoutes(app: FastifyInstance, options: TwoFactor
   const bucketKey = deriveKey(config.cookieSecret, 'rate-limit-bucket');
   const cookieName = sessionCookieName(config);
   const stepCookieName = twoFactorCookieName(config);
+  const clearExpiredSteps = createStepCleanup(db);
   const cookieOptions = {
     path: '/',
     httpOnly: true,
@@ -177,6 +179,7 @@ export function registerTwoFactorRoutes(app: FastifyInstance, options: TwoFactor
         return sendError(request, reply, 401, { code: 'TWO_FACTOR_EXPIRED' });
       };
       if (request.cookies[stepCookieName] === undefined) return stepEnded();
+      await clearExpiredSteps();
 
       const browser = await browserSession(auth, db, request, reply, cookieName);
       const outcome = await inWorkspace(company.id, async (scope) => {

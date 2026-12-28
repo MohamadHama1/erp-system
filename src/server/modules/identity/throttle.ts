@@ -4,6 +4,7 @@
 // doubling each time, up to 15 minutes. A slowdown, not a lockout: the right password still works
 // once the wait is over.
 import { eq, lt } from 'drizzle-orm';
+import { deleteOldRows } from '../../db/batches.ts';
 import type { Database } from '../../db/client.ts';
 import { loginThrottles } from '../../db/schema/index.ts';
 import { keyedHash } from '../../security/keys.ts';
@@ -83,9 +84,12 @@ export function createLoginThrottle(db: Database, key: Buffer, now: () => Date):
 
       counted += 1;
       if (counted % 50 === 0) {
-        await db
-          .delete(loginThrottles)
-          .where(lt(loginThrottles.lastFailureAt, new Date(at.getTime() - forgetAfterMs)));
+        await deleteOldRows(
+          db,
+          loginThrottles,
+          [loginThrottles.key],
+          lt(loginThrottles.lastFailureAt, new Date(at.getTime() - forgetAfterMs)),
+        );
       }
       return attempt;
     },

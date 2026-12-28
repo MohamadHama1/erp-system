@@ -3,7 +3,8 @@
 // person's older links (AUTH-6). Setting the new password ends every session of the person, in
 // every browser, and any sign-in waiting for its code (SES-2).
 import { randomUUID } from 'node:crypto';
-import { and, eq, gt, like, lt, or } from 'drizzle-orm';
+import { and, eq, gt, lt } from 'drizzle-orm';
+import { deleteOldRows } from '../../db/batches.ts';
 import type { Database } from '../../db/client.ts';
 import {
   accounts,
@@ -12,9 +13,9 @@ import {
   passwordResetTokens,
   sessions,
   users,
-  verifications,
 } from '../../db/schema/index.ts';
 import { checkPassword, hashPassword, type PasswordProblem } from './passwords.ts';
+import { endSignInSteps } from './sign-in-steps.ts';
 import { hashLinkToken, newLinkToken } from './tokens.ts';
 
 /** How long a reset link works (AUTH-6). */
@@ -26,11 +27,16 @@ export const resetLinkLifetimeMs = 30 * 60_000;
  */
 export async function issueResetLink(db: Database, userId: string, now: Date): Promise<string> {
   const { token, hash } = newLinkToken();
+  // Everyone's expired links, apart from the transaction, so it only ever locks this person's rows.
+  await deleteOldRows(
+    db,
+    passwordResetTokens,
+    [passwordResetTokens.id],
+    lt(passwordResetTokens.expiresAt, now),
+  );
   await db.transaction(async (tx) => {
     await tx.select({ id: users.id }).from(users).where(eq(users.id, userId)).for('update');
-    await tx
-      .delete(passwordResetTokens)
-      .where(or(eq(passwordResetTokens.userId, userId), lt(passwordResetTokens.expiresAt, now)));
+    await tx.delete(passwordResetTokens).where(eq(passwordResetTokens.userId, userId));
     await tx.insert(passwordResetTokens).values({
       id: randomUUID(),
       userId,
@@ -94,7 +100,7 @@ export type ResetResult =
 
 /**
  * Sets the new password. One transaction uses up the link, sets the password, and deletes the
- * person's sessions, any sign-in waiting for its code, and their other links.
+ * person's sessions and their other links. Right after it, any sign-in waiting for its code ends.
  */
 export async function resetPassword(
   db: Database,
@@ -123,15 +129,11 @@ export async function resetPassword(
     if (changed.affectedRows !== 1) throw new Error('the person has no password to reset');
 
     const [ended] = await tx.delete(sessions).where(eq(sessions.userId, found.userId));
-    // A sign-in waiting for its code: Better Auth's 2FA plugin keeps it as a `2fa-…` row whose
-    // value is the person's ID (its attempt counters are `2fa-attempts-…` rows with a count).
-    await tx
-      .delete(verifications)
-      .where(and(like(verifications.identifier, '2fa-%'), eq(verifications.value, found.userId)));
     await tx.delete(passwordResetTokens).where(eq(passwordResetTokens.userId, found.userId));
     return ended.affectedRows;
   });
   if (sessionsEnded === undefined) return { ok: false, reason: 'invalid' };
+  await endSignInSteps(db, [found.userId]);
 
   // One company per account (T23a): its workspace, while the person is still active there.
   const [workspace] = await db

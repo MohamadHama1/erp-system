@@ -4,18 +4,12 @@
 // lock on the company's Owner rows, so two Owners demoting each other at once can't leave the
 // company without one: another active Owner (the one acting) always remains. A change of role, or
 // switching off, ends that person's sessions in this company (SES-2).
-import { and, eq, inArray, like } from 'drizzle-orm';
+import { and, eq, inArray } from 'drizzle-orm';
 import type { MemberInfo, MemberStatus } from '../../../shared/identity/members.ts';
 import type { Database } from '../../db/client.ts';
-import {
-  memberships,
-  sessions,
-  twoFactors,
-  users,
-  verifications,
-  type Role,
-} from '../../db/schema/index.ts';
+import { memberships, sessions, twoFactors, users, type Role } from '../../db/schema/index.ts';
 import { forCompany, type CompanyScope } from './scope.ts';
+import { endSignInSteps } from './sign-in-steps.ts';
 
 type MembershipRow = typeof memberships.$inferSelect;
 
@@ -234,13 +228,10 @@ export async function resetMemberTwoFactor(
       .set({ twoFactorEnabled: false, updatedAt: now })
       .where(eq(users.id, target.userId));
     const [ended] = await tx.delete(sessions).where(eq(sessions.userId, target.userId));
-    // A sign-in waiting for its code: Better Auth's step row, `2fa-<id>`, holds the person's ID.
-    await tx
-      .delete(verifications)
-      .where(and(like(verifications.identifier, '2fa-%'), eq(verifications.value, target.userId)));
     return { ok: true, row: target, sessionsEnded: ended.affectedRows } as const;
   });
   if (!result.ok) return result;
+  await endSignInSteps(db, [result.row.userId]);
   const [member] = await withPeople(db, [result.row]);
   if (member === undefined) throw new Error('a membership without its person');
   return { ok: true, member, sessionsEnded: result.sessionsEnded };

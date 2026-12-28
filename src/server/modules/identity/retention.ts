@@ -11,10 +11,10 @@ import {
   passwordResetTokens,
   sessions,
   signupRequests,
-  verifications,
 } from '../../db/schema/index.ts';
 import { invitationRetentionMs } from './invitations.ts';
 import { deviceDays } from './sign-in-places.ts';
+import { deleteExpiredSteps } from './sign-in-steps.ts';
 import { forgetAfterMs } from './throttle.ts';
 
 export type IdentityRetentionStep =
@@ -34,8 +34,7 @@ export function identityRetention(
     // Past Better Auth's 12-hour cap. The guard ends idle ones on their next request anyway.
     sessions: (now) => deleteOldRows(db, sessions, [sessions.id], lt(sessions.expiresAt, now)),
     // The step between password and code, 10 minutes.
-    'sign-in-steps': (now) =>
-      deleteOldRows(db, verifications, [verifications.id], lt(verifications.expiresAt, now)),
+    'sign-in-steps': (now) => deleteExpiredSteps(db, now),
     'sign-up-requests': (now) =>
       deleteOldRows(db, signupRequests, [signupRequests.id], lt(signupRequests.expiresAt, now)),
     'reset-links': (now) =>
