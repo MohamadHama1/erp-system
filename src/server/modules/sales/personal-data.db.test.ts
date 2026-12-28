@@ -357,7 +357,8 @@ describe('deleting a member', () => {
   });
 });
 
-describe('the demo quotes and invoices, and deleting a company', () => {
+// Each test creates both companies with everything in them, which can take longer than the usual 5 s.
+describe('the demo quotes and invoices, and deleting a company', { timeout: 30_000 }, () => {
   const morning = new Date('2027-01-13T09:00:00.000Z');
 
   /** Both demo companies with their people, customers, details, quotes and invoices. */
@@ -401,7 +402,7 @@ describe('the demo quotes and invoices, and deleting a company', () => {
       'the first hour of a summer day, with invoices from two clock changes ago',
       '2027-04-20T22:16:00.000Z',
     ],
-  ])('can be written in %s', { timeout: 30_000 }, async (_when, moment) => {
+  ])('can be written in %s', async (_when, moment) => {
     const at = new Date(moment);
     // Both countries' clocks show the same.
     const today = todayAt('SE', at);

@@ -6,11 +6,11 @@ import { Link, useParams } from 'react-router';
 import { monthsOf, type Figures, type Overview } from '../../../shared/finance/overview.ts';
 import type { CountryCode } from '../../../shared/jurisdiction/types.ts';
 import { formatMoney } from '../../../shared/sales/amounts.ts';
+import { monthName } from '../../components/chart/month-name.ts';
 import { apart } from '../../lib/apart.ts';
 import { usePreferences } from '../../lib/PreferencesProvider.tsx';
 import { Money } from '../sales/Money.tsx';
 import { everything, expenseQueryOf } from './expense-view.ts';
-import { monthName } from './month-name.ts';
 import { expensesHref } from './paths.ts';
 
 const figures = ['income', 'expenses', 'profit'] as const satisfies (keyof Figures)[];

@@ -275,11 +275,11 @@ These are the headline criteria. Each module's own spec adds detail before it's 
   - income this month so far
   - what's waiting: overdue invoices, and leave and expenses this person can approve
 - [x] The dashboard follows roles: Employees see only their own tasks and appointments. The figures and what's waiting are for Owner and Manager.
-- [ ] **Reports:**
+- [x] **Reports:**
   - income per month over the last 12 months
   - top 10 customers by income this year, without naming deleted customers
   - open invoices by age, counted from the due date: not due yet, 1–30, 31–60 and more than 60 days late
-- [ ] Income is what the monthly overview counts: paid invoices, by payment date, without VAT. The figures agree with the overview and the invoice list.
+- [x] Income is what the monthly overview counts: paid invoices, by payment date, without VAT. The figures agree with the overview and the invoice list.
 - [ ] **Customer history tab:** one timeline of the customer's quotes, invoices, appointments and notes, one line each with where it stands now. Employees see the appointments and notes.
 
 ---

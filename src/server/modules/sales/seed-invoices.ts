@@ -175,6 +175,18 @@ export const demoInvoices: Readonly<
       25,
       'sv',
     ),
+    {
+      // The one that has waited longest for its payment.
+      customer: 'Kafé Måsen i Malmö',
+      by: johan,
+      daysAgo: 72,
+      supplied: [2, 2],
+      outcome: 'issued',
+      reference: 'Skyltfönstret',
+      text: null,
+      language: 'sv',
+      lines: [line('Hylla till skyltfönstret, i ask', 3000, 'piece', 98000)],
+    },
     paid(
       66,
       johan,
@@ -396,6 +408,18 @@ export const demoInvoices: Readonly<
       12,
       'de',
     ),
+    {
+      // The one that has waited longest for its payment.
+      customer: 'Gasthof Zum Steinbock',
+      by: katrin,
+      daysAgo: 52,
+      supplied: [2, 2],
+      outcome: 'issued',
+      reference: 'Spülküche',
+      text: null,
+      language: 'de',
+      lines: [line('Durchlauferhitzer für die Spülküche', 1000, 'piece', 38900)],
+    },
     {
       customer: 'Hausverwaltung Schönblick GmbH',
       by: lukas,

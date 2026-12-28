@@ -1,7 +1,7 @@
 # Spec: insights — V1
 
 - **Module:** `insights` (app.md §4). Tasks T53, T54 and T55 in `tasks/todo.md`.
-- **Status:** approved by the owner on 2026-12-26 ("Approve it"), with the recommendations for the four open questions. The dashboard is built (T53). The reports (T54) and the customer's history (T55) aren't yet.
+- **Status:** approved by the owner on 2026-12-26 ("Approve it"), with the recommendations for the four open questions. The dashboard (T53) and the reports (T54) are built. The customer's history (T55) isn't yet.
 - **Builds on:** SPEC-tasks, SPEC-calendar, SPEC-sales, SPEC-finance (the monthly overview and its chart), SPEC-staff (who approves leave), SPEC-customers and SPEC-identity (roles).
 
 ## 1. Objective
@@ -97,6 +97,16 @@ One page, `/reports`, for Owners and Managers. The menu already has a place for 
 
 - Each group has the number of invoices and the amount, incl. VAT, with a bar. The total is the dashboard's **Open invoices**.
 - "Not due yet" leads to the open invoices, the others to the overdue ones.
+
+**Settled while building (T54):**
+- **The figure above the chart** is the total. Pointing at a month, or tapping it, shows that month's income there, as in the overview. A link leads to the overview, which has the expenses and the profit too.
+- **Two links under the age groups, not four:** those not due yet, and all that are overdue. The invoice list doesn't know the age groups, so a link from "31–60 days late" would lead to more invoices than its number says.
+- **A customer who brought in nothing, or got back more than they paid this year, is one of the "Other customers".** So all ten have a bar.
+- **A share is a dash when the year's income isn't above zero.** There's nothing to have a share of.
+- **The bars start at zero, and the longest belongs to the largest amount in its table.** Income has the income colour of the charts. What's still open is grey, because it isn't income yet.
+- **Until T55 a name leads to the customer's page,** since the history isn't there yet.
+- **An empty part says so in words:** no income in the last 12 months, nobody has paid this year yet, or no open invoices.
+- **The chart's frame is shared with the overview** (`src/client/components/chart/`): the amounts at the side, the months under it, and what pointing does. Each page draws its own marks.
 
 ## 6. The customer's history (T55, Open question 4)
 
@@ -262,7 +272,7 @@ The owner approved the recommendation for each.
 - [x] The dashboard shows what waits, their tasks due today or overdue and today's appointments. Owners and Managers also see the month's income and the open invoices. (T53)
 - [x] An Employee sees only their own tasks and appointments, and the server's answer has nothing else. (T53)
 - [x] The dashboard shows its content within 2.5 s on a first visit on simulated 4G. (T53)
-- [ ] The reports show the income of the last 12 months, the ten customers with the most income this year and open invoices by age. (T54)
-- [ ] The sums agree with the monthly overview and the invoice list. (T53, T54)
+- [x] The reports show the income of the last 12 months, the ten customers with the most income this year and open invoices by age. (T54)
+- [x] The sums agree with the monthly overview and the invoice list. (T53, T54)
 - [ ] A customer's history shows their quotes, invoices, appointments and notes in one timeline, each only to those who may see it. (T55)
 - [ ] All three answer within 300 ms (p95) with 10,000 customers, 10,000 invoices and 20,000 appointments. (T53 to T55)

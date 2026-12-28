@@ -2,7 +2,8 @@
 // year, months that haven't come, and the mirrored one.
 import { describe, expect, it } from 'vitest';
 import { monthsOf, type OverviewMonth } from '../../../shared/finance/overview.ts';
-import { planChart, roundTicks, type ChartRoom } from './overview-chart.ts';
+import { roundTicks, type ChartRoom } from '../../components/chart/month-plan.ts';
+import { planChart } from './overview-chart.ts';
 
 const room: ChartRoom = { width: 660, height: 260, axis: 60, rtl: false };
 const month = (number: number, income: number, expenses: number): OverviewMonth => ({

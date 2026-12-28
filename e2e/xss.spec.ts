@@ -33,7 +33,9 @@ import {
   freshCompany,
   freshPerson,
   giveAppointments,
+  giveCustomers,
   giveDetails,
+  giveInvoices,
   giveTasks,
   signIn,
 } from './accounts.ts';
@@ -930,6 +932,46 @@ test('script text on the dashboard shows as plain text (INP-2)', async ({ page, 
   await expect(main.getByRole('link', { name: appointment, exact: true })).toBeVisible();
   for (const text of [project, person, place]) {
     await expect(main.getByText(text)).toBeVisible();
+  }
+  await expectNothingInjected(page);
+  expect(problems).toEqual([]);
+});
+
+test('script text in a customer’s name shows as plain text in the reports (INP-2)', async ({
+  page,
+  baseURL,
+}) => {
+  watch(page);
+  const { slug, owner } = await freshCompany();
+  await giveDetails(slug);
+  await giveCustomers(slug, 2);
+  await giveInvoices(
+    slug,
+    ['Customer 001', 'Customer 002'].map((customer) => ({
+      customer,
+      reference: customer,
+      price: 1000,
+      status: 'issued',
+      paidDaysAgo: 0,
+    })),
+  );
+  await signIn(page, baseURL ?? '', owner.email, slug);
+  const names = [
+    `<img src=x onerror=alert(1)> Berg`,
+    `</a><script>alert(2)</script> "onmouseover="alert(3)`,
+  ];
+  for (const [i, name] of names.entries()) {
+    await page.goto(`/c/${slug}/customers`);
+    await page.getByRole('link', { name: `Customer 00${i + 1}`, exact: true }).click();
+    await page.getByRole('main').getByRole('link', { name: 'Edit' }).click();
+    await page.getByLabel('Name', { exact: true }).fill(name);
+    await page.getByRole('main').locator('button[type=submit]').click();
+    await expect(page.getByRole('heading', { level: 2, name })).toBeVisible();
+  }
+
+  await page.goto(`/c/${slug}/reports`);
+  for (const name of names) {
+    await expect(page.getByRole('main').getByRole('link', { name, exact: true })).toBeVisible();
   }
   await expectNothingInjected(page);
   expect(problems).toEqual([]);

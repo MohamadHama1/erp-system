@@ -160,7 +160,7 @@ test.describe('the monthly overview', () => {
     await page.goto(`/c/${company.slug}/expenses/overview`);
     const heading = main(page).getByRole('heading', { level: 2 }).first();
     await expect(heading).toHaveText(`${year} so far`);
-    const strips = page.locator('.overview-touch');
+    const strips = page.locator('.chart-touch');
     await expect(strips).toHaveCount(new Date(todayAt('SE', new Date())).getUTCMonth() + 1);
 
     const january = `January ${year}${(await strips.count()) === 1 ? ' so far' : ''}`;
@@ -241,7 +241,7 @@ for (const [language, country] of [
       // Where January and December are, and no text sticks out of the chart.
       const drawn = await chart(page).evaluate((svg) => {
         const box = svg.getBoundingClientRect();
-        const strips = [...svg.querySelectorAll('.overview-touch')].map(
+        const strips = [...svg.querySelectorAll('.chart-touch')].map(
           (one) => one.getBoundingClientRect().x - box.x,
         );
         const outside = [...svg.querySelectorAll('text')].filter((text) => {

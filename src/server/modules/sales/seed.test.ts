@@ -3,6 +3,8 @@
 // them is tested in personal-data.db.test.ts.
 import { describe, expect, it } from 'vitest';
 import { detailsBody } from '../../../shared/company/profile.ts';
+import { addDays } from '../../../shared/days.ts';
+import { openByAge } from '../../../shared/insights/reports.ts';
 import { invoiceBody } from '../../../shared/sales/invoice.ts';
 import { quoteBody } from '../../../shared/sales/quote.ts';
 import { demoDetails } from '../company/seed.ts';
@@ -95,6 +97,24 @@ describe('the demo invoices', () => {
       }
       const ages = demo.map(({ daysAgo }) => daysAgo);
       expect(ages).toEqual([...ages].sort((a, b) => b - a));
+    },
+  );
+
+  // So the reports have a spread to show (T54). Their terms are 30 days in Sweden and 14 in Germany.
+  it.each(demoCompanies.map(({ slug, country }) => [slug, country === 'SE' ? 30 : 14] as const))(
+    '%s: some are still open, not due yet, a little late and more than 30 days late',
+    (slug, terms) => {
+      const demo = demoInvoices[slug] ?? [];
+      const cancelled = demo.flatMap((one) => ('cancels' in one ? [one.cancels] : []));
+      const today = '2027-01-13';
+      const open = demo.flatMap((one) => {
+        if (!('outcome' in one) || one.outcome !== 'issued') return [];
+        if ('reference' in one && cancelled.includes(one.reference ?? '')) return [];
+        return [{ dueOn: addDays(today, terms - one.daysAgo), count: 1, amount: 1 }];
+      });
+      const { groups } = openByAge(open, today);
+      const some = groups.filter(({ count }) => count > 0).map(({ group }) => group);
+      expect(some).toEqual(['notDue', 'upTo30', 'upTo60']);
     },
   );
 });

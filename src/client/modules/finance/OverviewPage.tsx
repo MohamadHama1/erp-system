@@ -10,6 +10,7 @@ import { overviewQuery, type Overview } from '../../../shared/finance/overview.t
 import { can } from '../../../shared/identity/permissions.ts';
 import { getJurisdiction } from '../../../shared/jurisdiction/index.ts';
 import { formatMoney } from '../../../shared/sales/amounts.ts';
+import { monthName } from '../../components/chart/month-name.ts';
 import { SelectField } from '../../components/ui/fields.tsx';
 import { useLoaded } from '../../components/useLoaded.tsx';
 import { apart } from '../../lib/apart.ts';
@@ -17,7 +18,6 @@ import { usePreferences } from '../../lib/PreferencesProvider.tsx';
 import { useSession } from '../identity/session.tsx';
 import { Money } from '../sales/Money.tsx';
 import { ExpenseTabs } from './ExpenseTabs.tsx';
-import { monthName } from './month-name.ts';
 import { FigureKey, OverviewChart } from './OverviewChart.tsx';
 import { OverviewTable } from './OverviewTable.tsx';
 import { expensesHref } from './paths.ts';
