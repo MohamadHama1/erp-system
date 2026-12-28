@@ -53,15 +53,25 @@ function run(
 }
 
 describe('public/early.js', () => {
-  it.each(['/c/nordvik-lund', '/c/nordvik-lund/', '/c/nordvik-lund/tasks', '/c/abc/customers/42'])(
+  const init = { credentials: 'same-origin', headers: { accept: 'application/json' } };
+
+  it.each(['/c/nordvik-lund/tasks', '/c/abc/customers/42'])(
     'asks for the session at once on %s, a page inside a workspace',
     (pathname) => {
       const { asked, early } = run(pathname);
       const url = `/api/c/${pathname.split('/')[2]}/session`;
-      expect(asked).toEqual([
-        { url, init: { credentials: 'same-origin', headers: { accept: 'application/json' } } },
-      ]);
+      expect(asked).toEqual([{ url, init }]);
       expect(Object.keys(early)).toEqual([url]);
+    },
+  );
+
+  it.each(['/c/nordvik-lund', '/c/nordvik-lund/'])(
+    'asks for what the dashboard shows too on %s, the first page after signing in',
+    (pathname) => {
+      const { asked, early } = run(pathname);
+      const urls = ['/api/c/nordvik-lund/session', '/api/c/nordvik-lund/dashboard'];
+      expect(asked).toEqual(urls.map((url) => ({ url, init })));
+      expect(Object.keys(early)).toEqual(urls);
     },
   );
 

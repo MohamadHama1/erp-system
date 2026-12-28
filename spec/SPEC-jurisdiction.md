@@ -58,6 +58,8 @@ interface Jurisdiction {
 function getJurisdiction(code: CountryCode): Jurisdiction; // an unknown code is a type error
 ```
 
+**The currencies are in a file of their own** (`currency.ts`, T53), and both packs take theirs from it. Showing an amount needs nothing else, so the app's first page doesn't have to load every rule of both countries (SPEC-platform §8.7).
+
 **Dated values.** Anything the law can change carries its validity and its source:
 
 ```ts

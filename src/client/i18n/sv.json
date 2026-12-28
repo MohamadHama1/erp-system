@@ -2305,5 +2305,44 @@
       "notEntered": "Löner, skatter och annat som inte har lagts in här.",
       "noTaxReturn": "Det här är en översikt, inte en deklaration."
     }
+  },
+  "insights": {
+    "dashboard": {
+      "loading": "Hämtar översikten…",
+      "failedTitle": "Översikten kunde inte hämtas",
+      "failed": "Kontrollera din anslutning och försök igen. Menyn fungerar fortfarande.",
+      "withVat": "inkl. moms",
+      "waiting": {
+        "title": "Väntar på dig",
+        "none": "Inget väntar på dig.",
+        "overdue": "Förfallna fakturor: {{total}}",
+        "leave": "Ledighet att besluta om: {{total}}",
+        "expenses": "Utgifter att besluta om: {{total}}"
+      },
+      "tasks": {
+        "title": "Mina uppgifter",
+        "total": "Ska vara klara i dag eller är försenade: {{total}}",
+        "none": "Ingen av dina uppgifter ska vara klar i dag eller är försenad.",
+        "all": "Alla mina uppgifter"
+      },
+      "today": {
+        "title": "I dag, {{day}}",
+        "total": "Bokningar: {{total}}. Återstår: {{left}}.",
+        "none": "Inga bokningar i dag.",
+        "over": "Dagens bokningar är över.",
+        "calendar": "Öppna kalendern"
+      },
+      "figures": {
+        "title": "Pengar",
+        "income": "Intäkter den här månaden",
+        "soFar": "Hittills, exkl. moms",
+        "overview": "Månadsöversikt",
+        "open": "Obetalda fakturor: {{total}}",
+        "notDue": "Ännu inte förfallna: {{total}}",
+        "overdue": "Förfallna: {{total}}",
+        "noneOpen": "Inga fakturor väntar på betalning.",
+        "invoices": "Alla fakturor"
+      }
+    }
   }
 }

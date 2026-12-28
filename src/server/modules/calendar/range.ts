@@ -25,13 +25,25 @@ import { busyDuring, during, type Period } from './conflicts.ts';
 import type { Viewer } from './viewer.ts';
 
 /** The first moment of a day at the company. Both countries' clocks change later at night. */
-function midnight(timeZone: string, day: IsoDate): Date {
+export function midnight(timeZone: string, day: IsoDate): Date {
   const moment = momentAt(timeZone, `${day}T00:00`);
   if (moment === undefined) throw new Error(`${day} has no midnight in ${timeZone}`);
   return moment;
 }
 
 const time = ({ startsAt, endsAt }: Period) => ({ from: startsAt.getTime(), to: endsAt.getTime() });
+
+/** Who is on each of these appointments, by its ID. */
+export async function peopleOn(scope: CompanyScope, ids: readonly string[]) {
+  const peopleOf = new Map<string, string[]>(ids.map((id) => [id, []]));
+  if (ids.length === 0) return peopleOf;
+  const rows = await scope
+    .select({ appointmentId: appointmentPeople.appointmentId, userId: appointmentPeople.userId })
+    .from(appointmentPeople)
+    .where(inArray(appointmentPeople.appointmentId, [...ids]));
+  for (const { appointmentId, userId } of rows) peopleOf.get(appointmentId)?.push(userId);
+  return peopleOf;
+}
 
 export function createCalendar(names: Names) {
   /** The public holidays from one day to another, as the company's settings have them. */
@@ -72,18 +84,6 @@ export function createCalendar(names: Names) {
             eq(appointmentPeople.userId, userId),
           ),
         );
-  }
-
-  /** Who is on each of these, by its ID. */
-  async function peopleOn(scope: CompanyScope, ids: readonly string[]) {
-    const peopleOf = new Map<string, string[]>(ids.map((id) => [id, []]));
-    if (ids.length === 0) return peopleOf;
-    const rows = await scope
-      .select({ appointmentId: appointmentPeople.appointmentId, userId: appointmentPeople.userId })
-      .from(appointmentPeople)
-      .where(inArray(appointmentPeople.appointmentId, [...ids]));
-    for (const { appointmentId, userId } of rows) peopleOf.get(appointmentId)?.push(userId);
-    return peopleOf;
   }
 
   return {

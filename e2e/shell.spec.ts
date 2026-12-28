@@ -286,7 +286,7 @@ test.describe('desktop, 1440 px', () => {
     });
   });
 
-  test('asks who is signed in before the app is there, and only once', async ({
+  test('asks who is signed in and what the dashboard shows before the app is there, and only once', async ({
     page,
     signedIn,
   }) => {
@@ -299,13 +299,15 @@ test.describe('desktop, 1440 px', () => {
       await arrived;
       await route.continue();
     });
-    const session = page.waitForResponse(/\/session$/);
+    const answers = [/\/session$/, /\/dashboard$/].map((path) => page.waitForResponse(path));
     const opened = page.goto(home);
-    await session; // while the app's own code is still being held back
+    await Promise.all(answers); // while the app's own code is still being held back
     arrive();
     await opened;
-    await expect(page.getByRole('heading', { level: 1, name: 'Dashboard' })).toBeVisible();
+    await expect(page.getByRole('region', { name: 'My tasks' })).toBeVisible();
+    await page.waitForLoadState('networkidle');
     expect(asked.filter((path) => path.endsWith('/session'))).toHaveLength(1);
+    expect(asked.filter((path) => path.endsWith('/dashboard'))).toHaveLength(1);
     // Only the texts of the language in use.
     expect(asked.filter((path) => /\/assets\/(en|sv|de|ar)-/.test(path))).toHaveLength(1);
   });
@@ -433,7 +435,7 @@ test.describe('screenshots for the design review', () => {
             await page.setViewportSize({ width, height: width < 1024 ? 812 : 900 });
             await withPreferences(page, { design, theme, language });
             await page.goto(await signedIn());
-            await expect(page.locator('.placeholder')).toBeVisible();
+            await expect(page.locator('.dashboard')).toBeVisible();
             await page.evaluate(() => document.fonts.ready);
             await page.screenshot({
               path: `test-results/shell/${language}-${width}-${design}-${theme}.png`,

@@ -2,13 +2,13 @@
 // language, and read back from what's typed. Everything between is whole numbers: öre or cents,
 // thousandths, and basis points.
 import type { CountryCode } from '../jurisdiction/types.ts';
-import { getJurisdiction } from '../jurisdiction/index.ts';
+import { currencies } from '../jurisdiction/currency.ts';
 
 /** Money with its currency, such as "SEK 10,018.88" or "10 018,88 kr". */
 export function formatMoney(minor: number, country: CountryCode, locale: string): string {
   return new Intl.NumberFormat(locale, {
     style: 'currency',
-    currency: getJurisdiction(country).currency.code,
+    currency: currencies[country].code,
   }).format(minor / 100);
 }
 

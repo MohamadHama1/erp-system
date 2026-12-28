@@ -65,7 +65,8 @@ const columns = {
   assigneeStatus: memberships.status,
 };
 
-const open = ['todo', 'in_progress'] as const satisfies readonly TaskStatus[];
+/** A task that isn't done. */
+export const openStatuses = ['todo', 'in_progress'] as const satisfies readonly TaskStatus[];
 
 /** Where a task's page is, in the workspace. */
 const taskPath = (id: string) => `/tasks/${id}`;
@@ -273,7 +274,7 @@ export function createTasks({ names, transaction }: ProjectSources) {
           : project === 'none'
             ? isNull(tasks.projectId)
             : eq(tasks.projectId, project),
-        status === 'open' ? inArray(tasks.status, [...open]) : eq(tasks.status, status),
+        status === 'open' ? inArray(tasks.status, [...openStatuses]) : eq(tasks.status, status),
         {
           any: undefined,
           none: isNull(tasks.dueOn),

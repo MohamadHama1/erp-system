@@ -1631,6 +1631,17 @@ describe('routes', () => {
     'HEAD /api/c/:workspace/finance/overview': expenseRoute('HEAD', () => '/finance/overview', {
       own: 200,
     }),
+    // The dashboard (T53): the open invoices and the waiting expenses are A's own, and nothing of B's.
+    'GET /api/c/:workspace/dashboard': async (t) => {
+      await expenseRoute('GET', () => '/dashboard', { own: 200 })(t);
+      const res = await t.request('GET', `/api/c/${t.a.slug}/dashboard`, {
+        cookie: await t.ownerOfA(),
+      });
+      const { waiting } = res.json<{ waiting: { expenses: number } }>();
+      const own = (await t.expensesOf(t.a.id)).filter(({ status }) => status === 'waiting');
+      expect(waiting.expenses).toBe(own.length);
+    },
+    'HEAD /api/c/:workspace/dashboard': expenseRoute('HEAD', () => '/dashboard', { own: 200 }),
     'GET /api/c/:workspace/expenses/:id': expenseRoute('GET', (id) => `/expenses/${id}`, {
       own: 404,
     }),

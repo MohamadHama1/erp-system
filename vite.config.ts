@@ -124,15 +124,21 @@ function compressedCopies(): Plugin {
 const otherPages = ['website.html', 'legal/privacy.html', 'legal/imprint.html', 'legal/terms.html'];
 
 interface ModuleGraph {
-  getModuleInfo: (id: string) => { importedIds: string[] } | null;
+  getModuleInfo: (id: string) => { importedIds: string[]; dynamicallyImportedIds: string[] } | null;
 }
 
-/** A module and everything it imports, not counting what it loads later with import(). */
-function withImports(graph: ModuleGraph, id: string, seen = new Set<string>()): Set<string> {
+/** A module and everything it imports. `later` counts what it loads later with import() too. */
+function withImports(
+  graph: ModuleGraph,
+  id: string,
+  { later = false } = {},
+  seen = new Set<string>(),
+): Set<string> {
   if (seen.has(id)) return seen;
   seen.add(id);
-  for (const imported of graph.getModuleInfo(id)?.importedIds ?? []) {
-    withImports(graph, imported, seen);
+  const { importedIds = [], dynamicallyImportedIds = [] } = graph.getModuleInfo(id) ?? {};
+  for (const imported of later ? [...importedIds, ...dynamicallyImportedIds] : importedIds) {
+    withImports(graph, imported, { later }, seen);
   }
   return seen;
 }
@@ -140,7 +146,7 @@ function withImports(graph: ModuleGraph, id: string, seen = new Set<string>()): 
 /**
  * Which file a module of the app goes into (SPEC-platform §8.7). What the app needs to start is one
  * file: on a slow network, every further one waits for its turn. The few modules that the website
- * needs too are in a file of their own, so that the website doesn't load the app.
+ * needs too, at once or later, are in a file of their own: or it would load the app, and start it.
  */
 function appFiles() {
   const page = (name: string) => normalizePath(resolve('src/client', name));
@@ -149,9 +155,9 @@ function appFiles() {
   const isFirst = (id: string, graph: ModuleGraph) =>
     (first ??= withImports(graph, page('index.html'))).has(id);
   const isElsewhere = (id: string, graph: ModuleGraph) =>
-    (elsewhere ??= new Set(otherPages.flatMap((name) => [...withImports(graph, page(name))]))).has(
-      id,
-    );
+    (elsewhere ??= new Set(
+      otherPages.flatMap((name) => [...withImports(graph, page(name), { later: true })]),
+    )).has(id);
   return [
     {
       // Taken first, or the app's file would take them along with the modules that import them.

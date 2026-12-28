@@ -423,11 +423,15 @@ export async function giveComments(workspace: string, title: string, count: numb
   }
 }
 
-/** Gives someone approved holiday from the first day to the last, whoever would have to approve it. */
+/**
+ * Gives someone holiday from the first day to the last, whoever would have to approve it: approved,
+ * unless it still has to be.
+ */
 export async function giveLeave(
   workspace: string,
   email: string,
   days: Pick<LeaveSpan, 'firstDay' | 'lastDay'> & Partial<LeaveSpan>,
+  status: 'approved' | 'pending' = 'approved',
 ): Promise<void> {
   const dataKey = process.env.E2E_DATA_KEY;
   if (dataKey === undefined) throw new Error('E2E_DATA_KEY isn’t set');
@@ -452,7 +456,7 @@ export async function giveLeave(
         firstPart: 'morning',
         lastPart: 'afternoon',
         ...days,
-        status: 'approved',
+        status,
         deleteOn: leaveDeletedOn(days.lastDay, found.country),
         createdAt: at,
         updatedAt: at,

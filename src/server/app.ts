@@ -19,6 +19,7 @@ import { expenseResolver, hasExpenses, senderResolver } from './modules/finance/
 import { receiptUploads, registerExpenseRoutes } from './modules/finance/routes.ts';
 import { createIdentity, type IdentityOptions } from './modules/identity/index.ts';
 import { registerNotificationRoutes } from './modules/notifications/routes.ts';
+import { registerInsightsRoutes } from './modules/insights/routes.ts';
 import { createPrivacyRegistry } from './modules/privacy/handlers.ts';
 import {
   deletionsPerHour,
@@ -227,6 +228,7 @@ export async function buildApp(
           at,
         ),
     });
+    registerInsightsRoutes(app, work);
     // Export and deletion (SPEC-privacy, T28): every module that stores personal data registers
     // its handler; identity's comes first and is erased last.
     const privacy = createPrivacyRegistry(config, identity.personalData.handler);

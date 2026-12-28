@@ -2305,5 +2305,44 @@
       "notEntered": "Löhne, Steuern und alles andere, was hier nicht eingetragen ist.",
       "noTaxReturn": "Das ist eine Übersicht, keine Steuererklärung."
     }
+  },
+  "insights": {
+    "dashboard": {
+      "loading": "Übersicht wird geladen…",
+      "failedTitle": "Die Übersicht wurde nicht geladen",
+      "failed": "Prüfen Sie Ihre Verbindung und versuchen Sie es erneut. Das Menü funktioniert weiterhin.",
+      "withVat": "inkl. USt.",
+      "waiting": {
+        "title": "Wartet auf Sie",
+        "none": "Nichts wartet auf Sie.",
+        "overdue": "Überfällige Rechnungen: {{total}}",
+        "leave": "Abwesenheiten zu entscheiden: {{total}}",
+        "expenses": "Ausgaben zu entscheiden: {{total}}"
+      },
+      "tasks": {
+        "title": "Meine Aufgaben",
+        "total": "Heute fällig oder überfällig: {{total}}",
+        "none": "Keine Ihrer Aufgaben ist heute fällig oder überfällig.",
+        "all": "Alle meine Aufgaben"
+      },
+      "today": {
+        "title": "Heute, {{day}}",
+        "total": "Termine: {{total}}. Noch nicht vorbei: {{left}}.",
+        "none": "Heute keine Termine.",
+        "over": "Die heutigen Termine sind vorbei.",
+        "calendar": "Kalender öffnen"
+      },
+      "figures": {
+        "title": "Geld",
+        "income": "Einnahmen in diesem Monat",
+        "soFar": "Bisher, ohne USt.",
+        "overview": "Monatsübersicht",
+        "open": "Offene Rechnungen: {{total}}",
+        "notDue": "Noch nicht fällig: {{total}}",
+        "overdue": "Überfällig: {{total}}",
+        "noneOpen": "Keine Rechnung wartet auf Zahlung.",
+        "invoices": "Alle Rechnungen"
+      }
+    }
   }
 }
