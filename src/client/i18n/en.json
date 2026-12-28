@@ -53,7 +53,7 @@
       },
       "reports": {
         "title": "Reports",
-        "description": "Revenue, customers and receivables"
+        "description": "Income, customers and open invoices"
       },
       "settings": {
         "title": "Settings",
@@ -2342,6 +2342,38 @@
         "overdue": "Overdue: {{total}}",
         "noneOpen": "No invoices are waiting to be paid.",
         "invoices": "All invoices"
+      }
+    },
+    "reports": {
+      "loading": "Loading the reports…",
+      "failedTitle": "The reports didn’t load",
+      "income": {
+        "title": "Income over the last 12 months",
+        "basis": "Without VAT, by the day customers paid.",
+        "period": "Last 12 months",
+        "chart": "Chart of the income of each month from {{from}} to {{to}}. Altogether: {{total}}. The table below has the numbers.",
+        "table": "Income for each month from {{from}} to {{to}}",
+        "none": "No income in the last 12 months. It shows up here once an invoice is marked as paid."
+      },
+      "customers": {
+        "title": "Customers with the most income in {{year}}",
+        "basis": "This year so far, without VAT.",
+        "customer": "Customer",
+        "share": "Share",
+        "other": "Other customers",
+        "deleted": "Deleted customers",
+        "none": "No customer has paid an invoice this year yet."
+      },
+      "age": {
+        "title": "Open invoices by age",
+        "basis": "What customers still have to pay, incl. VAT. An invoice is late from the day after its due date.",
+        "age": "Age",
+        "amount": "Amount",
+        "invoices": "Invoices",
+        "notDue": "Not due yet",
+        "upTo30": "1–30 days late",
+        "upTo60": "31–60 days late",
+        "over60": "More than 60 days late"
       }
     }
   }

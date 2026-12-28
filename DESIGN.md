@@ -183,12 +183,13 @@ The corner language goes from round to crisp. Soft is the roundest: 24px cards, 
 - **Internal Padding:** `--space-card`.
 
 ### Charts
-The monthly overview (T51) sets the pattern. Charts are our own SVG, drawn in real pixels.
+The monthly overview (T51) sets the pattern, and the reports (T54) share its frame. Charts are our own SVG, drawn in real pixels.
 - **Shape before colour:** income is a filled bar (`--chart-1`), expenses an outlined bar with a light fill (`--chart-2`), and profit a 2 px line with dots in the card's text colour. `tokens.test.ts` checks that the two bar colours differ enough, also without red or green vision.
 - **The figures above the chart are its legend.** Each has the chart's own mark beside its name. Pointing at a month, or tapping it, shows that month's figures there. Nothing floats over the chart.
 - **Quiet frame:** hairline grid (`--chart-grid`), a darker zero line, and short round amounts (`--chart-axis`, 12 px). Bars are at most 24 px wide and rounded only at the end that says how much.
 - **A table under it has every number,** and for a screen reader the chart is one sentence.
 - **In Arabic** the months run from right to left, and the amounts are on the right.
+- **Thin bars in a table** (T54) compare its rows: 8 px high, square at zero and rounded at the end, the longest for the largest amount. They're decoration for the numbers beside them, so a screen reader skips them. Totals and "Other customers" have none. Income is `--chart-1`. What isn't income yet is grey (`--chart-axis`).
 
 ### Dashboard
 The page people start with (T53). It answers "what do I do first", so what waits comes before what's nice to know.
@@ -196,6 +197,12 @@ The page people start with (T53). It answers "what do I do first", so what waits
 - **Rows, not tiles.** What waits is a line with an icon and a link, never a coloured box with a big number. A row fills with `--accent` under the pointer.
 - **Two amounts are large** (1.375rem, 600): this month's income and the open invoices. Under each stands which kind of amount it is.
 - **Nothing to show is a sentence,** never an empty card, and a link to the page it's about stays. Only the month's income is an amount also when it's zero.
+
+### Reports
+Three cards, one below the other (T54): income by month, customers, open invoices by age. Each says under its title what kind of amount it has.
+- **The months stand in two halves** of six from 768px, with the total under the last one, and in one column on phones.
+- **On a phone a name has a line to itself,** and the bar, the amount and the share share the next one.
+- **A customer's whole row is the link,** as in the lists.
 
 ### Status bar
 Classic only: a hairline-topped strip under the page, showing the demo-data notice and the version.

@@ -77,6 +77,7 @@ const InvoicesPage = page(() => import('./modules/sales/InvoicesPage.tsx'));
 const InvoicePage = page(() => import('./modules/sales/InvoicePage.tsx'));
 const InvoiceFormPage = page(() => import('./modules/sales/InvoiceFormPage.tsx'));
 const InvoiceReviewPage = page(() => import('./modules/sales/InvoiceReviewPage.tsx'));
+const ReportsPage = page(() => import('./modules/insights/ReportsPage.tsx'));
 const ErasurePage = page(() => import('./modules/privacy/ErasurePage.tsx'));
 const NoticePage = page(() => import('./modules/privacy/NoticePage.tsx'));
 const PasswordResetRequestPage = page(
@@ -93,6 +94,7 @@ const built: readonly string[] = [
   'invoices',
   'projects',
   'quotes',
+  'reports',
   'staff',
   'tasks',
 ];
@@ -199,6 +201,9 @@ const routes = (
         <Route path=":id" element={<InvoicePage />} />
         <Route path=":id/edit" element={<InvoiceFormPage />} />
         <Route path=":id/issue" element={<InvoiceReviewPage />} />
+      </Route>
+      <Route path="reports" element={<ModuleGate page="reports" />}>
+        <Route index element={<ReportsPage />} />
       </Route>
       <Route path="staff" element={<StaffPage />} />
       <Route path="staff/leave" element={<LeavePage />} />

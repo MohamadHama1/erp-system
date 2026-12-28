@@ -53,7 +53,7 @@
       },
       "reports": {
         "title": "Rapporter",
-        "description": "Intäkter, kunder och kundfordringar"
+        "description": "Intäkter, kunder och obetalda fakturor"
       },
       "settings": {
         "title": "Inställningar",
@@ -2342,6 +2342,38 @@
         "overdue": "Förfallna: {{total}}",
         "noneOpen": "Inga fakturor väntar på betalning.",
         "invoices": "Alla fakturor"
+      }
+    },
+    "reports": {
+      "loading": "Hämtar rapporterna…",
+      "failedTitle": "Rapporterna kunde inte hämtas",
+      "income": {
+        "title": "Intäkter de senaste 12 månaderna",
+        "basis": "Exkl. moms, efter dagen då kunderna betalade.",
+        "period": "Senaste 12 månaderna",
+        "chart": "Diagram över intäkterna varje månad från {{from}} till {{to}}. Tillsammans: {{total}}. Siffrorna står i tabellen nedanför.",
+        "table": "Intäkter för varje månad från {{from}} till {{to}}",
+        "none": "Inga intäkter de senaste 12 månaderna. De syns här när en faktura har markerats som betald."
+      },
+      "customers": {
+        "title": "Kunder med störst intäkter {{year}}",
+        "basis": "Hittills i år, exkl. moms.",
+        "customer": "Kund",
+        "share": "Andel",
+        "other": "Övriga kunder",
+        "deleted": "Raderade kunder",
+        "none": "Ingen kund har betalat någon faktura i år ännu."
+      },
+      "age": {
+        "title": "Obetalda fakturor efter ålder",
+        "basis": "Det som kunderna har kvar att betala, inkl. moms. En faktura är sen från dagen efter förfallodagen.",
+        "age": "Ålder",
+        "amount": "Belopp",
+        "invoices": "Fakturor",
+        "notDue": "Ännu inte förfallna",
+        "upTo30": "1–30 dagar sena",
+        "upTo60": "31–60 dagar sena",
+        "over60": "Mer än 60 dagar sena"
       }
     }
   }

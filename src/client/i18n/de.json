@@ -53,7 +53,7 @@
       },
       "reports": {
         "title": "Berichte",
-        "description": "Umsatz, Kunden und offene Forderungen"
+        "description": "Einnahmen, Kunden und offene Rechnungen"
       },
       "settings": {
         "title": "Einstellungen",
@@ -2342,6 +2342,38 @@
         "overdue": "Überfällig: {{total}}",
         "noneOpen": "Keine Rechnung wartet auf Zahlung.",
         "invoices": "Alle Rechnungen"
+      }
+    },
+    "reports": {
+      "loading": "Berichte werden geladen…",
+      "failedTitle": "Die Berichte wurden nicht geladen",
+      "income": {
+        "title": "Einnahmen der letzten 12 Monate",
+        "basis": "Ohne USt., nach dem Tag, an dem die Kunden bezahlt haben.",
+        "period": "Letzte 12 Monate",
+        "chart": "Diagramm der Einnahmen für jeden Monat von {{from}} bis {{to}}. Zusammen: {{total}}. Die Zahlen stehen in der Tabelle darunter.",
+        "table": "Einnahmen für jeden Monat von {{from}} bis {{to}}",
+        "none": "Keine Einnahmen in den letzten 12 Monaten. Sie erscheinen hier, sobald eine Rechnung als bezahlt markiert ist."
+      },
+      "customers": {
+        "title": "Kunden mit den höchsten Einnahmen {{year}}",
+        "basis": "Dieses Jahr bisher, ohne USt.",
+        "customer": "Kunde",
+        "share": "Anteil",
+        "other": "Übrige Kunden",
+        "deleted": "Gelöschte Kunden",
+        "none": "In diesem Jahr hat noch kein Kunde eine Rechnung bezahlt."
+      },
+      "age": {
+        "title": "Offene Rechnungen nach Alter",
+        "basis": "Was die Kunden noch zahlen müssen, inkl. USt. Eine Rechnung ist ab dem Tag nach ihrer Fälligkeit überfällig.",
+        "age": "Alter",
+        "amount": "Betrag",
+        "invoices": "Rechnungen",
+        "notDue": "Noch nicht fällig",
+        "upTo30": "1–30 Tage überfällig",
+        "upTo60": "31–60 Tage überfällig",
+        "over60": "Mehr als 60 Tage überfällig"
       }
     }
   }

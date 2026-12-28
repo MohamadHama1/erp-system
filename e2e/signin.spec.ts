@@ -112,10 +112,10 @@ test.describe('sign-in', () => {
       await page
         .getByRole('navigation', { name: 'Main navigation' })
         .getByRole('link', {
-          name: 'Reports',
+          name: 'Settings',
         })
         .click();
-      await expect(page.getByRole('heading', { level: 1, name: 'Reports' })).toBeVisible();
+      await expect(page.getByRole('heading', { level: 1, name: 'Settings' })).toBeVisible();
 
       // The server ends the session behind the page's back, as an idle timeout would.
       const { token } = (await (await page.request.get('/api/csrf-token')).json()) as {

@@ -45,6 +45,7 @@ import {
   seedDemoProfiles,
 } from '../src/server/modules/staff/seed.ts';
 import { createFieldCipher } from '../src/server/security/field-crypto.ts';
+import type { Reports } from '../src/shared/insights/reports.ts';
 import { makePdf } from './fixtures/pdfs.ts';
 import { csrfHeaders } from './setup/csrf.ts';
 import {
@@ -2210,6 +2211,30 @@ describe('routes', () => {
       (id) => `/invoices/${id}/copy`,
       { own: 404 },
     ),
+    // The reports (T54): what's open and what came in is A's own, and so are the customers they name.
+    'GET /api/c/:workspace/reports': async (t) => {
+      await invoiceRoute('GET', () => '/reports', { own: 200 })(t);
+      const res = await t.request('GET', `/api/c/${t.a.slug}/reports`, {
+        cookie: await t.ownerOfA(),
+      });
+      const { income, customers, openInvoices } = res.json<Reports>();
+      const { invoices } = await t.invoicesOf(t.a.id);
+      const cancelled = new Set(invoices.map(({ cancelsInvoiceId }) => cancelsInvoiceId));
+      const open = invoices.filter(
+        ({ id, kind, number, paidOn }) =>
+          kind === 'invoice' && number !== null && paidOn === null && !cancelled.has(id),
+      );
+      const since = income.months[0]?.month ?? '';
+      const moved = invoices.filter((one) => (one.paidOn ?? one.repaidOn ?? '') >= since);
+      expect(open.length).toBeGreaterThan(0);
+      expect(moved.length).toBeGreaterThan(0);
+      expect(openInvoices.total.count).toBe(open.length);
+      expect(income.total).toBe(moved.reduce((sum, { net }) => sum + (net ?? 0), 0));
+      const own = (await t.customersOf(t.a.id)).customers.map(({ id }) => id);
+      expect(customers.top.length).toBeGreaterThan(0);
+      for (const { id } of customers.top) expect(own).toContain(id);
+    },
+    'HEAD /api/c/:workspace/reports': invoiceRoute('HEAD', () => '/reports', { own: 200 }),
     'POST /api/c/:workspace/quotes/:id/invoice': async (t) => {
       const before = await t.invoicesOf(t.b.id);
       await quoteRoute('POST', (id) => `/quotes/${id}/invoice`, { own: 404 })(t);

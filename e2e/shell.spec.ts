@@ -39,7 +39,7 @@ test.describe('desktop, 1440 px', () => {
     );
     await expect(page).toHaveTitle('Customers · ERP System');
     await nav.getByRole('link', { name: 'Reports' }).click();
-    await expect(page.getByText('Coming in a later step')).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'Reports' })).toBeVisible();
   });
 
   test('switches design and theme from the header, and remembers them', async ({
@@ -389,7 +389,7 @@ for (const language of ['en', 'ar'] as const) {
     }) => {
       await page.setViewportSize({ width, height: 800 });
       await withPreferences(page, { language });
-      await page.goto(`${await signedIn()}/reports`);
+      await page.goto(`${await signedIn()}/settings`);
       await expect(page.locator('.placeholder')).toBeVisible();
       for (const design of designs) {
         await page.evaluate((d) => {

@@ -1904,3 +1904,21 @@ The 7 open questions in app.md §16:
   - With 10,000 customers, 10,000 invoices and 20,000 appointments, and as many in another company, the dashboard's route answers within 300 ms (p95).
 - **Not tested:** a real phone or tablet, Safari and Firefox, and the real server.
 - **Next:** a pull request with Auto-fix on, merged once its checks are green. After that T54, the reports, on the owner's word.
+
+### T54: the reports (2026-12-28)
+- **Asked:** "Start T54", after T53's merge (PR #76).
+- **What it shows,** to Owners and Managers: the income of the last 12 months as a chart and a table, the ten customers with the most income this year with their share, and the open invoices by age. An Employee is told who may open the page, and the server sends them nothing.
+- **The figures agree** with the monthly overview, the dashboard and the invoice list. They use the same rules, and tests compare them.
+- **A deleted customer isn't named.** What they paid stays in the total, in one line for all deleted customers.
+- **Decided while building** (SPEC-insights §5):
+  - The age groups have two links under them, not due yet and overdue, instead of one for each group. The invoice list doesn't know the groups, so a link from "31–60 days late" would lead to more invoices than its number says.
+  - A customer who brought in nothing, or got back more than they paid, is one of the "Other customers".
+  - Until T55 a customer's name leads to their page, since the history isn't there yet.
+- **A problem the browser tests found before anything was committed:** a customer's link covered the whole page, so a click anywhere on the chart opened that customer. It now covers only the customer's own row.
+- **Each demo company got one more invoice,** more than 30 days late. Without it, only two of the four age groups had anything in them.
+- **No GEN-2 item, no new packages, no database change, and no change to the CSP.** The threat model is SPEC-insights §12. COMPLIANCE.md now says what the invoices' amounts are added up for.
+- **Tests:** 5,485 unit and database tests, 343 browser tests and 8 speed tests pass, with lint, formatting, the type check, knip, full coverage of `jurisdiction`, the bundle secrets check and both size limits clean. `pnpm audit --prod` finds no known vulnerabilities.
+  - One database test failed in the full run and passed afterwards: it creates both demo companies, which takes 2.5 to 6.7 s on this computer, and it had the usual limit of 5 s. It now has 30 s, like the two tests beside it that do the same.
+  - With 10,000 customers and 10,000 invoices, and as many in another company, the reports' route answers within 300 ms (p95).
+- **Not tested:** a real phone or tablet, Safari and Firefox, and the real server.
+- **Next:** a pull request with Auto-fix on, merged once its checks are green. After that T55, the customer's history, on the owner's word.
