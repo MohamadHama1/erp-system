@@ -1885,3 +1885,22 @@ The 7 open questions in app.md §16:
   - Of the 6 speed tests, the 4 for the website passed. One of the 2 for the task list failed with the first limit, as above. With the new one both passed, three times.
 - **Found by GitHub's checks, and fixed before merging: a press on the bell could get lost.** One browser test failed on its first try and passed on the second. When someone pressed a menu's button in the short moment between its code arriving and the menu being drawn, nothing opened. A new test that presses in exactly that moment failed before the fix, and passes now.
 - **Not tested:** a real phone or tablet, Safari and Firefox, and the real server, which can send many files at once and may behave differently from the test server.
+
+### T53, second part: the dashboard (2026-12-28)
+- **Asked:** "Start T53" and "continue". The first part, the faster start, is merged (PR #75).
+- **What it shows:** the page people start with now has what waits for them (overdue invoices, leave and expenses to decide on), their tasks due today or overdue, and today's appointments that aren't over yet. Owners and Managers also see this month's income and the open invoices. Every line leads to the page or list behind it.
+- **An Employee's answer from the server has only their own day.** The figures aren't hidden by the page, they're never sent. Leave is only a number for everyone, so the page never says who is off or why.
+- **The limit is reached, so there's nothing for the owner to decide:** on a first visit over a slow phone network, the figures show after 1.5 to 1.8 s (390 px, English) and 1.6 s (1440 px, Arabic), measured on this computer. app.md §12 asks for 2.5 s, and a test in CI now keeps it.
+- **Decided while building** (SPEC-insights §4):
+  - With no open invoices, the page says so instead of showing an amount of zero.
+  - Open invoices leads to two lists, not due yet and overdue, because the invoice list keeps those apart.
+  - A task shows its priority only when it's high or urgent.
+- **Two problems the checks found before anything was committed:**
+  - The first load grew to 207 KB, over its limit of 205. Showing an amount brought every rule of both countries along. Each country's currency is now in a file of its own, still inside `jurisdiction`, and the first load is 196.1 KB. The limit wasn't raised.
+  - The public website broke, because something it loads later had moved into the app's file. The build now counts what the website loads later too.
+- **The demo companies got five tasks.** Their Owners, and the German Manager, had none due today or overdue, so their dashboard would have shown an empty "My tasks". On weekends, and early in a month, they can still have no appointments or no income yet.
+- **No GEN-2 item, no new packages, no database change, and no change to the CSP.** The threat model is SPEC-insights §12.
+- **Tests:** 5,452 unit and database tests, 326 browser tests and 8 speed tests pass, with lint, formatting, the type check, knip, full coverage of `jurisdiction`, the bundle secrets check and both size limits clean. `pnpm audit --prod` finds no known vulnerabilities.
+  - With 10,000 customers, 10,000 invoices and 20,000 appointments, and as many in another company, the dashboard's route answers within 300 ms (p95).
+- **Not tested:** a real phone or tablet, Safari and Firefox, and the real server.
+- **Next:** a pull request with Auto-fix on, merged once its checks are green. After that T54, the reports, on the owner's word.

@@ -59,6 +59,19 @@ describe('the demo tasks', () => {
     }
   });
 
+  it('give the dashboard something to show: every Owner and Manager, and an Employee, has one due', () => {
+    for (const { slug, people } of demoCompanies) {
+      const due = (demoTasks[slug] ?? []).filter(
+        (task) => task.status !== 'done' && task.due !== null && task.due <= 0,
+      );
+      const theirs = people.filter(({ email }) => due.some(({ assignee }) => assignee === email));
+      for (const person of people) {
+        if (person.role !== 'employee') expect(theirs, person.name).toContain(person);
+      }
+      expect(theirs.map(({ role }) => role)).toContain('employee');
+    }
+  });
+
   it.each(demoCompanies.map((company) => [company.slug, company] as const))(
     '%s: each is valid, and nobody has one they can’t open (§5)',
     (slug, { people }) => {

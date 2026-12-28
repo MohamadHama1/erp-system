@@ -4953,4 +4953,135 @@
       transition: none;
     }
   }
+
+  /* The dashboard (SPEC-insights §11): what waits on top, the day below it, and the figures beside
+     the day on wide screens. */
+  .dashboard {
+    display: grid;
+    gap: var(--space-gap);
+  }
+
+  .dashboard-part {
+    display: grid;
+    min-inline-size: 0;
+    align-content: start;
+    gap: 14px;
+  }
+
+  .dashboard-none {
+    display: flex;
+    align-items: center;
+    color: var(--muted-foreground);
+    gap: 8px;
+  }
+
+  .dashboard-waits,
+  .dashboard-list {
+    display: grid;
+    padding: 0;
+    gap: 4px;
+    list-style: none;
+  }
+
+  .dashboard-row {
+    position: relative;
+    display: grid;
+    min-inline-size: 0;
+    padding: 8px;
+    margin-inline: -8px;
+    border-radius: var(--corner-control);
+    gap: 2px 12px;
+    overflow-wrap: anywhere;
+  }
+
+  .dashboard-waits .dashboard-row {
+    grid-template-columns: 20px minmax(0, 1fr);
+  }
+
+  .dashboard-icon {
+    inline-size: 20px;
+    block-size: 20px;
+    margin-block-start: 1px;
+    color: var(--muted-foreground);
+  }
+
+  .dashboard-appointment {
+    grid-template-columns: 6.5rem minmax(0, 1fr);
+  }
+
+  .dashboard-tags {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    margin-block-start: 4px;
+    gap: 6px 8px;
+  }
+
+  .dashboard-more {
+    justify-self: start;
+    color: var(--link);
+    font-weight: 600;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+
+  .dashboard-amounts {
+    display: grid;
+    gap: 20px;
+  }
+
+  .dashboard-amounts > div {
+    display: grid;
+    align-content: start;
+    justify-items: start;
+    gap: 2px;
+  }
+
+  .dashboard-amount {
+    font-size: 1.375rem;
+    font-weight: 600;
+    line-height: 1.3;
+  }
+
+  .dashboard-amounts .dashboard-more {
+    display: inline-block;
+    margin-block-start: 6px;
+  }
+
+  @media (hover: hover) {
+    .dashboard-row:hover {
+      background: var(--accent);
+    }
+  }
+
+  @media (min-width: 768px) {
+    .dashboard {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .dashboard-waiting,
+    .dashboard-figures {
+      grid-column: 1 / -1;
+    }
+
+    .dashboard-waits,
+    .dashboard-amounts {
+      grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
+    }
+  }
+
+  @media (min-width: 1360px) {
+    .dashboard[data-figures='true'] {
+      grid-template-columns: repeat(2, minmax(0, 1fr)) 17rem;
+    }
+
+    .dashboard-figures {
+      align-self: start; /* two figures beside a long list don't need its height */
+      grid-column: auto;
+    }
+
+    .dashboard-amounts {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
 }

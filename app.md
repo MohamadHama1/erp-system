@@ -268,13 +268,13 @@ These are the headline criteria. Each module's own spec adds detail before it's 
 - [x] A monthly overview shows income, expenses and profit for the current year, as a chart and a table, in the company's currency and without VAT.
 
 ### insights
-- [ ] **Dashboard:**
+- [x] **Dashboard:**
   - my tasks due today or overdue
   - today's appointments
   - open invoices (count and amount)
   - income this month so far
   - what's waiting: overdue invoices, and leave and expenses this person can approve
-- [ ] The dashboard follows roles: Employees see only their own tasks and appointments. The figures and what's waiting are for Owner and Manager.
+- [x] The dashboard follows roles: Employees see only their own tasks and appointments. The figures and what's waiting are for Owner and Manager.
 - [ ] **Reports:**
   - income per month over the last 12 months
   - top 10 customers by income this year, without naming deleted customers

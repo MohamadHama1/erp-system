@@ -17,6 +17,8 @@
 // - Checkpoint F (2026-12-25): the cancellation of that invoice (T45), which copies it.
 // - T50 (2026-12-26): an expense's supplier and description, the name of whoever paid and the reason
 //   it was rejected, on its page, in the form, in the list and its filter, and in both notifications.
+// - T53 (2026-12-28): a task's title and project, and an appointment's title, place and people, on the
+//   dashboard.
 // Emails, ID numbers and bank details can't hold these: they must be valid ones. The fixtures fail
 // the test on any page error, console error or CSP violation; here a dialog, an injected element or
 // a script fails it too.
@@ -30,7 +32,9 @@ import {
   e2ePassword,
   freshCompany,
   freshPerson,
+  giveAppointments,
   giveDetails,
+  giveTasks,
   signIn,
 } from './accounts.ts';
 import { expect, test } from './fixtures.ts';
@@ -890,6 +894,43 @@ test('script text in an expense shows as plain text wherever it does (INP-2)', a
   await page.getByRole('link', { name: 'Correct and send again' }).click();
   await expect(page.getByRole('main').getByRole('heading', { level: 2 })).toContainText(supplier);
   await expect(page.getByLabel('What it was for', { exact: true })).toHaveValue(description);
+  await expectNothingInjected(page);
+  expect(problems).toEqual([]);
+});
+
+test('script text on the dashboard shows as plain text (INP-2)', async ({ page, baseURL }) => {
+  watch(page);
+  const person = `<img src=x onerror=alert(1)> Berg`;
+  const task = `"><script>alert(2)</script> Order the boards`;
+  const appointment = `<svg onload=alert(3)> <img src=x onerror=alert(4)>`;
+  const place = `</p><script>alert(5)</script> "onmouseover="alert(6)`;
+  const project = `<img src=x onerror=alert(7)> Terrace`;
+  const company = await freshCompany();
+  const { email } = await freshPerson({ workspace: company.slug, name: person });
+  await signIn(page, baseURL ?? '', company.owner.email, company.slug);
+  await page.goto(`/c/${company.slug}/projects/new`);
+  await page.getByLabel('Name', { exact: true }).fill(project);
+  await page.getByRole('main').locator('button[type=submit]').click();
+  await expect(page.getByRole('heading', { level: 2, name: project })).toBeVisible();
+  await giveTasks(company.slug, [{ title: task, project, assignee: company.owner.email, due: 0 }]);
+  const today = todayAt('SE', new Date());
+  await giveAppointments(company.slug, [
+    {
+      title: appointment,
+      from: `${today}T00:00`,
+      to: `${addDays(today, 1)}T00:00`,
+      people: [email],
+      place,
+    },
+  ]);
+
+  await page.goto(`/c/${company.slug}`);
+  const main = page.getByRole('main');
+  await expect(main.getByRole('link', { name: task, exact: true })).toBeVisible();
+  await expect(main.getByRole('link', { name: appointment, exact: true })).toBeVisible();
+  for (const text of [project, person, place]) {
+    await expect(main.getByText(text)).toBeVisible();
+  }
   await expectNothingInjected(page);
   expect(problems).toEqual([]);
 });

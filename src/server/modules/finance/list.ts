@@ -1,6 +1,6 @@
 // The list of expenses (SPEC-finance §9, T50): a page of what matches, with how many there are and
 // what they come to. An Employee's sum is over their own, as their list is.
-import { and, asc, count, desc, eq, gte, isNull, lte, or, sum, type SQL } from 'drizzle-orm';
+import { and, asc, count, desc, eq, gte, isNull, lte, ne, or, sum, type SQL } from 'drizzle-orm';
 import type { Asker } from '../../../shared/finance/approval.ts';
 import {
   expensePageSize,
@@ -9,6 +9,7 @@ import {
   type ExpensePage,
   type ExpenseSearch,
 } from '../../../shared/finance/expense.ts';
+import { can } from '../../../shared/identity/permissions.ts';
 import { expenses } from '../../db/schema/index.ts';
 import { contains } from '../../db/search.ts';
 import { readMembers, type Names } from '../identity/named-members.ts';
@@ -28,6 +29,26 @@ const inStatus = (status: ExpenseFilter): SQL | undefined =>
 function inMonth(month: string): SQL | undefined {
   const { first, last } = monthDays(month);
   return and(gte(expenses.spentOn, first), lte(expenses.spentOn, last));
+}
+
+/**
+ * How many wait for this person's decision (SPEC-insights §4, T53), by the same rule as `mayDecide`:
+ * only an Owner decides about money that goes to themselves.
+ */
+export async function expensesToDecide(scope: CompanyScope, asker: Asker): Promise<number> {
+  if (!can(asker.role, 'expenses:approve')) return 0;
+  const [found] = await scope
+    .select({ total: count() })
+    .from(expenses)
+    .where(
+      and(
+        eq(expenses.status, 'waiting'),
+        asker.role === 'owner'
+          ? undefined
+          : or(isNull(expenses.paidByUserId), ne(expenses.paidByUserId, asker.userId)),
+      ),
+    );
+  return found?.total ?? 0;
 }
 
 export const createExpenseList = (names: Names) => ({

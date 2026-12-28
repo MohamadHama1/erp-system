@@ -2305,5 +2305,44 @@
       "notEntered": "Wages, taxes and anything else that isn’t entered here.",
       "noTaxReturn": "It’s an overview, not a tax return."
     }
+  },
+  "insights": {
+    "dashboard": {
+      "loading": "Loading the dashboard…",
+      "failedTitle": "The dashboard didn’t load",
+      "failed": "Check your connection and try again. The menu still works.",
+      "withVat": "incl. VAT",
+      "waiting": {
+        "title": "Waiting for you",
+        "none": "Nothing is waiting for you.",
+        "overdue": "Overdue invoices: {{total}}",
+        "leave": "Leave requests to decide on: {{total}}",
+        "expenses": "Expenses to decide on: {{total}}"
+      },
+      "tasks": {
+        "title": "My tasks",
+        "total": "Due today or overdue: {{total}}",
+        "none": "None of your tasks is due today or overdue.",
+        "all": "All my tasks"
+      },
+      "today": {
+        "title": "Today, {{day}}",
+        "total": "Appointments: {{total}}. Not over yet: {{left}}.",
+        "none": "No appointments today.",
+        "over": "Today’s appointments are over.",
+        "calendar": "Open the calendar"
+      },
+      "figures": {
+        "title": "Money",
+        "income": "Income this month",
+        "soFar": "So far, without VAT",
+        "overview": "Monthly overview",
+        "open": "Open invoices: {{total}}",
+        "notDue": "Not due yet: {{total}}",
+        "overdue": "Overdue: {{total}}",
+        "noneOpen": "No invoices are waiting to be paid.",
+        "invoices": "All invoices"
+      }
+    }
   }
 }

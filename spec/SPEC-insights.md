@@ -1,7 +1,7 @@
 # Spec: insights — V1
 
 - **Module:** `insights` (app.md §4). Tasks T53, T54 and T55 in `tasks/todo.md`.
-- **Status:** approved by the owner on 2026-12-26 ("Approve it"), with the recommendations for the four open questions. Nothing is built yet.
+- **Status:** approved by the owner on 2026-12-26 ("Approve it"), with the recommendations for the four open questions. The dashboard is built (T53). The reports (T54) and the customer's history (T55) aren't yet.
 - **Builds on:** SPEC-tasks, SPEC-calendar, SPEC-sales, SPEC-finance (the monthly overview and its chart), SPEC-staff (who approves leave), SPEC-customers and SPEC-identity (roles).
 
 ## 1. Objective
@@ -64,6 +64,13 @@ The first page after signing in, for every role.
 - **Empty parts say what comes next,** such as "No appointments today" with a link to the calendar. A new company sees that instead of a page of zeros.
 - **It doesn't go stale.** When someone comes back to the tab after five minutes or more, it loads again. Otherwise a page left open overnight would show yesterday.
 - **If it can't load,** the page says so and offers to try again. The menu keeps working.
+
+**Settled while building (T53):**
+- **With no open invoices, the page says so in words** and links to all invoices, instead of showing an amount of zero.
+- **Open invoices leads to two lists:** those not due yet and the overdue ones. The invoice list keeps the two apart, so each number has a list with exactly as many in it.
+- **Everyone's appointments** go to whoever may change everyone's (`calendar:write` for all). That's the Owner and the Managers today, and the rule is the calendar's own.
+- **An Owner's own expenses are in their number,** because only an Owner decides on those (SPEC-finance §4).
+- **A task says its priority only when it's high or urgent.** Otherwise every line would have a second tag.
 
 ## 5. The reports (T54)
 
@@ -132,6 +139,8 @@ The app first loads about 215 KB of code, and only then asks for data. So T53 st
 
 Every page gets faster from this. If the measurements show that 2.5 s can't be reached, the owner hears it with the numbers, and the limit isn't quietly moved.
 
+**It was reached.** On 2026-12-28, measured the same way on the finished dashboard, its figures show after 1.5 to 1.8 s at 390 px in English and 1.6 s at 1440 px in Arabic. How it's done is in SPEC-platform §8.7.
+
 ## 8. Data
 
 - **No new table and no new column.** Everything is added up or read each time.
@@ -162,7 +171,7 @@ Every page gets faster from this. If the measurements show that 2.5 s can't be r
 
 ## 11. Pages
 
-- **`/` (the dashboard):** "Waiting for you" on top, then the day's tasks and appointments, with the two figures beside them on wide screens and below them on phones. An Employee has no figures, so their day takes the whole width.
+- **`/c/:ws` (the dashboard):** "Waiting for you" on top, then the day's tasks and appointments, with the two figures beside them on wide screens (from 1360 px) and below them on narrower ones. An Employee has no figures, so their day takes the whole width.
 - **`/reports`** and **`/customers/:id/history`.** The history is a page of `insights` that the app shows under the customer's header, so `customers` needs to know nothing about it.
 - **The charts** follow DESIGN.md: shape before colour, a table with every number, and one sentence for a screen reader. In Arabic the months run from right to left.
 - **Every page** has loading, empty and error states, all four languages, Arabic mirrored with amounts left to right, all five designs in light and dark, and works from 360 px.
@@ -250,9 +259,9 @@ The owner approved the recommendation for each.
 
 ## 18. Acceptance criteria (app.md §5, insights)
 
-- [ ] The dashboard shows what waits, their tasks due today or overdue and today's appointments. Owners and Managers also see the month's income and the open invoices. (T53)
-- [ ] An Employee sees only their own tasks and appointments, and the server's answer has nothing else. (T53)
-- [ ] The dashboard shows its content within 2.5 s on a first visit on simulated 4G. (T53)
+- [x] The dashboard shows what waits, their tasks due today or overdue and today's appointments. Owners and Managers also see the month's income and the open invoices. (T53)
+- [x] An Employee sees only their own tasks and appointments, and the server's answer has nothing else. (T53)
+- [x] The dashboard shows its content within 2.5 s on a first visit on simulated 4G. (T53)
 - [ ] The reports show the income of the last 12 months, the ten customers with the most income this year and open invoices by age. (T54)
 - [ ] The sums agree with the monthly overview and the invoice list. (T53, T54)
 - [ ] A customer's history shows their quotes, invoices, appointments and notes in one timeline, each only to those who may see it. (T55)

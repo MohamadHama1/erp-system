@@ -190,6 +190,13 @@ The monthly overview (T51) sets the pattern. Charts are our own SVG, drawn in re
 - **A table under it has every number,** and for a screen reader the chart is one sentence.
 - **In Arabic** the months run from right to left, and the amounts are on the right.
 
+### Dashboard
+The page people start with (T53). It answers "what do I do first", so what waits comes before what's nice to know.
+- **Order:** "Waiting for you" across the whole width, then My tasks and Today side by side, then the two figures. From 1360px the figures are a narrow column (17rem) beside the day, and only as tall as they need to be. On phones it's one column in the same order.
+- **Rows, not tiles.** What waits is a line with an icon and a link, never a coloured box with a big number. A row fills with `--accent` under the pointer.
+- **Two amounts are large** (1.375rem, 600): this month's income and the open invoices. Under each stands which kind of amount it is.
+- **Nothing to show is a sentence,** never an empty card, and a link to the page it's about stays. Only the month's income is an amount also when it's zero.
+
 ### Status bar
 Classic only: a hairline-topped strip under the page, showing the demo-data notice and the version.
 

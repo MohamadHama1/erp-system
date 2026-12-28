@@ -5,8 +5,8 @@
 // pages sit under Settings, with deleting a member (privacy, T28) under the members page. The
 // customer pages (T32), the staff pages (T34), the project pages (T38), the task pages (T39) and the
 // quote pages (T42) are the first of the daily-work modules; the others are placeholders so far.
-// Pages are lazy-loaded, so the first load only includes the frame (SPEC-platform §8.1,
-// SPEC-identity §7–9).
+// Pages are lazy-loaded, so the first load only includes the frame and the dashboard, which most
+// visits start with (SPEC-platform §8.1, §8.7, SPEC-identity §7–9).
 import {
   Children,
   isValidElement,
@@ -20,6 +20,7 @@ import { AppShell } from './components/layout/AppShell.tsx';
 import { navItems } from './components/layout/nav.ts';
 import { PublicLayout } from './modules/identity/PublicLayout.tsx';
 import { WorkspaceGate } from './modules/identity/session.tsx';
+import { DashboardPage } from './modules/insights/DashboardPage.tsx';
 
 type Load<P> = () => Promise<{ default: ComponentType<P> }>;
 /** Starts loading a page's code, by the component that shows it. */
@@ -87,6 +88,7 @@ const PasswordResetPage = page(() => import('./modules/identity/PasswordResetPag
 const built: readonly string[] = [
   'calendar',
   'customers',
+  'dashboard',
   'expenses',
   'invoices',
   'projects',
@@ -158,6 +160,7 @@ const routes = (
       }
     />
     <Route path="c/:workspace" element={<WorkspaceApp />}>
+      <Route index element={<DashboardPage />} />
       <Route path="settings/members" element={<MembersPage />} />
       <Route path="settings/members/:memberId/delete" element={<ErasurePage />} />
       <Route path="settings/security-log" element={<SecurityLogPage />} />
@@ -203,17 +206,13 @@ const routes = (
       <Route path="staff/leave/:id" element={<LeaveDetailPage />} />
       <Route path="staff/:id" element={<StaffProfilePage />} />
       <Route path="staff/:id/edit" element={<StaffFormPage />} />
-      {placeholders.map((item) =>
-        item.path === '/' ? (
-          <Route key={item.key} index element={<ModulePage page={item.key} />} />
-        ) : (
-          <Route
-            key={item.key}
-            path={`${item.path.slice(1)}/*`}
-            element={<ModulePage page={item.key} />}
-          />
-        ),
-      )}
+      {placeholders.map((item) => (
+        <Route
+          key={item.key}
+          path={`${item.path.slice(1)}/*`}
+          element={<ModulePage page={item.key} />}
+        />
+      ))}
       <Route path="*" element={<NotFoundPage />} />
     </Route>
   </>

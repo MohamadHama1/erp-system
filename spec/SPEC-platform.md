@@ -367,7 +367,7 @@ On `SIGTERM` or `SIGINT`, the app stops accepting requests, finishes the ones in
 ### 8.1 Stack
 - React 19 with Vite and React Router, plus TanStack Query for data from the server. No other global state library.
 - Tailwind CSS 4 with shadcn/ui components (Radix primitives, copied into `components/ui`), lucide icons and Sonner toasts.
-- Each module's pages are lazy-loaded, so the first load only includes the shell (§8.7).
+- Each module's pages are lazy-loaded, so the first load only includes the shell and the dashboard, which most visits start with (§8.7).
 
 ### 8.2 App shell (T10)
 - **Layout by width:**
@@ -433,8 +433,9 @@ On `SIGTERM` or `SIGINT`, the app stops accepting requests, finishes the ones in
 
 Someone who opens the app on a slow phone network shouldn't wait for what they don't need yet (SPEC-insights §7).
 
-- **One file instead of 33.** What the app needs to start is one script (`appFiles` in `vite.config.ts`). On a slow network each further file waits for its turn, and that cost more time than their size. The few modules that the website needs too are a file of their own, so the website never loads the app.
-- **Asked for at once.** `public/early.js`, a small plain script in `<head>`, asks who's signed in and starts loading the texts of the visitor's language, while the app's code is still on its way. `lib/early.ts` hands each answer to the first request for the same address. The page's own code starts loading as soon as the app's is there, without waiting for the session.
+- **One file instead of 33.** What the app needs to start is one script (`appFiles` in `vite.config.ts`). On a slow network each further file waits for its turn, and that cost more time than their size. The few modules that the website needs too, at once or later, are a file of their own, so the website never loads the app.
+- **Asked for at once.** `public/early.js`, a small plain script in `<head>`, asks who's signed in and starts loading the texts of the visitor's language, while the app's code is still on its way. On the dashboard's own address it asks for what the dashboard shows too. `lib/early.ts` hands each answer to the first request for the same address. The page's own code starts loading as soon as the app's is there, without waiting for the session.
+- **The dashboard comes with the app,** as the only page that does. It may use nothing that brings Zod or a country's whole rules along. That's why each country's currency is in a file of its own (`jurisdiction/currency.ts`).
 - **Later, or not at all:**
   - the texts of the other three languages
   - Zod, until a page needs it
@@ -449,9 +450,11 @@ Someone who opens the app on a slow phone network shouldn't wait for what they d
 
 At 1440 px in Arabic, which has the most texts and fonts to load, the tasks show after 2.3 to 2.4 s when the test runs on its own.
 
+**With the dashboard in the first load** (2026-12-28), the tasks show after 2.1 to 2.2 s. The dashboard's figures show after 1.5 to 1.8 s at 390 px in English and 1.6 s at 1440 px in Arabic.
+
 **Two tests keep it that way,** both in CI:
-- `pnpm check:app` fails when the first load (the page, its scripts and styles, and the largest language's texts) is over 205 KB with gzip, or has more than 6 scripts.
-- `e2e/app-performance.spec.ts` (`pnpm test:performance`) opens the task list as the website's test does: 150 ms delay, 1.6 Mbit/s and a processor four times slower. The tasks have to show within 3 s and nothing may move. **This limit was first 2.5 s and was raised** after one run of all the speed tests took 2.77 s at 1440 px in Arabic, at a moment when the computer was probably busier. The page's own code and data still come after the app's, so there's little room to spare. The 2.5 s of app.md §12 are the dashboard's and stay as they are. Its own code comes in the first load and its data is asked for early, and it gets its own test.
+- `pnpm check:app` fails when the first load (the page, its scripts and styles, and the largest language's texts) is over 205 KB with gzip, or has more than 6 scripts. It's 196.1 KB in 5 scripts with the dashboard.
+- `e2e/app-performance.spec.ts` (`pnpm test:performance`) opens the dashboard and the task list as the website's test does: 150 ms delay, 1.6 Mbit/s and a processor four times slower. Nothing may move. The dashboard's figures have to show within the 2.5 s of app.md §12, and the tasks within 3 s. **The tasks' limit was first 2.5 s and was raised** after one run of all the speed tests took 2.77 s at 1440 px in Arabic, at a moment when the computer was probably busier. The task list's own code and data still come after the app's, so there's little room to spare.
 
 **Threat model (GEN-1)** of the early requests:
 
@@ -459,7 +462,7 @@ At 1440 px in Arabic, which has the most texts and fonts to load, the tasks show
 |---|---|---|
 | An address made to send a request somewhere else | Only what can be a workspace's address goes into one, and always to this server's `/api/c/…` | `tests/early.test.ts`, with nine odd addresses |
 | An early answer reaches the wrong person, as after someone else signs in | It's used once, and what's left is dropped when the session turns out to be missing or not allowed yet | `early.test.ts` in `lib` |
-| Reading more than before | The same routes with the same checks on the server, and no request more than before | `e2e/shell.spec.ts`: the session is asked for once |
+| Reading more than before | The same routes with the same checks on the server, and each is asked once. Someone who isn't signed in, or whose two-factor sign-in isn't set up yet, gets no figures from the dashboard's route either | `e2e/shell.spec.ts`: the session and the dashboard are asked for once. `tests/tenancy.db.test.ts`: every route refuses a session without two-factor sign-in, and `dashboard.db.test.ts`: 401 without a session |
 | A script from somewhere else in the texts' place | The build writes the files' names. The CSP only allows scripts from this server | The CSP check in every browser test |
 
 ### T10 threat model (GEN-1)

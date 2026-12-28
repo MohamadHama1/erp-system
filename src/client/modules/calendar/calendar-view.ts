@@ -10,10 +10,13 @@ import {
   type CalendarAppointment,
   type CalendarDays,
 } from '../../../shared/calendar/appointment.ts';
-import { dayOf, halfDaysOf, timeOf, type ClockPeriod } from '../../../shared/calendar/period.ts';
+import { halfDaysOf } from '../../../shared/calendar/period.ts';
 import { daysFrom, mondayOf } from '../../../shared/calendar/week.ts';
 import { addDays } from '../../../shared/days.ts';
 import type { IsoDate } from '../../../shared/jurisdiction/types.ts';
+import { partOn, type DayPart } from './day-part.ts';
+
+export { byName, partOn, type DayPart } from './day-part.ts';
 
 /** The views, in the order they're offered. */
 export const views = ['day', 'week', 'staff'] as const;
@@ -95,21 +98,6 @@ export function daysBeside(view: ViewKind, day: IsoDate, step: -1 | 1): IsoDate 
   return first <= last ? first : undefined;
 }
 
-/** What one day has of an appointment: its times, or the part of it that falls on this day. */
-export type DayPart =
-  | { readonly kind: 'times' }
-  | { readonly kind: 'from' | 'until'; readonly time: string }
-  | { readonly kind: 'allDay' };
-
-export function partOn(day: IsoDate, appointment: ClockPeriod): DayPart {
-  const { firstDay, lastDay } = halfDaysOf(appointment);
-  if (firstDay === lastDay) return { kind: 'times' };
-  if (day === dayOf(appointment.from)) return { kind: 'from', time: timeOf(appointment.from) };
-  return day === lastDay && timeOf(appointment.to) !== '00:00'
-    ? { kind: 'until', time: timeOf(appointment.to) }
-    : { kind: 'allDay' };
-}
-
 export interface AwayOn {
   readonly id: string;
   readonly name: string;
@@ -146,13 +134,4 @@ export function agendaOf(shown: ShownDays, found: CalendarDays): AgendaDay[] {
     }
   }
   return days;
-}
-
-/** People in the order the reader's language sorts names. */
-export function byName<T extends { readonly name: string }>(
-  people: readonly T[],
-  language: string,
-): T[] {
-  const { compare } = new Intl.Collator(language);
-  return [...people].sort((a, b) => compare(a.name, b.name));
 }

@@ -20,6 +20,9 @@ function isZodSchema(value: unknown): value is z.ZodType {
  */
 export const noBody = z.null();
 
+/** The query of a route that takes none, so one that's sent anyway gets 422 too. */
+export const noQuery = z.strictObject({});
+
 /**
  * Parses a body with a schema chosen while the request runs, such as the company's country's. It
  * fails the way a route's own schema does: 422 with the fields' codes (INP-1).

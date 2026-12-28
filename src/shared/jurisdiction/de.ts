@@ -1,5 +1,6 @@
 // Germany (SPEC-jurisdiction §3). Every value links to the official page it comes from.
 import { germanAuthorities, germanDirectory } from './authorities.ts';
+import { currencies } from './currency.ts';
 import { germanHolidays, germanMunicipalHolidays } from './holidays.ts';
 import { germanInvoiceRules } from './invoice-rules.ts';
 import { germanLeave } from './leave.ts';
@@ -88,7 +89,7 @@ const gdpr: Source = {
 export const de: Jurisdiction = {
   code: 'DE',
   language: 'de',
-  currency: { code: 'EUR', minorUnits: 2 },
+  currency: currencies.DE,
   timeZone: 'Europe/Berlin',
   vat: vatRules(rateTable, smallBusinessExemption, simplifiedInvoiceLimits),
   validators: {
