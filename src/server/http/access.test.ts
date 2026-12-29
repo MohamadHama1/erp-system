@@ -1,5 +1,9 @@
 // Deny by default (SPEC-platform §5.2, ADM-1 groundwork): routes must declare access, and
 // anything that isn't public answers 401 until identity exists.
+import { once } from 'node:events';
+import { request as httpRequest } from 'node:http';
+import type { AddressInfo } from 'node:net';
+import { setImmediate as nextTurn } from 'node:timers/promises';
 import Fastify, { type FastifyInstance } from 'fastify';
 import { afterEach, describe, expect, it } from 'vitest';
 import { buildApp } from '../app.ts';
@@ -11,6 +15,7 @@ import {
   type Authorize,
   type RouteAccess,
 } from './access.ts';
+import { sendError } from './errors.ts';
 
 const config = loadConfig({ NODE_ENV: 'test' });
 let app: FastifyInstance | undefined;
@@ -200,5 +205,54 @@ describe('with a session check (identity, T19)', () => {
     expect((await bare.inject({ method: 'GET', url: '/api/test/open' })).statusCode).toBe(200);
     expect(checked).toBe(0);
     await bare.close();
+  });
+});
+
+// Refusals wait for their security event before they go out (T24). Fastify calls an answer sent once
+// it's written, so a caller who hangs up before that must not get the route run after all.
+describe('when the caller hangs up while they’re being refused', () => {
+  it.each<[string, Authenticate | undefined, Authorize | undefined]>([
+    ['without a session check', undefined, undefined],
+    [
+      'by the session check',
+      async (request, reply) => {
+        await sendError(request, reply, 401);
+        return false;
+      },
+      () => true,
+    ],
+    ['by their role', () => Promise.resolve(true), () => false],
+  ])('never runs the route: refused %s', async (_name, authenticate, authorize) => {
+    let ran = 0;
+    let refusing = () => {};
+    let finish = () => {};
+    const beingRefused = new Promise<void>((resolve) => (refusing = resolve));
+    const eventStored = new Promise<void>((resolve) => (finish = resolve));
+    app = Fastify();
+    let gone: Promise<unknown> = Promise.resolve();
+    app.addHook('onSend', async (_request, reply, payload) => {
+      gone = once(reply.raw, 'close');
+      refusing();
+      await eventStored;
+      return payload;
+    });
+    registerAccessGuard(app, authenticate, authorize);
+    app.post('/api/test/pay', { config: { access: 'expenses:approve' } }, () => {
+      ran += 1;
+      return {};
+    });
+    await app.listen({ host: '127.0.0.1', port: 0 });
+    const { port } = app.server.address() as AddressInfo;
+
+    const call = httpRequest({ host: '127.0.0.1', port, path: '/api/test/pay', method: 'POST' });
+    call.on('error', () => {}); // it hangs up on purpose
+    call.end();
+    await beingRefused;
+    call.destroy();
+    await gone;
+    for (let turn = 0; turn < 5; turn += 1) await nextTurn();
+    finish();
+    for (let turn = 0; turn < 5; turn += 1) await nextTurn();
+    expect(ran).toBe(0);
   });
 });

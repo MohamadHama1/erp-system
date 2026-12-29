@@ -10,15 +10,28 @@
 // The record-level half of ADM-1 (another company's records) is the TEN-1 sweep in
 // tests/tenancy.db.test.ts; each module tests its own `own` and `team` rules.
 import { randomUUID } from 'node:crypto';
+import { once } from 'node:events';
+import { request as httpRequest } from 'node:http';
+import type { AddressInfo, Socket } from 'node:net';
+import { setTimeout as wait } from 'node:timers/promises';
 import { eq } from 'drizzle-orm';
 import type { LightMyRequestResponse } from 'fastify';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { z } from 'zod';
 import { bankBody, detailsBody } from '../src/shared/company/profile.ts';
 import { can, permissions } from '../src/shared/identity/permissions.ts';
 import type { SessionRole } from '../src/shared/identity/session.ts';
-import { memberships, twoFactors, users } from '../src/server/db/schema/index.ts';
+import { createDatabase } from '../src/server/db/client.ts';
+import {
+  memberships,
+  projects,
+  securityEvents,
+  twoFactors,
+  users,
+} from '../src/server/db/schema/index.ts';
 import type { RouteEntry } from '../src/server/http/access.ts';
+import { csrfHeaders } from './setup/csrf.ts';
+import { testMigrateLogin } from './setup/db.ts';
 import { createIdentityApp, type IdentityApp, type Person } from './setup/identity-app.ts';
 import { withoutLimit } from './setup/schema-limits.ts';
 
@@ -239,6 +252,47 @@ describe('every permission route, for every role (ADM-1)', () => {
         expect([key(route), stoppedByGuard(res)]).toEqual([key(route), false]);
       }
     }
+  });
+});
+
+describe('someone who hangs up while they’re being refused (ADM-1)', () => {
+  it('gets nothing done: an Employee can’t delete a project that way', async () => {
+    const added = await t.request('POST', `/api/c/${workspace}/projects`, {
+      cookies: [sessionOf.owner],
+      payload: { name: 'Uteserveringen', description: null, customerId: null, memberIds: [] },
+    });
+    expect(added.statusCode).toBe(201);
+    const { id } = added.json<{ id: string }>();
+    const headers = await csrfHeaders(t.app, t.config.appOrigin, '10.41.0.1');
+    const refusals = t.events('access_denied').length;
+    await t.app.listen({ host: '127.0.0.1', port: 0 });
+    const { port } = t.app.server.address() as AddressInfo;
+    const connected = once(t.app.server, 'connection') as Promise<[Socket]>;
+
+    // The refusal waits for its place in the security log, which is held until they're gone.
+    const other = createDatabase(testMigrateLogin());
+    await other.db.transaction(async (tx) => {
+      await tx.select({ id: securityEvents.id }).from(securityEvents).for('update');
+      const call = httpRequest({
+        host: '127.0.0.1',
+        port,
+        method: 'DELETE', // without a body, which would be lost with the connection
+        path: `/api/c/${workspace}/projects/${id}`,
+        headers: { ...headers, cookie: `${headers.cookie}; ${sessionOf.employee}` },
+      });
+      call.on('error', () => {}); // on purpose
+      call.end();
+      await vi.waitFor(() => expect(t.events('access_denied')).toHaveLength(refusals + 1));
+      const [socket] = await connected;
+      const gone = once(socket, 'close');
+      call.destroy();
+      await gone;
+      await wait(250); // plenty for the route, if it ran
+    });
+    await other.close();
+
+    const left = await t.db.select().from(projects).where(eq(projects.id, id));
+    expect(left.map(({ name }) => name)).toEqual(['Uteserveringen']);
   });
 });
 
