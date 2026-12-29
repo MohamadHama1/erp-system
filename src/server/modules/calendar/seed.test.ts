@@ -1,5 +1,6 @@
 // The demo appointments are made up, fit the form's own checks, name only people and customers of
-// their own demo company, and have one double-booking and one absence each to show (SPEC-calendar §15).
+// their own demo company, and have one double-booking and one absence each to show (SPEC-calendar §15),
+// and one customer with something behind them and something to come (SPEC-insights §6).
 import { describe, expect, it } from 'vitest';
 import { appointmentBody, mayChange } from '../../../shared/calendar/appointment.ts';
 import { halfDaysOf, overlapping } from '../../../shared/calendar/period.ts';
@@ -44,6 +45,14 @@ describe('the demo appointments', () => {
             true,
           ]);
         }
+      });
+
+      it('give one customer something behind them and something to come, on any day of the week', () => {
+        const customersIn = (isThen: (week: number) => boolean) =>
+          new Set(all.flatMap((one) => (isThen(one.week) ? (one.customer ?? []) : [])));
+        const before = customersIn((week) => week < 0);
+        const after = customersIn((week) => week > 0);
+        expect([...before].filter((customer) => after.has(customer))).toHaveLength(1);
       });
 
       it('double-book one person once, and one while they’re on leave', () => {

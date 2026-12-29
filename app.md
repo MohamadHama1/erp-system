@@ -280,7 +280,7 @@ These are the headline criteria. Each module's own spec adds detail before it's 
   - top 10 customers by income this year, without naming deleted customers
   - open invoices by age, counted from the due date: not due yet, 1–30, 31–60 and more than 60 days late
 - [x] Income is what the monthly overview counts: paid invoices, by payment date, without VAT. The figures agree with the overview and the invoice list.
-- [ ] **Customer history tab:** one timeline of the customer's quotes, invoices, appointments and notes, one line each with where it stands now. Employees see the appointments and notes.
+- [x] **Customer history tab:** one timeline of the customer's quotes, invoices, appointments and notes, one line each with where it stands now. Employees see the appointments and notes.
 
 ---
 

@@ -1,7 +1,7 @@
 # Spec: insights — V1
 
 - **Module:** `insights` (app.md §4). Tasks T53, T54 and T55 in `tasks/todo.md`.
-- **Status:** approved by the owner on 2026-12-26 ("Approve it"), with the recommendations for the four open questions. The dashboard (T53) and the reports (T54) are built. The customer's history (T55) isn't yet.
+- **Status:** approved by the owner on 2026-12-26 ("Approve it"), with the recommendations for the four open questions. The dashboard (T53), the reports (T54) and the customer's history (T55) are built.
 - **Builds on:** SPEC-tasks, SPEC-calendar, SPEC-sales, SPEC-finance (the monthly overview and its chart), SPEC-staff (who approves leave), SPEC-customers and SPEC-identity (roles).
 
 ## 1. Objective
@@ -104,7 +104,6 @@ One page, `/reports`, for Owners and Managers. The menu already has a place for 
 - **A customer who brought in nothing, or got back more than they paid this year, is one of the "Other customers".** So all ten have a bar.
 - **A share is a dash when the year's income isn't above zero.** There's nothing to have a share of.
 - **The bars start at zero, and the longest belongs to the largest amount in its table.** Income has the income colour of the charts. What's still open is grey, because it isn't income yet.
-- **Until T55 a name leads to the customer's page,** since the history isn't there yet.
 - **An empty part says so in words:** no income in the last 12 months, nobody has paid this year yet, or no open invoices.
 - **The chart's frame is shared with the overview** (`src/client/components/chart/`): the amounts at the side, the months under it, and what pointing does. Each page draws its own marks.
 
@@ -129,6 +128,17 @@ The customer's page gets two tabs under the contact details: **Notes**, as today
 - **On the same day,** quotes and invoices come after appointments and notes, since they have a day but no time.
 - **What the app has deleted is gone from here too:** appointments two years after they ended, quotes that came to nothing two years after they ran out, and invoices and accepted quotes when the law no longer asks for them (SPEC-sales §11). The end of the timeline says so.
 - **An archived customer's history can still be read.** A deleted customer has no page any more, and so no history.
+
+**Settled while building (T55):**
+- **Documents of the same day** stand in the order their drafts were started, the last one first. So a quote, the invoice made from it and its cancellation read in the right order, also when all three have the same day.
+- **An appointment moves to the timeline when it starts,** not when it's over.
+- **The page mark** says where the last entry shown stands: its day, whether it has a time, the moment and its ID. It has nothing about the customer (LOG-2). A page starts after that place, not after a number of entries, so nothing comes twice or gets lost when a note is added in between.
+- **An appointment that's moved to an earlier day in between** can come up again on the next page. The browser shows it once.
+- **A note is cut after 200 characters,** at a whole word. The whole note is on the other tab, where its line leads.
+- **An invoice says when it was paid** next to **Paid**, and a cancellation says which invoice it cancels. A cancellation has a tag only while money still has to be paid back.
+- **The two links say "Quotes, with drafts" and "Invoices, with drafts",** so it's clear why those lists can have more in them.
+- **The names of customers in the reports** lead here (§5).
+- **No index was needed.** The database already has one on the customer in all four tables. With 10,000 customers, 10,000 invoices, 10,000 quotes, 10,000 notes and 20,000 appointments, and as many in another company, one page takes 10 ms (p95) for most customers and 48 ms for one with 1,000 entries.
 
 ## 7. A fast first visit (T53)
 
@@ -274,5 +284,5 @@ The owner approved the recommendation for each.
 - [x] The dashboard shows its content within 2.5 s on a first visit on simulated 4G. (T53)
 - [x] The reports show the income of the last 12 months, the ten customers with the most income this year and open invoices by age. (T54)
 - [x] The sums agree with the monthly overview and the invoice list. (T53, T54)
-- [ ] A customer's history shows their quotes, invoices, appointments and notes in one timeline, each only to those who may see it. (T55)
-- [ ] All three answer within 300 ms (p95) with 10,000 customers, 10,000 invoices and 20,000 appointments. (T53 to T55)
+- [x] A customer's history shows their quotes, invoices, appointments and notes in one timeline, each only to those who may see it. (T55)
+- [x] All three answer within 300 ms (p95) with 10,000 customers, 10,000 invoices and 20,000 appointments. (T53 to T55)

@@ -16,6 +16,11 @@ export function customerHref(workspace: string, id: string): string {
   return `${customersHref(workspace)}/${encodeURIComponent(id)}`;
 }
 
+/** Everything that has happened with them, the second tab of their page (SPEC-insights §6, T55). */
+export function customerHistoryHref(workspace: string, id: string): string {
+  return `${customerHref(workspace, id)}/history`;
+}
+
 export function editCustomerHref(workspace: string, id: string): string {
   return `${customerHref(workspace, id)}/edit`;
 }
@@ -27,6 +32,12 @@ export function deleteCustomerHref(workspace: string, id: string): string {
 /** The list: what's searched for, so going back finds the same customers. */
 export interface CustomersState extends DeletedState {
   search?: string;
+}
+
+/** What their page tells the tab under the contact details. */
+export interface CustomerTab {
+  /** They were deleted meanwhile. */
+  onGone: () => void;
 }
 
 /** One customer's pages. */

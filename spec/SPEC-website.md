@@ -48,7 +48,7 @@ It's one continuous camera path through one world. There are no cuts, no pinned 
 |---|---|---|---|
 | Lobby (the hero) | The street, looking up at the tower | "One place to run a Swedish or German company's week." With **Create your company** and **Try the demo**. | The tower itself |
 | The lift (no text) | The ride up the facade | Nothing: the floor counter climbs to 42 | — |
-| Dashboard and reports | The office floor | The day at a glance: tasks due, appointments, open invoices, revenue, alerts | Today's figures and three alerts |
+| Dashboard and reports | The office floor | The day at a glance: what's waiting, tasks due, appointments, income, open invoices. And the reports | Today's figures and three things that wait |
 | Tasks and projects | | Every task has an owner, a date and a priority | A project board in three columns |
 | Customers | | People and companies, with their whole history | The list and one customer's timeline |
 | Quotes and invoices | | A quote becomes an invoice the law accepts | An issued, locked invoice, and its required fields with their legal references |
@@ -133,7 +133,7 @@ The website states only what's true of the code (PRODUCT.md: no fabricated proof
 | "52 written security rules" | Counted from security_Rules.md's rule headings when the site is built | The count equals the headings in the file |
 | Two-factor sign-in for every role with backup codes; Argon2id; sessions end after 15 or 30 idle minutes; each company walled off, with tests | SPEC-identity, built in T18–T24 and approved at Checkpoint C | Listed here, and rechecked at every security pass |
 | Four languages, Arabic mirrored | SPEC-platform §8.3, built | — |
-| The modules not built yet: customers, staff, tasks, sales, calendar, finance, insights | app.md §5 | Each one is marked **Being built** until all its app.md §5 criteria are ticked. A test reads app.md and fails if the website disagrees. |
+| Which modules aren't built yet. All seven are since T55: customers, staff, tasks, sales, calendar, finance, insights | app.md §5 | Each one is marked **Being built** until all its app.md §5 criteria are ticked. A test reads app.md and fails if the website disagrees. |
 | The names and companies on the screens | The fictional seed companies | Every screen says "Demo data" |
 
 ## 6. Accessibility (WCAG 2.2 AA)

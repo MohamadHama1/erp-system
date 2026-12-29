@@ -130,7 +130,7 @@ One list of everyone the company sells to, with what's needed to reach them, quo
 ## 10. Pages
 
 - **`/customers`:** a table on wide screens (name, contact, city, tags) and one card per customer on phones. Loading, empty ("Add your first customer"), no matches ("Clear the search") and error states each have their own text.
-- **`/customers/:id`:** the details with links to call and email, the tags, then the notes with the writing field on top. T55 puts two tabs under the details: **Notes**, which opens first, and **History** (SPEC-insights §6).
+- **`/customers/:id`:** the details with links to call and email, the tags, then two tabs (T55): **Notes**, which opens first, with the writing field on top, and **History** (SPEC-insights §6).
 - **`/customers/new` and `/customers/:id/edit`:** one form. Errors sit next to their fields, and leaving with unsaved changes asks first.
 - **Someone without `customers:manage`** sees no add, edit or archive buttons. The server refuses regardless.
 - **Leaving with unsaved changes (T32):** `UnsavedChanges` asks inside the app, and the browser asks when the tab is closed. Any later form can use it. It needs React Router's data router, so `main.tsx` now starts one; the routes themselves didn't change.

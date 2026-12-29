@@ -396,7 +396,9 @@ describe('cross-company sweep (TEN-1)', () => {
   );
 });
 
-describe('routes', () => {
+// Each route takes several requests and sign-ins, which took longer than the usual 5 s once on a slow
+// machine at GitHub.
+describe('routes', { timeout: 30_000 }, () => {
   const workspacePrefix = '/api/c/:workspace/';
   const password = 'sweep-password-for-everyone-1';
 
@@ -1096,6 +1098,33 @@ describe('routes', () => {
     'HEAD /api/c/:workspace/customers/:id/notes': customerOfB(
       'HEAD',
       (id) => `/customers/${id}/notes`,
+    ),
+    // The history (T55): a page mark made from something of B's gives A's own older entries, or none.
+    'GET /api/c/:workspace/customers/:id/history': async (t: Sweep) => {
+      await customerOfB('GET', (id) => `/customers/${id}/history`)(t);
+      const { notes } = await t.customersOf(t.b.id);
+      const { quotes } = await t.quotesOf(t.b.id);
+      const marks = [
+        ...notes.map(({ id, createdAt }) => ({ id, kind: 'time', at: createdAt })),
+        ...quotes.map(({ id, createdAt }) => ({ id, kind: 'day', at: createdAt })),
+      ];
+      expect(new Set(marks.map(({ kind }) => kind)).size).toBe(2);
+      const { customers } = await t.customersOf(t.a.id);
+      const cookie = await t.ownerOfA();
+      for (const { id, kind, at } of marks) {
+        const before = `${at.toISOString().slice(0, 10)}.${kind}.${at.getTime() + 1}.${id}`;
+        const res = await t.request(
+          'GET',
+          `/api/c/${t.a.slug}/customers/${customers[0]?.id ?? ''}/history?before=${before}`,
+          { cookie },
+        );
+        expect(res.statusCode).toBe(200);
+        await t.expectNoDataOfB(res);
+      }
+    },
+    'HEAD /api/c/:workspace/customers/:id/history': customerOfB(
+      'HEAD',
+      (id) => `/customers/${id}/history`,
     ),
     'POST /api/c/:workspace/customers/:id/notes': customerOfB(
       'POST',

@@ -797,10 +797,6 @@ html:not(.js) :is(.bar__menu, .bar__tools, .peak-switch, .facts, .calm-screen) {
   background: #c2410c;
 }
 
-.dot--ok {
-  background: #13733a;
-}
-
 .board {
   display: grid;
   grid-template-columns: repeat(3, 1fr);

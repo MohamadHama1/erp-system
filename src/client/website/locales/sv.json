@@ -35,7 +35,7 @@
   },
   "dashboard": {
     "title": "Dagen, innan du frågar efter den.",
-    "body": "Översikten öppnar med dina uppgifter för i dag, dagens möten, obetalda fakturor och månadens intäkter, med varningar för förfallna fakturor och ledighet som väntar på godkännande. Rapporterna visar intäkter per månad, de största kunderna och vad som fortfarande är obetalt."
+    "body": "Översikten öppnar med det som väntar på dig: förfallna fakturor, och ledighet och utgifter att besluta om. Under det står dina uppgifter för i dag, dagens möten, månadens intäkter och de obetalda fakturorna. Rapporterna visar intäkter per månad, de största kunderna och vad som fortfarande är obetalt."
   },
   "tasks": {
     "title": "Varje uppgift har en ansvarig och ett datum.",
@@ -122,9 +122,9 @@
       "tasksDue": "Mina uppgifter i dag",
       "openInvoices": "Obetalda fakturor",
       "leaveToApprove": "Ledighet att godkänna",
-      "alerts": "Varningar",
+      "waiting": "Väntar på dig",
       "overdue": "{{invoice}} har förfallit",
-      "workshop": "Workshop med {{customer}}",
+      "expense": "{{person}} har lagt in en utgift",
       "leaveAsked": "{{person}} har ansökt om 5 dagars ledighet"
     },
     "tasks": {
@@ -210,7 +210,7 @@
     }
   },
   "picture": {
-    "dashboard": "Dagens översikt på {{company}}: tre uppgifter, två obetalda fakturor, en ansökan om ledighet och tre varningar.",
+    "dashboard": "Dagens översikt på {{company}}: tre uppgifter, två obetalda fakturor, en ansökan om ledighet och tre saker som väntar på ett beslut eller en betalning.",
     "tasks": "En projekttavla med uppgifter i tre kolumner: att göra, pågår och klart.",
     "customers": "Kundlistan, med tidslinjen för {{customer}}.",
     "invoices": "En faktura till {{customer}}, utfärdad och låst, med alla {{n}} obligatoriska fält.",

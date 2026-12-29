@@ -1,4 +1,4 @@
-// The dashboard: today's figures and three alerts (SPEC-website §3.2).
+// The dashboard: today's figures, and three things that wait (SPEC-website §3.2).
 import { h, isolate } from '../dom.ts';
 import { invoiceTotals } from './invoices.ts';
 import { demoOf, money, shell, type ScreenContext } from './shell.ts';
@@ -7,9 +7,7 @@ export function dashboardScreen(ctx: ScreenContext): HTMLElement {
   const { t } = ctx;
   const demo = demoOf(ctx);
   const { totals } = invoiceTotals(ctx);
-  const workshopTime = new Intl.DateTimeFormat(ctx.locale, { hour: '2-digit', minute: '2-digit' });
-  const ten = new Date(ctx.today.getFullYear(), ctx.today.getMonth(), ctx.today.getDate(), 10);
-  const alert = (kind: string, text: string, aside: string) =>
+  const waits = (kind: string, text: string, aside: string) =>
     h(
       'div',
       { className: 'row' },
@@ -44,26 +42,22 @@ export function dashboardScreen(ctx: ScreenContext): HTMLElement {
       h(
         'div',
         { className: 'card' },
-        h('h3', {}, t('screen.dashboard.alerts')),
+        h('h3', {}, t('screen.dashboard.waiting')),
         h(
           'div',
           { className: 'rows' },
-          alert(
+          waits(
             'dot--late',
             t('screen.dashboard.overdue', {
               invoice: isolate(`${t('screen.invoice')} ${demo.invoiceNumber}`),
             }),
             money(ctx, totals.total),
           ),
-          alert(
+          waits('', t('screen.dashboard.leaveAsked', { person: isolate(demo.employee) }), ''),
+          waits(
             '',
-            t('screen.dashboard.workshop', { customer: isolate(demo.customers[1]) }),
-            isolate(workshopTime.format(ten)),
-          ),
-          alert(
-            'dot--ok',
-            t('screen.dashboard.leaveAsked', { person: isolate(demo.employee) }),
-            '',
+            t('screen.dashboard.expense', { person: isolate(demo.manager) }),
+            money(ctx, demo.ticket),
           ),
         ),
       ),

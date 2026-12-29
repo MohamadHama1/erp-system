@@ -35,7 +35,7 @@
   },
   "dashboard": {
     "title": "The day, before you ask for it.",
-    "body": "The dashboard opens on your tasks due today, today's appointments, open invoices and this month's revenue, with alerts for overdue invoices and leave waiting for approval. Reports show revenue by month, the top customers and what is still owed."
+    "body": "The dashboard opens with what's waiting for you: overdue invoices, and leave and expenses to decide on. Below that are your tasks due today, today's appointments, this month's income and the open invoices. Reports show income by month, the top customers and what is still owed."
   },
   "tasks": {
     "title": "Every task has an owner and a date.",
@@ -122,9 +122,9 @@
       "tasksDue": "My tasks due today",
       "openInvoices": "Open invoices",
       "leaveToApprove": "Leave to approve",
-      "alerts": "Alerts",
+      "waiting": "Waiting for you",
       "overdue": "{{invoice}} is overdue",
-      "workshop": "Workshop with {{customer}}",
+      "expense": "{{person}} entered an expense",
       "leaveAsked": "{{person}} asked for 5 days of leave"
     },
     "tasks": {
@@ -210,7 +210,7 @@
     }
   },
   "picture": {
-    "dashboard": "Today's dashboard at {{company}}: three tasks due, two open invoices, a leave request, and three alerts.",
+    "dashboard": "Today's dashboard at {{company}}: three tasks due, two open invoices, a leave request, and three things waiting for a decision or a payment.",
     "tasks": "A project board with tasks in three columns: to do, in progress and done.",
     "customers": "The customer list, with the timeline of {{customer}}.",
     "invoices": "An invoice to {{customer}}, issued and locked, with all {{n}} required fields.",

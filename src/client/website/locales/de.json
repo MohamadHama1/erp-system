@@ -35,7 +35,7 @@
   },
   "dashboard": {
     "title": "Der Tag, bevor Sie danach fragen.",
-    "body": "Das Dashboard zeigt zuerst Ihre heute fälligen Aufgaben, die Termine des Tages, offene Rechnungen und den Umsatz des Monats, dazu Hinweise auf überfällige Rechnungen und Urlaub, der auf Freigabe wartet. Berichte zeigen den Umsatz pro Monat, die wichtigsten Kunden und offene Forderungen."
+    "body": "Das Dashboard zeigt zuerst, was auf Sie wartet: überfällige Rechnungen sowie Urlaub und Ausgaben, über die Sie entscheiden. Darunter stehen Ihre heute fälligen Aufgaben, die Termine des Tages, die Einnahmen des Monats und die offenen Rechnungen. Berichte zeigen die Einnahmen pro Monat, die wichtigsten Kunden und offene Forderungen."
   },
   "tasks": {
     "title": "Jede Aufgabe hat eine Person und ein Datum.",
@@ -122,9 +122,9 @@
       "tasksDue": "Meine Aufgaben für heute",
       "openInvoices": "Offene Rechnungen",
       "leaveToApprove": "Urlaub freizugeben",
-      "alerts": "Hinweise",
+      "waiting": "Wartet auf Sie",
       "overdue": "{{invoice}} ist überfällig",
-      "workshop": "Workshop mit {{customer}}",
+      "expense": "{{person}} hat eine Ausgabe eingetragen",
       "leaveAsked": "{{person}} hat 5 Tage Urlaub beantragt"
     },
     "tasks": {
@@ -210,7 +210,7 @@
     }
   },
   "picture": {
-    "dashboard": "Das heutige Dashboard bei {{company}}: drei fällige Aufgaben, zwei offene Rechnungen, ein Urlaubsantrag und drei Hinweise.",
+    "dashboard": "Das heutige Dashboard bei {{company}}: drei fällige Aufgaben, zwei offene Rechnungen, ein Urlaubsantrag und drei Dinge, die auf eine Entscheidung oder eine Zahlung warten.",
     "tasks": "Ein Projekt-Board mit Aufgaben in drei Spalten: offen, in Arbeit und erledigt.",
     "customers": "Die Kundenliste, mit der Zeitleiste von {{customer}}.",
     "invoices": "Eine Rechnung an {{customer}}, ausgestellt und gesperrt, mit allen {{n}} Pflichtangaben.",

@@ -19,6 +19,8 @@
 //   it was rejected, on its page, in the form, in the list and its filter, and in both notifications.
 // - T53 (2026-12-28): a task's title and project, and an appointment's title, place and people, on the
 //   dashboard.
+// - T55 (2026-12-29): an appointment's title and people, and a note and who wrote it, in a customer's
+//   history.
 // Emails, ID numbers and bank details can't hold these: they must be valid ones. The fixtures fail
 // the test on any page error, console error or CSP violation; here a dialog, an injected element or
 // a script fails it too.
@@ -973,6 +975,47 @@ test('script text in a customer’s name shows as plain text in the reports (INP
   for (const name of names) {
     await expect(page.getByRole('main').getByRole('link', { name, exact: true })).toBeVisible();
   }
+  await expectNothingInjected(page);
+  expect(problems).toEqual([]);
+});
+
+test('script text in a customer’s history shows as plain text (INP-2)', async ({
+  page,
+  baseURL,
+}) => {
+  watch(page);
+  const person = `<img src=x onerror=alert(1)> Berg`;
+  const title = `<svg onload=alert(2)> <img src=x onerror=alert(3)>`;
+  const note = `</p><script>alert(4)</script> "onmouseover="alert(5) javascript:alert(6)`;
+  const customer = 'Customer 001';
+  const { slug, owner } = await freshCompany();
+  const { email } = await freshPerson({ workspace: slug, name: person, twoFactor: true });
+  await giveCustomers(slug, 1);
+  const today = todayAt('SE', new Date());
+  await giveAppointments(
+    slug,
+    [-1, 1].map((days) => ({
+      title,
+      from: `${addDays(today, days)}T09:00`,
+      to: `${addDays(today, days)}T10:00`,
+      people: [email, owner.email],
+      customer,
+    })),
+  );
+  await signIn(page, baseURL ?? '', email, slug);
+  await page.goto(`/c/${slug}/customers`);
+  const main = page.getByRole('main');
+  await main.getByRole('link', { name: customer, exact: true }).click();
+  await page.getByLabel('New note').fill(note);
+  await page.getByRole('button', { name: 'Add note' }).click();
+  await expect(main.getByRole('listitem').getByText(note)).toBeVisible();
+
+  await main.getByRole('link', { name: 'History', exact: true }).click();
+  // One that's over and one that's coming up.
+  await expect(main.getByRole('link', { name: title, exact: true })).toHaveCount(2);
+  await expect(main.getByRole('link', { name: /^Note by/ })).toContainText(person);
+  await expect(main.getByText(note, { exact: true })).toBeVisible();
+  await expect(main.getByText(person).last()).toBeVisible();
   await expectNothingInjected(page);
   expect(problems).toEqual([]);
 });

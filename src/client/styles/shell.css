@@ -5271,4 +5271,117 @@
       forced-color-adjust: none;
     }
   }
+
+  /* A customer's history (SPEC-insights §6, T55): the day, what it was, and the amount. On a phone the
+     day and the amount share the first line. */
+  .history-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 4px 24px;
+  }
+
+  .history-lists {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 20px;
+  }
+
+  .history-list {
+    display: grid;
+    padding: 0;
+    margin-block-start: 14px;
+    gap: 4px;
+    list-style: none;
+  }
+
+  .history-entry {
+    position: relative;
+    display: grid;
+    min-inline-size: 0;
+    grid-template-columns: 20px minmax(0, 1fr) auto;
+    padding: 8px;
+    margin-inline: -8px;
+    border-radius: var(--corner-control);
+    gap: 2px 12px;
+    overflow-wrap: anywhere;
+  }
+
+  /* An older entry takes the focus when it's loaded; it's no control, so no ring. */
+  .history-entry:focus {
+    outline: none;
+  }
+
+  .history-day {
+    grid-column: 2;
+    color: var(--muted-foreground);
+    font-size: 0.875rem;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .history-icon {
+    grid-column: 1;
+    grid-row: 1;
+  }
+
+  .history-what {
+    grid-column: 2 / -1;
+  }
+
+  .history-total {
+    grid-column: 3;
+    grid-row: 1;
+  }
+
+  .history-about {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 12px;
+  }
+
+  /* No wider than its text, so on an Arabic page a Swedish note still sits under its title. */
+  .history-note {
+    inline-size: fit-content;
+    max-inline-size: 70ch;
+    line-height: 1.5;
+    text-align: start;
+    unicode-bidi: plaintext;
+  }
+
+  .history-end {
+    max-inline-size: 70ch;
+    margin-block-start: 14px;
+    color: var(--muted-foreground);
+    font-size: 0.875rem;
+    line-height: 1.5;
+  }
+
+  @media (min-width: 768px) {
+    .history-entry {
+      grid-template-columns: 7rem 20px minmax(0, 1fr) auto;
+    }
+
+    .history-day {
+      grid-column: 1;
+    }
+
+    .history-icon {
+      grid-column: 2;
+    }
+
+    .history-what {
+      grid-column: 3;
+    }
+
+    .history-total {
+      grid-column: 4;
+    }
+  }
+
+  @media (hover: hover) {
+    .history-entry:hover {
+      background: var(--accent);
+    }
+  }
 }

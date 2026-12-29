@@ -1,5 +1,6 @@
 // One customer (SPEC-customers §7, §10, T32), at /c/<workspace>/customers/<id>: their details with
-// links to write and call, their tags, what can be done, and the notes about them (T33).
+// links to write and call, their tags, what can be done, and two tabs: the notes about them (T33),
+// and everything that has happened with them (T55), which is a page of insights at …/<id>/history.
 // - Archiving hides them from the list; an archived customer can only be read until they're
 //   restored.
 // - The Owner can also export their data and delete them. The export needs a fresh code (ADM-2),
@@ -14,9 +15,9 @@ import {
   Pencil,
   Trash2,
 } from 'lucide-react';
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { Suspense, useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link, useLocation, useNavigate, useParams } from 'react-router';
+import { Link, useLocation, useNavigate, useOutlet, useParams } from 'react-router';
 import { addressLines, countryName } from '../../../shared/customers/address.ts';
 import type { Customer, CustomerStatus } from '../../../shared/customers/customer.ts';
 import { can } from '../../../shared/identity/permissions.ts';
@@ -39,11 +40,14 @@ import { ReauthPrompt } from '../privacy/ReauthPrompt.tsx';
 import { CustomerNotes } from './CustomerNotes.tsx';
 import { firstView, queryOf } from './list-view.ts';
 import {
+  customerHistoryHref,
+  customerHref,
   customersHref,
   deleteCustomerHref,
   editCustomerHref,
   type CustomersState,
   type CustomerState,
+  type CustomerTab,
 } from './paths.ts';
 
 /** Where numbers can be checked by hand; the app never asks it itself (§5). */
@@ -82,14 +86,19 @@ export default function CustomerPage() {
   const canExport = can(session.role, 'privacy:export');
   const canDelete = can(session.role, 'privacy:delete');
 
-  const pageName = customer?.name ?? t('platform.modules.customers.title');
-  useEffect(() => {
-    document.title = `${pageName} · ${t('platform.app.name')}`;
-  }, [pageName, t]);
-
   const sessionEnded = useSessionEnded();
 
   const gone = useCallback(() => setLoad('gone'), []);
+  // The history, when the address names it; the notes otherwise.
+  const history = useOutlet({ onGone: gone } satisfies CustomerTab);
+  const tab = history === null ? 'notes' : 'history';
+
+  const customerName = customer?.name ?? t('platform.modules.customers.title');
+  const pageName =
+    tab === 'notes' ? customerName : `${t('customers.tabs.history')} · ${customerName}`;
+  useEffect(() => {
+    document.title = `${pageName} · ${t('platform.app.name')}`;
+  }, [pageName, t]);
 
   useEffect(() => {
     let current = true;
@@ -426,14 +435,39 @@ export default function CustomerPage() {
         </p>
       </section>
 
-      <CustomerNotes
-        key={path}
-        path={path}
-        archived={archivedAt !== null}
-        canManage={canManage}
-        onSessionEnded={sessionEnded}
-        onGone={gone}
-      />
+      <nav className="staff-tabs" aria-label={t('customers.tabs.label')}>
+        {(
+          [
+            ['notes', customerHref(workspace, id)],
+            ['history', customerHistoryHref(workspace, id)],
+          ] as const
+        ).map(([of, to]) => (
+          <Link
+            key={of}
+            to={to}
+            state={opened}
+            className="staff-tab"
+            aria-current={of === tab ? 'page' : undefined}
+          >
+            {t(`customers.tabs.${of}`)}
+          </Link>
+        ))}
+      </nav>
+
+      {history === null ? (
+        <CustomerNotes
+          key={path}
+          path={path}
+          archived={archivedAt !== null}
+          canManage={canManage}
+          onSessionEnded={sessionEnded}
+          onGone={gone}
+        />
+      ) : (
+        <Suspense fallback={<p className="page-loading">{t('platform.app.loading')}</p>}>
+          {history}
+        </Suspense>
+      )}
     </div>
   );
 }
