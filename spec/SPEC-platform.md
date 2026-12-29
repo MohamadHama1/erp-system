@@ -167,6 +167,8 @@ Every route must declare its access level in `config.access`:
 
 A startup hook (`onRoute`) **refuses to start the app** if any route is missing the declaration. So a route can't be left unprotected by accident; forgetting the declaration crashes the app in tests, long before a deploy.
 
+**A refusal ends the request, even when the caller has hung up** (2026-12-29). An async Fastify hook goes on to the next step unless its answer has been written. A refusal is written only after its security event is stored (LOG-1), and a caller who hangs up before that ends the hook early, so the route used to run after all. The access check now calls `done` only for a request it lets through. A new check that runs before the routes and can refuse has to do the same, or throw. An async hook that answers and returns isn't enough. Inside a route, `return` after the refusal is enough.
+
 In V1 the only public routes are `GET /api/health`, `GET /api/csrf-token` and the login and setup routes from `identity`.
 
 **The public routes (AUTH-1).** This is the full list. A test reads it and fails if the app's public routes differ from it in either direction, so a new public route has to be added here first (security pass 1, 2026-12-11). Every other route answers 401 without a session. One is neither: `POST /api/jobs/daily` (access `job`) takes no session at all. It checks its own token and answers 404 without it (SPEC-privacy §11, T30).

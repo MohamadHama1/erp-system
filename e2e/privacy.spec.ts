@@ -161,8 +161,11 @@ test.describe('export and deletion', () => {
     await deleteButton.click();
 
     // The company is gone, the Owner is on sign-in, and the email says so.
+    // The address changes a moment before the page does, and the old page has two of these.
     await expect(page).toHaveURL('/login');
-    await expect(page.getByRole('status')).toHaveText('Ditt företag har raderats.');
+    await expect(
+      page.getByRole('status').filter({ hasText: 'Ditt företag har raderats.' }),
+    ).toBeVisible();
     expect(await axeViolations(page)).toEqual([]);
     await latestEmailTo(
       page.request,

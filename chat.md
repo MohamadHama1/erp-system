@@ -1954,3 +1954,15 @@ The 7 open questions in app.md §16:
 - **GitHub's run on `main` after the sign-in fix had failed,** and it was a slow machine, not the app. One request in the tenancy sweep ran out of its 5 s, while the whole sweep took 71 s instead of 16 to 35. The sweep's requests now have 30 s, and check the same as before.
 - **Not tested:** a real phone or tablet, Safari and Firefox, and the real server.
 - **Next:** a pull request with Auto-fix on, merged once its checks are green. After that Checkpoint H, on the owner's word.
+
+### A refused request could still be carried out (2026-12-29)
+- **Found while checking T55's runs on GitHub:** the browser tests' log had one server error that should never happen. A page's route had run for a request the sign-in check hadn't let through. T55 (PR #79) was merged once the cause was known, since the fault is older and T55 doesn't make it worse.
+- **It was a security fault in the app** (ADM-1, a Critical rule). A refusal waits a few milliseconds while it's written to the security log. If the caller hung up in that time, the app went on and did what it had just refused.
+- **What it allowed:** someone signed in could do what their role doesn't allow, in their own company. A test deleted a project as an Employee. Other companies' data stayed out of reach, and someone signed out got an error.
+- **Nothing was exposed:** no version with accounts has been deployed.
+- **The fix:** the access check now lets a request go on only when it has passed. SPEC-platform §5.2 has a rule for new checks, and security_Rules.md lists the finding under "Between passes".
+- **Also fixed:** the browser test of a company's deletion failed now and then, because it looked at the page a moment too early.
+- **No GEN-2 item:** who may do what is the same. No new packages and no database change.
+- **Tests:** 5,551 unit and database tests, 361 browser tests and 8 speed tests pass, with lint, formatting, the type check, knip, full coverage of `jurisdiction`, the bundle secrets check and both size limits clean. `pnpm audit --prod` finds no known vulnerabilities.
+  - Four of them are new. All four failed before the fix.
+- **Next:** a pull request with Auto-fix on, merged once its checks are green. After that Checkpoint H, on the owner's word.

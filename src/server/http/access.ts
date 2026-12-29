@@ -8,6 +8,8 @@
 //    permission nobody holds, they answer 403, and the refusal is logged with who asked (LOG-1).
 // 4. `job` routes take no session and no cookie: the route checks its own token before anything
 //    else, and answers 404 without it (the daily job, SPEC-privacy §11, T30).
+// 5. A refused request is never handed back to Fastify, so its route can't run, whatever happens to
+//    the connection meanwhile (T55).
 // tests/access.db.test.ts walks every route with every role (ADM-1…3).
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { logSecurityEvent } from '../security/events.ts';
@@ -81,16 +83,31 @@ export function registerAccessGuard(
   authenticate?: Authenticate,
   authorize?: Authorize,
 ): void {
-  app.addHook('onRequest', async (request, reply) => {
-    if (request.is404) return; // no route matched: the 404 handler answers
+  /** Whether the request may go on. If not, it has been answered. */
+  async function passes(request: FastifyRequest, reply: FastifyReply): Promise<boolean> {
+    if (request.is404) return true; // no route matched: the 404 handler answers
     const access = request.routeOptions.config.access;
-    if (access === 'public' || access === 'job') return;
-    if (authenticate === undefined) return sendError(request, reply, 401);
-    if (!(await authenticate(request, reply))) return reply;
-    if (access === 'authenticated' || access === 'two-factor-setup') return;
+    if (access === 'public' || access === 'job') return true;
+    if (authenticate === undefined) {
+      void sendError(request, reply, 401);
+      return false;
+    }
+    if (!(await authenticate(request, reply))) return false;
+    if (access === 'authenticated' || access === 'two-factor-setup') return true;
     // Deny by default: only a permission the role holds lets the request through (ADM-1).
-    if (access !== undefined && authorize?.(request, access) === true) return;
+    if (access !== undefined && authorize?.(request, access) === true) return true;
     logSecurityEvent(request, 'access_denied', 'blocked', { permission: access ?? 'none' });
-    return sendError(request, reply, 403);
+    void sendError(request, reply, 403);
+    return false;
+  }
+
+  // With `done`, and not as an async hook. Once an async hook ends, Fastify goes on to the route
+  // unless the answer has been written. A refusal is only written once its security event is stored,
+  // and a caller who hangs up before that ended the hook, so the route ran after all. A refusal
+  // never calls `done`.
+  app.addHook('onRequest', (request, reply, done) => {
+    passes(request, reply).then((passed) => {
+      if (passed) done();
+    }, done);
   });
 }
