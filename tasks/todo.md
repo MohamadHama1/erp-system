@@ -690,7 +690,7 @@ Phase 2 can run alongside Phase 1, and it only touches `src/shared/jurisdiction/
   - the ten customers with the most income this year, without naming deleted ones
   - open invoices by age, from the due date
   - The sums agree with the monthly overview and the dashboard.
-- [ ] **T55 · Customer history** (SPEC-insights §6):
+- [x] **T55 · Customer history** (SPEC-insights §6):
   - The tabs **Notes** and **History** on the customer's page.
   - One timeline of quotes, invoices, appointments and notes, 20 at a time, with what's coming up on top. An Employee sees the appointments and notes.
   - The website's text about the dashboard and reports is checked against what was built (SPEC-website §5).

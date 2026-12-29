@@ -961,6 +961,11 @@
       "added": "Added {{date}}",
       "changed": "Last changed {{date}}"
     },
+    "tabs": {
+      "label": "Notes or history",
+      "notes": "Notes",
+      "history": "History"
+    },
     "notes": {
       "title": "Notes",
       "newLabel": "New note",
@@ -2375,6 +2380,32 @@
         "upTo60": "31–60 days late",
         "over60": "More than 60 days late"
       }
+    },
+    "history": {
+      "title": "History",
+      "comingUp": "Coming up",
+      "moreToCome": "More after these: {{total}}",
+      "quotes": "Quotes, with drafts",
+      "invoices": "Invoices, with drafts",
+      "loading": "Loading the history…",
+      "failed": "The history didn’t load.",
+      "none": {
+        "all": "Nothing has happened yet. Quotes, invoices, appointments and notes show up here.",
+        "some": "Nothing has happened yet. Appointments and notes show up here."
+      },
+      "older": "Show older",
+      "loadingOlder": "Loading…",
+      "olderFailed": "The older entries didn’t load. Try again.",
+      "end": {
+        "all": "That’s everything the app still has. It deletes appointments two years after they end, quotes that came to nothing two years after they ran out, and invoices and accepted quotes once the law no longer asks for them.",
+        "some": "That’s everything the app still has. It deletes appointments two years after they end."
+      },
+      "quote": "Quote {{number}}",
+      "invoice": "Invoice {{number}}",
+      "cancellation": "Cancellation invoice {{number}}",
+      "cancels": "Cancels {{number}}",
+      "noteBy": "Note by {{name}}",
+      "noteFormer": "Note by a former member"
     }
   }
 }

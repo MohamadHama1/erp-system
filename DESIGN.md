@@ -204,6 +204,13 @@ Three cards, one below the other (T54): income by month, customers, open invoice
 - **On a phone a name has a line to itself,** and the bar, the amount and the share share the next one.
 - **A customer's whole row is the link,** as in the lists.
 
+### A customer's history
+A timeline is a list of rows (T55), without a line or dots down the side.
+- **The day, an icon, what it was, and the amount.** From 768px the days stand in a column of their own and the amounts end at one line. On phones the day and the amount share the first line, with the rest below them.
+- **The icon says what kind it is,** in `--muted-foreground`, and the title says it too. Only the status has a colour.
+- **What's coming up has a card of its own** above the timeline, and it isn't there when nothing is.
+- **The whole row is the link,** as in the lists.
+
 ### Status bar
 Classic only: a hairline-topped strip under the page, showing the demo-data notice and the version.
 

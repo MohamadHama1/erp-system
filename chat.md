@@ -1935,3 +1935,22 @@ The 7 open questions in app.md §16:
 - **Tests:** 5,495 unit and database tests, 343 browser tests and 8 speed tests pass, with lint, formatting, the type check, knip, full coverage of `jurisdiction`, the bundle secrets check and both size limits clean. `pnpm audit --prod` finds no known vulnerabilities.
   - Ten of them are new. Eight failed before the fix.
 - **Next:** a pull request with Auto-fix on, merged once its checks are green. After that T55, the customer's history, on the owner's word.
+
+### T55: the customer's history (2026-12-29)
+- **Asked:** "Start T55", after the sign-in fix was merged (PR #78).
+- **What it shows:** the customer's page has two tabs, **Notes** and **History**. The history is one timeline of quotes, invoices, appointments and notes, the newest first, 20 at a time, with what's coming up on top. An Employee sees the appointments and notes, and the server sends them nothing about the rest.
+- **Decided while building** (SPEC-insights §6):
+  - On a day with several documents, the one whose draft was started last comes first. So a quote, its invoice and the cancellation read in the right order.
+  - An appointment moves to the timeline when it starts.
+  - A note is cut after 200 characters, and its line leads to the whole note.
+  - The names of customers in the reports now lead to the history.
+- **No index was needed.** One page takes 10 ms (p95) for most customers, and 48 ms for one with 1,000 entries.
+- **The website's text about the dashboard and the reports was checked** against what was built, and changed in all four languages. It said "revenue" where the app shows income, and it left out the expenses that wait. The picture beside it now shows three things that wait.
+- **Every module in app.md §5 is built with this,** so the website no longer marks anything as "Being built".
+- **Three more demo appointments,** so one customer in each demo company has a past one and one to come. Before, nobody had one from before this week.
+- **No GEN-2 item, no new packages, no database change, and no change to the CSP.** The threat model is SPEC-insights §12. COMPLIANCE.md now says that notes and appointments show in the history.
+- **Tests:** 5,547 unit and database tests, 361 browser tests and 8 speed tests pass, with lint, formatting, the type check, knip, full coverage of `jurisdiction`, the bundle secrets check and both size limits clean. `pnpm audit --prod` finds no known vulnerabilities.
+  - The speed test for the task list took 3.1 s once, over its 3 s, while other programs kept this computer fully busy. On its own it took 2.3 s.
+- **GitHub's run on `main` after the sign-in fix had failed,** and it was a slow machine, not the app. One request in the tenancy sweep ran out of its 5 s, while the whole sweep took 71 s instead of 16 to 35. The sweep's requests now have 30 s, and check the same as before.
+- **Not tested:** a real phone or tablet, Safari and Firefox, and the real server.
+- **Next:** a pull request with Auto-fix on, merged once its checks are green. After that Checkpoint H, on the owner's word.

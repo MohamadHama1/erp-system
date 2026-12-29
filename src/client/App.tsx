@@ -49,6 +49,7 @@ const SecurityLogPage = page(() => import('./modules/identity/SecurityLogPage.ts
 const CompanySettingsPage = page(() => import('./modules/company/CompanySettingsPage.tsx'));
 const CustomersPage = page(() => import('./modules/customers/CustomersPage.tsx'));
 const CustomerPage = page(() => import('./modules/customers/CustomerPage.tsx'));
+const CustomerHistoryPage = page(() => import('./modules/insights/CustomerHistoryPage.tsx'));
 const CustomerFormPage = page(() => import('./modules/customers/CustomerFormPage.tsx'));
 const CustomerErasurePage = page(() => import('./modules/customers/CustomerErasurePage.tsx'));
 const StaffPage = page(() => import('./modules/staff/StaffPage.tsx'));
@@ -169,7 +170,9 @@ const routes = (
       <Route path="settings/company" element={<CompanySettingsPage />} />
       <Route path="customers" element={<CustomersPage />} />
       <Route path="customers/new" element={<CustomerFormPage key="new" />} />
-      <Route path="customers/:id" element={<CustomerPage />} />
+      <Route path="customers/:id" element={<CustomerPage />}>
+        <Route path="history" element={<CustomerHistoryPage />} />
+      </Route>
       <Route path="customers/:id/edit" element={<CustomerFormPage />} />
       <Route path="customers/:id/delete" element={<CustomerErasurePage />} />
       <Route path="projects" element={<ProjectsPage />} />

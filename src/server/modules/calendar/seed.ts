@@ -1,7 +1,8 @@
 // Demo appointments for `pnpm db:seed` and the tenancy tests (SPEC-calendar §15, T47), in both demo
-// companies: this week and the next ones, for some of their demo customers. In each, two are at the
-// same time for one person, and one is while its person is on leave (staff/seed.ts). All of it is made
-// up (app.md §2).
+// companies: this week, the next ones and one some weeks ago, for some of their demo customers. In
+// each, one customer has both a past one and one to come, for their history (SPEC-insights §6). Two are
+// at the same time for one person, and one is while its person is on leave (staff/seed.ts). All of it
+// is made up (app.md §2).
 import { randomUUID } from 'node:crypto';
 import { appointmentBody } from '../../../shared/calendar/appointment.ts';
 import { mondayOf } from '../../../shared/calendar/week.ts';
@@ -45,6 +46,18 @@ const sabine = 'sabine.krueger@krueger-steuerberatung.example';
 /** By workspace address (`demoCompanies`). */
 export const demoAppointments: Readonly<Record<string, readonly DemoAppointment[]>> = {
   'nordvik-lund': [
+    {
+      // Before their invoice (sales/seed-invoices.ts).
+      title: 'Leverans av barpallar',
+      week: -7,
+      day: 'thu',
+      from: '08:00',
+      to: '09:00',
+      people: [johan, layla],
+      customer: 'Kafé Måsen i Malmö',
+      place: 'Kafé Måsen, baren',
+      createdBy: johan,
+    },
     {
       title: 'Veckomöte',
       week: 0,
@@ -117,6 +130,17 @@ export const demoAppointments: Readonly<Record<string, readonly DemoAppointment[
       createdBy: johan,
     },
     {
+      title: 'Montering av uteserveringen',
+      week: 2,
+      day: 'wed',
+      from: '08:00',
+      to: '15:30',
+      people: [johan],
+      customer: 'Kafé Måsen i Malmö',
+      place: 'Kafé Måsen, uteserveringen',
+      createdBy: johan,
+    },
+    {
       title: 'Bokslut, första genomgången',
       week: 5,
       day: 'thu',
@@ -127,6 +151,17 @@ export const demoAppointments: Readonly<Record<string, readonly DemoAppointment[
     },
   ],
   'bergmann-haustechnik': [
+    {
+      // After the emergency call (sales/seed-invoices.ts).
+      title: 'Nachkontrolle Haus 3',
+      week: -4,
+      day: 'thu',
+      from: '10:00',
+      to: '11:00',
+      people: [lukas],
+      customer: 'Hausverwaltung Schönblick GmbH',
+      createdBy: lukas,
+    },
     {
       title: 'Wochenbesprechung',
       week: 0,

@@ -961,6 +961,11 @@
       "added": "Tillagd {{date}}",
       "changed": "Senast ändrad {{date}}"
     },
+    "tabs": {
+      "label": "Anteckningar eller historik",
+      "notes": "Anteckningar",
+      "history": "Historik"
+    },
     "notes": {
       "title": "Anteckningar",
       "newLabel": "Ny anteckning",
@@ -2375,6 +2380,32 @@
         "upTo60": "31–60 dagar sena",
         "over60": "Mer än 60 dagar sena"
       }
+    },
+    "history": {
+      "title": "Historik",
+      "comingUp": "På gång",
+      "moreToCome": "Fler efter dessa: {{total}}",
+      "quotes": "Offerter, även utkast",
+      "invoices": "Fakturor, även utkast",
+      "loading": "Hämtar historiken…",
+      "failed": "Historiken kunde inte hämtas.",
+      "none": {
+        "all": "Inget har hänt än. Offerter, fakturor, bokningar och anteckningar syns här.",
+        "some": "Inget har hänt än. Bokningar och anteckningar syns här."
+      },
+      "older": "Visa äldre",
+      "loadingOlder": "Hämtar…",
+      "olderFailed": "Det äldre kunde inte hämtas. Försök igen.",
+      "end": {
+        "all": "Det är allt som appen har kvar. Den raderar bokningar två år efter att de är slut, offerter som inte blev något två år efter att de gått ut, och fakturor och accepterade offerter när lagen inte längre kräver dem.",
+        "some": "Det är allt som appen har kvar. Den raderar bokningar två år efter att de är slut."
+      },
+      "quote": "Offert {{number}}",
+      "invoice": "Faktura {{number}}",
+      "cancellation": "Kreditfaktura {{number}}",
+      "cancels": "Krediterar {{number}}",
+      "noteBy": "Anteckning av {{name}}",
+      "noteFormer": "Anteckning av en tidigare medlem"
     }
   }
 }

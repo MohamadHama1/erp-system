@@ -961,6 +961,11 @@
       "added": "Angelegt am {{date}}",
       "changed": "Zuletzt geändert am {{date}}"
     },
+    "tabs": {
+      "label": "Notizen oder Verlauf",
+      "notes": "Notizen",
+      "history": "Verlauf"
+    },
     "notes": {
       "title": "Notizen",
       "newLabel": "Neue Notiz",
@@ -2375,6 +2380,32 @@
         "upTo60": "31–60 Tage überfällig",
         "over60": "Mehr als 60 Tage überfällig"
       }
+    },
+    "history": {
+      "title": "Verlauf",
+      "comingUp": "Demnächst",
+      "moreToCome": "Weitere danach: {{total}}",
+      "quotes": "Angebote, auch Entwürfe",
+      "invoices": "Rechnungen, auch Entwürfe",
+      "loading": "Der Verlauf wird geladen…",
+      "failed": "Der Verlauf wurde nicht geladen.",
+      "none": {
+        "all": "Noch ist nichts passiert. Angebote, Rechnungen, Termine und Notizen erscheinen hier.",
+        "some": "Noch ist nichts passiert. Termine und Notizen erscheinen hier."
+      },
+      "older": "Ältere anzeigen",
+      "loadingOlder": "Wird geladen…",
+      "olderFailed": "Die älteren Einträge wurden nicht geladen. Versuchen Sie es erneut.",
+      "end": {
+        "all": "Das ist alles, was die App noch hat. Sie löscht Termine zwei Jahre nach ihrem Ende, Angebote ohne Ergebnis zwei Jahre nach ihrem Ablauf, und Rechnungen und angenommene Angebote, sobald das Gesetz sie nicht mehr verlangt.",
+        "some": "Das ist alles, was die App noch hat. Sie löscht Termine zwei Jahre nach ihrem Ende."
+      },
+      "quote": "Angebot {{number}}",
+      "invoice": "Rechnung {{number}}",
+      "cancellation": "Stornorechnung {{number}}",
+      "cancels": "Storniert {{number}}",
+      "noteBy": "Notiz von {{name}}",
+      "noteFormer": "Notiz von einem ehemaligen Mitglied"
     }
   }
 }

@@ -11,7 +11,7 @@ import { monthName } from '../../components/chart/month-name.ts';
 import type { ChartRoom } from '../../components/chart/month-plan.ts';
 import { apart } from '../../lib/apart.ts';
 import { usePreferences } from '../../lib/PreferencesProvider.tsx';
-import { customerHref } from '../customers/paths.ts';
+import { customerHistoryHref } from '../customers/paths.ts';
 import { overviewHref } from '../finance/paths.ts';
 import { useSession } from '../identity/session.tsx';
 import { Money } from '../sales/Money.tsx';
@@ -233,7 +233,7 @@ export function IncomeByCustomer({
   const rows: BarRow[] = top.map(({ id, name, income, share: part }) => ({
     key: id,
     name: (
-      <Link to={customerHref(workspace, id)} className="customers-link">
+      <Link to={customerHistoryHref(workspace, id)} className="customers-link">
         <bdi>{name}</bdi>
       </Link>
     ),

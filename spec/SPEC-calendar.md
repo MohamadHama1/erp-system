@@ -229,7 +229,7 @@ The hour grid is CSS and one function that places overlapping appointments. It a
 - **API with a real database:** the matrix for every route and role; the tenancy sweep; both warnings, separately and together; saving anyway; what colleagues see of leave, for every type and state, this week and last; notifications and who gets them; the two-year deletion; a customer's and a person's export and deletion against the real rows.
 - **Speed:** 20,000 appointments of 50 people, with as many in another company: a week for everyone, a week for one person and the staff view within 300 ms (p95).
 - **Browser:** a Manager books two people, is warned, saves anyway and sees the mark; an Employee finds the visit on a phone, moves their own, and has no button for a shared one; a day with a clock change; the three views by keyboard. In English and Arabic at 1440 and 375 px, with axe-core.
-- **Data:** the seed gains fictional appointments in both demo companies, with one clash and one absence.
+- **Data:** the seed gains fictional appointments in both demo companies, with one clash and one absence. One customer in each has both a past appointment and one to come, for their history (T55).
 
 ## 16. Boundaries
 
