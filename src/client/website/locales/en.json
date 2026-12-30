@@ -13,6 +13,7 @@
   "language": "Language",
   "login": "Log in",
   "create": "Create your company",
+  "demo": "Try the demo",
   "building": "Being built",
   "floors": {
     "label": "Floors",
@@ -99,7 +100,7 @@
     "reason2": "English, Swedish, German and Arabic, with Arabic fully mirrored.",
     "reason3Lead": "Secure by design.",
     "reason3": "Two-factor sign-in for everyone, and a test for every security rule.",
-    "footnote": "A portfolio project. The companies and people on the screens are fictional."
+    "footnote": "Everything in the demo is fictional."
   },
   "foot": {
     "label": "Legal",

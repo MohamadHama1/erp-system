@@ -12,7 +12,12 @@ import {
   workspaceHome,
   workspaceHref,
 } from './paths.ts';
-import { forgetSignedIn, markSignedIn, takeSessionEnded } from './session-marker.ts';
+import {
+  forgetSignedIn,
+  markSignedIn,
+  signedInToCompany,
+  takeSessionEnded,
+} from './session-marker.ts';
 
 describe('workspace addresses', () => {
   it('builds the app and login addresses under /c/<workspace>', () => {
@@ -23,6 +28,13 @@ describe('workspace addresses', () => {
     expect(twoFactorSetupHref('nordvik-lund')).toBe('/c/nordvik-lund/two-factor/setup');
     expect(twoFactorSettingsHref('nordvik-lund')).toBe('/c/nordvik-lund/account/two-factor');
     expect(securityLogHref('nordvik-lund')).toBe('/c/nordvik-lund/settings/security-log');
+  });
+
+  it('leads a demo company to the demo’s page, since nobody can sign in to one again (T24d)', () => {
+    expect(loginHref('demo-bcdfghjkmp')).toBe('/demo');
+    expect(isLoginPage('demo-bcdfghjkmp', '/demo')).toBe(true);
+    expect(isLoginPage('demo-bcdfghjkmp', '/c/demo-bcdfghjkmp')).toBe(false);
+    expect(loginHref('demo-company')).toBe('/c/demo-company/login'); // someone's own address
   });
 
   it('never returns to 2FA setup after signing in', () => {
@@ -98,6 +110,15 @@ describe('the signed-in marker', () => {
     expect(takeSessionEnded(storage, 'nordvik-lund')).toBe(false);
   });
 
+  it('tells a company of someone’s own from a demo (T24d)', () => {
+    const storage = memory();
+    expect(signedInToCompany(storage)).toBe(false);
+    markSignedIn(storage, 'demo-bcdfghjkmp');
+    expect(signedInToCompany(storage)).toBe(false);
+    markSignedIn(storage, 'nordvik-lund');
+    expect(signedInToCompany(storage)).toBe(true);
+  });
+
   it('keeps working when storage is blocked', () => {
     const blocked = {
       getItem: () => {
@@ -113,6 +134,7 @@ describe('the signed-in marker', () => {
     expect(() => markSignedIn(blocked, 'nordvik-lund')).not.toThrow();
     expect(takeSessionEnded(blocked, 'nordvik-lund')).toBe(false);
     expect(takeSessionEnded(undefined, 'nordvik-lund')).toBe(false);
+    expect(signedInToCompany(blocked)).toBe(false);
   });
 });
 

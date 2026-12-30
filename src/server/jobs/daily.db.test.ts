@@ -10,8 +10,10 @@ import { desc, eq } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { testAppLogin } from '../../../tests/setup/db.ts';
 import { createIdentityApp, type IdentityApp } from '../../../tests/setup/identity-app.ts';
+import { demoLifetimeMs } from '../../shared/identity/demo.ts';
 import { createDatabase, type DatabaseHandle } from '../db/client.ts';
-import { jobRuns } from '../db/schema/index.ts';
+import { companies, jobRuns } from '../db/schema/index.ts';
+import { createDemos } from '../modules/identity/demo.ts';
 import { seedDemoCompanies } from '../modules/identity/seed.ts';
 import {
   dailyJobName,
@@ -66,6 +68,7 @@ function runner(overrides: Partial<DailyJobOptions> = {}) {
     exactConnection: handle.exactConnection,
     storageDir,
     backupKey,
+    cleanUpDemos: () => Promise.resolve(0),
     alert: (email) => {
       alerts.push(email);
       return Promise.resolve();
@@ -104,6 +107,7 @@ describe('the daily job', () => {
       'database-backup',
       'uploads-snapshot',
       'overdue-invoices',
+      'demo-companies',
       'security-log',
       'sessions',
       'sign-in-steps',
@@ -310,7 +314,7 @@ describe('POST /api/jobs/daily', () => {
     expect(res.headers['cache-control']).toBe('no-store');
     const body = res.json<{ outcome: string; steps: { step: string; ok: boolean }[] }>();
     expect(body.outcome).toBe('succeeded');
-    expect(body.steps).toHaveLength(20);
+    expect(body.steps).toHaveLength(21);
     expect(await runs()).toHaveLength(1);
     expect(t.mailer.sent).toEqual([]);
     expect(t.logText()).not.toContain(jobsToken);
@@ -338,6 +342,18 @@ describe('POST /api/jobs/daily', () => {
     expect(reasons).toEqual(['no-token', 'wrong-token', 'wrong-token']);
     expect(await t.stored('job_trigger_refused')).toHaveLength(3);
     expect(t.logText()).not.toContain(wrong.slice(7));
+  });
+
+  it('deletes the demo companies whose time is over, in case their own job has stopped', async () => {
+    const at = new Date(t.clock.now - demoLifetimeMs);
+    const old = await createDemos(handle.db).open('SE', at);
+    const young = await createDemos(handle.db).open('DE', new Date(at.getTime() + 60_000));
+    const res = await call(withToken);
+    const { steps } = res.json<{ steps: { step: string }[] }>();
+    expect(steps).toContainEqual({ step: 'demo-companies', ok: true, count: 1 });
+    const left = await handle.db.select({ id: companies.id }).from(companies);
+    expect(left.map((company) => company.id)).toEqual([young?.companyId]);
+    expect(await t.stored('demo_deleted')).toMatchObject([{ companyId: old?.companyId }]);
   });
 
   it('refuses a body (INP-1)', async () => {

@@ -38,7 +38,7 @@ import {
 } from '../../components/ui/dropdown-menu.tsx';
 import { IconButton } from '../../components/ui/icon-button.tsx';
 import { NotLoaded } from '../../components/useLoaded.tsx';
-import { ApiError, api } from '../../lib/api.ts';
+import { api, asksForCode } from '../../lib/api.ts';
 import { formatDay } from '../../lib/dates.ts';
 import { usePreferences } from '../../lib/PreferencesProvider.tsx';
 import { useSession } from '../identity/session.tsx';
@@ -151,7 +151,7 @@ function OneInvoice() {
         });
         return undefined;
       } catch (error) {
-        const isAsked = error instanceof ApiError && error.code === 'REAUTH_REQUIRED';
+        const isAsked = asksForCode(error);
         setNeedsCode(isAsked);
         if (isAsked) return 'cancel';
         throw error;

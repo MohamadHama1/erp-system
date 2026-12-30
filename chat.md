@@ -1986,3 +1986,22 @@ The 7 open questions in app.md §16:
 - **Not tested:** a real phone or tablet, Safari and Firefox, and the real server.
 - **Approved by the owner** ("Approve Checkpoint H"). The approval covers phase 8 as built, not a deploy, and not the update of `minimatch`, which the owner still decides.
 - **Next:** a pull request with Auto-fix on, merged once its checks are green. After that phase 9 (launch), on the owner's word.
+
+### T24d: the demo company (built 2026-12-30)
+- **Asked:** "Start T24d", after Checkpoint H was approved and merged (PR #81). It's the first task of phase 9.
+- **What a visitor gets:** **Try the demo** on the website leads to `/demo`. It says what the demo is and asks for Sweden or Germany. One click later they're in a company of their own as its Owner, with no sign-up, and it's deleted after 2 hours. A banner on every page says when.
+- **Built to the design approved on 2026-12-14** (SPEC-website §9, option B), with its AUTH-4 exception and its limits: 3 an hour per IP, and 50 at once. Each abuse in the threat model has its test. What was built is in §9.6.
+- **Four things the approved design didn't spell out:**
+  - **The demo stops where the app asks for a fresh code:** cancelling an issued invoice, bank details, the country, roles, exports and deletions. The exception covers signing in without a code, not acting without one (ADM-2). The page says so. Letting the demo do these too would be a new GEN-2 decision for the owner.
+  - **A demo closed after 15 idle minutes can't be opened again,** because there's nothing to sign in with. The visitor starts a new one.
+  - **The nightly backups leave demo companies out,** so that "deleted after 2 hours" is true.
+  - **ERP System's own privacy notice** has a section on the demo, in four languages.
+- **One old fault fixed on the way:** the buttons at the end of the website weren't centred on a wide screen.
+- **For the first deploy:** the clean-up needs a second cron job in hPanel, every 10 minutes (SPEC-privacy §11, step 5). Until it exists, the nightly job deletes the demos. A demo closes after its 2 hours either way.
+- **No new packages.** One database change: the column `companies.is_demo`.
+- **Tests:** 5,612 unit and database tests, 376 browser tests and 8 speed tests in the browser pass, with lint, formatting, the type check, knip, full coverage of `jurisdiction`, the bundle secrets check and both size limits clean.
+  - Three of the speed tests failed in the first two rounds, a different one or two each time, while other programs kept this computer busy. Repeated at a quieter moment, each took well under its limit, twice in a row: the dashboard 1.5 s of 2.5, the tasks 2.2 s of 3.
+  - One unit test of the limiter failed once, during a run with other work going on. It has passed since, alone and in the full run.
+- **Two new advisories in `glob`,** both moderate, found by `pnpm audit --prod`. The app never runs the code in question. They're in security_Rules.md, "Between passes", next to `minimatch`, which still waits for the owner's decision.
+- **Not tested:** a real phone or tablet, Safari and Firefox, and the real server.
+- **Next:** a pull request with Auto-fix on, merged once its checks are green. After that T56 (performance and accessibility), on the owner's word.

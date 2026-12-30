@@ -165,6 +165,33 @@
       "retry": "Erneut versuchen",
       "setUpTwoFactor": "Anmeldung in zwei Schritten einrichten"
     },
+    "demo": {
+      "title": "Demo ausprobieren",
+      "intro": "Sehen Sie sich als Inhaber in einer kleinen Firma um. Eine Registrierung ist nicht nötig.",
+      "facts": {
+        "fictional": "Alle Personen, Firmen und Zahlen darin sind erfunden.",
+        "own": "Diese Kopie gehört nur Ihnen, ändern Sie also, was Sie möchten.",
+        "deleted": "Sie wird nach 15 Minuten ohne Nutzung geschlossen und nach 2 Stunden gelöscht.",
+        "personal": "Geben Sie keine echten personenbezogenen Daten ein."
+      },
+      "country": "Welchen Landesregeln soll sie folgen?",
+      "signedIn": "Falls Sie in diesem Browser noch bei Ihrer eigenen Firma angemeldet sind, werden Sie beim Start der Demo abgemeldet.",
+      "start": "Demo starten",
+      "starting": "Die Firma wird eingerichtet…",
+      "busy": "Die Demo ist ausgelastet. Versuchen Sie es in ein paar Minuten erneut.",
+      "failed": "Die Demo konnte nicht gestartet werden. Versuchen Sie es erneut.",
+      "notice": {
+        "ended": "Ihre Demo ist beendet. Sie können eine neue starten.",
+        "signedOut": "Sie haben die Demo verlassen. Sie können eine neue starten."
+      },
+      "banner": {
+        "label": "Über diese Demo",
+        "title": "Demofirma.",
+        "text": "Alles hier ist erfunden und wird um {{time}} Uhr gelöscht. Geben Sie keine echten personenbezogenen Daten ein."
+      },
+      "needsCode": "Hier endet die Demo. In Ihrer eigenen Firma bestätigen Sie das mit einem Code aus Ihrer Authenticator-App.",
+      "noInvitations": "Eine Demofirma verschickt keine E-Mails, daher kann niemand zu ihr eingeladen werden."
+    },
     "login": {
       "workspaceTitle": "Anmelden",
       "workspaceIntro": "Geben Sie die Adresse des Arbeitsbereichs Ihres Unternehmens ein.",
@@ -493,7 +520,10 @@
         "expense_cancelled": "Ausgabe storniert",
         "expense_repaid": "Ausgabe als erstattet markiert",
         "expense_repayment_undone": "„Erstattet“ bei einer Ausgabe rückgängig gemacht",
-        "receipt_rejected": "Beleg abgewiesen"
+        "receipt_rejected": "Beleg abgewiesen",
+        "demo_started": "Demo-Unternehmen gestartet",
+        "demo_refused": "Demo-Unternehmen abgelehnt",
+        "demo_deleted": "Demo-Unternehmen gelöscht"
       },
       "alerts": {
         "owner-change": "Änderung bei den Inhabern",
@@ -725,7 +755,8 @@
         "dimensions": "Das Bild muss auf jeder Seite 16 bis 4.096 Pixel groß sein.",
         "structure": "Die Datei ist beschädigt oder enthält mehr als ein Bild. Speichern Sie sie erneut als PNG oder JPEG und versuchen Sie es noch einmal.",
         "failed": "Das Logo konnte nicht gespeichert werden. Versuchen Sie es erneut.",
-        "limit": "Das waren 20 Uploads in dieser Stunde. Versuchen Sie es in {{time}} erneut."
+        "limit": "Das waren 20 Uploads in dieser Stunde. Versuchen Sie es in {{time}} erneut.",
+        "demoFull": "Eine Demofirma nimmt 10 Dateien an, und diese hat schon alle erhalten."
       }
     },
     "numbering": {
@@ -2241,7 +2272,9 @@
         "structure": "Die Datei ist beschädigt oder enthält mehr als ein Foto oder PDF. Speichern Sie sie erneut und versuchen Sie es noch einmal.",
         "full": "{{company}} hat alle 2 GB für Belege verbraucht, daher können keine weiteren gespeichert werden.",
         "limit": "Das waren 20 Belege in dieser Stunde. Versuchen Sie es in einer Weile erneut.",
-        "failed": "Der Beleg kam nicht an. Versuchen Sie es erneut."
+        "failed": "Der Beleg kam nicht an. Versuchen Sie es erneut.",
+        "demoSize": "Die Datei ist größer als 2 MB. Mehr nimmt eine Demofirma nicht an.",
+        "demoFull": "Eine Demofirma nimmt 10 Dateien an, und diese hat schon alle erhalten."
       }
     },
     "form": {

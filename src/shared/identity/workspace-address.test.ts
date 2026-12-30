@@ -2,6 +2,8 @@
 import { describe, expect, it } from 'vitest';
 import {
   checkWorkspaceAddress,
+  demoAddress,
+  isDemoWorkspace,
   normalizeWorkspaceAddress,
   workspaceSkeleton,
 } from './workspace-address.ts';
@@ -43,6 +45,34 @@ describe('checkWorkspaceAddress', () => {
       expect(checkWorkspaceAddress(address)).toEqual({ ok: false, reason: 'reserved' });
     },
   );
+});
+
+describe('a demo company’s address (SPEC-website §9.3)', () => {
+  it.each(['demo-bcdfghjkmp', 'demo-2346789xyz'])('is recognised: %s', (address) => {
+    expect(isDemoWorkspace(address)).toBe(true);
+  });
+
+  it.each([
+    ['too short', 'demo-bcdfghjkm'],
+    ['too long', 'demo-bcdfghjkmpq'],
+    ['with a character it never has', 'demo-bcdfghjkmo'],
+    ['without the hyphen', 'demobcdfghjkmp'],
+    ['with something before it', 'x-demo-bcdfghjkmp'],
+    ['any other company’s', 'demo-company'],
+  ])('is not one: %s', (_, address) => {
+    expect(isDemoWorkspace(address)).toBe(false);
+  });
+
+  it('can’t be signed up with, but one that only starts like it can', () => {
+    expect(checkWorkspaceAddress('demo-bcdfghjkmp')).toEqual({ ok: false, reason: 'reserved' });
+    expect(checkWorkspaceAddress('demo-company')).toEqual({ ok: true });
+  });
+
+  it('has no two characters that look alike, so no two demo addresses do either', () => {
+    const { alphabet } = demoAddress;
+    expect(new Set([...alphabet].map(workspaceSkeleton)).size).toBe(alphabet.length);
+    expect(workspaceSkeleton(alphabet)).toBe(alphabet);
+  });
 });
 
 describe('workspaceSkeleton', () => {

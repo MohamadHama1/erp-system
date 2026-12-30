@@ -58,7 +58,7 @@ It's one continuous camera path through one world. There are no cuts, no pinned 
 | **Two countries (the peak)** | The window wall, the city outside | "Two countries. One switch." With the country switch and seven live facts. | The city and its landmark |
 | Languages | The floor's signage | Four languages, Arabic mirrored | A sign in all four |
 | Security | The glass door to the corner office | Four facts about the security work | A two-factor code pad |
-| Your office (the close) | The corner office, the city at dusk | Three reasons, the three actions, and the footnote "A portfolio project. The companies and people on the screens are fictional." (T24d, which adds the demo, makes it "Everything in the demo is fictional.") | The landmark through the glass |
+| Your office (the close) | The corner office, the city at dusk | Three reasons, the three actions, and the footnote "Everything in the demo is fictional." (until T24d: "A portfolio project. The companies and people on the screens are fictional.") | The landmark through the glass |
 
 - **Length:** 16.55 screen heights. The peak has the longest stay (2.6 screens), and the lift ride before it is the only silent stretch.
 - **Screens:** real HTML in the app's look, each marked "Demo data", with the fictional seed companies (Nordvik & Lund AB, Bergmann Haustechnik GmbH) and their people. The screen you're at is lit; the others dim to standby.
@@ -260,6 +260,27 @@ The website states only what's true of the code (PRODUCT.md: no fabricated proof
 - **AUTH-1:** `POST /api/demo` joins the public routes in SPEC-platform §5.2 when T24d builds it, since a test fails if that list and the app's routes differ.
 - **COMPLIANCE.md:** a demo company's data is fictional, or typed by a visitor, and is deleted after 2 hours. Added when T24d adds `companies.is_demo`, since a test checks every column there.
 
+### 9.6 As built in T24d (2026-12-30)
+
+- **Starting one:**
+  - The company, its people and its records are the seed's own code (`src/server/modules/demo/fill.ts`), so a local `pnpm db:seed` and a visitor's demo always show the same. Filling one takes one to two seconds on the development computer. They're filled one at a time, so a burst doesn't slow the app for everyone.
+  - The new company counts towards the 50 before it's filled, so two visitors can't both take the last place.
+  - If the filling fails, the half-made company is deleted at once.
+  - A visitor who was signed in to a company of their own is signed out of it, as with any sign-in. The page says so first.
+  - At 50 demos, `Retry-After` is 10 minutes, which is how often the clean-up runs.
+- **Its session** is an ordinary Owner's session: 15 idle minutes and 8 hours at most. It also ends at the demo's two hours, whether or not the clean-up has come by.
+- **Nobody can come back to a demo** once it's signed out or idle, because there's nothing to sign in with. Its sign-in page and its other pages lead to `/demo`. When the demo has just ended or been left, the page says so.
+- **What the demo refuses** (403 `DEMO_COMPANY`, logged as `access_denied` with the reason `demo-company`):
+  - inviting someone or sending an invitation again, and every change to two-step sign-in
+  - **every action that asks for a fresh code (ADM-2):** cancelling an issued invoice, bank details, the company's country, roles, switching people on or off, exports and deletions. The approved exception is for signing in only. The page says "The demo stops here" where the code would be asked for.
+- **Emails** are dropped where every email leaves (`delivery.ts`), for whoever acts in a demo and for every address under `demo.invalid`.
+- **Uploads:** the 10 files are counted over the demo's two hours, receipts and logos together. The 11th gets 409 `DEMO_UPLOADS_FULL`, and a file over 2 MB gets 422.
+- **The address:** nobody can sign up with one that looks like a demo's (`demo-` and 10 characters). A deleted demo's address isn't reserved, since it's random and never used twice.
+- **The clean-up** is `POST /api/jobs/demo-cleanup`, with the daily job's token (SPEC-privacy §11). The nightly job does it too, in case the 10-minute one has stopped.
+- **Backups leave demo companies out,** both rows and files. Otherwise "deleted after 2 hours" would mean 30 days. Their security events are backed up like all others.
+- **The banner** is on every page behind the demo's sign-in, with the time in the visitor's own time zone and language.
+- **ERP System's privacy notice** has a section on the demo: the IP address and the browser, how long they're kept, and that nothing else is asked for.
+
 ## 10. Building it in the app (T24b)
 
 ### 10.1 How it fits
@@ -302,6 +323,7 @@ scripts/precompress.ts              the build's .br and .gz copies (+ tests/prec
 scripts/website-budget.ts           fails CI when a size budget in §7 is broken (+ tests/website-budget.test.ts)
 tests/website-init.test.ts          website-init.js agrees with params.ts
 e2e/website.spec.ts                 the browser tests
+e2e/demo.spec.ts                    the demo company's browser tests (T24d)
 e2e/website-performance.spec.ts     paint and layout shift on Slow 4G, run on their own
 ```
 
@@ -437,4 +459,4 @@ Both are free and open source, and the owner approved both with this spec. Motio
 - [x] Largest contentful paint within 2.5 s on Slow 4G, layout shift at most 0.01, and the size budgets met (T24b).
 - [x] The app's CSP unchanged, with no violations (T24b).
 - [x] The full journey works end to end: website, sign-up, 2FA and the dashboard, then Log in, the workspace and an employee's sign-in (T24c).
-- [ ] If approved: the demo company (T24d).
+- [x] The demo company (T24d).

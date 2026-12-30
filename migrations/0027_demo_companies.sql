@@ -1,0 +1,1 @@
+ALTER TABLE `companies` ADD `is_demo` boolean DEFAULT false NOT NULL;

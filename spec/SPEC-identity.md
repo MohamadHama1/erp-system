@@ -635,6 +635,13 @@ Checked against the source of Better Auth 1.7.30's `twoFactor` plugin on 2026-12
 
 **For new code:** never delete by a condition that isn't on the person's own key in a table many people use at once. Use `deleteOldRows`.
 
+### The Owner of a demo company (T24d, 2026-12-30)
+
+- **They sign in without 2FA:** the approved AUTH-4 exception (security_Rules.md). `POST /api/demo` gives them their session, and there's no other way in: no password, and an address that can't receive email.
+- **The guard** lets a session past the 2FA requirement only when the company is a demo and the person is its Owner. It ends the session when the demo's two hours are over.
+- **Routes marked `notInDemo`** answer 403 `DEMO_COMPANY`: invitations and every change to 2FA. So does every action that needs a fresh code, because the exception covers signing in only.
+- The design, the threat model and what was built are in SPEC-website §9.
+
 ## 9. Invitations and password reset (T21, T22)
 
 **Invitations:**

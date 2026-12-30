@@ -30,6 +30,7 @@ export const noisyEvents: ReadonlySet<SecurityEvent> = new Set<SecurityEvent>([
   'access_denied',
   'session_refused',
   'reauth_required',
+  'demo_refused',
 ]);
 
 /** Most keys the flood guard remembers before it starts again. */

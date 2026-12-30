@@ -67,6 +67,13 @@
         "basis": "Maßnahmen auf Ihre Anfrage vor einem Vertragsschluss (Art. 6 Abs. 1 lit. b DSGVO).",
         "kept": "Höchstens 24 Stunden."
       },
+      "demo": {
+        "title": "Wenn Sie die Demo ausprobieren",
+        "what": "Wenn Sie eine Demofirma starten: Ihre IP-Adresse und die Beschreibung Ihres Browsers, wie bei allen, die angemeldet sind, und was Sie in die Demo eingeben. Sie fragt weder nach Ihrem Namen noch nach Ihrer E-Mail-Adresse.",
+        "why": "Um eine Firma zu öffnen, die nur Ihnen gehört, die Zahl der Demos pro Adresse zu begrenzen und Missbrauch nachzugehen.",
+        "basis": "Die Bereitstellung der Demo, um die Sie gebeten haben (Art. 6 Abs. 1 lit. b DSGVO), und das berechtigte Interesse an der Sicherheit des Dienstes (Art. 6 Abs. 1 lit. f DSGVO).",
+        "kept": "Die Demo und alles darin: 2 Stunden, dann wird sie gelöscht. In die Backups kommt sie nicht. Das Sicherheitsprotokoll bewahrt den Start der Demo 90 Tage lang auf, wie eine Anmeldung."
+      },
       "sessions": {
         "title": "Während Sie angemeldet sind",
         "what": "Solange Sie angemeldet sind: wann die Sitzung begann und zuletzt genutzt wurde, Ihre IP-Adresse und die Beschreibung Ihres Browsers (sein User-Agent).",

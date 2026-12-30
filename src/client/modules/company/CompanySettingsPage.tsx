@@ -25,7 +25,7 @@ import type { TwoFactorCodeBody } from '../../../shared/identity/session.ts';
 import { germanStateNames } from '../../../shared/jurisdiction/states.ts';
 import type { CountryCode, GermanState } from '../../../shared/jurisdiction/types.ts';
 import { CheckField, SelectField, TextField } from '../../components/ui/fields.tsx';
-import { ApiError, api } from '../../lib/api.ts';
+import { ApiError, api, asksForCode } from '../../lib/api.ts';
 import { fieldCodesFromServer, type FieldCodes } from '../../lib/field-codes.ts';
 import { CodeForm, type CodeProblem } from '../identity/CodeForm.tsx';
 import { minutesAndSeconds, useCountdown } from '../identity/countdown.ts';
@@ -51,7 +51,7 @@ type Busy = 'details' | 'bank' | 'country' | 'logo';
 /** What waits for a code before it's sent again. */
 type Pending = { kind: 'bank' } | { kind: 'country'; country: CountryCode };
 type Problem = 'failed' | 'numberingLocked' | 'countryLocked' | 'throttled';
-type LogoProblem = 'type' | 'size' | 'dimensions' | 'structure' | 'failed';
+type LogoProblem = 'type' | 'size' | 'dimensions' | 'structure' | 'demoFull' | 'failed';
 
 const maxLogoBytes = 1024 * 1024;
 const logoTypes = new Set(['image/png', 'image/jpeg']);
@@ -190,7 +190,7 @@ export default function CompanySettingsPage() {
       sessionEnded();
       return true;
     }
-    if (error.status === 403 && error.code !== 'REAUTH_REQUIRED') {
+    if (error.status === 403 && !asksForCode(error)) {
       setLoad('forbidden');
       return true;
     }
@@ -250,7 +250,7 @@ export default function CompanySettingsPage() {
       apply(next, { bank: true });
       setSaved('bank');
     } catch (error) {
-      if (error instanceof ApiError && error.code === 'REAUTH_REQUIRED') {
+      if (asksForCode(error)) {
         setPending({ kind: 'bank' });
       } else if (handled(error)) {
         return;
@@ -298,7 +298,7 @@ export default function CompanySettingsPage() {
       setMoved(true);
       recheck();
     } catch (error) {
-      if (error instanceof ApiError && error.code === 'REAUTH_REQUIRED') {
+      if (asksForCode(error)) {
         setPending({ kind: 'country', country });
       } else if (handled(error)) {
         return;
@@ -360,6 +360,8 @@ export default function CompanySettingsPage() {
             ? code
             : 'failed',
         );
+      } else if (error instanceof ApiError && error.code === 'DEMO_UPLOADS_FULL') {
+        setLogoProblem('demoFull');
       } else if (error instanceof ApiError && error.status === 413) {
         setLogoProblem('size');
       } else if (error instanceof ApiError && error.status === 415) {

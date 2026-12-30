@@ -1,6 +1,6 @@
 // The browser's API client (SPEC-platform §8.5).
 import { describe, expect, it } from 'vitest';
-import { ApiError, createApiClient } from './api.ts';
+import { ApiError, asksForCode, createApiClient } from './api.ts';
 
 interface Call {
   url: string;
@@ -201,5 +201,14 @@ describe('createApiClient', () => {
     expect(header(calls[2], 'content-type')).toBe('image/png');
     expect(header(calls[2], 'x-csrf-token')).toBe('t-1');
     expect(calls[2]?.init.body).toBe(logo);
+  });
+});
+
+describe('an action that needs a code first (ADM-2)', () => {
+  it('is known by the server’s answer, a demo company’s refusal included (T24d)', () => {
+    expect(asksForCode(new ApiError(403, 'REAUTH_REQUIRED'))).toBe(true);
+    expect(asksForCode(new ApiError(403, 'DEMO_COMPANY'))).toBe(true);
+    expect(asksForCode(new ApiError(403, 'FORBIDDEN'))).toBe(false);
+    expect(asksForCode(new Error('REAUTH_REQUIRED'))).toBe(false);
   });
 });

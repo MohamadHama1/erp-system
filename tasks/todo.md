@@ -705,12 +705,13 @@ Phase 2 can run alongside Phase 1, and it only touches `src/shared/jurisdiction/
 - **Security pass 2** still runs before the first deploy. The owner decides when that is. Before it: update `minimatch` (security_Rules.md, "Between passes").
 
 ## Phase 9: launch
-- [ ] **T24d · The demo company** (SPEC-website §9, option B). Approved 2026-12-14 as a login change (GEN-2), with an AUTH-4 exception and a new RATE-1 limit.
+- [x] **T24d · The demo company** (SPEC-website §9, option B). Approved 2026-12-14 as a login change (GEN-2), with an AUTH-4 exception and a new RATE-1 limit.
   - **Try the demo** opens `/demo`, which explains it and asks for Sweden or Germany. The website shows the button only from this task on.
   - `POST /api/demo` (public, CSRF): 3 per hour per IP and 50 demo companies at once. It copies that country's demo company from the seed, with dates moved to today, and signs the visitor in as its Owner, without a password or 2FA.
   - In a demo company no email leaves, the account settings can't change, nobody can be invited, and a banner says when it's deleted. A job deletes demos after 2 hours.
   - `demo_started`, `demo_refused` and `demo_deleted` are logged. The TEN-1 sweep includes a demo company. `POST /api/demo` joins SPEC-platform §5.2, and `companies.is_demo` joins COMPLIANCE.md.
   - Tests for each abuse case in SPEC-website §9.4.
+  - After the first deploy: the 10-minute clean-up job in hPanel (SPEC-privacy §11, step 5), and how long starting a demo takes there.
 - [ ] **T56 · Performance and accessibility.**
   - Seed 10,000 customers and 10,000 invoices.
   - API p95 under 300 ms, dashboard main content under 2.5 s on 4G, PDF under 3 s.

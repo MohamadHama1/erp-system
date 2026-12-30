@@ -4,6 +4,7 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { twoFactorCodeBody, type TwoFactorCodeBody } from '../../../shared/identity/session.ts';
+import { useDemo } from './session.tsx';
 
 export type CodeMethod = TwoFactorCodeBody['method'];
 
@@ -35,7 +36,27 @@ const problemKeys = {
   },
 } as const;
 
-export function CodeForm({
+/**
+ * The code form. In a demo company there's no authenticator app to take a code from, so it says
+ * that this is as far as the demo goes (SPEC-website §9.3).
+ */
+export function CodeForm(props: CodeFormProps) {
+  return useDemo() === undefined ? <CodeField {...props} /> : <DemoStop />;
+}
+
+function DemoStop() {
+  const { t } = useTranslation();
+  const text = useRef<HTMLParagraphElement>(null);
+  // It takes the focus the code field would have had, so it's read out.
+  useEffect(() => text.current?.focus(), []);
+  return (
+    <p ref={text} tabIndex={-1} className="form-notice demo-stop">
+      {t('identity.demo.needsCode')}
+    </p>
+  );
+}
+
+function CodeField({
   allowBackupCode,
   submitLabel,
   busyLabel,

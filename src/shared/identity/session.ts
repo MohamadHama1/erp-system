@@ -49,6 +49,8 @@ export interface SessionInfo {
   workspace: { slug: string; name: string; country: 'SE' | 'DE' };
   /** False until 2FA is set up: until then, only the setup routes answer (§8). */
   twoFactorEnabled: boolean;
+  /** Only in a demo company: when it's deleted (SPEC-website §9). Its Owner has no 2FA. */
+  demoEndsAt?: string;
 }
 
 /** The password was right and the person has 2FA on: the code comes next. */

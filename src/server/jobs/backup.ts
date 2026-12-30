@@ -14,11 +14,17 @@
 // Left out: short-lived secrets and counters that a restore must not bring back (sessions, the
 // 2FA step, sign-up and reset links, the sign-in throttle and the rate-limit counters). After a
 // restore everyone signs in again.
+//
+// Left out too: demo companies (SPEC-website §9.3), their people and their files. A demo is deleted
+// after 2 hours, and a backup would keep it for 30 days more. Their security events do come along.
 import { link, copyFile, mkdir, readdir, rm } from 'node:fs/promises';
 import { join } from 'node:path';
+import { eq } from 'drizzle-orm';
 import type mysql from 'mysql2/promise';
 import { readFileSync } from 'node:fs';
+import type { Database } from '../db/client.ts';
 import { migrationsFolder } from '../db/migrations.ts';
+import { companies } from '../db/schema/index.ts';
 import { writeBackupFile } from './backup-file.ts';
 
 export const backupFormat = 1;
@@ -107,6 +113,28 @@ async function primaryKey(connection: mysql.Connection, table: string): Promise<
   return rows.map((row) => String(row.name));
 }
 
+/**
+ * Which of a table's rows belong in the dump: all of them, or the ones that aren't a demo company's.
+ * `NOT EXISTS` rather than `NOT IN`, which would leave out every row once a single ID were empty.
+ */
+function ordinaryRows(table: string, columns: string[]): { where: string; values: string[] } {
+  if (table === 'security_events') return { where: '', values: [] };
+  if (table === 'companies') return { where: 'WHERE NOT is_demo', values: [] };
+  if (columns.includes('company_id')) {
+    return {
+      where: 'WHERE NOT EXISTS (SELECT 1 FROM companies demo WHERE demo.is_demo AND demo.id = ??)',
+      values: [`${table}.company_id`],
+    };
+  }
+  const person = table === 'users' ? 'id' : 'user_id';
+  if (!columns.includes(person)) return { where: '', values: [] };
+  return {
+    where:
+      'WHERE NOT EXISTS (SELECT 1 FROM memberships theirs JOIN companies demo ON demo.id = theirs.company_id WHERE demo.is_demo AND theirs.user_id = ??)',
+    values: [`${table}.${person}`],
+  };
+}
+
 /** The dump's lines, read inside one consistent snapshot. Counts land in `counts`. */
 async function* dumpLines(
   connection: mysql.Connection,
@@ -127,12 +155,13 @@ async function* dumpLines(
     for (const table of tables) {
       const columns = await columnNames(connection, table);
       const keys = await primaryKey(connection, table);
+      const { where, values } = ordinaryRows(table, columns);
       yield `${JSON.stringify({ table, columns })}\n`;
       let count = 0;
       for (;;) {
         const [rows] = await connection.query<mysql.RowDataPacket[][]>({
-          sql: 'SELECT ?? FROM ?? ORDER BY ?? LIMIT ? OFFSET ?',
-          values: [columns, table, keys, rowsPerPage, count],
+          sql: `SELECT ?? FROM ?? ${where} ORDER BY ?? LIMIT ? OFFSET ?`,
+          values: [columns, table, ...values, keys, rowsPerPage, count],
           rowsAsArray: true,
         });
         if (rows.length > 0) {
@@ -184,7 +213,9 @@ async function linkOrCopy(from: string, to: string): Promise<void> {
   }
 }
 
-async function snapshotFolder(from: string, to: string): Promise<number> {
+type LeftOut = (folder: string) => Promise<boolean>;
+
+async function snapshotFolder(from: string, to: string, leftOut: LeftOut): Promise<number> {
   let files = 0;
   const entries = await readdir(from, { withFileTypes: true }).catch((error: unknown) => {
     if ((error as NodeJS.ErrnoException).code === 'ENOENT') return [];
@@ -192,8 +223,9 @@ async function snapshotFolder(from: string, to: string): Promise<number> {
   });
   for (const entry of entries) {
     if (entry.isDirectory()) {
+      if (await leftOut(entry.name)) continue;
       await mkdir(join(to, entry.name), { recursive: true, mode: 0o700 });
-      files += await snapshotFolder(join(from, entry.name), join(to, entry.name));
+      files += await snapshotFolder(join(from, entry.name), join(to, entry.name), leftOut);
     } else if (entry.isFile()) {
       await linkOrCopy(join(from, entry.name), join(to, entry.name));
       files += 1;
@@ -205,13 +237,25 @@ async function snapshotFolder(from: string, to: string): Promise<number> {
 /**
  * Snapshots STORAGE_DIR/uploads into `backups/files/<day>/` with hard links: uploads are only ever
  * added and deleted, never changed in place, so a link keeps the file as it was at almost no cost.
- * Where a link isn't possible, the file is copied.
+ * Where a link isn't possible, the file is copied. A demo company's folders stay out.
  */
-export async function snapshotUploads(storageDir: string, now: Date): Promise<number> {
+export async function snapshotUploads(
+  db: Database,
+  storageDir: string,
+  now: Date,
+): Promise<number> {
   const target = join(backupFolders(storageDir).files, backupDay(now));
   await rm(target, { recursive: true, force: true });
   await mkdir(target, { recursive: true, mode: 0o700 });
-  return snapshotFolder(join(storageDir, 'uploads'), target);
+  // Asked for each company's folder once it has been seen, so a demo started meanwhile counts too.
+  const isDemo: LeftOut = async (folder) => {
+    const [company] = await db
+      .select({ isDemo: companies.isDemo })
+      .from(companies)
+      .where(eq(companies.id, folder));
+    return company?.isDemo === true;
+  };
+  return snapshotFolder(join(storageDir, 'uploads'), target, isDemo);
 }
 
 const dayPattern = /^(\d{4}-\d{2}-\d{2})(?:\.jsonl\.gz\.enc(?:\.part)?)?$/;

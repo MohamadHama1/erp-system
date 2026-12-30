@@ -103,7 +103,7 @@ Each module gets its own spec in `spec/SPEC-<module-id>.md` before it's built. M
 | `platform` | App shell, EN/SV/DE/AR with RTL, dark mode, responsive layout, security middleware (headers, CSRF, rate limits, env check, errors, logging), CI, deploy pipeline | none |
 | `jurisdiction` | Country rules for SE and DE as pure, fully tested code: currency, VAT rates, small-business exemption, ID validation (org. number, VAT IDs, IBAN, Bankgiro), required invoice fields, holidays, leave minimums, retention periods, legal page templates | none |
 | `identity` | Companies as workspaces (tenancy and isolation), company sign-up, sign-in (workspace, then the employee's own login with 2FA), invitations, sessions, password reset, roles and permissions, security log | platform |
-| `website` | The public landing page: the services, sign-in and sign-up actions, legal links. The demo company (T24d) comes before launch, once the modules it copies exist. | identity |
+| `website` | The public landing page: the services, sign-in and sign-up actions, legal links. A visitor can try the app in a demo company of their own (T24d). | identity |
 | `privacy` | Legal pages, data export, deletion and anonymisation, backups, retention jobs. Each later module plugs its own data in. | identity, jurisdiction |
 | `notifications` | In-app notifications (bell, unread count, mark as read) | identity |
 | `company` | Company profile and country, IDs, bank details, small-business exemption, F-skatt, invoice settings, federal state (DE) | identity, jurisdiction |
@@ -188,7 +188,7 @@ These are the headline criteria. Each module's own spec adds detail before it's 
 - [x] Largest contentful paint within 2.5 s on Slow 4G, layout shift at most 0.01, and the size budgets met (T24b).
 - [x] The app's CSP unchanged, with no violations (T24b).
 - [x] The full journey works end to end: website, sign-up, 2FA and the dashboard, then Log in, the workspace and an employee's sign-in (T24c).
-- [ ] A visitor can try a throw-away demo company for each country, deleted after 2 hours (T24d).
+- [x] A visitor can try a throw-away demo company for each country, deleted after 2 hours (T24d).
 
 ### privacy
 - [x] **Legal pages** (changed 2026-12-20, SPEC-privacy §8, built in T29): ERP System's own privacy notice, imprint and terms, in four languages, linked from the website's footer. Each company's privacy notice for its staff follows its country, in the country's language and English, filled from company data.

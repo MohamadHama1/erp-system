@@ -30,6 +30,7 @@ import { logSecurityEvent } from '../../security/events.ts';
 import { createFieldCipher } from '../../security/field-crypto.ts';
 import type { Alerts } from '../identity/alerts.ts';
 import type { CompanyTransaction } from '../identity/company-record.ts';
+import type { RoomForUpload } from '../identity/demo-session.ts';
 import { requireRecentReauth } from '../identity/reauth.ts';
 import type { CompanyScope } from '../identity/scope.ts';
 import { signedIn } from '../identity/tenant.ts';
@@ -55,6 +56,8 @@ export interface CompanyRouteOptions {
   onCountryChange: (scope: CompanyScope, country: CountryCode) => Promise<void>;
   /** Counts a logo upload against the company's hourly limit (RATE-1). */
   logoLimit: CompanyLimit;
+  /** A demo company takes only a few files (SPEC-website §9.3). */
+  roomForUpload: RoomForUpload;
   now: () => Date;
 }
 
@@ -79,7 +82,8 @@ const logoQuery = z.strictObject({
 const logoBody = z.instanceof(Buffer);
 
 export function registerCompanyRoutes(app: FastifyInstance, options: CompanyRouteOptions): void {
-  const { config, transaction, alerts, documents, onCountryChange, logoLimit, now } = options;
+  const { config, transaction, alerts, documents, onCountryChange, logoLimit, roomForUpload, now } =
+    options;
   const routes = app.withTypeProvider<ZodTypeProvider>();
   const store = createProfileStore(createFieldCipher(config.dataKey));
   const files = logoFiles(config.storageDir);
@@ -330,6 +334,7 @@ export function registerCompanyRoutes(app: FastifyInstance, options: CompanyRout
       logRejected(request, me.companyId, check.problem);
       return sendError(request, reply, 422, { fields: { body: check.problem } });
     }
+    if (!(await roomForUpload(request, reply, me, { bytes: body.length, at }))) return reply;
     const file = await files.save(me.companyId, check.type, check.bytes);
     const hash = createHash('sha256').update(check.bytes).digest('hex');
     let previous;

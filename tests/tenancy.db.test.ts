@@ -2295,6 +2295,8 @@ describe('routes', { timeout: 30_000 }, () => {
   const accountRoutes: Record<string, string> = {
     'POST /api/jobs/daily':
       'The daily job for the whole service: hPanel’s cron with JOBS_TOKEN, no session. It answers step names and counts only (SPEC-privacy §11)',
+    'POST /api/jobs/demo-cleanup':
+      'Deletes the demo companies whose two hours are over: called as the daily job is. It answers how many (SPEC-website §9.3)',
   };
 
   let handle: DatabaseHandle;
@@ -2713,7 +2715,7 @@ describe('routes', { timeout: 30_000 }, () => {
   it('refuses a session without 2FA on every other route that needs one (ADM-2)', async () => {
     const employee = seedA.people.find((p) => p.role === 'employee' && p !== memberOfA);
     const cookie = await sweep.signIn(sweep.a.slug, employee?.email ?? '');
-    // The daily job's route takes no session at all: its own token, or 404 (SPEC-privacy §11).
+    // The jobs' routes take no session at all: their own token, or 404 (SPEC-privacy §11).
     const guarded = app.routeInventory.filter(
       (route) => !['public', 'two-factor-setup', 'job'].includes(route.access),
     );
@@ -2730,6 +2732,60 @@ describe('routes', { timeout: 30_000 }, () => {
         { error: { code: 'TWO_FACTOR_REQUIRED' } },
       ]);
     }
+  });
+
+  // A demo company (SPEC-website §9, T24d) is an ordinary company, but anyone can have one, and its
+  // Owner has no 2FA. So its session is tried on every route: on B's workspace, and in its own with
+  // the ID of everything B has.
+  it('a demo company’s Owner reaches nothing of company B', { timeout: 120_000 }, async () => {
+    const started = await sweep.request('POST', '/api/demo', { payload: { country: 'SE' } });
+    expect(started.statusCode).toBe(201);
+    const cookie = [started.headers['set-cookie'] ?? []]
+      .flat()
+      .find((one) => one.startsWith('erp_session='))
+      ?.split(';')[0];
+    const own = started.json<{ workspace: { slug: string } }>().workspace.slug;
+    const stateOfB = async () =>
+      Object.fromEntries(
+        await Promise.all(
+          companyTables
+            .filter((table) => table !== schema.sessions)
+            .map(async (table) => {
+              const id = getTableColumns(table).id as MySqlColumn;
+              const rows = await handle.db
+                .select()
+                .from(table)
+                .where(eq(table.companyId, sweep.b.id))
+                .orderBy(id);
+              return [getTableName(table), rows] as const;
+            }),
+        ),
+      );
+    const before = await stateOfB();
+    const idsOfB = Object.values(before).map((rows) => String((rows[0] as { id: unknown }).id));
+
+    const guarded = app.routeInventory.filter(
+      (route) => route.url.startsWith(workspacePrefix) && route.access !== 'public',
+    );
+    for (const route of guarded) {
+      const method = route.methods.find((m) => m !== 'HEAD') as 'GET' | 'POST' | undefined;
+      if (method === undefined) continue;
+      const at = (workspace: string, id: string) =>
+        route.url.replace(':workspace', workspace).replace(/:[a-zA-Z]+/g, id);
+      const theirs = await sweep.request(method, at(sweep.b.slug, idsOfB[0] ?? ''), {
+        cookie,
+        payload: {},
+      });
+      expect([key(route), theirs.statusCode]).toEqual([key(route), 401]);
+      if (!/:(?!workspace)/.test(route.url)) continue;
+      for (const id of idsOfB) {
+        const res = await sweep.request(method, at(own, id), { cookie, payload: {} });
+        // 403: what a demo can't do at all. 422: a body the route wants more in. Never a success.
+        expect([key(route), [403, 404, 422].includes(res.statusCode)]).toEqual([key(route), true]);
+        await sweep.expectNoDataOfB(res);
+      }
+    }
+    expect(await stateOfB()).toEqual(before);
   });
 
   it('puts every other non-public route on the account-level list, with a reason', () => {

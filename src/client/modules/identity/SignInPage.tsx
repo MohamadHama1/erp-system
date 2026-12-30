@@ -5,7 +5,7 @@
 // it up. "Forgot your password?" opens the reset (T22), which returns here afterwards.
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link, useLocation, useNavigate, useParams } from 'react-router';
+import { Link, Navigate, useLocation, useNavigate, useParams } from 'react-router';
 import {
   signInBody,
   type SessionInfo,
@@ -13,11 +13,12 @@ import {
   type TwoFactorCodeBody,
   type WorkspaceInfo,
 } from '../../../shared/identity/session.ts';
+import { isDemoWorkspace } from '../../../shared/identity/workspace-address.ts';
 import { ApiError, api } from '../../lib/api.ts';
 import { browserStorage, usePreferences } from '../../lib/PreferencesProvider.tsx';
 import { CodeForm, type CodeMethod, type CodeProblem } from './CodeForm.tsx';
 import { minutesAndSeconds, useCountdown } from './countdown.ts';
-import { returnPath, twoFactorSetupHref } from './paths.ts';
+import { demoHref, returnPath, twoFactorSetupHref } from './paths.ts';
 import type { LoginState } from './session.tsx';
 import { markSignedIn } from './session-marker.ts';
 
@@ -25,7 +26,13 @@ type FieldName = 'email' | 'password';
 type FieldError = 'required' | 'invalid';
 type FormAlert = 'invalidCredentials' | 'throttled' | 'locked' | 'failed';
 
+/** Nobody can sign in to a demo company, so its address leads to starting one (SPEC-website §9). */
 export default function SignInPage() {
+  const { workspace = '' } = useParams();
+  return isDemoWorkspace(workspace) ? <Navigate to={demoHref} replace /> : <SignIn />;
+}
+
+function SignIn() {
   const { t } = useTranslation();
   const { language } = usePreferences();
   const { workspace = '' } = useParams();

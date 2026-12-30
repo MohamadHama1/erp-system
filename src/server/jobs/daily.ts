@@ -52,6 +52,8 @@ export interface DailyJobOptions {
   storageDir: string;
   /** Without it the backup step fails, and the operator hears of it. */
   backupKey?: string;
+  /** Deletes the demo companies whose time is over (SPEC-website §9.3), and says how many. */
+  cleanUpDemos: (now: Date) => Promise<number>;
   /** Sends the operator's email (OPS_ALERT_EMAIL), or logs it where there is none. */
   alert: (email: OpsEmail) => Promise<void>;
   log: { error(details: object, message: string): void };
@@ -152,8 +154,10 @@ async function run(options: DailyJobOptions, connection: mysql.Connection): Prom
         return (await backUpDatabase({ connection, key, storageDir, now })).rows;
       },
     },
-    { name: 'uploads-snapshot', run: (now) => snapshotUploads(storageDir, now) },
+    { name: 'uploads-snapshot', run: (now) => snapshotUploads(db, storageDir, now) },
     { name: 'overdue-invoices', run: (now) => notifyOverdueInvoices(db, now) },
+    // They have a job of their own, every 10 minutes. This one is for when that has stopped.
+    { name: 'demo-companies', run: (now) => options.cleanUpDemos(now) },
     ...retentionSteps({ db, storageDir }),
   ];
   const results: JobStepResult[] = [];

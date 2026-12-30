@@ -148,6 +148,17 @@ html:not(.js) :is(.bar__menu, .bar__tools, .peak-switch, .facts, .calm-screen) {
   background: #ffd08a;
 }
 
+/* The second choice beside a primary button. */
+.button--quiet {
+  border: 1px solid var(--line);
+  background: rgb(18 27 47 / 0.7);
+  color: inherit;
+}
+
+.button--quiet:hover {
+  background: rgb(36 48 78 / 0.85);
+}
+
 .button--large {
   padding: 1rem 1.5rem;
   min-block-size: 3.25rem;
@@ -376,6 +387,8 @@ html:not(.js) :is(.bar__menu, .bar__tools, .peak-switch, .facts, .calm-screen) {
   justify-content: center;
 }
 
+/* A paragraph has a widest measure, so centring what's in it isn't enough. */
+.block--close .actions,
 .block--close .footnote {
   margin-inline: auto;
 }

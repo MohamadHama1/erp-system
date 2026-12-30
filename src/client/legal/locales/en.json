@@ -67,6 +67,13 @@
         "basis": "Steps you asked for before an agreement (Article 6(1)(b)).",
         "kept": "24 hours at most."
       },
+      "demo": {
+        "title": "Trying the demo",
+        "what": "When you start a demo company: your IP address and your browser's description, as for anyone who's signed in, and what you type into the demo. It doesn't ask for your name or your email address.",
+        "why": "To open a company that's only yours, limit how many demos one address can start, and look into misuse.",
+        "basis": "Providing the demo you asked for (Article 6(1)(b)), and the legitimate interest in keeping the service secure (Article 6(1)(f)).",
+        "kept": "The demo and everything in it: 2 hours, then deleted. The backups leave it out. The security log keeps the start of the demo for 90 days, like any sign-in."
+      },
       "sessions": {
         "title": "Being signed in",
         "what": "While you're signed in: when the session started and was last used, your IP address and your browser's description (its user agent).",

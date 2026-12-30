@@ -5,7 +5,11 @@ import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import type mysql from 'mysql2/promise';
 import type { FastifyRateLimitStoreCtor } from '@fastify/rate-limit';
-import Fastify, { type FastifyInstance, type FastifyServerOptions } from 'fastify';
+import Fastify, {
+  type FastifyInstance,
+  type FastifyRequest,
+  type FastifyServerOptions,
+} from 'fastify';
 import type { AppConfig } from './config/env.ts';
 import type { DatabaseHandle } from './db/client.ts';
 import { registerAccessGuard, requireAccessDeclarations } from './http/access.ts';
@@ -15,11 +19,15 @@ import { registerCalendarRoutes } from './modules/calendar/routes.ts';
 import { logoUploads, registerCompanyRoutes } from './modules/company/routes.ts';
 import { registerNoteRoutes } from './modules/customers/notes-routes.ts';
 import { registerCustomerRoutes } from './modules/customers/routes.ts';
+import { deleteEndedDemos } from './modules/demo/cleanup.ts';
+import { registerDemoRoutes } from './modules/demo/routes.ts';
 import { expenseResolver, hasExpenses, senderResolver } from './modules/finance/expenses.ts';
+import { createReceipts } from './modules/finance/receipts.ts';
 import { receiptUploads, registerExpenseRoutes } from './modules/finance/routes.ts';
 import { createIdentity, type IdentityOptions } from './modules/identity/index.ts';
 import { registerNotificationRoutes } from './modules/notifications/routes.ts';
 import { registerInsightsRoutes } from './modules/insights/routes.ts';
+import { eraseCompany } from './modules/privacy/erasure.ts';
 import { createPrivacyRegistry } from './modules/privacy/handlers.ts';
 import {
   deletionsPerHour,
@@ -42,6 +50,8 @@ import { listStaticFiles, registerClient } from './http/static.ts';
 import { registerValidation } from './http/validation.ts';
 import { pathOnly, registerRequestLogging } from './logger.ts';
 import { registerCsrf } from './security/csrf.ts';
+import { logSecurityEvent } from './security/events.ts';
+import { createFieldCipher } from './security/field-crypto.ts';
 import { registerSecurityHeaders } from './security/headers.ts';
 import { deriveKey } from './security/keys.ts';
 import { overLimitFor, registerRateLimit } from './security/rate-limit.ts';
@@ -201,6 +211,7 @@ export async function buildApp(
           { scope: 'company-logo', value: companyId, ...logoUploads, hashKey: bucketKey },
           at,
         ),
+      roomForUpload: identity.roomForUpload,
       now,
     });
     registerCustomerRoutes(app, { config, now });
@@ -227,6 +238,7 @@ export async function buildApp(
           { scope: 'receipts', value: userId, ...receiptUploads, hashKey: bucketKey },
           at,
         ),
+      roomForUpload: identity.roomForUpload,
     });
     registerInsightsRoutes(app, work);
     // Export and deletion (SPEC-privacy, T28): every module that stores personal data registers
@@ -250,6 +262,26 @@ export async function buildApp(
       appVersion,
       now,
     });
+    // Demo companies (SPEC-website §9, T24d): deleted as an Owner deletes theirs (SPEC-privacy §7).
+    const erase = (companyId: string, at: Date) =>
+      eraseCompany(privacy, identity.personalData.erasureTransaction, { companyId, now: at });
+    const cipher = createFieldCipher(config.dataKey);
+    registerDemoRoutes(app, {
+      bucketKey,
+      demos: identity.demos,
+      startSession: identity.demos.startSession,
+      sources: {
+        cipher,
+        transaction: identity.companyTransaction,
+        receipts: createReceipts({ cipher, storageDir: config.storageDir }),
+      },
+      erase,
+      now,
+    });
+    const cleanUpDemos = (request: FastifyRequest, at: Date) =>
+      deleteEndedDemos({ demos: identity.demos, erase, log: request.log }, at, (companyId) =>
+        logSecurityEvent(request, 'demo_deleted', 'succeeded', { companyId }),
+      );
     // The daily job: backups, then retention (SPEC-privacy §9–§11, T30).
     const { jobs } = options;
     if (jobs !== undefined) {
@@ -257,9 +289,11 @@ export async function buildApp(
       registerJobRoutes(app, {
         config,
         bucketKey,
-        runDaily: () =>
+        cleanUpDemos: (request) => cleanUpDemos(request, now()),
+        runDaily: (request) =>
           runDailyJob({
             db,
+            cleanUpDemos: (at) => cleanUpDemos(request, at),
             exactConnection: jobs.exactConnection,
             storageDir: config.storageDir,
             backupKey: config.backupKey,

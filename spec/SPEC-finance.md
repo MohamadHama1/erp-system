@@ -100,7 +100,7 @@ People hand in what they bought for the company, with a photo of the receipt. An
 | Size | At most 5 MB. Images at most 4,096 px a side, as for the logo |
 | How many | One per expense. A PDF can have several pages |
 | How often | 20 uploads an hour per person (RATE-1) |
-| Altogether | 2 GB per company. That's an estimated 2,000 to 4,000 photos. A demo company gets 10 files of 2 MB (SPEC-website §9), which T24d adds |
+| Altogether | 2 GB per company. That's an estimated 2,000 to 4,000 photos. A demo company gets 10 files of 2 MB, the logo included (SPEC-website §9.6, T24d) |
 
 **Photos**
 - **The browser prepares every image:** it turns it upright, makes it at most 2,500 px long and saves it as a JPEG. A phone photo that's too big to send then fits, and stays easy to read. The preview shows the picture that will be sent, and is drawn without loosening the CSP.

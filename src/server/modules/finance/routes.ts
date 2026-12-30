@@ -37,6 +37,7 @@ import { noBody, type ZodTypeProvider } from '../../http/validation.ts';
 import { logSecurityEvent } from '../../security/events.ts';
 import { createFieldCipher } from '../../security/field-crypto.ts';
 import { todayAt } from '../company/today.ts';
+import type { RoomForUpload } from '../identity/demo-session.ts';
 import { signedIn } from '../identity/tenant.ts';
 import { createDecisions, type Decision } from './decide.ts';
 import {
@@ -57,6 +58,8 @@ export type ExpenseRouteOptions = Omit<ExpenseSources, 'receipts'> & {
   config: AppConfig;
   /** Counts an upload against the person's hourly limit: the wait in ms when it's reached. */
   uploadLimit: (userId: string, at: Date) => Promise<number | undefined>;
+  /** A demo company takes only a few files (SPEC-website §9.3). */
+  roomForUpload: RoomForUpload;
   now: () => Date;
 };
 
@@ -99,7 +102,7 @@ function refuse(request: FastifyRequest, reply: FastifyReply, problem: ExpenseRe
 }
 
 export function registerExpenseRoutes(app: FastifyInstance, options: ExpenseRouteOptions): void {
-  const { config, uploadLimit, now, names, transaction } = options;
+  const { config, uploadLimit, roomForUpload, now, names, transaction } = options;
   const routes = app.withTypeProvider<ZodTypeProvider>();
   const receipts = createReceipts({
     cipher: createFieldCipher(config.dataKey),
@@ -361,6 +364,8 @@ export function registerExpenseRoutes(app: FastifyInstance, options: ExpenseRout
           logRejected(request, check.problem);
           return sendError(request, reply, 422, { fields: { body: check.problem } });
         }
+        const bytesSent = request.body.length;
+        if (!(await roomForUpload(request, reply, me, { bytes: bytesSent, at }))) return reply;
         const change = { by: me, basedOn: new Date(request.query.updatedAt), now: at };
         const { type, bytes } = check;
         const { id } = request.params;

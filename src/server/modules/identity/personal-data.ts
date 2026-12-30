@@ -589,15 +589,18 @@ export function identityPersonalData(options: {
         await tx.delete(users).where(inArray(users.id, ids));
       }
       const [company] = await tx
-        .select({ skeleton: companies.slugSkeleton })
+        .select({ skeleton: companies.slugSkeleton, isDemo: companies.isDemo })
         .from(companies)
         .where(eq(companies.id, ctx.companyId));
       if (company === undefined) throw new Error('company not found');
-      const freeFrom = new Date(ctx.now.getTime() + workspaceReservedDays * day);
-      await tx
-        .insert(retiredWorkspaces)
-        .values({ slugSkeleton: company.skeleton, freeFrom })
-        .onDuplicateKeyUpdate({ set: { freeFrom } });
+      // Nobody can sign up with a demo company's address, so there's nothing to keep it back from.
+      if (!company.isDemo) {
+        const freeFrom = new Date(ctx.now.getTime() + workspaceReservedDays * day);
+        await tx
+          .insert(retiredWorkspaces)
+          .values({ slugSkeleton: company.skeleton, freeFrom })
+          .onDuplicateKeyUpdate({ set: { freeFrom } });
+      }
       await tx.delete(companies).where(eq(companies.id, ctx.companyId));
     },
   };

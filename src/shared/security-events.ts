@@ -85,6 +85,11 @@ export const securityEventNames = [
   'receipt_rejected',
   // The daily job's route called without its token (SPEC-privacy §11, T30). No company's event.
   'job_trigger_refused',
+  // Demo companies (SPEC-website §9.3, T24d): one started, one refused and by which limit, and one
+  // deleted when its two hours were over
+  'demo_started',
+  'demo_refused',
+  'demo_deleted',
 ] as const;
 
 export type SecurityEvent = (typeof securityEventNames)[number];

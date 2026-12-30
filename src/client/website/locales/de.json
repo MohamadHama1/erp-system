@@ -13,6 +13,7 @@
   "language": "Sprache",
   "login": "Anmelden",
   "create": "Firma anlegen",
+  "demo": "Demo ausprobieren",
   "building": "Im Aufbau",
   "floors": {
     "label": "Etagen",
@@ -99,7 +100,7 @@
     "reason2": "Englisch, Schwedisch, Deutsch und Arabisch, Arabisch komplett gespiegelt.",
     "reason3Lead": "Sicher von Grund auf.",
     "reason3": "Zwei-Faktor-Anmeldung für alle und ein Test für jede Sicherheitsregel.",
-    "footnote": "Ein Portfolio-Projekt. Die Firmen und Personen auf den Bildschirmen sind erfunden."
+    "footnote": "Alles in der Demo ist erfunden."
   },
   "foot": {
     "label": "Rechtliches",

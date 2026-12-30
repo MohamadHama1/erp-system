@@ -1,6 +1,11 @@
 // Addresses inside a workspace (SPEC-identity §7–8): the app lives under /c/<workspace>/, and each
 // workspace has its own login page at /c/<workspace>/login and its 2FA pages outside the app.
 
+import { isDemoWorkspace } from '../../../shared/identity/workspace-address.ts';
+
+/** Trying the demo (SPEC-website §9): what it is, and Sweden or Germany. */
+export const demoHref = '/demo';
+
 /** The workspace's dashboard: `/c/nordvik-lund`. */
 export function workspaceHome(workspace: string): string {
   return `/c/${workspace}`;
@@ -11,7 +16,9 @@ export function workspaceHref(workspace: string, path: string): string {
   return path === '/' ? workspaceHome(workspace) : `${workspaceHome(workspace)}${path}`;
 }
 
+/** Where to sign in. Nobody can sign in to a demo company again, so there it's the demo's own page. */
 export function loginHref(workspace: string): string {
+  if (isDemoWorkspace(workspace)) return demoHref;
   return `${workspaceHome(workspace)}/login`;
 }
 

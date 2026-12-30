@@ -5,9 +5,9 @@ import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures.ts';
 
 const pages = [
-  { path: '/legal/privacy', title: 'Privacy notice', foot: 'Privacy' },
-  { path: '/legal/imprint', title: 'Imprint', foot: 'Imprint' },
-  { path: '/legal/terms', title: 'Terms of use', foot: 'Terms' },
+  { path: '/legal/privacy', title: 'Privacy notice', foot: 'Privacy', changed: '30 December 2026' },
+  { path: '/legal/imprint', title: 'Imprint', foot: 'Imprint', changed: '21 December 2026' },
+  { path: '/legal/terms', title: 'Terms of use', foot: 'Terms', changed: '21 December 2026' },
 ] as const;
 
 const languages = ['en', 'sv', 'de', 'ar'] as const;
@@ -27,7 +27,7 @@ for (const legal of pages) {
       await expect(page).toHaveTitle(`${legal.title} · ERP System`);
       const email = page.getByRole('link', { name: contactEmail }).first();
       await expect(email).toHaveAttribute('href', `mailto:${contactEmail}`);
-      await expect(page.getByText('21 December 2026')).toBeVisible();
+      await expect(page.getByText(legal.changed)).toBeVisible();
       await expect(page.getByText(/the English text applies/)).toBeVisible();
       const footer = page.getByRole('navigation', { name: 'Legal' });
       await expect(footer.getByRole('link', { name: legal.foot })).toHaveAttribute(
