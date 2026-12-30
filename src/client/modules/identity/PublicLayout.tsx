@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { Outlet } from 'react-router';
 import { BrandMark } from '../../components/layout/BrandMark.tsx';
 import { AppearanceMenu, LanguageMenu } from '../../components/layout/PreferenceMenus.tsx';
+import { DemoBanner } from './DemoBanner.tsx';
 
 /** The page comes from the route, or, for the 2FA pages behind the session gate, as children. */
 export function PublicLayout({ children }: { children?: ReactNode }) {
@@ -26,6 +27,7 @@ export function PublicLayout({ children }: { children?: ReactNode }) {
           <LanguageMenu />
         </div>
       </header>
+      <DemoBanner />
       <main id="main" tabIndex={-1} className="public-main">
         <Suspense fallback={<p className="page-loading">{t('platform.app.loading')}</p>}>
           {children ?? <Outlet />}

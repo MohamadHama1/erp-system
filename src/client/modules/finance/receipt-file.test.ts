@@ -26,6 +26,8 @@ describe('why a receipt wasn’t taken (§7)', () => {
       expect(refused(422, 'VALIDATION_FAILED', reason)).toBe(reason);
     }
     expect(refused(409, 'RECEIPTS_FULL')).toBe('full');
+    expect(refused(422, 'VALIDATION_FAILED', 'demo-size')).toBe('demoSize');
+    expect(refused(409, 'DEMO_UPLOADS_FULL')).toBe('demoFull');
     expect(refused(429, 'RATE_LIMITED')).toBe('limit');
   });
 

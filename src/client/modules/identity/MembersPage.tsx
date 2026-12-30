@@ -41,7 +41,7 @@ import {
   DropdownMenuTrigger,
 } from '../../components/ui/dropdown-menu.tsx';
 import { IconButton } from '../../components/ui/icon-button.tsx';
-import { ApiError, api } from '../../lib/api.ts';
+import { ApiError, api, asksForCode } from '../../lib/api.ts';
 import { usePreferences } from '../../lib/PreferencesProvider.tsx';
 import { CodeForm, type CodeProblem } from './CodeForm.tsx';
 import { minutesAndSeconds, useCountdown } from './countdown.ts';
@@ -90,6 +90,7 @@ export default function MembersPage() {
   const { t } = useTranslation();
   const { language } = usePreferences();
   const { session } = useSession();
+  const inDemo = session.demoEndsAt !== undefined;
   const { workspace = '' } = useParams();
   const navigate = useNavigate();
   const location = useLocation();
@@ -229,7 +230,7 @@ export default function MembersPage() {
     } catch (error) {
       if (!(error instanceof ApiError)) {
         setMessage({ tone: 'alert', problem: 'failed' });
-      } else if (error.code === 'REAUTH_REQUIRED') {
+      } else if (asksForCode(error)) {
         setPending(action);
       } else if (error.status === 401) {
         sessionEnded();
@@ -443,67 +444,71 @@ export default function MembersPage() {
         <h3 id={`${id}-invite`} className="members-card-title">
           {t('identity.members.inviteTitle')}
         </h3>
-        <form className="invite-form" noValidate onSubmit={invite}>
-          <div className="field invite-email">
-            <label className="field-label" htmlFor={`${id}-email`}>
-              {t('identity.members.email')}
-            </label>
-            <input
-              ref={emailInput}
-              id={`${id}-email`}
-              className="input"
-              type="email"
-              dir="ltr"
-              autoComplete="off"
-              spellCheck={false}
-              maxLength={254}
-              value={email}
-              aria-invalid={emailError !== undefined}
-              aria-describedby={emailError === undefined ? undefined : `${id}-email-error`}
-              onChange={(event) => {
-                setEmail(event.target.value);
-                setEmailError(undefined);
-              }}
-            />
-            {emailErrorText !== undefined && (
-              <p id={`${id}-email-error`} className="field-error">
-                {emailErrorText}
-              </p>
-            )}
-          </div>
-          <div className="field invite-role">
-            <label className="field-label" htmlFor={`${id}-role`}>
-              {t('identity.members.role')}
-            </label>
-            <select
-              id={`${id}-role`}
-              className="input"
-              value={role}
-              aria-describedby={`${id}-role-hint`}
-              onChange={(event) => {
-                const chosen = roles.find((option) => option === event.target.value);
-                if (chosen !== undefined) setRole(chosen);
-              }}
+        {inDemo ? (
+          <p className="members-card-intro">{t('identity.demo.noInvitations')}</p>
+        ) : (
+          <form className="invite-form" noValidate onSubmit={invite}>
+            <div className="field invite-email">
+              <label className="field-label" htmlFor={`${id}-email`}>
+                {t('identity.members.email')}
+              </label>
+              <input
+                ref={emailInput}
+                id={`${id}-email`}
+                className="input"
+                type="email"
+                dir="ltr"
+                autoComplete="off"
+                spellCheck={false}
+                maxLength={254}
+                value={email}
+                aria-invalid={emailError !== undefined}
+                aria-describedby={emailError === undefined ? undefined : `${id}-email-error`}
+                onChange={(event) => {
+                  setEmail(event.target.value);
+                  setEmailError(undefined);
+                }}
+              />
+              {emailErrorText !== undefined && (
+                <p id={`${id}-email-error`} className="field-error">
+                  {emailErrorText}
+                </p>
+              )}
+            </div>
+            <div className="field invite-role">
+              <label className="field-label" htmlFor={`${id}-role`}>
+                {t('identity.members.role')}
+              </label>
+              <select
+                id={`${id}-role`}
+                className="input"
+                value={role}
+                aria-describedby={`${id}-role-hint`}
+                onChange={(event) => {
+                  const chosen = roles.find((option) => option === event.target.value);
+                  if (chosen !== undefined) setRole(chosen);
+                }}
+              >
+                {roles.map((value) => (
+                  <option key={value} value={value}>
+                    {roleName(value)}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <p id={`${id}-role-hint`} className="field-hint invite-hint">
+              {t(`identity.members.roleHint.${role}`)}
+            </p>
+            <button
+              type="submit"
+              className="button-primary invite-submit"
+              disabled={busy === 'invite'}
+              aria-busy={busy === 'invite'}
             >
-              {roles.map((value) => (
-                <option key={value} value={value}>
-                  {roleName(value)}
-                </option>
-              ))}
-            </select>
-          </div>
-          <p id={`${id}-role-hint`} className="field-hint invite-hint">
-            {t(`identity.members.roleHint.${role}`)}
-          </p>
-          <button
-            type="submit"
-            className="button-primary invite-submit"
-            disabled={busy === 'invite'}
-            aria-busy={busy === 'invite'}
-          >
-            {busy === 'invite' ? t('identity.members.sending') : t('identity.members.send')}
-          </button>
-        </form>
+              {busy === 'invite' ? t('identity.members.sending') : t('identity.members.send')}
+            </button>
+          </form>
+        )}
       </section>
 
       <section className="card members-card" aria-labelledby={`${id}-people`}>

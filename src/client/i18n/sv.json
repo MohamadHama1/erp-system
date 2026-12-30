@@ -165,6 +165,33 @@
       "retry": "Försök igen",
       "setUpTwoFactor": "Konfigurera inloggning i två steg"
     },
+    "demo": {
+      "title": "Prova demon",
+      "intro": "Se dig omkring i ett litet företag som dess ägare. Du behöver inte registrera dig.",
+      "facts": {
+        "fictional": "Alla personer, företag och siffror i den är påhittade.",
+        "own": "Kopian är bara din, så ändra vad du vill.",
+        "deleted": "Den stängs efter 15 minuter utan aktivitet och raderas efter 2 timmar.",
+        "personal": "Ange inga riktiga personuppgifter."
+      },
+      "country": "Vilket lands regler ska den följa?",
+      "signedIn": "Om du fortfarande är inloggad i ditt eget företag i den här webbläsaren loggas du ut när demon startar.",
+      "start": "Starta demon",
+      "starting": "Skapar företaget…",
+      "busy": "Demon är upptagen. Försök igen om några minuter.",
+      "failed": "Demon kunde inte startas. Försök igen.",
+      "notice": {
+        "ended": "Din demo har avslutats. Du kan starta en ny.",
+        "signedOut": "Du har lämnat demon. Du kan starta en ny."
+      },
+      "banner": {
+        "label": "Om den här demon",
+        "title": "Demoföretag.",
+        "text": "Allt här är påhittat och raderas kl. {{time}}. Ange inga riktiga personuppgifter."
+      },
+      "needsCode": "Här tar demon slut. I ditt eget företag bekräftar du det här med en kod från din autentiseringsapp.",
+      "noInvitations": "Ett demoföretag skickar ingen e-post, så ingen kan bjudas in till det."
+    },
     "login": {
       "workspaceTitle": "Logga in",
       "workspaceIntro": "Ange ditt företags arbetsyteadress.",
@@ -493,7 +520,10 @@
         "expense_cancelled": "Utgift makulerad",
         "expense_repaid": "Utgift markerad som återbetald",
         "expense_repayment_undone": "”Återbetald” ångrat på en utgift",
-        "receipt_rejected": "Kvitto avvisat"
+        "receipt_rejected": "Kvitto avvisat",
+        "demo_started": "Demoföretag startat",
+        "demo_refused": "Demoföretag nekat",
+        "demo_deleted": "Demoföretag raderat"
       },
       "alerts": {
         "owner-change": "Ändring bland ägarna",
@@ -725,7 +755,8 @@
         "dimensions": "Bilden måste vara 16 till 4 096 pixlar på varje sida.",
         "structure": "Filen är skadad eller innehåller mer än en bild. Spara den igen som PNG eller JPEG och försök på nytt.",
         "failed": "Logotypen kunde inte sparas. Försök igen.",
-        "limit": "Det är 20 uppladdningar den här timmen. Försök igen om {{time}}."
+        "limit": "Det är 20 uppladdningar den här timmen. Försök igen om {{time}}.",
+        "demoFull": "Ett demoföretag tar emot 10 filer, och det här har redan fått alla."
       }
     },
     "numbering": {
@@ -2241,7 +2272,9 @@
         "structure": "Filen är skadad eller innehåller mer än en bild eller PDF. Spara den igen och försök på nytt.",
         "full": "{{company}} har använt alla sina 2 GB för kvitton, så inga fler kan sparas.",
         "limit": "Det är 20 kvitton den här timmen. Försök igen om en stund.",
-        "failed": "Kvittot kom inte fram. Försök igen."
+        "failed": "Kvittot kom inte fram. Försök igen.",
+        "demoSize": "Filen är större än 2 MB, som är det mesta ett demoföretag tar emot.",
+        "demoFull": "Ett demoföretag tar emot 10 filer, och det här har redan fått alla."
       }
     },
     "form": {

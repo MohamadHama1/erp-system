@@ -67,6 +67,13 @@
         "basis": "Åtgärder du har begärt innan ett avtal ingås (artikel 6.1 b).",
         "kept": "Högst 24 timmar."
       },
+      "demo": {
+        "title": "När du provar demon",
+        "what": "När du startar ett demoföretag: din IP-adress och din webbläsares beskrivning, som för alla som är inloggade, och det du skriver i demon. Den frågar varken efter ditt namn eller din e-postadress.",
+        "why": "För att öppna ett företag som bara är ditt, begränsa hur många demoföretag en adress kan starta och utreda missbruk.",
+        "basis": "Att tillhandahålla demon du bad om (artikel 6.1 b) och det berättigade intresset av att hålla tjänsten säker (artikel 6.1 f).",
+        "kept": "Demon och allt i den: 2 timmar, sedan raderas den. Den tas inte med i säkerhetskopiorna. Säkerhetsloggen sparar att demon startades i 90 dagar, precis som en inloggning."
+      },
       "sessions": {
         "title": "När du är inloggad",
         "what": "Medan du är inloggad: när sessionen startade och senast användes, din IP-adress och din webbläsares beskrivning (dess user agent).",

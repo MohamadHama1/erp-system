@@ -123,7 +123,10 @@ export function registerMemberRoutes(app: FastifyInstance, options: MemberRouteO
 
   routes.post(
     '/api/c/:workspace/invitations',
-    { config: { access }, schema: { params: workspaceParams, body: inviteBody } },
+    {
+      config: { access, notInDemo: true },
+      schema: { params: workspaceParams, body: inviteBody },
+    },
     async (request, reply) => {
       const me = signedIn(request);
       const { email, role, language } = request.body;
@@ -163,7 +166,7 @@ export function registerMemberRoutes(app: FastifyInstance, options: MemberRouteO
 
   routes.post(
     '/api/c/:workspace/invitations/:id/resend',
-    { config: { access }, schema: { params: memberParams, body: noBody } },
+    { config: { access, notInDemo: true }, schema: { params: memberParams, body: noBody } },
     async (request, reply) => {
       const me = signedIn(request);
       const at = now();

@@ -1,4 +1,5 @@
-// Demo companies for `pnpm db:seed` and the tenancy tests (T18a, SPEC-identity §4).
+// Demo companies for `pnpm db:seed` and the tenancy tests (T18a, SPEC-identity §4), and what a
+// visitor's demo company is a copy of (T24d, demo.ts).
 // Every name and address is made up (app.md §2), and every email is under `.example`, a domain
 // reserved for examples (RFC 6761), so no email can ever reach a real person.
 // Each person's account belongs to one company only (SPEC-identity §2, T23a), so each company has
@@ -95,6 +96,25 @@ async function newUser(
   return id;
 }
 
+/** Gives a company its people, with their roles. Returns their user IDs, in the same order. */
+export async function addDemoPeople(
+  tx: Parameters<typeof forCompany>[0],
+  companyId: string,
+  people: readonly DemoPerson[],
+  now: Date,
+): Promise<string[]> {
+  const scope = forCompany(tx, companyId);
+  const ids: string[] = [];
+  for (const person of people) {
+    const userId = await newUser(tx, person, now);
+    await scope
+      .insert(memberships)
+      .values({ id: randomUUID(), userId, role: person.role, createdAt: now });
+    ids.push(userId);
+  }
+  return ids;
+}
+
 /**
  * Creates the demo companies, their people and memberships. Safe to run again: a company whose
  * workspace address (or a look-alike of it) already exists is left as it is.
@@ -119,13 +139,7 @@ export async function seedDemoCompanies(db: Database, now = new Date()): Promise
         country: demo.country,
         createdAt: now,
       });
-      const scope = forCompany(tx, companyId);
-      for (const person of demo.people) {
-        const userId = await newUser(tx, person, now);
-        await scope
-          .insert(memberships)
-          .values({ id: randomUUID(), userId, role: person.role, createdAt: now });
-      }
+      await addDemoPeople(tx, companyId, demo.people, now);
       return true;
     });
     (created ? result.created : result.skipped).push(demo.slug);

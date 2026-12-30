@@ -234,7 +234,10 @@ export function registerTwoFactorRoutes(app: FastifyInstance, options: TwoFactor
   // Setup, step 1: a new key, as a QR code and as text. Only while 2FA is off.
   routes.post(
     '/api/c/:workspace/two-factor/setup',
-    { config: { access: 'two-factor-setup' }, schema: { params: workspaceParams, body: noBody } },
+    {
+      config: { access: 'two-factor-setup', notInDemo: true },
+      schema: { params: workspaceParams, body: noBody },
+    },
     async (request, reply) => {
       const me = signedIn(request);
       if (me.twoFactorEnabled) {
@@ -253,7 +256,7 @@ export function registerTwoFactorRoutes(app: FastifyInstance, options: TwoFactor
   routes.post(
     '/api/c/:workspace/two-factor/setup/confirm',
     {
-      config: { access: 'two-factor-setup' },
+      config: { access: 'two-factor-setup', notInDemo: true },
       schema: { params: workspaceParams, body: setupConfirmBody },
     },
     async (request, reply) => {
@@ -307,6 +310,7 @@ export function registerTwoFactorRoutes(app: FastifyInstance, options: TwoFactor
     {
       config: {
         access: 'authenticated',
+        notInDemo: true,
         rateLimit: sessionLimit('reauth', 10, 15 * minute, bucketKey, cookieName),
       },
       schema: { params: workspaceParams, body: twoFactorCodeBody },
@@ -342,7 +346,10 @@ export function registerTwoFactorRoutes(app: FastifyInstance, options: TwoFactor
   // New backup codes, replacing the old set. Only just after re-authentication (§8).
   routes.post(
     '/api/c/:workspace/two-factor/backup-codes',
-    { config: { access: 'authenticated' }, schema: { params: workspaceParams, body: noBody } },
+    {
+      config: { access: 'authenticated', notInDemo: true },
+      schema: { params: workspaceParams, body: noBody },
+    },
     async (request, reply) => {
       const me = signedIn(request);
       if (!(await requireRecentReauth(request, reply, me, now()))) return reply;

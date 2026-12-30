@@ -13,6 +13,7 @@
   "language": "Språk",
   "login": "Logga in",
   "create": "Skapa ditt företag",
+  "demo": "Prova demon",
   "building": "Under uppbyggnad",
   "floors": {
     "label": "Våningar",
@@ -99,7 +100,7 @@
     "reason2": "Engelska, svenska, tyska och arabiska, med arabiska helt spegelvänt.",
     "reason3Lead": "Säker från grunden.",
     "reason3": "Tvåstegsinloggning för alla, och ett test för varje säkerhetsregel.",
-    "footnote": "Ett portföljprojekt. Företagen och personerna på skärmarna är påhittade."
+    "footnote": "Allt i demon är påhittat."
   },
   "foot": {
     "label": "Juridiskt",

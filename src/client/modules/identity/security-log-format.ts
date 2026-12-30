@@ -48,6 +48,9 @@ export const eventGroups = {
     'origin_rejected',
     'validation_failed_repeatedly',
     'job_trigger_refused',
+    'demo_started',
+    'demo_refused',
+    'demo_deleted',
   ],
   company: [
     'company_updated',

@@ -9,7 +9,7 @@ import { loadConfig, type DatabaseConfig } from '../config/env.ts';
 import { createDatabase, type DatabaseHandle } from '../db/client.ts';
 import { rateLimitCounters } from '../db/schema/index.ts';
 import { loggerOptions } from '../logger.ts';
-import { databaseStore, deleteExpiredCounters, generalLimit } from './rate-limit.ts';
+import { databaseStore, deleteExpiredCounters, generalLimit, overLimitFor } from './rate-limit.ts';
 
 // Production mode, so nothing falls back to the in-memory store.
 const config = {
@@ -134,5 +134,32 @@ describe('database rate-limit store', () => {
     expect(
       await handle.db.select().from(rateLimitCounters).where(lt(rateLimitCounters.expiresAt, now)),
     ).toEqual([]);
+  });
+});
+
+describe('a limit with one window of its own (T24d)', () => {
+  it('counts from its start to its end, over the hour, and says how long is left', async () => {
+    const start = new Date('2026-12-30T11:20:00.000Z');
+    const at = (minutes: number) => new Date(start.getTime() + minutes * 60_000);
+    const hit = (value: string, minutes: number) =>
+      overLimitFor(
+        handle.db,
+        {
+          scope: 'demo-uploads',
+          value,
+          max: 2,
+          timeWindow: { from: start, until: at(120) },
+          hashKey: Buffer.alloc(32, 7),
+        },
+        at(minutes),
+      );
+    expect(await hit('one', 5)).toBeUndefined();
+    expect(await hit('one', 65)).toBeUndefined(); // the next hour, the same window
+    expect(await hit('one', 90)).toBe(30 * 60_000);
+    expect(await hit('two', 90)).toBeUndefined(); // a window for each value
+
+    const rows = await handle.db.select().from(rateLimitCounters);
+    expect(rows.map((row) => row.expiresAt)).toEqual([at(120), at(120)]);
+    expect(JSON.stringify(rows)).not.toMatch(/"one"|"two"/);
   });
 });

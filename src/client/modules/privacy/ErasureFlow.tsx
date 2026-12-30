@@ -24,7 +24,7 @@ import type {
   ExportRequest,
   PersonErasurePreview,
 } from '../../../shared/privacy/api.ts';
-import { ApiError, api } from '../../lib/api.ts';
+import { ApiError, api, asksForCode } from '../../lib/api.ts';
 import { usePreferences } from '../../lib/PreferencesProvider.tsx';
 import { minutesAndSeconds } from '../identity/countdown.ts';
 import { useSessionEnded } from '../identity/session.tsx';
@@ -121,7 +121,7 @@ export function ErasureFlow<Preview extends PersonErasurePreview>({
       if (!(error instanceof ApiError)) return false;
       if (error.status === 401) sessionEnded();
       else if (error.code === 'CANNOT_DELETE_OWN') setLoad('own');
-      else if (error.status === 403 && error.code !== 'REAUTH_REQUIRED') setLoad('forbidden');
+      else if (error.status === 403 && !asksForCode(error)) setLoad('forbidden');
       else if (error.status === 404) setLoad('gone');
       else return false;
       return true;
@@ -163,7 +163,7 @@ export function ErasureFlow<Preview extends PersonErasurePreview>({
         });
       }
     } catch (error) {
-      if (error instanceof ApiError && error.code === 'REAUTH_REQUIRED') {
+      if (asksForCode(error)) {
         setPending(step);
       } else if (refused(error)) {
         return;

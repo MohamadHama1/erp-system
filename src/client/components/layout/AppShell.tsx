@@ -4,6 +4,7 @@
 import { Suspense, useCallback, useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Outlet, useLocation } from 'react-router';
+import { DemoBanner } from '../../modules/identity/DemoBanner.tsx';
 import { pathInWorkspace } from '../../modules/identity/paths.ts';
 import { useSession } from '../../modules/identity/session.tsx';
 import { MobileNav } from './MobileNav.tsx';
@@ -46,6 +47,7 @@ export function AppShell() {
         </div>
         <div className="shell-body">
           <TopBar page={page} onOpenMenu={() => drawer.current?.showModal()} />
+          <DemoBanner />
           <main id="main" tabIndex={-1} className="shell-main">
             {signOutFailed && (
               <p className="form-alert" role="alert">

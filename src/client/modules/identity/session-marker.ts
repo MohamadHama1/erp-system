@@ -2,6 +2,8 @@
 // too long, account switched off) shows "Your session ended" instead of a bare login page
 // (SPEC-identity §7). Only the workspace address is kept: it's public, like a URL.
 
+import { isDemoWorkspace } from '../../../shared/identity/workspace-address.ts';
+
 const key = 'erp.signedIn';
 
 type Store = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
@@ -19,6 +21,16 @@ export function forgetSignedIn(storage: Store | undefined): void {
     storage?.removeItem(key);
   } catch {
     // as above
+  }
+}
+
+/** Whether this browser may still be signed in to a company of someone's own, rather than a demo. */
+export function signedInToCompany(storage: Store | undefined): boolean {
+  try {
+    const workspace = storage?.getItem(key) ?? undefined;
+    return workspace !== undefined && !isDemoWorkspace(workspace);
+  } catch {
+    return false;
   }
 }
 

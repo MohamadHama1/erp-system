@@ -18,7 +18,7 @@ import type { SessionInfo } from '../../../shared/identity/session.ts';
 import { ApiError, api } from '../../lib/api.ts';
 import { forgetEarly } from '../../lib/early.ts';
 import { browserStorage } from '../../lib/PreferencesProvider.tsx';
-import { isLoginPage, loginHref, twoFactorSetupHref } from './paths.ts';
+import { isLoginPage, loginHref, twoFactorSetupHref, workspaceHome } from './paths.ts';
 import { forgetSignedIn, takeSessionEnded } from './session-marker.ts';
 
 /** What the login page (and 2FA setup) is told when the app sends someone there. */
@@ -53,6 +53,13 @@ export function useSession(): SessionValue {
   const value = use(SessionContext);
   if (value === null) throw new Error('useSession() is only available inside WorkspaceGate');
   return value;
+}
+
+/** When this is a demo company (SPEC-website §9.3): the moment it ends. Undefined anywhere else. */
+export function useDemo(): { endsAt: string; recheck: () => void } | undefined {
+  const value = use(SessionContext);
+  const endsAt = value?.session.demoEndsAt;
+  return value === null || endsAt === undefined ? undefined : { endsAt, recheck: value.recheck };
 }
 
 /**
@@ -106,7 +113,10 @@ export function WorkspaceGate({ children, twoFactorSetup = false }: WorkspaceGat
       .get<SessionInfo>(sessionPath)
       .then((info) => {
         if (run !== latest.current) return;
-        if (!info.twoFactorEnabled && !twoFactorSetup) {
+        if (info.demoEndsAt !== undefined) {
+          // A demo company's Owner has no 2FA, and can't set it up (SPEC-website §9.3).
+          if (twoFactorSetup) void navigate(workspaceHome(workspace), { replace: true });
+        } else if (!info.twoFactorEnabled && !twoFactorSetup) {
           forgetEarly();
           void navigate(twoFactorSetupHref(workspace), {
             replace: true,

@@ -163,7 +163,7 @@ Every route must declare its access level in `config.access`:
 - `'public'`
 - `'authenticated'`
 - a permission name, such as `'customers:read'` (from `identity`)
-- `'job'`, for the daily job's route: its own token, never a session or cookie, so steps 6 and 8 skip it (T30, SPEC-privacy §11)
+- `'job'`, for the jobs' routes: their own token, never a session or cookie, so steps 6 and 8 skip them (T30, SPEC-privacy §11)
 
 A startup hook (`onRoute`) **refuses to start the app** if any route is missing the declaration. So a route can't be left unprotected by accident; forgetting the declaration crashes the app in tests, long before a deploy.
 
@@ -171,7 +171,7 @@ A startup hook (`onRoute`) **refuses to start the app** if any route is missing 
 
 In V1 the only public routes are `GET /api/health`, `GET /api/csrf-token` and the login and setup routes from `identity`.
 
-**The public routes (AUTH-1).** This is the full list. A test reads it and fails if the app's public routes differ from it in either direction, so a new public route has to be added here first (security pass 1, 2026-12-11). Every other route answers 401 without a session. One is neither: `POST /api/jobs/daily` (access `job`) takes no session at all. It checks its own token and answers 404 without it (SPEC-privacy §11, T30).
+**The public routes (AUTH-1).** This is the full list. A test reads it and fails if the app's public routes differ from it in either direction, so a new public route has to be added here first (security pass 1, 2026-12-11). Every other route answers 401 without a session. Two are neither: `POST /api/jobs/daily` (T30) and `POST /api/jobs/demo-cleanup` (T24d), with access `job`, take no session at all. They check their own token and answer 404 without it (SPEC-privacy §11).
 
 | Route | What it's for |
 |---|---|
@@ -183,6 +183,7 @@ In V1 the only public routes are `GET /api/health`, `GET /api/csrf-token` and th
 | `GET /api/workspaces/available` | Whether a workspace address is free, while signing up |
 | `POST /api/signup` | Sign-up |
 | `POST /api/signup/verify` | The sign-up email's link |
+| `POST /api/demo` | Starting a demo company, which signs the visitor in to it (SPEC-website §9, T24d) |
 | `GET /api/c/:workspace` | A workspace's name, for its sign-in page |
 | `POST /api/c/:workspace/session` | Sign-in: email and password |
 | `POST /api/c/:workspace/session/2fa` | Sign-in: the code |

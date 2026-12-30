@@ -33,6 +33,13 @@ export class ApiError extends Error {
   }
 }
 
+/**
+ * Whether the server wants a code from an authenticator app first (ADM-2). In a demo company it
+ * refuses instead, since nobody there has one; the code form then says so (SPEC-website §9.3).
+ */
+export const asksForCode = (error: unknown): boolean =>
+  error instanceof ApiError && (error.code === 'REAUTH_REQUIRED' || error.code === 'DEMO_COMPANY');
+
 type FetchLike = (url: string, init?: RequestInit) => Promise<Response>;
 
 interface ErrorBody {

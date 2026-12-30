@@ -36,6 +36,8 @@ const messageByCode: Readonly<Record<string, string>> = {
   TWO_FACTOR_SETUP_NOT_STARTED: 'Start two-step sign-in setup first',
   INVALID_CODE: 'That code didn’t work',
   REAUTH_REQUIRED: 'Confirm it’s you first',
+  DEMO_COMPANY: 'A demo company can’t do this',
+  DEMO_UPLOADS_FULL: 'A demo company has no room for more files',
   ALREADY_MEMBER: 'That person is already a member',
   CANNOT_CHANGE_OWN: 'You can’t change your own membership',
   CANNOT_DELETE_OWN: 'You can’t delete yourself',

@@ -190,6 +190,13 @@
       "when": 1798240893385,
       "tag": "0026_expenses",
       "breakpoints": true
+    },
+    {
+      "idx": 27,
+      "version": "5",
+      "when": 1798651510370,
+      "tag": "0027_demo_companies",
+      "breakpoints": true
     }
   ]
 }

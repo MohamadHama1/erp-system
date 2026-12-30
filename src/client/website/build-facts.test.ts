@@ -74,7 +74,7 @@ describe('the built modules', () => {
     const built = builtModules(app);
     expect(built).toContain('jurisdiction');
     expect(built).toContain('identity');
-    expect(built).not.toContain('website');
+    expect(built).toContain('website'); // the demo company was its last open criterion (T24d)
   });
 
   it('name a real module of app.md §5 for every stop', () => {

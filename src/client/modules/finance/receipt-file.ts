@@ -26,7 +26,15 @@ export interface PickedReceipt {
 
 /** Why a receipt wasn't taken: by the browser, or by the server's own checks. */
 export type ReceiptProblem =
-  'type' | 'size' | 'dimensions' | 'structure' | 'full' | 'limit' | 'failed';
+  | 'type'
+  | 'size'
+  | 'dimensions'
+  | 'structure'
+  | 'full'
+  | 'limit'
+  | 'demoSize' // a demo company takes smaller files, and only a few (SPEC-website §9.3)
+  | 'demoFull'
+  | 'failed';
 
 export function fitWithin(width: number, height: number): { width: number; height: number } {
   const scale = Math.min(1, maxSide / Math.max(width, height));
@@ -76,7 +84,9 @@ export function receiptProblemOf(error: unknown): ReceiptProblem {
   if (status === 415) return 'type';
   if (status === 429) return 'limit';
   if (code === 'RECEIPTS_FULL') return 'full';
+  if (code === 'DEMO_UPLOADS_FULL') return 'demoFull';
   const check = fields.body ?? '';
+  if (check === 'demo-size') return 'demoSize';
   return checks.has(check) ? (check as ReceiptProblem) : 'failed';
 }
 

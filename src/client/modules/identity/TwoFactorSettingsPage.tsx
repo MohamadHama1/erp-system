@@ -5,7 +5,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useParams } from 'react-router';
 import type { BackupCodesInfo, TwoFactorCodeBody } from '../../../shared/identity/session.ts';
-import { ApiError, api } from '../../lib/api.ts';
+import { ApiError, api, asksForCode } from '../../lib/api.ts';
 import { BackupCodeList } from './BackupCodeList.tsx';
 import { CodeForm, type CodeProblem } from './CodeForm.tsx';
 import { minutesAndSeconds, useCountdown } from './countdown.ts';
@@ -53,7 +53,7 @@ export default function TwoFactorSettingsPage() {
       setCodes(backupCodes);
       setPhase('codes');
     } catch (error) {
-      if (error instanceof ApiError && error.code === 'REAUTH_REQUIRED') setPhase('reauth');
+      if (asksForCode(error)) setPhase('reauth');
       else if (error instanceof ApiError && error.status === 401) sessionEnded();
       else {
         setAlert('failed');

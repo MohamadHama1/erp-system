@@ -637,8 +637,10 @@ test.describe('the website at 1440 × 900', () => {
     ]);
     expect(order.slice(18)).toEqual([
       'Create your company',
+      'Try the demo',
       'Sweden',
       'Create your company',
+      'Try the demo',
       'Log in',
       'Privacy',
       'Imprint',

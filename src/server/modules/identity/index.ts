@@ -1,7 +1,7 @@
 // The identity module (spec/SPEC-identity.md). T18 added company sign-up, T19 sign-in, sessions
 // and the session guard, T20 two-factor authentication, T21 invitations and members, with the
 // first permission, T22 password reset, T23 the full permission matrix, and T24 the Owner's
-// security log page and the security alerts. T26 gave the notifications its names and members, and
+// security log page and the security alerts, and T24d the demo companies. T26 gave the notifications its names and members, and
 // T34 the staff pages people's names and emails.
 import type { FastifyInstance } from 'fastify';
 import type { AppConfig } from '../../config/env.ts';
@@ -15,6 +15,13 @@ import { authSecret, createAuth, type AuthOptions } from './auth.ts';
 import { createBackupCodeCipher } from './backup-codes.ts';
 import { createAfterAnswer, createDelivery } from './delivery.ts';
 import { createAlerts, type Alerts } from './alerts.ts';
+import {
+  createDemoSession,
+  createRoomForUpload,
+  type RoomForUpload,
+  type StartDemoSession,
+} from './demo-session.ts';
+import { createDemos, type Demos } from './demo.ts';
 import { companyTransaction, type CompanyTransaction } from './company-record.ts';
 import { identityPersonalData, type IdentityPersonalData } from './personal-data.ts';
 import { registerInvitationRoutes } from './invitation-routes.ts';
@@ -62,6 +69,10 @@ export interface Identity {
   readonly companyTransaction: CompanyTransaction;
   /** Emails to people about security (LOG-3), such as every Owner hearing of new bank details. */
   readonly alerts: Alerts;
+  /** Demo companies: making one, starting its session and finding the ended ones (T24d). */
+  readonly demos: Demos & { readonly startSession: StartDemoSession };
+  /** Whether a company may keep one more file: a demo company takes only a few (T24d). */
+  readonly roomForUpload: RoomForUpload;
   /** Identity's personal data, and the transaction every deletion runs in (SPEC-privacy, T28). */
   readonly personalData: IdentityPersonalData;
   /** Adds identity's routes. */
@@ -92,6 +103,8 @@ export function createIdentity(
     contacts: (scope, userIds) => contactsInCompany(scope, db, userIds),
     companyTransaction: companyTransaction(db),
     alerts,
+    demos: { ...createDemos(db), startSession: createDemoSession({ auth, config, db }) },
+    roomForUpload: createRoomForUpload(db, deriveKey(config.cookieSecret, 'rate-limit-bucket')),
     personalData: identityPersonalData({
       db,
       throttleKey: deriveKey(config.cookieSecret, 'login-throttle'),

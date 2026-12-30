@@ -670,4 +670,103 @@
   .notice-back .text-link {
     margin: 0;
   }
+
+  /* ---------- The demo company (SPEC-website §9, T24d) ---------- */
+  .demo-facts {
+    display: grid;
+    gap: 6px;
+    margin-block: 0 22px;
+    padding-inline-start: 20px;
+    list-style: disc;
+  }
+
+  .demo-facts li::marker {
+    color: var(--muted-foreground);
+  }
+
+  .demo-countries {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 170px), 1fr));
+    gap: 10px;
+    padding: 0;
+    border: 0;
+  }
+
+  .demo-countries legend {
+    margin-block-end: 8px;
+  }
+
+  /* The whole box is the choice: a target of 48 px or more on a phone. */
+  .demo-country {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-block-size: 48px;
+    padding-inline: 14px;
+    border: 1px solid var(--input);
+    border-radius: var(--corner-control);
+    background: var(--card);
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  .demo-country:has(:checked) {
+    border-color: var(--foreground);
+    box-shadow: inset 0 0 0 1px var(--foreground);
+  }
+
+  .demo-country:has(:focus-visible) {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+
+  .demo-country input {
+    flex: none;
+    inline-size: 20px;
+    block-size: 20px;
+    margin: 0;
+    accent-color: var(--primary);
+    cursor: inherit;
+  }
+
+  .demo-country input:focus-visible {
+    outline: none;
+  }
+
+  .demo-countries:disabled .demo-country,
+  .demo-start[aria-disabled='true'] {
+    cursor: progress;
+    opacity: 0.6;
+  }
+
+  .demo-signed-in {
+    margin-block-end: 16px;
+  }
+
+  /* On every page of a demo company, between the top bar and the page. */
+  .demo-banner {
+    margin-block-end: 16px;
+    margin-inline: 16px;
+    padding-block: 10px;
+    padding-inline: 14px;
+    border: 1px solid var(--warning);
+    border-radius: var(--corner-control);
+    background: var(--warning-soft);
+    color: var(--foreground);
+    overflow-wrap: anywhere;
+  }
+
+  .public-page > .demo-banner {
+    margin-inline: 20px;
+  }
+
+  @media (min-width: 1024px) {
+    .shell-body > .demo-banner {
+      margin-inline: 28px;
+    }
+  }
+
+  /* It takes focus so it's read out; it's no control, so no ring. */
+  .demo-stop:focus {
+    outline: none;
+  }
 }

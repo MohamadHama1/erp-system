@@ -24,6 +24,7 @@ import {
   invoiceLines,
   invoices,
   jobRuns,
+  knownDevices,
   leaveAdjustments,
   leaveRequests,
   memberships,
@@ -35,7 +36,10 @@ import {
   users,
 } from '../db/schema/index.ts';
 import { createReceipts } from '../modules/finance/receipts.ts';
+import { fillDemoCompany } from '../modules/demo/fill.ts';
 import { seedDemoExpenses } from '../modules/finance/seed.ts';
+import { companyTransaction } from '../modules/identity/company-record.ts';
+import { createDemos } from '../modules/identity/demo.ts';
 import { contactsInCompany } from '../modules/identity/members.ts';
 import { forCompany } from '../modules/identity/scope.ts';
 import { seedDemoCompanies } from '../modules/identity/seed.ts';
@@ -345,6 +349,51 @@ describe('the database backup (§9, DB-4)', () => {
     },
   );
 
+  it('leaves out demo companies, with their people and files', { timeout: 60_000 }, async () => {
+    const { db } = handle;
+    await seed();
+    const ordinary = await everyRow();
+    // The awkward rows of `seed` don't stand in the way: a demo with everything in it.
+    const demo = await createDemos(db).open('SE', now);
+    if (demo === undefined) throw new Error('no demo');
+    const cipher = createFieldCipher(randomBytes(32).toString('base64'));
+    const receipts = createReceipts({ cipher, storageDir });
+    await fillDemoCompany({ cipher, receipts, transaction: companyTransaction(db) }, demo, now);
+    await db.insert(knownDevices).values({
+      id: randomUUID(),
+      userId: demo.ownerId,
+      tokenHash: 'a'.repeat(64),
+      lastSeenAt: now,
+      createdAt: now,
+    });
+    await db.insert(securityEvents).values({
+      id: randomUUID(),
+      createdAt: now,
+      event: 'demo_started',
+      outcome: 'succeeded',
+      companyId: demo.companyId,
+      userId: demo.ownerId,
+      ip: '203.0.113.7',
+      userAgent: 'Mozilla/5.0',
+      requestId: randomUUID(),
+      method: 'POST',
+      path: '/api/demo',
+      details: {},
+    });
+    const everything = await everyRow();
+    const grown = Object.keys(everything).filter(
+      (table) => everything[table]?.length !== ordinary[table]?.length,
+    );
+    expect(grown.length).toBeGreaterThan(18);
+    expect(await readdir(join(storageDir, 'uploads', 'finance'))).toEqual([demo.companyId]);
+
+    const file = await backUp();
+    await truncateAllTables(testMigrateLogin());
+    await restoreBackup({ file, key, login: testMigrateLogin() });
+    // Who started a demo and from where stays for 90 days, as every security event does (LOG-4).
+    expect(await everyRow()).toEqual({ ...ordinary, security_events: everything.security_events });
+  });
+
   it('leaves out sessions and other short-lived secrets, so everyone signs in again', async () => {
     await seed();
     expect(await rowsIn('sessions')).toBe(1);
@@ -480,7 +529,7 @@ describe('the uploads snapshot and old backups (§9)', () => {
     await mkdir(companyFolder, { recursive: true });
     const logo = join(companyFolder, `${randomUUID()}.png`);
     await writeFile(logo, Buffer.from('a logo'));
-    expect(await snapshotUploads(storageDir, now)).toBe(1);
+    expect(await snapshotUploads(handle.db, storageDir, now)).toBe(1);
 
     const [copy] = await readdir(join(storageDir, 'backups', 'files', '2026-12-21'), {
       recursive: true,
@@ -492,7 +541,7 @@ describe('the uploads snapshot and old backups (§9)', () => {
     await rm(logo);
     expect(await readFile(copied, 'utf8')).toBe('a logo');
     // Again the same day: the folder is made afresh, without the deleted file.
-    expect(await snapshotUploads(storageDir, now)).toBe(0);
+    expect(await snapshotUploads(handle.db, storageDir, now)).toBe(0);
   });
 
   it('gives the expenses back with their receipts', { timeout: 30_000 }, async () => {
@@ -522,7 +571,7 @@ describe('the uploads snapshot and old backups (§9)', () => {
 
     const file = await backUp();
     const stored = before.filter(([, receipt]) => receipt).length;
-    expect(await snapshotUploads(storageDir, now)).toBe(stored);
+    expect(await snapshotUploads(handle.db, storageDir, now)).toBe(stored);
     // Both are lost: the rows and the files.
     await truncateAllTables(testMigrateLogin());
     const uploads = join(storageDir, 'uploads');
@@ -534,8 +583,21 @@ describe('the uploads snapshot and old backups (§9)', () => {
     expect(await opened()).toEqual(before);
   });
 
+  it('leaves out a demo company’s files', async () => {
+    const demo = await createDemos(handle.db).open('DE', now);
+    const ordinary = randomUUID();
+    for (const company of [demo?.companyId ?? '', ordinary]) {
+      const folder = join(storageDir, 'uploads', 'finance', company);
+      await mkdir(folder, { recursive: true });
+      await writeFile(join(folder, `${randomUUID()}.enc`), 'a receipt');
+    }
+    expect(await snapshotUploads(handle.db, storageDir, now)).toBe(1);
+    const copied = join(storageDir, 'backups', 'files', '2026-12-21', 'finance');
+    expect(await readdir(copied)).toEqual([ordinary]);
+  });
+
   it('copes with no uploads yet', async () => {
-    expect(await snapshotUploads(storageDir, now)).toBe(0);
+    expect(await snapshotUploads(handle.db, storageDir, now)).toBe(0);
   });
 
   it('deletes backups over 30 days old and parts left by a stopped run, nothing else', async () => {

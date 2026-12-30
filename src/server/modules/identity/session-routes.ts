@@ -184,6 +184,7 @@ export function registerSessionRoutes(app: FastifyInstance, options: SessionRout
         role: me.role,
         workspace: { slug: me.workspace, name: me.companyName, country: me.country },
         twoFactorEnabled: me.twoFactorEnabled,
+        ...(me.demoEndsAt === null ? {} : { demoEndsAt: me.demoEndsAt.toISOString() }),
       };
       return info;
     },

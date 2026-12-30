@@ -46,10 +46,27 @@ export function deleteExpiredCounters(db: Database, now: Date): Promise<number> 
   );
 }
 
+/** A window of one's own, such as a demo company's two hours, rather than every hour's. */
+export interface OneWindow {
+  readonly from: Date;
+  readonly until: Date;
+}
+
 /** Counts one hit in `bucket` for the window `current` falls in, and returns the window's count. */
-async function countHit(db: Database, bucket: string, timeWindow: number, current: Date) {
-  const windowStart = new Date(Math.floor(current.getTime() / timeWindow) * timeWindow);
-  const expiresAt = new Date(windowStart.getTime() + timeWindow);
+async function countHit(
+  db: Database,
+  bucket: string,
+  timeWindow: number | OneWindow,
+  current: Date,
+) {
+  let windowStart: Date;
+  let expiresAt: Date;
+  if (typeof timeWindow === 'number') {
+    windowStart = new Date(Math.floor(current.getTime() / timeWindow) * timeWindow);
+    expiresAt = new Date(windowStart.getTime() + timeWindow);
+  } else {
+    ({ from: windowStart, until: expiresAt } = timeWindow);
+  }
 
   // One atomic upsert per hit (§7), then read the count back.
   await db
@@ -83,7 +100,8 @@ export interface PerValueLimit {
   scope: string;
   value: string;
   max: number;
-  timeWindow: number;
+  /** In ms, or one window of its own. */
+  timeWindow: number | OneWindow;
   hashKey: Buffer;
 }
 

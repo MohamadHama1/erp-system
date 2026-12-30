@@ -1,5 +1,5 @@
 // Routes (T10, T19–T24). Outside a workspace: sign-in step 1, the workspace reminder, password
-// reset, sign-up and invitation links. Inside one, under /c/<workspace>/: its login page, the 2FA pages (behind the
+// reset, sign-up, the demo and invitation links. Inside one, under /c/<workspace>/: its login page, the 2FA pages (behind the
 // session gate but outside the shell), and the app behind the session gate, one route group per
 // page, each owned by the module noted in nav.ts; the Owner's members, security log and company
 // pages sit under Settings, which leads to them, with deleting a member (privacy, T28) under the
@@ -34,6 +34,7 @@ function page<P extends object>(load: Load<P>): LazyExoticComponent<ComponentTyp
 const ModuleGate = page(() => import('./pages/ModuleGate.tsx'));
 const NotFoundPage = page(() => import('./pages/NotFoundPage.tsx'));
 const SignupPage = page(() => import('./modules/identity/SignupPage.tsx'));
+const DemoPage = page(() => import('./modules/identity/DemoPage.tsx'));
 const SignupVerifyPage = page(() => import('./modules/identity/SignupVerifyPage.tsx'));
 const WorkspaceStepPage = page(() => import('./modules/identity/WorkspaceStepPage.tsx'));
 const WorkspaceReminderPage = page(() => import('./modules/identity/WorkspaceReminderPage.tsx'));
@@ -117,6 +118,7 @@ const routes = (
       <Route path="password-reset" element={<PasswordResetPage />} />
       <Route path="c/:workspace/login" element={<SignInPage />} />
       <Route path="signup" element={<SignupPage />} />
+      <Route path="demo" element={<DemoPage />} />
       <Route path="signup/verify" element={<SignupVerifyPage />} />
       <Route path="invite" element={<InvitationPage />} />
       <Route path="*" element={<NotFoundPage />} />

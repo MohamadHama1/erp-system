@@ -29,7 +29,7 @@ import {
   DropdownMenuTrigger,
 } from '../../components/ui/dropdown-menu.tsx';
 import { IconButton } from '../../components/ui/icon-button.tsx';
-import { ApiError, api } from '../../lib/api.ts';
+import { ApiError, api, asksForCode } from '../../lib/api.ts';
 import { telOf } from '../../lib/phone.ts';
 import { usePreferences } from '../../lib/PreferencesProvider.tsx';
 import { minutesAndSeconds } from '../identity/countdown.ts';
@@ -218,7 +218,7 @@ export default function CustomerPage() {
       setMessage({ tone: 'notice', done: 'exported' });
       if (afterCode) setFocusMessage((count) => count + 1);
     } catch (error) {
-      if (error instanceof ApiError && error.code === 'REAUTH_REQUIRED') setAskingCode(true);
+      if (asksForCode(error)) setAskingCode(true);
       else {
         setAskingCode(false);
         refused(error);

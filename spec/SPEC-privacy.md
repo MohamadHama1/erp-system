@@ -150,7 +150,7 @@ files/sales/invoices/Faktura-F-2026-0001.pdf
   - **The workspace address is reserved for 90 days,** so nobody can take it at once and receive the old company's bookmarks and links.
   - The Owner lands on the sign-in page, `/login`, with "Your company was deleted."
 - **No undo.** The nightly backups (§9) and Hostinger's own still hold it until they age out, as DB-5 allows. Restoring a single company from a backup isn't built (§19).
-- **T24d reuses it:** the demo cleanup calls the same deletion as a system job, without emails or a code.
+- **The demo's clean-up uses it too (T24d):** the same deletion as a system job, without emails or a code. A demo company's address isn't reserved, and the event is `demo_deleted` (SPEC-website §9.6).
 - **Logged:** `privacy.company_deleted`.
 
 ## 8. Legal pages (T29)
@@ -212,6 +212,7 @@ The website's footer links to them: `/legal/privacy`, `/legal/imprint` and `/leg
 - **As built in T30 (2026-12-21):**
   - **JSON lines, not SQL.** The restore inserts the values as parameters, so it never runs SQL out of a file (INP-3). The first line names the format and the schema version (the last migration), and the last one counts every table's rows.
   - **Left out:** sessions, sign-ins and sign-ups in progress, reset links, failed sign-in counters and rate-limit counters. They're short-lived, and some are credentials. After a restore everyone signs in again.
+  - **Demo companies are left out too (T24d),** rows and files, so that a demo really is gone after its two hours. Their security events stay in.
   - **The file** starts with `ERPB`, a format byte and the nonce, all covered by GCM's tag. It's written under another name and renamed when it's whole, so a half-written file is never taken for a backup.
   - **The restore refuses,** before it changes anything: a changed or cut-off file or the wrong key (the whole file is checked before it connects), another schema version, and a database that holds any row. It loads in one transaction, so a file that turns out wrong halfway leaves nothing behind.
   - **How to restore:** set `BACKUP_KEY` in `.env` to the key the backup was made with, point the database settings at an empty database, and run `pnpm db:restore <file>` (`--test` loads the test database instead). The uploads are plain copies: put `backups/files/<date>/` back as `uploads/`.
@@ -235,6 +236,7 @@ One daily job, after the backup. Each step deletes in batches, logs how many row
 | Quotes that came to nothing | Two years after their valid-until date (SPEC-sales §11, T43) |
 | Uploaded files, PDFs of quotes and invoices, and receipts, that nothing points to | 24 hours after they were written (the orphan sweep) |
 | Backups | 30 days old (§9) |
+| Demo companies, with everything in them | 2 hours after they were started, by a job of their own every 10 minutes (§11, T24d). This job does it as well, in case that one has stopped |
 
 **As built in T30 (2026-12-21):**
 - The app's own timers are gone: only the daily job deletes old rows. The exception is the rate limiter, which still drops ended windows as it counts.
@@ -271,6 +273,7 @@ Hostinger has no long-running worker, so the daily job needs a trigger. T30's fi
 2. After it, in hPanel's File Manager, make a file outside `public_html`, such as `/home/<account>/.erp-jobs-header`, with one line: `Authorization: Bearer <JOBS_TOKEN>`. Set its permissions to 600.
 3. Add a cron job for 02:15 UTC every night: `curl -fsS -m 115 -X POST -H @/home/<account>/.erp-jobs-header https://<site>/api/jobs/daily`
 4. The next morning, check that `job_runs` has a `succeeded` row and `STORAGE_DIR/backups/db` has the night's file.
+5. For the demo (T24d), add a second cron job, every 10 minutes (`*/10 * * * *`), with the same header file: `curl -fsS -m 115 -X POST -H @/home/<account>/.erp-jobs-header https://<site>/api/jobs/demo-cleanup`. It answers with how many demo companies it deleted. The two jobs share a limit of 10 calls an hour, and use 7.
 
 ## 12. Data model and COMPLIANCE.md
 

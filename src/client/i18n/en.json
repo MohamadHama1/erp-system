@@ -165,6 +165,33 @@
       "retry": "Try again",
       "setUpTwoFactor": "Set up two-step sign-in"
     },
+    "demo": {
+      "title": "Try the demo",
+      "intro": "Look around a small company as its Owner. There’s nothing to sign up for.",
+      "facts": {
+        "fictional": "Every person, company and figure in it is fictional.",
+        "own": "This copy is only yours, so change whatever you like.",
+        "deleted": "It closes after 15 minutes without use, and it’s deleted after 2 hours.",
+        "personal": "Don’t enter real personal data."
+      },
+      "country": "Which country’s rules should it follow?",
+      "signedIn": "If you’re still signed in to your own company in this browser, starting the demo signs you out.",
+      "start": "Start the demo",
+      "starting": "Setting up the company…",
+      "busy": "The demo is busy. Try again in a few minutes.",
+      "failed": "The demo couldn’t be started. Try again.",
+      "notice": {
+        "ended": "Your demo has ended. You can start a new one.",
+        "signedOut": "You’ve left the demo. You can start a new one."
+      },
+      "banner": {
+        "label": "About this demo",
+        "title": "Demo company.",
+        "text": "Everything here is fictional and is deleted at {{time}}. Don’t enter real personal data."
+      },
+      "needsCode": "The demo stops here. In your own company, you’d confirm this with a code from your authenticator app.",
+      "noInvitations": "A demo company doesn’t send email, so nobody can be invited to it."
+    },
     "login": {
       "workspaceTitle": "Sign in",
       "workspaceIntro": "Enter your company's workspace address.",
@@ -493,7 +520,10 @@
         "expense_cancelled": "Expense cancelled",
         "expense_repaid": "Expense marked as paid back",
         "expense_repayment_undone": "“Paid back” undone on an expense",
-        "receipt_rejected": "Receipt refused"
+        "receipt_rejected": "Receipt refused",
+        "demo_started": "Demo company started",
+        "demo_refused": "Demo company refused",
+        "demo_deleted": "Demo company deleted"
       },
       "alerts": {
         "owner-change": "Owner change",
@@ -725,7 +755,8 @@
         "dimensions": "The image must be 16 to 4,096 pixels on each side.",
         "structure": "That file is damaged or holds more than an image. Save it again as PNG or JPEG and try again.",
         "failed": "The logo couldn't be saved. Try again.",
-        "limit": "That's 20 uploads this hour. Try again in {{time}}."
+        "limit": "That's 20 uploads this hour. Try again in {{time}}.",
+        "demoFull": "A demo company takes 10 files, and this one has had them all."
       }
     },
     "numbering": {
@@ -2241,7 +2272,9 @@
         "structure": "That file is damaged, or holds more than a photo or a PDF. Save it again and try once more.",
         "full": "{{company}} has used all of its 2 GB for receipts, so no more can be saved.",
         "limit": "That’s 20 receipts this hour. Try again in a while.",
-        "failed": "The receipt didn’t get through. Try again."
+        "failed": "The receipt didn’t get through. Try again.",
+        "demoSize": "That file is over 2 MB, the most a demo company takes.",
+        "demoFull": "A demo company takes 10 files, and this one has had them all."
       }
     },
     "form": {

@@ -9,7 +9,7 @@ import { Download, Trash2 } from 'lucide-react';
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router';
-import { ApiError, api } from '../../lib/api.ts';
+import { ApiError, api, asksForCode } from '../../lib/api.ts';
 import { browserStorage, usePreferences } from '../../lib/PreferencesProvider.tsx';
 import { minutesAndSeconds } from '../identity/countdown.ts';
 import { forgetSignedIn } from '../identity/session-marker.ts';
@@ -83,7 +83,7 @@ export function CompanyDataSections({
       if (!(error instanceof ApiError)) {
         setPending(undefined);
         showProblem(part, { kind: 'failed' });
-      } else if (error.code === 'REAUTH_REQUIRED') {
+      } else if (asksForCode(error)) {
         setPending({ step, part });
       } else if (error.status === 401 || error.status === 404) {
         // Signed out, or the company is already gone (another Owner deleted it meanwhile).

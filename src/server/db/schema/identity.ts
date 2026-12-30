@@ -83,6 +83,8 @@ export const companies = mysqlTable(
     slugSkeleton: varchar('slug_skeleton', { length: 40 }).notNull(),
     name: varchar('name', { length: 100 }).notNull(),
     country: mysqlEnum('country', countries).notNull(),
+    /** A demo company (SPEC-website §9, T24d): fictional, and deleted two hours after `createdAt`. */
+    isDemo: boolean('is_demo').notNull().default(false),
     createdAt: timestamp('created_at').notNull(),
   },
   (table) => [

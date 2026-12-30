@@ -37,7 +37,7 @@ import { withoutLimit } from './setup/schema-limits.ts';
 
 const workspace = 'nordvik-lund';
 const roles = ['owner', 'manager', 'employee'] as const;
-// `job`: the daily job's route, which checks its own token (SPEC-privacy §11, src/server/jobs).
+// `job`: the jobs' routes, which check their own token (SPEC-privacy §11, src/server/jobs).
 const accessOnly = new Set(['public', 'job', 'two-factor-setup', 'authenticated']);
 
 let t: IdentityApp;

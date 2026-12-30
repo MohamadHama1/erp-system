@@ -66,12 +66,15 @@ export default function AccountActions({ trigger, defaultOpen }: LazyMenuProps) 
             {t('identity.account.securityLog')}
           </DropdownMenuItem>
         )}
-        <DropdownMenuItem
-          onSelect={() => void navigate(twoFactorSettingsHref(session.workspace.slug))}
-        >
-          <ShieldCheck className="menu-item-icon" aria-hidden="true" />
-          {t('identity.account.twoFactor')}
-        </DropdownMenuItem>
+        {/* A demo company's Owner has none (SPEC-website §9.3). */}
+        {session.demoEndsAt === undefined && (
+          <DropdownMenuItem
+            onSelect={() => void navigate(twoFactorSettingsHref(session.workspace.slug))}
+          >
+            <ShieldCheck className="menu-item-icon" aria-hidden="true" />
+            {t('identity.account.twoFactor')}
+          </DropdownMenuItem>
+        )}
         <DropdownMenuItem onSelect={() => void navigate(privacyNoticeHref(session.workspace.slug))}>
           <FileLock2 className="menu-item-icon" aria-hidden="true" />
           {t('identity.account.privacyNotice')}
