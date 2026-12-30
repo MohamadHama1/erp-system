@@ -4,7 +4,7 @@
 // Another company has as many of both, so the time includes keeping them apart. All made up.
 import { randomUUID } from 'node:crypto';
 import { eq, sql } from 'drizzle-orm';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { createIdentityApp, type IdentityApp } from '../../../../tests/setup/identity-app.ts';
 import { addDays } from '../../../shared/days.ts';
 import {
@@ -37,6 +37,8 @@ const customerCount = 10_000;
 const linesEach = 3;
 const budgetMs = 300;
 const runs = 20;
+// Runs that all stay just within the budget take longer than Vitest's 5 s, so the budget decides.
+vi.setConfig({ testTimeout: 30_000 });
 /** A day in December, so the year has invoices enough for the limit, whenever this runs. */
 const now = Date.parse('2026-12-15T10:00:00.000Z');
 const today = todayAt('SE', new Date(now));

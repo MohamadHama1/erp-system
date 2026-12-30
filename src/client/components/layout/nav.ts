@@ -1,7 +1,6 @@
 // The app's pages, the module (app.md §4) that owns each one, and the permission that opens it
-// (app.md §5's matrix, SPEC-identity "T23: design"). Each module replaces its placeholder route with
-// its own lazy-loaded pages when it's built. Hiding a page is only a convenience: the server checks
-// every request on its own (ADM-1).
+// (app.md §5's matrix, SPEC-identity "T23: design"). Hiding a page is only a convenience: the server
+// checks every request on its own (ADM-1).
 import {
   Calendar,
   ChartColumn,

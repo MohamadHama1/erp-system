@@ -5,7 +5,7 @@
 // All made up.
 import { randomUUID } from 'node:crypto';
 import type { MySqlTable } from 'drizzle-orm/mysql-core';
-import { afterAll, beforeAll, expect, it } from 'vitest';
+import { afterAll, beforeAll, expect, it, vi } from 'vitest';
 import { createIdentityApp, type IdentityApp } from '../../../../tests/setup/identity-app.ts';
 import { dayIn } from '../../../shared/days.ts';
 import type { CustomerHistory } from '../../../shared/insights/history.ts';
@@ -23,6 +23,8 @@ const perCompany = { customers: 10_000, documents: 10_000, appointments: 20_000 
 const busyWith = 250;
 const budgetMs = 300;
 const runs = 20;
+// Runs that all stay just within the budget take longer than Vitest's 5 s, so the budget decides.
+vi.setConfig({ testTimeout: 30_000 });
 const now = Date.parse('2027-12-15T09:00:00.000Z');
 const hour = 3_600_000;
 

@@ -175,6 +175,8 @@ How:
 4. **Numbers:** the two patterns, with the next number each makes.
 5. **Country:** shown, with the change action or the reason it's locked.
 
+**Settings** itself, `/c/<ws>/settings`, is the page the menu opens. It lists the three pages for Owners, company details, members and the security log, each with a line on what it's for. (Added at Checkpoint H: until then it said it would come in a later step.)
+
 **Ready to invoice** sits at the top until nothing's missing. Every language keeps the local terms (Organisationsnummer, F-skatt, Steuernummer, USt-IdNr.), with a plain explanation beside each in the page's language. The page works from 360 px, in all four languages, with Arabic mirrored.
 
 ## 11. Rate limits (RATE-1)
@@ -240,7 +242,7 @@ src/shared/jurisdiction/       + postal codes, Plusgiro and number format defaul
 src/server/modules/company/    routes, profile store, logo checks and files, the bank email
 src/server/security/field-crypto.ts   field encryption (DB-3), beside the other security code, for later modules too
 src/server/db/schema/company.ts
-src/client/modules/company/    CompanySettingsPage and its parts
+src/client/modules/company/    SettingsPage, CompanySettingsPage and its parts
 ```
 
 ## 16. Boundaries

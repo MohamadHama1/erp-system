@@ -5,6 +5,7 @@
 //   what the company details are missing, switches to German, and after the federal state is set
 //   the notice names that state's authority;
 // - Arabic speakers read it in English, on a phone, with the switch mirrored;
+// - its long Swedish and German words fit the narrowest phone, in every design;
 // - someone invited reads it before joining, and comes back to the form as they left it.
 // axe-core passes on each, and the shared fixture fails any CSP violation or console error.
 // What the server sends, to whom and how often is API-tested in src/server/modules/privacy/.
@@ -18,6 +19,8 @@ import { newLinkToken } from '../src/server/modules/identity/tokens.ts';
 import { testAppLogin } from '../tests/setup/db.ts';
 import { freshCompany, freshPerson, signIn } from './accounts.ts';
 import { expect, test, withPreferences } from './fixtures.ts';
+
+const designs = ['soft', 'classic', 'violet', 'workspace', 'sky'];
 
 async function axeViolations(page: Page): Promise<string[]> {
   const results = await new AxeBuilder({ page })
@@ -135,7 +138,10 @@ test.describe('the staff privacy notice', () => {
     const notice = page.getByRole('article');
     await expect(notice).toHaveAttribute('lang', 'sv');
     await expect(
-      notice.getByRole('heading', { level: 1, name: 'Integritetsmeddelande för personalen' }),
+      notice.getByRole('heading', {
+        level: 1,
+        name: /^Integritets\u00ad?meddelande för personalen$/,
+      }),
     ).toBeVisible();
     await expect(page).toHaveTitle('Integritetsmeddelande · ERP System');
     await expect(notice.getByRole('heading', { level: 3 })).toHaveText([
@@ -262,6 +268,24 @@ test.describe('the staff privacy notice', () => {
     expect(await fitsTheScreen(page)).toBe(true);
     expect(await axeViolations(page)).toEqual([]);
   });
+
+  for (const [country, language, title] of [
+    ['SE', 'sv', /^Integritets/],
+    ['DE', 'de', /^Datenschutz/],
+  ] as const) {
+    test(`its long words fit 360 px in ${language}, in every design`, async ({ page, baseURL }) => {
+      const company = await freshCompany({ country });
+      await page.setViewportSize({ width: 360, height: 800 });
+      await withPreferences(page, { language });
+      await signIn(page, baseURL ?? '', company.owner.email, company.slug);
+      await page.goto(`/c/${company.slug}/privacy`);
+      await expect(page.getByRole('heading', { level: 1, name: title })).toBeVisible();
+      for (const design of designs) {
+        await page.evaluate((name) => (document.documentElement.dataset.design = name), design);
+        expect([design, await fitsTheScreen(page)]).toEqual([design, true]);
+      }
+    });
+  }
 
   test('someone invited reads it before joining, and comes back to the form as they left it', async ({
     page,

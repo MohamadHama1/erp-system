@@ -390,7 +390,7 @@ for (const language of ['en', 'ar'] as const) {
       await page.setViewportSize({ width, height: 800 });
       await withPreferences(page, { language });
       await page.goto(`${await signedIn()}/settings`);
-      await expect(page.locator('.placeholder')).toBeVisible();
+      await expect(page.locator('.settings-pages')).toBeVisible();
       for (const design of designs) {
         await page.evaluate((d) => {
           document.documentElement.dataset.design = d;

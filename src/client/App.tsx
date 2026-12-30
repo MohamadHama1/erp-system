@@ -2,9 +2,8 @@
 // reset, sign-up and invitation links. Inside one, under /c/<workspace>/: its login page, the 2FA pages (behind the
 // session gate but outside the shell), and the app behind the session gate, one route group per
 // page, each owned by the module noted in nav.ts; the Owner's members, security log and company
-// pages sit under Settings, with deleting a member (privacy, T28) under the members page. The
-// customer pages (T32), the staff pages (T34), the project pages (T38), the task pages (T39) and the
-// quote pages (T42) are the first of the daily-work modules; the others are placeholders so far.
+// pages sit under Settings, which leads to them, with deleting a member (privacy, T28) under the
+// members page.
 // Pages are lazy-loaded, so the first load only includes the frame and the dashboard, which most
 // visits start with (SPEC-platform §8.1, §8.7, SPEC-identity §7–9).
 import {
@@ -17,7 +16,6 @@ import {
 } from 'react';
 import { createRoutesFromElements, matchRoutes, Route, Routes, useParams } from 'react-router';
 import { AppShell } from './components/layout/AppShell.tsx';
-import { navItems } from './components/layout/nav.ts';
 import { PublicLayout } from './modules/identity/PublicLayout.tsx';
 import { WorkspaceGate } from './modules/identity/session.tsx';
 import { DashboardPage } from './modules/insights/DashboardPage.tsx';
@@ -34,7 +32,6 @@ function page<P extends object>(load: Load<P>): LazyExoticComponent<ComponentTyp
 }
 
 const ModuleGate = page(() => import('./pages/ModuleGate.tsx'));
-const ModulePage = page(() => import('./pages/ModulePage.tsx'));
 const NotFoundPage = page(() => import('./pages/NotFoundPage.tsx'));
 const SignupPage = page(() => import('./modules/identity/SignupPage.tsx'));
 const SignupVerifyPage = page(() => import('./modules/identity/SignupVerifyPage.tsx'));
@@ -46,6 +43,7 @@ const TwoFactorSettingsPage = page(() => import('./modules/identity/TwoFactorSet
 const InvitationPage = page(() => import('./modules/identity/InvitationPage.tsx'));
 const MembersPage = page(() => import('./modules/identity/MembersPage.tsx'));
 const SecurityLogPage = page(() => import('./modules/identity/SecurityLogPage.tsx'));
+const SettingsPage = page(() => import('./modules/company/SettingsPage.tsx'));
 const CompanySettingsPage = page(() => import('./modules/company/CompanySettingsPage.tsx'));
 const CustomersPage = page(() => import('./modules/customers/CustomersPage.tsx'));
 const CustomerPage = page(() => import('./modules/customers/CustomerPage.tsx'));
@@ -85,21 +83,6 @@ const PasswordResetRequestPage = page(
   () => import('./modules/identity/PasswordResetRequestPage.tsx'),
 );
 const PasswordResetPage = page(() => import('./modules/identity/PasswordResetPage.tsx'));
-
-/** The pages whose module isn't built yet. */
-const built: readonly string[] = [
-  'calendar',
-  'customers',
-  'dashboard',
-  'expenses',
-  'invoices',
-  'projects',
-  'quotes',
-  'reports',
-  'staff',
-  'tasks',
-];
-const placeholders = navItems.filter((item) => !built.includes(item.key));
 
 /** A fresh gate for each workspace, so nothing of one workspace's session carries into another. */
 function WorkspaceApp() {
@@ -164,6 +147,9 @@ const routes = (
     />
     <Route path="c/:workspace" element={<WorkspaceApp />}>
       <Route index element={<DashboardPage />} />
+      <Route path="settings" element={<ModuleGate page="settings" />}>
+        <Route index element={<SettingsPage />} />
+      </Route>
       <Route path="settings/members" element={<MembersPage />} />
       <Route path="settings/members/:memberId/delete" element={<ErasurePage />} />
       <Route path="settings/security-log" element={<SecurityLogPage />} />
@@ -214,13 +200,6 @@ const routes = (
       <Route path="staff/leave/:id" element={<LeaveDetailPage />} />
       <Route path="staff/:id" element={<StaffProfilePage />} />
       <Route path="staff/:id/edit" element={<StaffFormPage />} />
-      {placeholders.map((item) => (
-        <Route
-          key={item.key}
-          path={`${item.path.slice(1)}/*`}
-          element={<ModulePage page={item.key} />}
-        />
-      ))}
       <Route path="*" element={<NotFoundPage />} />
     </Route>
   </>

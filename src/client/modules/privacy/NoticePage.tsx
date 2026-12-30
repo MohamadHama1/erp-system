@@ -26,7 +26,8 @@ export default function NoticePage() {
 
   const title = t('privacy.notice.title');
   useEffect(() => {
-    document.title = `${title} · ${t('platform.app.name')}`;
+    // The heading may break at a soft hyphen on a phone; a tab's title has no use for one.
+    document.title = `${title.replaceAll('\u00ad', '')} · ${t('platform.app.name')}`;
   }, [title, t]);
 
   useEffect(() => {

@@ -179,7 +179,7 @@ The website's footer links to them: `/legal/privacy`, `/legal/imprint` and `/leg
 - **As built in T29 (2026-12-21):**
   - **The mailbox is a setting, `CONTACT_EMAIL`**, required in production like `OPS_ALERT_EMAIL`: one address, with no name. Each built page holds a placeholder; at startup the server fills it in (escaped, and percent-encoded in the `mailto:` link) and keeps the page in memory with its br and gzip copies. A page without the placeholder stops the start. The built files under `/legal/` are never served as they are (404, however the path is spelled), and the pages count toward the general rate limit.
   - The pages share the website's base styles (`website/base.css`), fonts and early language script, and use the same language menu. A language picked there is remembered; one from `?lang=` in the address isn't.
-  - German titles carry soft hyphens (`Datenschutz&shy;erklärung`, `Nutzungs&shy;bedingungen`), since a browser without a German hyphenation dictionary would otherwise break them anywhere on a narrow phone.
+  - German titles carry soft hyphens (`Datenschutz&shy;erklärung`, `Nutzungs&shy;bedingungen`), since a browser without a German hyphenation dictionary would otherwise break them anywhere on a narrow phone. The staff notice's Swedish title has one too (`Integritets&shy;meddelande`).
   - The data centre is in the EU, as the privacy page says (the owner's answer, 2026-12-21).
 
 ### 8.2 The staff privacy notice (each company's)

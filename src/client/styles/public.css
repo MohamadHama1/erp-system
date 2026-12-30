@@ -511,6 +511,7 @@
   /* ---------- The staff privacy notice (SPEC-privacy §8.2, T29): a document to read ---------- */
   .notice-page {
     display: grid;
+    grid-template-columns: minmax(0, 1fr); /* a long word breaks instead of widening the page */
     inline-size: 100%;
     max-inline-size: 720px;
     align-self: flex-start;
@@ -536,6 +537,7 @@
 
   .notice-header {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 2px;
     margin-block-end: 18px;
     padding-block-end: 18px;

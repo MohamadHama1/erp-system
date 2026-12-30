@@ -1966,3 +1966,23 @@ The 7 open questions in app.md §16:
 - **Tests:** 5,551 unit and database tests, 361 browser tests and 8 speed tests pass, with lint, formatting, the type check, knip, full coverage of `jurisdiction`, the bundle secrets check and both size limits clean. `pnpm audit --prod` finds no known vulnerabilities.
   - Four of them are new. All four failed before the fix.
 - **Next:** a pull request with Auto-fix on, merged once its checks are green. After that Checkpoint H, on the owner's word.
+
+### Checkpoint H: insights (approved 2026-12-30)
+- **Asked:** "Start Checkpoint H", after the fix for refused requests was merged (PR #80).
+- **What it covers:** T52 to T55, merged as PRs #74 to #77 and #79: the dashboard, the reports, the customer's history and the faster start. Also the two fixes found on the way: sign-in (PR #78) and refused requests (PR #80).
+- **How it was checked:**
+  - Each abuse in the threat model (SPEC-insights §12) was matched to the test that proves it.
+  - **The figures were worked out a second time,** by separate code on random data: 8 rounds for Swedish and German companies, 420 invoices each, at moments that are easy to get wrong, such as New Year's midnight, both clock changes and 29 February. The dashboard, the reports, the monthly overview, the invoice list and every customer's history agree.
+  - **The app was walked through as Owner, Manager and Employee:** 776 page views in the two demo companies, with all four languages, at 1440 and 360 px. The six pages reached only through a menu or a button came after, as the Owner. No failed request, no console error and no accessibility violation (axe, WCAG 2.2 AA).
+- **Found and fixed: two faults, both older than phase 8.**
+  - **Settings was still an empty page** that said "Coming in a later step", though its three pages were built long ago. They could be reached from the account menu only. It now leads to company details, members and the security log (SPEC-company §10). It was the last page of that kind, so the "later step" page is gone.
+  - **The Swedish staff privacy notice was 29 px too wide on a phone.** One long word in its title pushed the page out. The word now breaks at a hyphen, and any other long word breaks instead of widening the page.
+- **One open point: a moderate advisory in `minimatch`,** which comes with `@fastify/static`. It was published on 2026-12-30. The app never runs the code in question, so it holds nothing up. The fixed version brings in a package the project doesn't have, so updating is the owner's decision. It has a review date in security_Rules.md, "Between passes".
+- **No GEN-2 item, no new packages, no database change, and no change on the server.**
+- **Tests:** 5,551 unit and database tests, 367 browser tests and 8 speed tests in the browser pass, with lint, formatting, the type check, knip, full coverage of `jurisdiction`, the bundle secrets check and both size limits clean. GitHub has no open dependency or secret alerts, and gitleaks finds nothing in the whole history.
+  - Six browser tests are new. Five of them failed before the fixes. The sixth, the German notice, passed before too.
+  - **The database's speed tests failed now and then this time, because of this computer.** Other programs kept its processor at up to 100%. A request that takes 4 ms alone then took up to 147. Each test that failed has passed since, and the search that failed twice normally takes 40 to 60 ms, against a limit of 300.
+  - One of them ran out of Vitest's 5 seconds before its own limit was checked. All eight files now have 30 seconds to finish. The 300 ms limit is the same.
+- **Not tested:** a real phone or tablet, Safari and Firefox, and the real server.
+- **Approved by the owner** ("Approve Checkpoint H"). The approval covers phase 8 as built, not a deploy, and not the update of `minimatch`, which the owner still decides.
+- **Next:** a pull request with Auto-fix on, merged once its checks are green. After that phase 9 (launch), on the owner's word.

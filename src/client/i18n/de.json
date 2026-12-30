@@ -57,12 +57,8 @@
       },
       "settings": {
         "title": "Einstellungen",
-        "description": "Firmendaten und Einstellungen"
+        "description": "Firmendaten, Mitglieder und das Sicherheitsprotokoll"
       }
-    },
-    "placeholder": {
-      "title": "Folgt in einem späteren Schritt",
-      "body": "{{module}} ist Teil des Bauplans. Es folgt, sobald die Teile fertig sind, auf denen es aufbaut."
     },
     "noAccess": {
       "title": "Sie können diese Seite nicht öffnen",
@@ -753,6 +749,11 @@
       "cancel": "Abbrechen",
       "reauthIntro": "Der Wechsel nach {{country}} ändert die Regeln für alle Dokumente. Bestätigen Sie deshalb zuerst, dass Sie es sind.",
       "changed": "{{company}} arbeitet jetzt nach den Regeln von {{country}}. Tragen Sie die Steuer- und Bankangaben neu ein."
+    },
+    "settings": {
+      "company": "Name und Anschrift, Steuerangaben, Bankverbindung und Nummern für Angebote und Rechnungen.",
+      "members": "Laden Sie Personen ein, legen Sie fest, was jede Person darf, und deaktivieren Sie Konten.",
+      "securityLog": "Anmeldungen, Änderungen an Mitgliedern und abgewiesene Anfragen der letzten 90 Tage."
     }
   },
   "privacy": {

@@ -4,7 +4,7 @@
 // 95 times out of 100, and what comes back is checked against what was made. All made up.
 import { randomUUID } from 'node:crypto';
 import type { MySqlTable } from 'drizzle-orm/mysql-core';
-import { afterAll, beforeAll, expect, it } from 'vitest';
+import { afterAll, beforeAll, expect, it, vi } from 'vitest';
 import { createIdentityApp, type IdentityApp } from '../../../../tests/setup/identity-app.ts';
 import { addDays } from '../../../shared/days.ts';
 import type { Reports } from '../../../shared/insights/reports.ts';
@@ -13,6 +13,8 @@ import { customers, invoices } from '../../db/schema/index.ts';
 const perCompany = 10_000;
 const budgetMs = 300;
 const runs = 20;
+// Runs that all stay just within the budget take longer than Vitest's 5 s, so the budget decides.
+vi.setConfig({ testTimeout: 30_000 });
 const now = Date.parse('2027-12-15T09:00:00.000Z');
 const today = '2027-12-15';
 

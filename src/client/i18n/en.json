@@ -57,12 +57,8 @@
       },
       "settings": {
         "title": "Settings",
-        "description": "Company details and preferences"
+        "description": "Company details, members and the security log"
       }
-    },
-    "placeholder": {
-      "title": "Coming in a later step",
-      "body": "{{module}} is part of the build plan. It arrives once the parts it depends on are built."
     },
     "noAccess": {
       "title": "You can’t open this page",
@@ -753,6 +749,11 @@
       "cancel": "Cancel",
       "reauthIntro": "Moving to {{country}} changes the rules every document follows, so confirm it's you first.",
       "changed": "{{company}} now follows {{country}}'s rules. Fill in its tax and bank details again."
+    },
+    "settings": {
+      "company": "Name and address, tax details, bank details and numbering for quotes and invoices.",
+      "members": "Invite people, choose what each person can do, and switch accounts off.",
+      "securityLog": "Sign-ins, changes to members and refused requests over the last 90 days."
     }
   },
   "privacy": {

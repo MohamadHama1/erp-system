@@ -5,7 +5,7 @@ import type { NoticeText } from './types.ts';
 const sv: NoticeText = {
   language: 'sv',
   name: 'Svenska',
-  title: 'Integritetsmeddelande för personalen',
+  title: 'Integritets\u00admeddelande för personalen',
   intro: (company) =>
     `${company} använder ERP System i sitt dagliga arbete. Här står vad appen sparar om dig som ` +
     'arbetar där, varför, med vilken rättslig grund och hur länge, och vad du kan begära.',
