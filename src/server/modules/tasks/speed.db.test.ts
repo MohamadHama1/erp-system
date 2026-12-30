@@ -6,7 +6,7 @@
 // made up.
 import { randomUUID } from 'node:crypto';
 import { eq } from 'drizzle-orm';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import {
   createIdentityApp,
   type IdentityApp,
@@ -31,6 +31,8 @@ const peopleCount = 10;
 const oneIn = 4;
 const budgetMs = 300;
 const runs = 20;
+// Runs that all stay just within the budget take longer than Vitest's 5 s, so the budget decides.
+vi.setConfig({ testTimeout: 30_000 });
 const today = todayAt('SE', new Date());
 
 type Row = typeof tasks.$inferInsert;

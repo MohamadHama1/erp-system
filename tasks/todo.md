@@ -696,6 +696,13 @@ Phase 2 can run alongside Phase 1, and it only touches `src/shared/jurisdiction/
   - The website's text about the dashboard and reports is checked against what was built (SPEC-website §5).
 
 ### Checkpoint H
+- [x] Type check, lint, tests and build pass on `test/checkpoint-h`.
+- [x] Phase 8's acceptance criteria (app.md §5, SPEC-insights §18) are met, and each abuse in SPEC-insights §12 has its test. What waits for something else:
+  - the pages' speed on Hostinger: after the first deploy
+- [x] The dashboard's, the reports' and the history's figures agree with a second calculation on random data.
+- [x] Each kind of page was opened as every role that has it, on a desktop and a phone screen, with all four languages covered. Two faults were found and fixed: Settings was still an empty page, and the Swedish staff privacy notice was too wide on a phone.
+- [x] The owner reviews (approved 2026-12-30)
+- **Security pass 2** still runs before the first deploy. The owner decides when that is. Before it: update `minimatch` (security_Rules.md, "Between passes").
 
 ## Phase 9: launch
 - [ ] **T24d · The demo company** (SPEC-website §9, option B). Approved 2026-12-14 as a login change (GEN-2), with an AUTH-4 exception and a new RATE-1 limit.

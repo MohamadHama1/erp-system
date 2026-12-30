@@ -57,12 +57,8 @@
       },
       "settings": {
         "title": "Inställningar",
-        "description": "Företagsuppgifter och inställningar"
+        "description": "Företagsuppgifter, medlemmar och säkerhetsloggen"
       }
-    },
-    "placeholder": {
-      "title": "Kommer i ett senare steg",
-      "body": "{{module}} ingår i byggplanen. Den kommer när delarna den bygger på är klara."
     },
     "noAccess": {
       "title": "Du kan inte öppna den här sidan",
@@ -753,6 +749,11 @@
       "cancel": "Avbryt",
       "reauthIntro": "Att flytta till {{country}} ändrar reglerna som alla dokument följer, så bekräfta först att det är du.",
       "changed": "{{company}} följer nu reglerna i {{country}}. Fyll i skatte- och bankuppgifterna igen."
+    },
+    "settings": {
+      "company": "Namn och adress, skatteuppgifter, bankuppgifter och numrering för offerter och fakturor.",
+      "members": "Bjud in personer, välj vad var och en får göra och stäng av konton.",
+      "securityLog": "Inloggningar, ändringar av medlemmar och nekade förfrågningar de senaste 90 dagarna."
     }
   },
   "privacy": {
@@ -858,7 +859,7 @@
       "failed": "Något gick fel. Försök igen."
     },
     "notice": {
-      "title": "Integritetsmeddelande",
+      "title": "Integritets­meddelande",
       "loading": "Öppnar integritetsmeddelandet…",
       "failed": "Integritetsmeddelandet gick inte att öppna. Försök igen om en stund.",
       "throttled": "För många försök från det här nätverket. Du kan försöka igen om {{time}}.",

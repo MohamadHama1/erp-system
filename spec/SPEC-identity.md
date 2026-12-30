@@ -967,7 +967,7 @@ At their next sign-in, the person sets up 2FA again, as on their first sign-in (
   - `shared/identity/permissions.ts`: the matrix, `can` and `reachOf`
   - `members.ts` and `members-routes.ts`: resetting a member's 2FA
   - `security/headers.ts`: `X-Robots-Tag`
-  - the menu (`nav.ts`, `Sidebar.tsx`), the page a role can't open (`ModulePage.tsx`), "Members" in the account menu, and the reset on the members page
+  - the menu (`nav.ts`, `Sidebar.tsx`), the page a role can't open (`ModuleGate.tsx`), "Members" in the account menu, and the reset on the members page
 - **Found while building:**
   - **The guard's refusals didn't say who was refused,** only the permission. Once the session check knows who is signed in, every security event logged after it now has their user and company (`setSecurityActor`), the guard's `access_denied` included (LOG-1).
   - **Two Owners resetting each other at once:** only one reset happens. The lock on the company's Owners makes them take turns, and the second then finds their own 2FA gone. A test runs both at once.

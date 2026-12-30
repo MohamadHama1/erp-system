@@ -4,7 +4,7 @@
 // Employee. So do a day, a day of the staff, a week with more than the calendar shows, and asking
 // whether three people are free. What comes back is checked against what was made. All made up.
 import { randomUUID } from 'node:crypto';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import {
   createIdentityApp,
   type IdentityApp,
@@ -31,6 +31,8 @@ const weeks = perCompany / perWeek;
 const peopleCount = 50;
 const budgetMs = 300;
 const runs = 20;
+// Runs that all stay just within the budget take longer than Vitest's 5 s, so the budget decides.
+vi.setConfig({ testTimeout: 30_000 });
 
 const thisWeek = mondayOf(todayAt('SE', new Date()));
 /** Most of them are over by now, as in a calendar that's been in use for a while. */

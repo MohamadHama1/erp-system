@@ -5,7 +5,7 @@
 // route, for an Owner and for an Employee. So do the form's choices. What comes back is checked
 // against what was made. All made up.
 import { randomUUID } from 'node:crypto';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import {
   createIdentityApp,
   type IdentityApp,
@@ -31,6 +31,8 @@ const perCompany = 10_000;
 const peopleCount = 20;
 const budgetMs = 300;
 const runs = 20;
+// Runs that all stay just within the budget take longer than Vitest's 5 s, so the budget decides.
+vi.setConfig({ testTimeout: 30_000 });
 const today = todayAt('SE', new Date());
 
 let t: IdentityApp;

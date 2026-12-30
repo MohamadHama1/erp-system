@@ -5384,4 +5384,37 @@
       background: var(--accent);
     }
   }
+
+  /* Settings (SPEC-company §10): the pages it leads to, as rows whose whole width is the link. */
+  .settings-pages {
+    display: grid;
+    max-inline-size: 760px;
+    padding-block: calc(var(--space-card) - 12px); /* each row has 12px of its own */
+    gap: 4px;
+    list-style: none;
+  }
+
+  .settings-page {
+    position: relative;
+    display: grid;
+    grid-template-columns: 20px minmax(0, 1fr);
+    padding: 12px;
+    margin-inline: -12px;
+    border-radius: var(--corner-control);
+    gap: 14px;
+    overflow-wrap: anywhere;
+  }
+
+  .settings-icon {
+    inline-size: 20px;
+    block-size: 20px;
+    margin-block-start: 1px;
+    color: var(--muted-foreground);
+  }
+
+  @media (hover: hover) {
+    .settings-page:hover {
+      background: var(--accent);
+    }
+  }
 }
